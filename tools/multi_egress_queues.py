@@ -12,6 +12,7 @@ from registry import read, sources
 
 PREPARATION = 'multi-egress-queues-preparation'
 CANDIDATE = 'multi-egress-queues-candidate'
+FORMAL = 'multi-egress-queues-formal'
 SEEDS = (17, 31, 53, 67, 89, 113, 149, 197)
 MAIN_FILES = ('Makefile', 'tools/run.py', 'tools/registry.py', 'tools/evidence.py',
               'tools/failure_capture.py', 'tools/multi_egress_queues.py',
@@ -188,21 +189,66 @@ def production_campaign(run, args, registered, identity):
     return run.finish()
 
 
+
+FORMAL_HARNESS = 'formal/multi_egress_queues/queue_production_formal.sv'
+
+
+def formal_campaign(run, args, registered, paths):
+    from formal_symbols import check_sources
+
+    include_dirs = registered['include_dirs']
+    production = [name for name in registered['sources'] if name.startswith('rtl/')]
+    inputs = [*production, 'dv/multi_egress_queues/queue_types.sv', FORMAL_HARNESS]
+    headers = [name for name in registered['headers'] if name.startswith('rtl/')]
+    check_sources([ROOT / name for name in inputs + headers], [ROOT / name for name in include_dirs])
+    for test in (args.formal_mode,) if args.formal_mode else ('order', 'metadata', 'cover', 'bmc'):
+        case = create_case(run, test, paths)
+        mode = {'order': 'prove', 'metadata': 'prove', 'cover': 'cover', 'bmc': 'bmc'}[test]
+        depth = 3 if mode == 'prove' else (22 if mode == 'cover' else 8)
+        engine = 'smtbmc z3' if mode in ('prove', 'cover') else 'abc bmc3'
+        metadata = int(test in ('metadata', 'bmc'))
+        top = 'queue_production_formal'
+        flags = ' '.join('-I' + path for path in include_dirs)
+        read_hdl = (f'read_slang --top {top} -DQUEUE_SMALL -GCHECK_METADATA={metadata} '
+                    + flags + ' ' + ' '.join(inputs))
+        config = case.path / 'queue.sby'
+        config.write_text(
+            f'[options]\nmode {mode}\ndepth {depth}\n\n[engines]\n{engine}\n\n'
+            f'[script]\n{read_hdl}\nselect -assert-none t:$anyseq t:$anyconst\nprep -top {top}\n'
+        )
+        case.data['artifacts'].update(formal_config=str(config), traces=str(case.path / 'work'))
+        step = case.execute(['sby', '-f', '-d', case.path / 'work', config], timeout=args.timeout, stem='sby')
+        result, reason = completed(step, 'DONE (PASS,')
+        text = output(step)
+        if re.search(r'DONE \(FAIL,', text):
+            result, reason = 'FAIL', f'{mode} counterexample or unreached cover'
+        elif re.search(r'DONE \(UNKNOWN,', text):
+            result, reason = 'INCONCLUSIVE', f'{mode} returned UNKNOWN'
+        case.finish(result, reason, mode=mode, engine=engine, depth=depth)
+    return run.finish()
+
+
 def execute_profile(args, profile):
-    registry_path = 'verification/sources/' + args.action + '.json'
-    registered = sources(args.action)
+    source_set = CANDIDATE if args.action == FORMAL else args.action
+    registry_path = 'verification/sources/' + source_set + '.json'
+    registered = sources(source_set)
     identity = [*MAIN_FILES, registry_path, *registered['sources'], *registered['headers']]
+    if args.action == FORMAL:
+        identity.extend((FORMAL_HARNESS, 'tools/formal_symbols.py'))
     prefix = args.action + '-' + profile + '-' + utc().replace(':', '') + '-' + uuid4().hex[:8]
     run = Run(args.output.resolve() / prefix, profile, source_paths=identity)
     run.scope = 'Semantic queue preparation fixture only'
-    run.source_set = args.action
-    if args.action == CANDIDATE:
+    run.source_set = source_set
+    if source_set == CANDIDATE:
         run.scope = 'Production queue RTL with modeled publisher, scheduler, admission and retirement'
         try:
             verify_sources(run, args, registered)
         except (KeyError, OSError, ValueError, subprocess.SubprocessError) as error:
             create_case(run, 'source-validation', identity).finish('FAIL', str(error))
             return run.finish()
+        if args.action == FORMAL:
+            run.scope = 'FP-QUEUE and FP-ORDER, published small production geometry'
+            return formal_campaign(run, args, registered, identity)
         return production_campaign(run, args, registered, identity)
 
     executable = build(run, args, registered, identity)
@@ -221,11 +267,12 @@ def execute_profile(args, profile):
 
 def main(argv):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('action', choices=(PREPARATION, CANDIDATE))
+    parser.add_argument('action', choices=(PREPARATION, CANDIDATE, FORMAL))
     parser.add_argument('--profile', choices=('primary', 'small'))
     parser.add_argument('--candidate-revision')
     parser.add_argument('--preparation-revision')
     parser.add_argument('--mutations', action='store_true')
+    parser.add_argument('--formal-mode', choices=('order', 'metadata', 'cover', 'bmc'))
     parser.add_argument('--jobs', type=int, default=2)
     parser.add_argument('--timeout', type=float, default=120)
     parser.add_argument('--build-timeout', type=float, default=1200)
@@ -238,6 +285,11 @@ def main(argv):
     activation = ROOT / '.tools/environment.json'
     if activation.is_file() and args.action == PREPARATION:
         os.environ.update(json.loads(activation.read_text()))
-    profiles = (args.profile,) if args.profile else ('primary', 'small')
+    if args.action == FORMAL and (args.profile == 'primary' or args.mutations):
+        parser.error('queue formal uses the small geometry and separate proof modes')
+    if args.formal_mode and args.action != FORMAL:
+        parser.error('formal mode requires the formal command')
+    profiles = ('small',) if args.action == FORMAL else (
+        (args.profile,) if args.profile else ('primary', 'small'))
     results = [execute_profile(args, profile) for profile in profiles]
     return max(results)

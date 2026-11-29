@@ -1,0 +1,201 @@
+// Each live descriptor has an ordinal in an abstract FIFO. Removing the
+// oldest descriptor decreases every remaining ordinal in that FIFO by one.
+module queue_production_formal
+    import queue_types::*;
+#(
+    parameter bit CHECK_METADATA = 0,
+    parameter int META_BITS = $bits(frame_id_t) + $bits(tm_multi_fixed::opaque_tag_t) +
+                             $bits(cell_id_t) + $bits(cell_count_t) + 16 + 2 + 1,
+    parameter int WITNESS_BITS = $clog2(META_BITS)
+) (
+    input logic clk,
+    input logic reset_n,
+    input publication_t publication,
+    input tm_queue_pkg::selection_t [N_TX-1:0] select_head,
+    input logic [WITNESS_BITS-1:0] metadata_bit
+);
+    typedef logic [META_BITS-1:0] metadata_bits_t;
+
+    publication_t published;
+    dispatches_t dispatched;
+    publication_t [N_TX-1:0] binding_record;
+    publication_t [N_Q-1:0] head;
+    desc_count_t [N_Q-1:0] depth;
+    logic [N_Q-1:0] active;
+
+    tm_queues #(.PROFILE(PROFILE)) dut (
+        .clk, .rst_n(reset_n), .publication, .select_head, .published, .dispatched,
+        .binding(binding_record), .head, .active, .depth
+    );
+
+    logic history = 0;
+    logic [WITNESS_BITS-1:0] old_metadata_bit;
+    logic [N_DESC-1:0] live = '0;
+    qid_t [N_DESC-1:0] route;
+    desc_count_t [N_DESC-1:0] ordinal;
+    logic [N_DESC-1:0] expected_metadata;
+    desc_count_t [N_Q-1:0] size;
+    logic [N_Q-1:0] removing;
+    logic reached_capacity = 0;
+    logic drained_capacity = 0;
+    logic [N_DESC-1:0] capacity_ids = '0;
+
+    function automatic metadata_bits_t payload(publication_t record);
+        return {record.owner.frame, record.owner.tag_value, record.head, record.cells,
+                record.length, record.original_ecn, record.mark_request};
+    endfunction
+
+    always_comb begin
+        size = '0;
+        for (int id = 0; id < N_DESC; id++)
+            if (live[id]) size[route[id]] = size[route[id]] + desc_count_t'(1);
+    end
+
+    for (genvar q = 0; q < N_Q; q++) begin : g_queue
+        localparam int EGRESS = q / N_CLASS;
+        localparam int CLASS = q % N_CLASS;
+        assign removing[q] = select_head[EGRESS].present &&
+                             select_head[EGRESS].traffic_class == class_id_t'(CLASS) &&
+                             size[q] != 0;
+        for (genvar id = 0; id < N_DESC; id++) begin : g_end
+            always @(posedge clk) begin
+                if (history && reset_n && live[id] && route[id] == qid_t'(q)) begin
+                    assert (ordinal[id] < size[q]);
+                    if (ordinal[id] == 0) begin
+                        assert (head[q].owner.desc == desc_id_t'(id));
+                        assert (head[q].owner.qid == qid_t'(q));
+                        if (CHECK_METADATA) begin
+                            automatic metadata_bits_t data = payload(head[q]);
+                            assert (data[metadata_bit] == expected_metadata[id]);
+                        end
+                    end
+                    if (ordinal[id] == size[q] - desc_count_t'(1))
+                        assert (dut.queue_state[q].tail == desc_id_t'(id));
+                end
+            end
+        end
+        // Depth is the cardinality of the independent old ownership set.
+        always @(posedge clk) begin
+            if (history && reset_n) begin
+                assert (depth[q] == size[q]);
+                assert (size[q] <= desc_count_t'(N_DESC));
+                assert (head[q].present == (size[q] != 0));
+                assert (active[q] == (size[q] != 0));
+            end
+            if (history && !reset_n) begin
+                assert (!active[q]);
+                assert (!head[q].present);
+                assert (depth[q] == 0);
+            end
+        end
+    end
+
+    // An occupied position has one descriptor across the whole geometry.
+    // The adjacency assertions strengthen the FIFO invariant for induction.
+    for (genvar id = 0; id < N_DESC; id++) begin : g_descriptor
+        for (genvar other = 0; other < N_DESC; other++) begin : g_pair
+            if (id != other) begin : g_distinct
+                for (genvar lane = 0; lane < N_TX; lane++) begin : g_bank
+                    always @(posedge clk) begin
+                        if (history && reset_n && live[id] && live[other] &&
+                            route[id] == route[other] && int'(route[id]) / N_CLASS == lane) begin
+                            assert (ordinal[id] != ordinal[other]);
+                            if (int'(ordinal[other]) == int'(ordinal[id]) + 1)
+                                assert (dut.links.g_bank[lane].next_link[id] == desc_id_t'(other));
+                        end
+                    end
+                end
+            end
+        end
+        if (CHECK_METADATA) begin : g_metadata
+            wire [META_BITS-1:0] stored = dut.head_cache.metadata[id];
+            always @(posedge clk)
+                if (history && reset_n && live[id])
+                    assert (stored[metadata_bit] == expected_metadata[id]);
+        end
+    end
+
+    for (genvar lane = 0; lane < N_TX; lane++) begin : g_dispatch
+        qid_t chosen;
+        assign chosen = {tx_id_t'(lane), select_head[lane].traffic_class};
+
+        always @(posedge clk) begin
+            if (history && reset_n) begin
+                assert (dispatched[lane].present == removing[chosen]);
+                assert (binding_record[lane].present == removing[chosen]);
+                if (removing[chosen]) begin
+                    assert (dispatched[lane].owner.desc == head[chosen].owner.desc);
+                    assert (dispatched[lane].owner.qid == chosen);
+                    assert (binding_record[lane].owner.desc == head[chosen].owner.desc);
+                    assert (binding_record[lane].owner.qid == chosen);
+                    if (CHECK_METADATA) begin
+                        assert (binding_record[lane] == head[chosen]);
+                        assert (dispatched[lane].owner == binding_record[lane].owner);
+                        assert (dispatched[lane].length == binding_record[lane].length);
+                    end
+                end
+            end
+            if (!reset_n) begin
+                assert (!dispatched[lane].present);
+                assert (!binding_record[lane].present);
+            end
+        end
+    end
+
+    always @(posedge clk) begin
+        automatic int qid = int'(publication.owner.qid);
+        automatic int id = int'(publication.owner.desc);
+        automatic metadata_bits_t data = payload(publication);
+        if (!history) assume (!reset_n);
+        history <= 1;
+        if (CHECK_METADATA) begin
+            assume (int'(metadata_bit) < META_BITS);
+            if (history) assume (metadata_bit == old_metadata_bit);
+            old_metadata_bit <= metadata_bit;
+        end
+
+        if (!reset_n) begin
+            assert (!published.present);
+            c_live_reset: cover (history && live != '0);
+            live <= '0;
+            reached_capacity <= 0;
+            drained_capacity <= 0;
+            capacity_ids <= '0;
+        end else begin
+            assert (published.present == publication.present);
+            if (publication.present) begin
+                // Publication has an old RX owner, which cannot also be queued.
+                assume (!live[id]);
+                assert (published == publication);
+            end
+            c_empty_publication: cover (publication.present && size[qid] == 0 &&
+                select_head[qid / N_CLASS].present &&
+                select_head[qid / N_CLASS].traffic_class == class_id_t'(qid % N_CLASS));
+            c_singleton_exchange: cover (publication.present && size[qid] == 1 && removing[qid]);
+            c_multi_exchange: cover (publication.present && size[qid] > 1 && removing[qid]);
+            c_concurrent_dispatch: cover (publication.present && $countones(removing) >= 2);
+            c_all_ids_queued: cover (&live);
+            c_capacity_drain_reuse: cover (drained_capacity && publication.present && capacity_ids[id]);
+            if (&live) begin
+                reached_capacity <= 1;
+                capacity_ids <= live;
+            end
+            if (reached_capacity && live == '0) drained_capacity <= 1;
+
+            for (int old_id = 0; old_id < N_DESC; old_id++) begin
+                if (live[old_id] && removing[route[old_id]]) begin
+                    if (ordinal[old_id] == 0)
+                        live[old_id] <= 0;
+                    else
+                        ordinal[old_id] <= ordinal[old_id] - desc_count_t'(1);
+                end
+            end
+            if (publication.present) begin
+                live[id] <= 1;
+                route[id] <= publication.owner.qid;
+                ordinal[id] <= size[qid] - desc_count_t'(removing[qid]);
+                if (CHECK_METADATA) expected_metadata[id] <= data[metadata_bit];
+            end
+        end
+    end
+endmodule
