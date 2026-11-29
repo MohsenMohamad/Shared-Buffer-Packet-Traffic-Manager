@@ -16,7 +16,7 @@ FORMAL = 'multi-egress-queues-formal'
 SEEDS = (17, 31, 53, 67, 89, 113, 149, 197)
 MAIN_FILES = ('Makefile', 'tools/run.py', 'tools/registry.py', 'tools/evidence.py',
               'tools/failure_capture.py', 'tools/multi_egress_queues.py',
-              'tools/dependencies.json', 'tools/packages.lock.json')
+              'tools/dependencies.json', 'tools/packages.lock.json', 'tools/qualify_queues.sh')
 
 
 def create_case(run, name, paths, seed=None):
@@ -164,16 +164,51 @@ def verify_sources(run, args, registered):
                           locked_uvm_digests=uvm_paths)
 
 
+def render_code_coverage(run, identity, traces):
+    case = create_case(run, 'production-code-coverage', identity)
+    if not all(traces):
+        case.finish('NOT_RUN', 'Required baseline simulation coverage is missing')
+        return
+    database = case.path / 'coverage.dat'
+    step = case.execute(['verilator_coverage', '--write', database,
+                         *(trace.with_name('coverage.dat') for trace in traces)],
+                        stem='merge')
+    if step['result'] != 'PASS':
+        case.finish(step['result'], step['first_failure'])
+        return
+    by_file = {}
+    for line in database.read_text().splitlines():
+        point = re.fullmatch(r"C '(.*)' (\d+)", line)
+        if not point:
+            continue
+        fields = dict(part.split('\x02', 1) for part in point[1].split('\x01') if '\x02' in part)
+        source = fields.get('f', '')
+        kind = fields.get('t', '')
+        if 'rtl/multi_egress/tm_queue' in source and kind in ('line', 'branch', 'expr', 'toggle'):
+            metric = by_file.setdefault(Path(source).name, {}).setdefault(kind, {'hit': 0, 'total': 0})
+            metric['hit'] += int(int(point[2]) != 0)
+            metric['total'] += 1
+    if not by_file:
+        case.finish('TOOL_ERROR', 'No production RTL points in native code coverage')
+        return
+    report = case.path / 'production-code-coverage.json'
+    report.write_text(json.dumps(by_file, indent=2, sort_keys=True) + '\n')
+    case.data['artifacts'].update(native_coverage=str(database), production_code_coverage=str(report))
+    case.finish('PASS')
+
+
 def production_campaign(run, args, registered, identity):
     executable = build(run, args, registered, identity)
-    simulate(run, args, executable, identity, 'directed')
+    traces = [simulate(run, args, executable, identity, 'directed')]
     for seed in (17, 31, 53):
         trace = simulate(run, args, executable, identity, f'seed-{seed}', seed)
+        traces.append(trace)
         if seed == 17:
             if trace is None:
                 create_case(run, 'seed-17-replay', identity, 17).finish('NOT_RUN', 'No passing seed-17 trace')
             else:
                 simulate(run, args, executable, identity, 'seed-17-replay', 17, replay=trace)
+    render_code_coverage(run, identity, traces)
     simulate(run, args, executable, identity, 'tx-slot-legal', plusargs=('+QUEUE_TX_SLOT',))
     simulate(run, args, executable, identity, 'tx-slot-early',
              plusargs=('+QUEUE_TX_SLOT', '+QUEUE_TX_SLOT_EARLY'))

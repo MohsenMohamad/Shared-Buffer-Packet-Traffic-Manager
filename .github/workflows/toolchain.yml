@@ -10,6 +10,10 @@ on:
         description: Full pool RTL commit SHA for independent qualification
         required: false
         type: string
+      queue_candidate_revision:
+        description: Full unmerged queue RTL commit SHA for independent qualification
+        required: false
+        type: string
 permissions:
   contents: read
 concurrency:
@@ -166,7 +170,7 @@ jobs:
   pool-preparation:
     needs: prepare
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    timeout-minutes: 120
     env:
       CXX: g++-14
     steps:
@@ -210,12 +214,80 @@ jobs:
       - name: Replay both pool profiles
         if: ${{ !cancelled() && steps.validate-toolchain.outcome == 'success' }}
         run: make multi-egress-pools-preparation JOBS=2
+      - name: Replay the frozen independent queue preparation
+        if: ${{ !cancelled() && steps.validate-toolchain.outcome == 'success' }}
+        env:
+          QUEUE_PREPARATION_SHA: 8d95d1564a71228aedbf77e31419ded9c51ef1a5
+        run: |
+          git merge-base --is-ancestor "$QUEUE_PREPARATION_SHA" "$GITHUB_SHA"
+          git -c advice.detachedHead=false switch --detach "$QUEUE_PREPARATION_SHA"
+          trap 'git switch --detach "$GITHUB_SHA"' EXIT
+          test "$(git rev-parse HEAD)" = "$QUEUE_PREPARATION_SHA"
+          status=0
+          make multi-egress-queues-preparation JOBS=2 RUN_ARGS='--profile primary --timeout 120 --build-timeout 1200' || status=1
+          make multi-egress-queues-preparation JOBS=1 RUN_ARGS='--profile small --timeout 120 --build-timeout 1200' || status=1
+          mkdir -p .build/queue-evidence
+          for result in .build/runs/multi-egress-queues-preparation-*; do
+            if [[ ! -d "$result" ]]; then
+              status=1
+              break
+            fi
+            mv "$result" .build/queue-evidence/
+          done
+          exit "$status"
+      - name: Qualify production queues with live UVM, mutations and formal
+        if: ${{ !cancelled() && steps.validate-toolchain.outcome == 'success' }}
+        env:
+          QUEUE_PREPARATION_SHA: 8d95d1564a71228aedbf77e31419ded9c51ef1a5
+          QUEUE_CANDIDATE_SHA: ${{ inputs.queue_candidate_revision }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          if [[ -n "$QUEUE_CANDIDATE_SHA" ]]; then
+            [[ "$QUEUE_CANDIDATE_SHA" =~ ^[0-9a-f]{40}$ ]]
+            git fetch origin "$QUEUE_CANDIDATE_SHA"
+            rtl=$QUEUE_CANDIDATE_SHA
+          else
+            if [[ -n "$PR_BASE_SHA" ]]; then
+              main=$PR_BASE_SHA
+            elif [[ "$GITHUB_REF" == refs/heads/main ]]; then
+              main=$GITHUB_SHA
+            else
+              git fetch origin main
+              main=$(git rev-parse FETCH_HEAD)
+            fi
+            if ! git cat-file -e "$main:rtl/multi_egress/tm_queues.sv" 2>/dev/null; then
+              mkdir -p .build/queue-evidence
+              printf '%s\n' 'NOT_RUN: queue RTL has not merged; dispatch with its exact candidate SHA.' \
+                | tee .build/queue-evidence/queue-production-status.txt
+              exit 0
+            fi
+            rtl=$(git log --first-parent --diff-merges=first-parent --diff-filter=A \
+              -n 1 --format=%H "$main" -- rtl/multi_egress/tm_queues.sv)
+            test -n "$rtl"
+            git merge-base --is-ancestor "$rtl" "$main"
+            git merge-base --is-ancestor "$rtl" "$GITHUB_SHA"
+          fi
+          tools/qualify_queues.sh "$QUEUE_PREPARATION_SHA" "$rtl"
       - name: Upload pool replay and requested qualification evidence
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: pool-preparation-${{ github.sha }}
           path: .build/runs/
+          include-hidden-files: true
+          retention-days: 14
+          if-no-files-found: error
+      - name: Upload independent queue qualification evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: queue-qualification-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            .build/queue-evidence/
+            !.build/queue-evidence/**/obj/**
+            !.build/queue-evidence/**/work/src/**
+            !.build/queue-evidence/**/work/model/**
           include-hidden-files: true
           retention-days: 14
           if-no-files-found: error
