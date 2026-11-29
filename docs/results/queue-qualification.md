@@ -6,6 +6,7 @@
 | Small 2×2 | Live UVM, 50 mandatory bins, three seeds and exact replay | PASS | — | — |
 | Small 2×2 | Unbounded FP-QUEUE and FP-ORDER, seven covers, eight-step BMC | PASS | — | — |
 | Both | Three disposable RTL mutations and legal neighbors | PASS | — | — |
+| Both | Full hosted candidate CI and archive audit | PASS | — | — |
 | Primary 4×4 | RTL owner's R01 map | FAIL, hold and capacitance | +6.23983 / −0.00873 | 762,239.49 |
 | Small 2×2 | RTL owner's R01 map | FAIL, hold | +6.67697 / −0.00873 | 32,117.37 |
 
@@ -23,7 +24,7 @@ tree. CI retains per-case manifests, sealed samples and native code coverage.
 
 ## Open items
 
-- Check the hosted candidate archive and confirm the maintainer's RTL merge in full hosted CI.
+- Confirm the maintainer's RTL merge in full hosted CI.
 - R01 hold and primary capacitance are open. Composed timing and physical reset are tracked in [Decision 0010](../decisions/0010-multi-egress-queue-control.md).
 - Admission, final-write timing, scheduler policy, TX and retirement are modeled. The queue RTL has no pool connection.
 
