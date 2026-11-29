@@ -11,10 +11,10 @@ make multi-egress-queues-formal RUN_ARGS="--candidate-revision $RTL_SHA --prepar
 
 | Proof input or premise | Authority |
 | --- | --- |
-| Initial reset | The [reset contract](../../docs/spec/multi-egress-traffic-manager.md#reset-epochs-and-observation) initializes a fresh epoch. Later reset and stalls remain arbitrary. |
+| Initial reset | The [reset contract](../../docs/spec/multi-egress-traffic-manager.md#reset-epochs-and-observation) initializes a fresh epoch. Safety admits one sampled reset edge and arbitrary later reset and stalls. |
 | An offered descriptor is absent from all old queues | The [ownership contract](../../docs/spec/multi-egress-traffic-manager.md#admission-and-conservation) requires an old RX owner, distinct from all queued owners. The production publisher and ownership controller must provide this premise. |
 | One scalar publication and one class selection per egress | The [edge ABI](../../docs/spec/multi-egress-interfaces.md#edge-observation) defines these opportunities. Empty selections exercise the no-bypass rule. |
-| Fixed arbitrary metadata bit | [F01](../../docs/implementation/tasks/F01-formal-symbols.md) holds the chosen bit across all steps and resets. Every bit in the packed metadata has a legal witness value. |
+| Fixed arbitrary metadata bit | [The symbolic-input recipe](../../docs/implementation/tasks/F01-formal-symbols.md) holds the chosen bit across all steps and resets. Every bit in the packed metadata has a legal witness value. |
 
 Reset establishes the invariant. Separate preservation checks start from
 the same arbitrary old invariant and prove queues, links, commit ports and

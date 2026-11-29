@@ -5,7 +5,7 @@
 | Primary 4×4 | Live UVM, 130 mandatory bins, three seeds and exact replay | PASS | — | — |
 | Small 2×2 | Live UVM, 50 mandatory bins, three seeds and exact replay | PASS | — | — |
 | Small 2×2 | Unbounded FP-QUEUE and FP-ORDER, seven covers, eight-step BMC | PASS | — | — |
-| Both | Three disposable RTL mutations and legal neighbors | In progress | — | — |
+| Both | Three disposable RTL mutations and legal neighbors | PASS | — | — |
 | Primary 4×4 | RTL owner's R01 map | FAIL, hold and capacitance | +6.23983 / −0.00873 | 762,239.49 |
 | Small 2×2 | RTL owner's R01 map | FAIL, hold | +6.67697 / −0.00873 | 32,117.37 |
 
@@ -23,9 +23,20 @@ tree. CI retains per-case manifests, sealed samples and native code coverage.
 
 ## Open items
 
-- Finish the pre-merge candidate gate, then confirm the maintainer's RTL merge in full hosted CI.
+- Check the hosted candidate archive and confirm the maintainer's RTL merge in full hosted CI.
 - R01 hold and primary capacitance are open. Composed timing and physical reset are tracked in [Decision 0010](../decisions/0010-multi-egress-queue-control.md).
 - Admission, final-write timing, scheduler policy, TX and retirement are modeled. The queue RTL has no pool connection.
+
+## Disposable RTL faults
+
+| Fault | Observed trigger | Detector |
+| --- | --- | --- |
+| Empty bypass | Publication and selection on an old empty queue | `BYPASS` |
+| Stale refill | Pop of a queue with an old successor | `WRONG_SUCCESSOR` |
+| Lost physical lane | Highest egress selects its old head | `DROPPED_HIGH_LANE` |
+
+Unmodified RTL passed all triggering traces. Every mutated build passed its
+legal neighbor and reached its named detector on the triggering edge.
 
 ## TX binding contract regression
 
@@ -38,7 +49,12 @@ edge. It accepts a binding after that retirement and at exactly 16 old beats.
 ## Coverage and proof modes
 
 Functional coverage uses observed, checked queue events. The native code
-coverage report lists line, branch, expression and toggle points separately.
+coverage report is separate from the mandatory functional bins.
+
+| Profile | Line points | Branch points | Expressions | Toggle points |
+| --- | ---: | ---: | ---: | ---: |
+| Primary | 13/13 | 12/12 | 86/86 | 1,468/2,694 |
+| Small | 13/13 | 12/12 | 60/60 | 1,117/2,250 |
 
 The small formal run checks both egresses, eight queues and eight descriptors.
 A reset base and four induction obligations cover queues, links, commit ports
