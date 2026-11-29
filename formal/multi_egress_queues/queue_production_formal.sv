@@ -5,6 +5,7 @@ module queue_production_formal
 #(
     parameter bit CHECK_METADATA = 0,
     parameter bit CAPACITY_COVER = 0,
+    parameter int INDUCT_GROUP = -1,
     parameter int META_BITS = $bits(frame_id_t) + $bits(tm_multi_fixed::opaque_tag_t) +
                              $bits(cell_id_t) + $bits(cell_count_t) + 16 + 2 + 1,
     parameter int WITNESS_BITS = $clog2(META_BITS)
@@ -29,9 +30,13 @@ module queue_production_formal
         .binding(binding_record), .head, .active, .depth
     );
 
-    logic history = 0;
+    localparam int VIEWS = 0, LINKS = 1, PORTS = 2, METADATA = 3;
+    logic history = INDUCT_GROUP >= 0;
+    logic inductive_edge = 0;
+    always @(posedge clk) inductive_edge <= 1;
     logic [WITNESS_BITS-1:0] old_metadata_bit;
-    logic [N_DESC-1:0] live = '0;
+    logic [N_DESC-1:0] live;
+    if (INDUCT_GROUP < 0) initial live = '0;
     qid_t [N_DESC-1:0] route;
     desc_count_t [N_DESC-1:0] ordinal;
     logic [N_DESC-1:0] expected_metadata;
@@ -40,6 +45,17 @@ module queue_production_formal
     logic reached_capacity = 0;
     logic drained_capacity = 0;
     logic [N_DESC-1:0] capacity_ids = '0;
+
+    // Each step job assumes the entire invariant in its arbitrary old
+    // state and proves one part in the next. The reset run proves the base.
+    function automatic void invariant(logic predicate, int group_id);
+        if (INDUCT_GROUP < 0)
+            assert (predicate);
+        else if (!inductive_edge)
+            assume (predicate);
+        else if (group_id == INDUCT_GROUP)
+            assert (predicate);
+    endfunction
 
     function automatic metadata_bits_t payload(publication_t record);
         return {record.owner.frame, record.owner.tag_value, record.head, record.cells,
@@ -61,34 +77,34 @@ module queue_production_formal
             assign tail_position[id] = resident[id] && ordinal[id] == size[q] - desc_count_t'(1);
             always @(posedge clk) begin
                 if (history && reset_n && live[id] && route[id] == qid_t'(q)) begin
-                    assert (ordinal[id] < size[q]);
+                    invariant(ordinal[id] < size[q], VIEWS);
                     if (ordinal[id] == 0) begin
-                        assert (head[q].owner.desc == desc_id_t'(id));
-                        assert (head[q].owner.qid == qid_t'(q));
+                        invariant(head[q].owner.desc == desc_id_t'(id), VIEWS);
+                        invariant(head[q].owner.qid == qid_t'(q), VIEWS);
                         if (CHECK_METADATA) begin
                             automatic metadata_bits_t data = payload(head[q]);
-                            assert (data[metadata_bit] == expected_metadata[id]);
+                            invariant(data[metadata_bit] == expected_metadata[id], METADATA);
                         end
                     end
                     if (ordinal[id] == size[q] - desc_count_t'(1))
-                        assert (dut.queue_state[q].tail == desc_id_t'(id));
+                        invariant(dut.queue_state[q].tail == desc_id_t'(id), VIEWS);
                 end
             end
         end
         // Depth is the cardinality of the independent old ownership set.
         always @(posedge clk) begin
             if (history && reset_n) begin
-                assert ((|head_position) == (size[q] != 0));
-                assert ((|tail_position) == (size[q] != 0));
-                assert (depth[q] == size[q]);
-                assert (size[q] <= desc_count_t'(N_DESC));
-                assert (head[q].present == (size[q] != 0));
-                assert (active[q] == (size[q] != 0));
+                invariant((|head_position) == (size[q] != 0), VIEWS);
+                invariant((|tail_position) == (size[q] != 0), VIEWS);
+                invariant(depth[q] == size[q], VIEWS);
+                invariant(size[q] <= desc_count_t'(N_DESC), VIEWS);
+                invariant(head[q].present == (size[q] != 0), VIEWS);
+                invariant(active[q] == (size[q] != 0), VIEWS);
             end
             if (history && !reset_n) begin
-                assert (!active[q]);
-                assert (!head[q].present);
-                assert (depth[q] == 0);
+                invariant(!active[q], VIEWS);
+                invariant(!head[q].present, VIEWS);
+                invariant(depth[q] == 0, VIEWS);
             end
         end
     end
@@ -102,9 +118,9 @@ module queue_production_formal
                     always @(posedge clk) begin
                         if (history && reset_n && live[id] && live[other] &&
                             route[id] == route[other] && int'(route[id]) / N_CLASS == lane) begin
-                            assert (ordinal[id] != ordinal[other]);
+                            invariant(ordinal[id] != ordinal[other], LINKS);
                             if (int'(ordinal[other]) == int'(ordinal[id]) + 1)
-                                assert (dut.links.g_bank[lane].next_link[id] == desc_id_t'(other));
+                                invariant(dut.links.g_bank[lane].next_link[id] == desc_id_t'(other), LINKS);
                         end
                     end
                 end
@@ -114,7 +130,7 @@ module queue_production_formal
             wire [META_BITS-1:0] stored = dut.head_cache.metadata[id];
             always @(posedge clk)
                 if (history && reset_n && live[id])
-                    assert (stored[metadata_bit] == expected_metadata[id]);
+                    invariant(stored[metadata_bit] == expected_metadata[id], METADATA);
         end
     end
 
@@ -124,23 +140,23 @@ module queue_production_formal
 
         always @(posedge clk) begin
             if (history && reset_n) begin
-                assert (dispatched[lane].present == removing[chosen]);
-                assert (binding_record[lane].present == removing[chosen]);
+                invariant(dispatched[lane].present == removing[chosen], PORTS);
+                invariant(binding_record[lane].present == removing[chosen], PORTS);
                 if (removing[chosen]) begin
-                    assert (dispatched[lane].owner.desc == head[chosen].owner.desc);
-                    assert (dispatched[lane].owner.qid == chosen);
-                    assert (binding_record[lane].owner.desc == head[chosen].owner.desc);
-                    assert (binding_record[lane].owner.qid == chosen);
+                    invariant(dispatched[lane].owner.desc == head[chosen].owner.desc, PORTS);
+                    invariant(dispatched[lane].owner.qid == chosen, PORTS);
+                    invariant(binding_record[lane].owner.desc == head[chosen].owner.desc, PORTS);
+                    invariant(binding_record[lane].owner.qid == chosen, PORTS);
                     if (CHECK_METADATA) begin
-                        assert (binding_record[lane] == head[chosen]);
-                        assert (dispatched[lane].owner == binding_record[lane].owner);
-                        assert (dispatched[lane].length == binding_record[lane].length);
+                        invariant(binding_record[lane] == head[chosen], METADATA);
+                        invariant(dispatched[lane].owner == binding_record[lane].owner, METADATA);
+                        invariant(dispatched[lane].length == binding_record[lane].length, METADATA);
                     end
                 end
             end
             if (!reset_n) begin
-                assert (!dispatched[lane].present);
-                assert (!binding_record[lane].present);
+                invariant(!dispatched[lane].present, PORTS);
+                invariant(!binding_record[lane].present, PORTS);
             end
         end
     end
@@ -157,8 +173,8 @@ module queue_production_formal
             end else if (step < N_DESC + 8) begin
                 assume (!publication.present);
             end else begin
-                assume (publication.present);
-                assume (publication.owner.desc == 0);
+                assume (publication.present == (step == N_DESC + 8));
+                if (publication.present) assume (publication.owner.desc == 0);
             end
             if (publication.present) begin
                 assume (publication.length == 60 && publication.cells == 1);
@@ -184,18 +200,18 @@ module queue_production_formal
         end
 
         if (!reset_n) begin
-            assert (!published.present);
+            invariant(!published.present, PORTS);
             if (!CAPACITY_COVER) c_live_reset: cover (history && live != '0);
             live <= '0;
             reached_capacity <= 0;
             drained_capacity <= 0;
             capacity_ids <= '0;
         end else begin
-            assert (published.present == publication.present);
+            invariant(published.present == publication.present, PORTS);
             if (publication.present) begin
                 // Publication has an old RX owner, which cannot also be queued.
                 assume (!live[id]);
-                assert (published == publication);
+                invariant(published == publication, PORTS);
             end
             if (CAPACITY_COVER) begin
                 c_capacity_drain_reuse: cover (drained_capacity && publication.present && capacity_ids[id]);

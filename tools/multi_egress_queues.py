@@ -236,18 +236,32 @@ def formal_campaign(run, args, registered, paths):
     inputs = [*production, 'dv/multi_egress_queues/queue_types.sv', FORMAL_HARNESS]
     headers = [name for name in registered['headers'] if name.startswith('rtl/')]
     check_sources([ROOT / name for name in inputs + headers], [ROOT / name for name in include_dirs])
-    for test in (args.formal_mode,) if args.formal_mode else ('order', 'metadata', 'cover', 'capacity-cover', 'bmc'):
+    selected = (args.formal_mode,) if args.formal_mode else ('invariant', 'cover', 'capacity-cover', 'bmc')
+    tests = []
+    for selection in selected:
+        if selection == 'invariant':
+            tests.extend(('invariant-base', 'invariant-views', 'invariant-links',
+                          'invariant-ports', 'invariant-metadata'))
+        else:
+            tests.append(selection)
+    for test in tests:
         case = create_case(run, test, paths)
-        mode = {'order': 'prove', 'metadata': 'prove', 'cover': 'cover',
-                'capacity-cover': 'cover', 'bmc': 'bmc'}[test]
-        depth = 2 if mode == 'prove' else (22 if mode == 'cover' else 8)
+        if test in ('order', 'metadata'):
+            mode = 'prove'
+        elif test in ('cover', 'capacity-cover'):
+            mode = 'cover'
+        else:
+            mode = 'bmc'
+        group = {'invariant-views': 0, 'invariant-links': 1,
+                 'invariant-ports': 2, 'invariant-metadata': 3}.get(test, -1)
+        depth = 22 if mode == 'cover' else (8 if test == 'bmc' else 3)
         engine = 'smtbmc z3' if mode in ('prove', 'cover') else 'abc bmc3'
-        metadata = int(test in ('metadata', 'bmc'))
+        metadata = int(test in ('metadata', 'bmc', 'invariant-base', 'invariant-metadata'))
         top = 'queue_production_formal'
         flags = ' '.join('-I' + str(ROOT / path) for path in include_dirs)
         capacity = int(test == 'capacity-cover')
         read_hdl = (f'read_slang --top {top} -DQUEUE_SMALL -GCHECK_METADATA={metadata} '
-                    f'-GCAPACITY_COVER={capacity} '
+                    f'-GCAPACITY_COVER={capacity} -GINDUCT_GROUP={group} '
                     + flags + ' ' + ' '.join(str(ROOT / path) for path in inputs))
         config = case.path / 'queue.sby'
         config.write_text(
@@ -262,7 +276,10 @@ def formal_campaign(run, args, registered, paths):
             result, reason = 'FAIL', f'{mode} counterexample or unreached cover'
         elif re.search(r'DONE \(UNKNOWN,', text):
             result, reason = 'INCONCLUSIVE', f'{mode} returned UNKNOWN'
-        case.finish(result, reason, mode=mode, engine=engine, depth=depth)
+        interpretation = ('inductive preservation from an arbitrary invariant state' if group >= 0
+                          else 'reset base of inductive invariant' if test == 'invariant-base'
+                          else mode)
+        case.finish(result, reason, mode=mode, engine=engine, depth=depth, interpretation=interpretation)
     return run.finish()
 
 
@@ -310,7 +327,7 @@ def main(argv):
     parser.add_argument('--candidate-revision')
     parser.add_argument('--preparation-revision')
     parser.add_argument('--mutations', action='store_true')
-    parser.add_argument('--formal-mode', choices=('order', 'metadata', 'cover', 'capacity-cover', 'bmc'))
+    parser.add_argument('--formal-mode', choices=('order', 'metadata', 'invariant', 'cover', 'capacity-cover', 'bmc'))
     parser.add_argument('--jobs', type=int, default=2)
     parser.add_argument('--timeout', type=float, default=120)
     parser.add_argument('--build-timeout', type=float, default=1200)
