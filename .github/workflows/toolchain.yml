@@ -260,6 +260,10 @@ jobs:
               mkdir -p .build/queue-evidence
               printf '%s\n' 'NOT_RUN: queue RTL has not merged; dispatch with its exact candidate SHA.' \
                 | tee .build/queue-evidence/queue-production-status.txt
+              if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch &&
+                    "$GITHUB_REF" == refs/heads/dv/multi-egress-queue-qualification ]]; then
+                exit 1
+              fi
               exit 0
             fi
             rtl=$(git log --first-parent --diff-merges=first-parent --diff-filter=A \

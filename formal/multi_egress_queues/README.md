@@ -1,36 +1,28 @@
-# Queue formal preparation
+# Queue formal verification
 
-`queue_properties.sv` specifies FP-QUEUE and FP-ORDER for the small
-2×2 profile with eight qids and eight descriptors. The independent lists
-check every old head and accepted physical-lane dispatch, then the merged
-depth, active bit, head metadata and tail descriptor at each qid. Arbitrary
-operation duration is the target for both safety families. All arbitrary
-caller actions are explicit input ports under the selected Slang flow.
+The production harness targets both egresses, all eight queues and all eight
+descriptors of the small profile. Each live descriptor has one FIFO ordinal.
+Removing an old head shifts the surviving ordinals in its queue. A publication
+takes the next free ordinal after the edge's removals.
 
-The future production binding supplies raw candidate views and events, plus
-the independently validated caller controls. Reset starts asserted and is held
-for two rising edges at each episode. The supplied epoch is stable while
-running. Only one already validated publication is available per edge.
-A publication descriptor must be in RX at the start of the edge with a
-matching full owner and reservation. A new grant requires a pre-edge-free ID
-and sufficient pre-edge credit. A TX return or cleanup requires an old owner
-in the applicable state. One grant per edge is sufficient to reach every
-queue-update witness and leaves the multi-grant pool proof to FP-DESC. No
-scheduler policy, ready progress, fairness, memory response timing or
-implementation-provided owner counters constrain queue safety. Frame payload
-and physical cell addresses are outside the proof. The ghost tracks credits
-only to make the caller's ownership transitions legible and legal.
+```sh
+make multi-egress-queues-formal RUN_ARGS="--candidate-revision $RTL_SHA --preparation-revision $FROZEN_PREPARATION_SHA --timeout 480"
+```
 
-Covers target empty publication with a selection attempt, two simultaneously
-active qids, singleton exchange, multi-entry exchange, both lanes with
-publication, highest lane alone with publication, all IDs queued, near-full
-exchange, retirement followed by reuse and reset with outstanding work.
-Their legal setup is constructive. Start with old-free IDs, reserve then
-publish on later edges, and populate the required qids before choosing the
-concurrent selections. Near-full uses seven queued IDs and one separately
-owned RX ID. Retirement or cleanup frees an ID for a later edge. A reset
-may interrupt any populated state. No cover needs a full-queue publication,
-same-edge return reuse or an empty-head dispatch.
+| Proof input or premise | Authority |
+| --- | --- |
+| Initial reset | The [reset contract](../../docs/spec/multi-egress-traffic-manager.md#reset-epochs-and-observation) initializes a fresh epoch. Later reset and stalls remain arbitrary. |
+| An offered descriptor is absent from all old queues | The [ownership contract](../../docs/spec/multi-egress-traffic-manager.md#admission-and-conservation) requires an old RX owner, distinct from all queued owners. The production publisher and ownership controller must provide this premise. |
+| One scalar publication and one class selection per egress | The [edge ABI](../../docs/spec/multi-egress-interfaces.md#edge-observation) defines these opportunities. Empty selections exercise the no-bypass rule. |
+| Fixed arbitrary metadata bit | [F01](../../docs/implementation/tasks/F01-formal-symbols.md) holds the chosen bit across all steps and resets. Every bit in the packed metadata has a legal witness value. |
 
-Production elaboration, cover reachability execution, unbounded proof and
-formal mutations are pending the candidate binding and are NOT_RUN.
+Reset establishes the invariant. Separate preservation checks start from
+the same arbitrary old invariant and prove queues, links, commit ports and
+metadata. Their conjunction closes the induction. Link invariants connect
+adjacent abstract ordinals to physical successors. Metadata compares an
+arbitrary bit in each live entry, including refilled heads. Binding and
+dispatch also compare the complete visible records.
+
+Cover runs exercise resets and concurrent events. The capacity cover uses a
+directed legal schedule. The bounded check runs with arbitrary stalls.
+[Qualification results](../../docs/results/queue-qualification.md)

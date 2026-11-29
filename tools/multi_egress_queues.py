@@ -3,6 +3,7 @@ import argparse
 import json
 import os
 import re
+import shutil
 import subprocess
 from pathlib import Path
 from uuid import uuid4
@@ -13,6 +14,7 @@ from registry import read, sources
 PREPARATION = 'multi-egress-queues-preparation'
 CANDIDATE = 'multi-egress-queues-candidate'
 FORMAL = 'multi-egress-queues-formal'
+FROZEN_PREPARATION = '8d95d1564a71228aedbf77e31419ded9c51ef1a5'
 SEEDS = (17, 31, 53, 67, 89, 113, 149, 197)
 MAIN_FILES = ('Makefile', 'tools/run.py', 'tools/registry.py', 'tools/evidence.py',
               'tools/failure_capture.py', 'tools/multi_egress_queues.py',
@@ -124,6 +126,8 @@ def git(*args):
 
 
 def verify_sources(run, args, registered):
+    if args.preparation_revision != FROZEN_PREPARATION:
+        raise ValueError('Preparation revision differs from the frozen queue preparation')
     for label, revision in (('candidate', args.candidate_revision),
                             ('frozen preparation', args.preparation_revision)):
         if not revision or not re.fullmatch(r'[0-9a-f]{40}', revision):
@@ -155,13 +159,17 @@ def verify_sources(run, args, registered):
     for path, digest in uvm_paths.items():
         if not path.startswith('.deps/src/uvm/') or sha(installation / path) != digest:
             raise ValueError(f'Locked UVM input mismatch: {path}')
-    verilator = Path(subprocess.check_output(['which', 'verilator'], text=True, timeout=30).strip())
-    if not verilator.resolve().is_relative_to(installation / '.tools/install'):
-        raise ValueError('Verilator and UVM must use the same qualified installation')
-    run.provenance.update(candidate_revision=args.candidate_revision,
-                          frozen_preparation_revision=args.preparation_revision,
-                          effective_tree=git('rev-parse', 'HEAD^{tree}'),
-                          locked_uvm_digests=uvm_paths)
+    tools = (('yosys', 'yosys-smtbmc', 'yosys-abc', 'sby', 'z3') if args.action == FORMAL
+             else ('verilator', 'verilator_bin', 'verilator_coverage'))
+    tool_digests = {}
+    for name in tools:
+        executable = shutil.which(name)
+        if not executable or not Path(executable).resolve().is_relative_to(installation / '.tools/install'):
+            raise ValueError(f'{name} must come from the qualified installation')
+        tool_digests[name] = sha(executable)
+    run.provenance.update(effective_tree=git('rev-parse', 'HEAD^{tree}'),
+                          locked_uvm_digests=uvm_paths, build_tool_digests=tool_digests,
+                          toolchain_setup_sha256=sha(installation / '.tools/setup.json'))
 
 
 def render_code_coverage(run, identity, traces):
@@ -286,8 +294,8 @@ def formal_campaign(run, args, registered, paths):
 def execute_profile(args, profile):
     source_set = CANDIDATE if args.action == FORMAL else args.action
     registry_path = 'verification/sources/' + source_set + '.json'
-    registered = sources(source_set)
-    identity = [*MAIN_FILES, registry_path, *registered['sources'], *registered['headers']]
+    declared = read('sources/' + source_set + '.json')
+    identity = [*MAIN_FILES, registry_path, *declared['sources'], *declared['headers']]
     if args.action == FORMAL:
         identity.extend((FORMAL_HARNESS, 'tools/formal_symbols.py'))
     prefix = args.action + '-' + profile + '-' + utc().replace(':', '') + '-' + uuid4().hex[:8]
@@ -296,7 +304,13 @@ def execute_profile(args, profile):
     run.source_set = source_set
     if source_set == CANDIDATE:
         run.scope = 'Production queue RTL with modeled publisher, scheduler, admission and retirement'
+        run.provenance.update(candidate_revision=args.candidate_revision,
+                              frozen_preparation_revision=args.preparation_revision)
+        if not (ROOT / QUEUE_RTL).is_file():
+            create_case(run, 'source-validation', identity).finish('NOT_RUN', 'Production queue RTL is absent')
+            return run.finish()
         try:
+            registered = sources(source_set)
             verify_sources(run, args, registered)
         except (KeyError, OSError, ValueError, subprocess.SubprocessError) as error:
             create_case(run, 'source-validation', identity).finish('FAIL', str(error))
@@ -306,6 +320,7 @@ def execute_profile(args, profile):
             return formal_campaign(run, args, registered, identity)
         return production_campaign(run, args, registered, identity)
 
+    registered = sources(source_set)
     executable = build(run, args, registered, identity)
     simulate(run, args, executable, identity, 'directed')
     baseline = None

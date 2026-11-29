@@ -18,6 +18,18 @@
             set_selection(request, 1);
             step(request);
             drain();
+
+            // Exactly sixteen old beats also permit a successor immediately.
+            reset_epoch();
+            append_packet(0, 0, 0, 128);
+            append_packet(1, 1, 0, 60);
+            request = '0;
+            set_selection(request, 0);
+            step(request);
+            request = '0;
+            set_selection(request, 1);
+            step(request);
+            drain();
         end
     endtask
 
