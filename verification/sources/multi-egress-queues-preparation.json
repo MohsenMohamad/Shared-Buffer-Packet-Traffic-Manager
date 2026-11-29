@@ -1,0 +1,23 @@
+{
+  "top": "queue_bench",
+  "sources": [
+    "rtl/include/multi_egress/tm_multi_fixed.sv",
+    "dv/multi_egress_queues/queue_types.sv",
+    "dv/multi_egress_queues/queue_fixture.sv",
+    "dv/multi_egress_queues/queue_bench.sv"
+  ],
+  "headers": [
+    "rtl/include/multi_egress/tm_multi_types.svh",
+    "dv/multi_egress_queues/queue_model.svh",
+    "dv/multi_egress_queues/queue_monitor.svh",
+    "dv/multi_egress_queues/queue_scoreboard.svh",
+    "dv/multi_egress_queues/queue_coverage.svh",
+    "dv/multi_egress_queues/queue_driver.svh",
+    "dv/multi_egress_queues/queue_witnesses.svh",
+    "dv/multi_egress_queues/queue_random.svh"
+  ],
+  "include_dirs": [
+    "rtl/include/multi_egress",
+    "dv/multi_egress_queues"
+  ]
+}
