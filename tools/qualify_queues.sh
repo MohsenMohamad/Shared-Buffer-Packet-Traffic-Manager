@@ -37,6 +37,6 @@ test ! -e "$checkout/dv/designer"
 cd "$checkout"
 options="--candidate-revision $rtl --preparation-revision $freeze --output $evidence"
 status=0
-make multi-egress-queues-candidate JOBS=2 RUN_ARGS="$options --mutations" || status=1
+make multi-egress-queues-candidate JOBS=2 RUN_ARGS="$options --mutations --prune-builds" || status=1
 make multi-egress-queues-formal RUN_ARGS="$options --timeout 480" || status=1
 exit "$status"

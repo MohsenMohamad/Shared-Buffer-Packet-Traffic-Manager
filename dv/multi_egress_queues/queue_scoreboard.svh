@@ -219,6 +219,12 @@ class queue_scoreboard extends uvm_subscriber #(queue_sample);
             fifo.reset();
             pool.reset_live();
             foreach (sequence_seen[source]) sequence_seen[source] = 0;
+`ifdef QUEUE_PRODUCTION
+            if (batch.publication.present) return RESET_STATE;
+            foreach (batch.dispatch[lane])
+                if (batch.dispatch[lane].present || observed.binding_commit[lane].present)
+                    return RESET_STATE;
+`endif
             if (batch.present || check_views(observed.after_edge, 1, '0, '0) != LEGAL)
                 return RESET_STATE;
             return LEGAL;

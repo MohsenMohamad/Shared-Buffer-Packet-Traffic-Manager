@@ -47,6 +47,9 @@ package queue_bench_pkg;
             if (!$value$plusargs("QUEUE_CAPTURE=%s", capture_path)) capture_path = "";
             if (!$value$plusargs("QUEUE_REPLAY=%s", replay_path)) replay_path = "";
             scoreboard.configure_replay(capture_path, replay_path);
+`ifdef QUEUE_MUTATION_ONLY
+            driver.mutation_witness();
+`else
 `ifdef QUEUE_PRODUCTION
             if ($test$plusargs("QUEUE_TX_SLOT")) driver.tx_slot_witness();
             else if ($test$plusargs("QUEUE_RTL_MUTATION")) driver.mutation_witness();
@@ -55,6 +58,7 @@ package queue_bench_pkg;
             if (has_seed && seed != 0) driver.random_campaign(seed);
             else if ($test$plusargs("QUEUE_DIRECTED") && !has_seed) driver.directed_campaign();
             else $fatal(1, "QUEUE_SELECTION select a directed case or positive seed");
+`endif
             scoreboard.finish_replay();
 `ifdef QUEUE_PRODUCTION
             $display("QUEUE_PRODUCTION_PASS");

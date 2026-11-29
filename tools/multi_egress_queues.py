@@ -49,7 +49,9 @@ def build(run, args, registered, paths, mutation=None):
     source_files = registered['sources']
     if run.source_set == CANDIDATE:
         argv.append('+define+QUEUE_PRODUCTION')
+
     if mutation is not None:
+        argv.append('+define+QUEUE_MUTATION_ONLY')
         original = ROOT / QUEUE_RTL
         old, new = MUTATIONS[mutation]
         content = original.read_text()
@@ -222,13 +224,19 @@ def production_campaign(run, args, registered, identity):
              plusargs=('+QUEUE_TX_SLOT', '+QUEUE_TX_SLOT_EARLY'))
     if args.mutations:
         for mutation in MUTATIONS:
-            selected = (f'+QUEUE_RTL_MUTATION={mutation}',)
             simulate(run, args, executable, identity, f'{mutation}-baseline',
-                     plusargs=(*selected, '+QUEUE_MUTATION_BASELINE'))
+                     plusargs=(f'+QUEUE_RTL_MUTATION={mutation}', '+QUEUE_MUTATION_BASELINE'))
+    if args.prune_builds and executable and all(case.data['result'] == 'PASS' for case in run.cases):
+        shutil.rmtree(executable.parent)
+    if args.mutations:
+        for mutation in MUTATIONS:
+            selected = (f'+QUEUE_RTL_MUTATION={mutation}',)
             binary = build(run, args, registered, identity, mutation)
-            simulate(run, args, binary, identity, f'{mutation}-neighbor',
-                     plusargs=(*selected, '+QUEUE_LEGAL_NEIGHBOR'))
-            simulate(run, args, binary, identity, f'{mutation}-detect', plusargs=selected)
+            neighbor = simulate(run, args, binary, identity, f'{mutation}-neighbor',
+                                plusargs=(*selected, '+QUEUE_LEGAL_NEIGHBOR'))
+            detection = simulate(run, args, binary, identity, f'{mutation}-detect', plusargs=selected)
+            if args.prune_builds and neighbor and detection:
+                shutil.rmtree(binary.parent)
     return run.finish()
 
 
@@ -342,6 +350,7 @@ def main(argv):
     parser.add_argument('--candidate-revision')
     parser.add_argument('--preparation-revision')
     parser.add_argument('--mutations', action='store_true')
+    parser.add_argument('--prune-builds', action='store_true', help='Remove successful disposable build objects')
     parser.add_argument('--formal-mode', choices=('order', 'metadata', 'invariant', 'cover', 'capacity-cover', 'bmc'))
     parser.add_argument('--jobs', type=int, default=2)
     parser.add_argument('--timeout', type=float, default=120)
@@ -350,12 +359,13 @@ def main(argv):
     args = parser.parse_args(argv)
     if not 1 <= args.jobs <= 8 or not 0 < args.timeout <= 3600 or not 0 < args.build_timeout <= 3600:
         parser.error('jobs must be 1..8; timeouts must be >0 and <=3600 seconds')
-    if args.action == PREPARATION and (args.candidate_revision or args.preparation_revision or args.mutations):
+    if args.action == PREPARATION and (
+            args.candidate_revision or args.preparation_revision or args.mutations or args.prune_builds):
         parser.error('candidate switches require the production command')
     activation = ROOT / '.tools/environment.json'
     if activation.is_file() and args.action == PREPARATION:
         os.environ.update(json.loads(activation.read_text()))
-    if args.action == FORMAL and (args.profile == 'primary' or args.mutations):
+    if args.action == FORMAL and (args.profile == 'primary' or args.mutations or args.prune_builds):
         parser.error('queue formal uses the small geometry and separate proof modes')
     if args.formal_mode and args.action != FORMAL:
         parser.error('formal mode requires the formal command')
