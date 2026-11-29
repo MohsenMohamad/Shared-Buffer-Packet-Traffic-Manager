@@ -270,7 +270,7 @@ def formal_campaign(run, args, registered, paths):
             mode = 'bmc'
         group = {'invariant-views': 0, 'invariant-links': 1,
                  'invariant-ports': 2, 'invariant-metadata': 3}.get(test, -1)
-        depth = {'cover': 22, 'capacity-cover': 74, 'bmc': 8}.get(test, 3)
+        depth = {'cover': 22, 'capacity-cover': 130, 'bmc': 8}.get(test, 3)
         engine = 'smtbmc z3' if mode in ('prove', 'cover') else 'abc bmc3'
         metadata = int(test in ('metadata', 'bmc', 'invariant-base', 'invariant-metadata'))
         top = 'queue_production_formal'

@@ -162,8 +162,9 @@ module queue_production_formal
     end
 
     if (CAPACITY_COVER) begin : g_capacity_schedule
-        localparam int FILL_START = 4;
-        localparam int DRAIN_START = 22;
+        localparam int FILL_START = 14;
+        localparam int PUBLICATION_INTERVAL = 8;
+        localparam int DRAIN_START = FILL_START + PUBLICATION_INTERVAL * N_DESC;
         localparam int RETIRE_WINDOW = 12;
         localparam int DRAIN_ROUNDS = N_DESC / N_TX;
         localparam int REUSE = DRAIN_START + RETIRE_WINDOW * DRAIN_ROUNDS;
@@ -171,8 +172,12 @@ module queue_production_formal
         always @(posedge clk) begin
             step <= step + 1;
             assume (reset_n == (step >= 2));
-            if (step >= FILL_START && step < FILL_START + 2 * N_DESC && step % 2 == 0) begin
-                automatic int fill_id = int'((step - FILL_START) / 2);
+            // Alternate receiving ports with time for capture, assembly,
+            // final write and publication before either port is used again.
+            if (step >= FILL_START && step < DRAIN_START &&
+                (step - FILL_START) % PUBLICATION_INTERVAL == 0) begin
+                automatic int fill_id = int'((step - FILL_START) / PUBLICATION_INTERVAL);
+                assume (publication.owner.frame.source == rx_id_t'(fill_id % N_RX));
                 assume (publication.present);
                 assume (publication.owner.desc == desc_id_t'(fill_id));
                 assume (publication.owner.qid == qid_t'((fill_id % N_TX) * N_CLASS));
