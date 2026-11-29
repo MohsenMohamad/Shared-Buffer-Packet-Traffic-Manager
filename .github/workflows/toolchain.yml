@@ -170,7 +170,7 @@ jobs:
   pool-preparation:
     needs: prepare
     runs-on: ubuntu-24.04
-    timeout-minutes: 120
+    timeout-minutes: 90
     env:
       CXX: g++-14
     steps:
@@ -214,6 +214,37 @@ jobs:
       - name: Replay both pool profiles
         if: ${{ !cancelled() && steps.validate-toolchain.outcome == 'success' }}
         run: make multi-egress-pools-preparation JOBS=2
+      - name: Upload pool replay and requested qualification evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pool-preparation-${{ github.sha }}
+          path: .build/runs/
+          include-hidden-files: true
+          retention-days: 14
+          if-no-files-found: error
+  queue-qualification:
+    needs: prepare
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      CXX: g++-14
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Ensure native build prerequisites
+        uses: ./.github/actions/native-prerequisites
+      - name: Receive prepared installation
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ needs.prepare.outputs.artifact }}
+          path: .build/toolchain-transfer
+      - name: Unpack and validate; consumers never build
+        id: validate-toolchain
+        run: |
+          tar --zstd -xpf .build/toolchain-transfer/toolchain.tar.zst
+          python3 tools/toolchain_cache.py validate
       - name: Replay the frozen independent queue preparation
         if: ${{ !cancelled() && steps.validate-toolchain.outcome == 'success' }}
         env:
@@ -273,15 +304,6 @@ jobs:
             git merge-base --is-ancestor "$rtl" "$GITHUB_SHA"
           fi
           tools/qualify_queues.sh "$QUEUE_PREPARATION_SHA" "$rtl"
-      - name: Upload pool replay and requested qualification evidence
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: pool-preparation-${{ github.sha }}
-          path: .build/runs/
-          include-hidden-files: true
-          retention-days: 14
-          if-no-files-found: error
       - name: Upload independent queue qualification evidence
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -298,7 +320,7 @@ jobs:
   cleanup-handoff:
     name: cleanup-handoff
     if: ${{ always() && needs.prepare.result != 'skipped' }}
-    needs: [prepare, capability, pool-preparation]
+    needs: [prepare, capability, pool-preparation, queue-qualification]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -321,7 +343,7 @@ jobs:
   full-ci-summary:
     name: full-ci-summary
     if: ${{ always() }}
-    needs: [repository, policy, prepare, capability, pool-preparation]
+    needs: [repository, policy, prepare, capability, pool-preparation, queue-qualification]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:

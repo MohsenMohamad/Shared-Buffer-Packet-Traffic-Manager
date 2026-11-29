@@ -43,7 +43,7 @@ coverage report lists line, branch, expression and toggle points separately.
 The small formal run checks both egresses, eight queues and eight descriptors.
 A reset base and four induction obligations cover queues, links, commit ports
 and metadata. The independent ordinal model tracks an abstract FIFO.
-Seven covers reached. Capacity, drain and reuse reached step 17.
+Seven covers reached. Capacity, drain and reuse with paced RX and TX reached step 127.
 Eight bounded steps passed. The earlier combined induction and unrestricted
 capacity reachability runs timed out.
 See the [formal premises](../../formal/multi_egress_queues/README.md).

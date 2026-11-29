@@ -41,7 +41,7 @@ class WorkflowTests(unittest.TestCase):
     def test_cleanup_waits_for_all_consumers_even_if_they_fail(self):
         consumers = {name for name, body in self.jobs.items()
                      if re.search(r'^    needs: prepare$', body, re.M)}
-        self.assertEqual(consumers, {'capability', 'pool-preparation'})
+        self.assertEqual(consumers, {'capability', 'pool-preparation', 'queue-qualification'})
         cleanup = self.jobs['cleanup-handoff']
         dependencies = re.search(r'^    needs: \[([^]]+)\]$', cleanup, re.M).group(1)
         self.assertEqual({name.strip() for name in dependencies.split(',')},
@@ -68,7 +68,7 @@ class WorkflowTests(unittest.TestCase):
         self.assertIn('path: .build/runs/', replay)
 
     def test_each_consumer_runs_current_validation_and_cannot_build_on_a_miss(self):
-        bodies = [self.jobs['capability'], self.jobs['pool-preparation']]
+        bodies = [self.jobs['capability'], self.jobs['pool-preparation'], self.jobs['queue-qualification']]
         for body in bodies:
             self.assertIn('python3 tools/toolchain_cache.py validate', body)
             self.assertIn('tar --zstd -xpf', body)
