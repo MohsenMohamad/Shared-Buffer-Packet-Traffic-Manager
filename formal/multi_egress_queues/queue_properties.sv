@@ -22,10 +22,10 @@ module queue_properties
     logic [N_DESC-1:0] returned_ids;
     logic [1:0] reset_edges = 0;
     logic running = 0;
+    logic previous_edge = 0;
     epoch_t live_epoch;
 
     initial begin
-        assume (!reset_n);
         assert (N_RX == 2 && N_TX == 2 && N_Q == 8 && N_DESC == 8);
     end
 
@@ -46,6 +46,8 @@ module queue_properties
         automatic logic [N_TX-1:0] pop_mask = '0;
         automatic desc_id_t [N_TX-1:0] pop_id = '0;
         automatic logic same_queue_pop = 0;
+        if (!previous_edge) assume (!reset_n);
+        previous_edge = 1;
         for (int qid = 0; qid < N_Q; qid++) total_queued += depth[qid];
         if (!reset_n) begin
             cover (running && total_queued != 0);
@@ -140,7 +142,7 @@ module queue_properties
             for (int lane = 0; lane < N_TX; lane++) begin
                 if (caller.tx_retire[lane].present) begin
                     automatic int id = int'(caller.tx_retire[lane].owner.desc);
-                    remaining[id]--;
+                    remaining[id] = remaining[id] - 1;
                     if (remaining[id] == 0) begin
                         owner_phase[id] = FREE;
                         returned_ids[id] = 1;
@@ -150,7 +152,7 @@ module queue_properties
                     automatic int qid = int'(caller.selected[lane].qid);
                     for (int position = 0; position < N_DESC-1; position++)
                         if (position + 1 < depth[qid]) fifo[qid][position] = fifo[qid][position+1];
-                    depth[qid]--;
+                    depth[qid] = depth[qid] - 1;
                     owner_phase[pop_id[lane]] = TRANSMITTING;
                 end
             end
@@ -179,7 +181,7 @@ module queue_properties
             if (caller.publication.present) begin
                 assert (depth[pub_qid] < N_DESC);
                 fifo[pub_qid][depth[pub_qid]] = caller.publication;
-                depth[pub_qid]++;
+                depth[pub_qid] = depth[pub_qid] + 1;
                 owner_phase[pub_id] = QUEUED;
             end
 
