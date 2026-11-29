@@ -6,8 +6,8 @@ A queue coordinate is `egress * 4 + class`.
 
 | Port | Valid fields and sampling |
 | --- | --- |
-| `clk`, `rst_n` | Sample events on the rising edge. Assert reset asynchronously and release it synchronously. |
-| `publication` | When `present` is high before the edge, accept the complete publication record on that edge. There is one global slot and no ready signal. |
+| `clk`, `rst_n` | Sample events on the rising edge. Assert reset asynchronously and release it synchronously after at least two rising edges in reset. |
+| `publication` | When `present` is high before the edge, accept the complete publication record on that edge. The upstream slot supplies at most one publication per edge. |
 | `select_head[e]` | When `present` is high before the edge, attempt a binding of `traffic_class` on physical egress `e`. A valid old head commits on that edge. An empty selection has no effect. |
 | `published` | Sample on the acceptance edge. With `present` high, this is the complete input publication in the existing observation format. |
 | `binding[e]` | Sample on the binding edge. With `present` high, this is the old head's owner, first cell, cell count, length, original ECN and mark request. |
@@ -37,8 +37,7 @@ views. Packet, CSR and observation encodings use the existing ABI.
   successor. The new publication must own a different descriptor.
 - Empty append and singleton exchange bypass both lookup results. Every
   other refill consumes the old successor and metadata on the pop edge.
-  The cache is ready for the next binding opportunity. There is no refill
-  stage between successive binding edges.
+  The cache is ready for the next binding opportunity on the following edge.
 
 ## Caller obligations
 
@@ -47,13 +46,13 @@ views. Packet, CSR and observation encodings use the existing ABI.
   validated length and count, and the sampled ECN fields. The slot may
   accept a new final write as its old record publishes.
 - The scheduler evaluates old heads, policy and destination slot capacity.
-  Assert selection only when an old valid head can be bound irrevocably.
-  Leave selection absent during a stall. The destination captures the full
+  Selection irrevocably commits a valid old head. Leave selection absent
+  during a stall. The destination captures the full
   binding record on the same edge and owns it until accepted frame-final.
 - Publication and binding leave allocation and reservation credit unchanged.
   The TX and abort paths signal returns and credit releases separately.
-- The queue does not admit or reject frames. A malformed publication or
-  reuse of a live descriptor is an illegal caller input. Designer assertions
+- Admission owns DROP, WAIT and rejection outcomes. A malformed
+  publication or reuse of a live descriptor is an illegal caller input. Designer assertions
   check publication fields and reuse of queued IDs. The producer remains
   responsible for ownership outside the queue, including RX, TX and abort.
 - Reset discards queue validity and depth and suppresses event presence.
@@ -61,4 +60,4 @@ views. Packet, CSR and observation encodings use the existing ABI.
   comes from a new live append, and each newly reachable head has been
   published or refilled in the new epoch. The coordinator flushes the
   publication slot, TX bindings and control state, and coordinates pool
-  and memory-response reset before work resumes.
+  and memory-response reset. Work resumes after initialization and RUN enable.
