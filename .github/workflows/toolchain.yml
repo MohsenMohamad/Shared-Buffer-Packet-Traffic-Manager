@@ -297,7 +297,7 @@ jobs:
               fi
               exit 0
             fi
-            rtl=$(git log --first-parent --diff-merges=first-parent --diff-filter=A \
+            rtl=$(git log --no-patch --first-parent --diff-merges=first-parent --diff-filter=A \
               -n 1 --format=%H "$main" -- rtl/multi_egress/tm_queues.sv)
             test -n "$rtl"
             git merge-base --is-ancestor "$rtl" "$main"
