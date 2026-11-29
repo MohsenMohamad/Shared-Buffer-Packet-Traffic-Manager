@@ -6,6 +6,61 @@ physical return and credit lanes, free bitmaps and all reported counts.
 It samples functional coverage after the entire edge passes. The candidate
 is the admission-owned commit interface in [PR #36](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/pull/36).
 
+## Merged-source confirmation
+
+The production pool component gate passed on the actual PR #36
+merge commit in both the local checkout and the full hosted run.
+
+| Identity | Revision |
+| --- | --- |
+| PR #36 merge commit on `origin/main` | `6332bb1b6ff82f41f267f48ec2dabc287428a92e` |
+| Synced PR #38 DV tested locally and on GitHub | `04a4351ae3b4707396ff6a1b8ed9e35c6813a0f3` |
+| Local two-parent qualification commit | `836c34772157857c5b665bc70d21f8d704730bb6` |
+| Hosted two-parent qualification commit | `2747edb7a5e1f2c6224971cc81f35db28eca40da` |
+| Effective test tree in both checkouts | `05227805bb079515ce0f62a4f7b023f8974ac6ba` |
+
+The local and hosted checkouts merged the DV revision into the PR #36
+merge commit. The candidate runner verified the registered production RTL,
+public declarations and toolchain locks byte for byte against that merge
+commit. The toolchain passed `make doctor` on `origin/main`.
+
+| Check | Local and hosted result |
+| --- | --- |
+| Primary 4×4 live | PASS. 125/125 descriptor and 62/62 cell crosses. |
+| Small 2×2 live | PASS. 51/51 descriptor and 38/38 cell crosses. |
+| Seeds, replay and drain | PASS in both profiles. Seeds 17, 31, 53, 67, 89, 113, 149 and 197, exact seed-17 replay and complete drain. |
+| Three small mutations | Return bypass hit `CELL_PRE_FREE` at edge 32. Dropped high TX return hit `TX_CELL_EVENT` at edge 19. Extra release credit hit `REPORTED_COUNTS` at edge 4. Each legal neighbor passed. |
+| Small unbounded safety | All eight focused lemmas passed, including the integer credit preservation step. The caller assumption map below applies to these jobs. |
+| Reachability | All 16 small covers reached. The combined edge reached step 7 and full cell exhaustion reached step 21. The primary capacity cover reached step 6. |
+
+GitHub ran the full `toolchain.yml` workflow by explicit dispatch with
+`pool_candidate_revision=6332bb1b6ff82f41f267f48ec2dabc287428a92e`.
+The `pool-preparation` job executed and passed **Qualify the requested
+production pool revision** and also completed preparation replay.
+The hosted audit read all 22 production case manifests from the
+uploaded archive. Their candidate SHA, DV SHA, effective tree and
+candidate file digests match the local manifests.
+[Full CI](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/46229932086) · [Production job](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/46229932086/job/141243372461#step:6:1) · [Pool artifacts](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/46229932086/artifacts/15297968568) · [Manifest audit](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/46232280842)
+
+### Reproduce merged-source confirmation
+
+Use the locked toolchain from the repository root after the preflight
+on `origin/main`.
+
+```sh
+export CXX=g++-14
+source .tools/activate.sh
+candidate=6332bb1b6ff82f41f267f48ec2dabc287428a92e
+dv_revision=04a4351ae3b4707396ff6a1b8ed9e35c6813a0f3
+git fetch origin main pull/38/head
+git worktree add --detach work/pool-merged-confirmation "$candidate"
+git -C work/pool-merged-confirmation merge --no-ff --no-edit "$dv_revision"
+cd work/pool-merged-confirmation
+make multi-egress-pools-candidate JOBS=2 RUN_ARGS="--profile all --candidate-revision $candidate --timeout 1800 --build-timeout 1800"
+make multi-egress-pools-candidate JOBS=2 RUN_ARGS="--profile small --mutations --candidate-revision $candidate --timeout 1200 --build-timeout 1800"
+make multi-egress-pools-formal JOBS=2 RUN_ARGS="--profile all --candidate-revision $candidate --timeout 480"
+```
+
 ## Component qualification at `4ff4105`
 
 The pre-merge pool component gate passed on the pinned candidate.
