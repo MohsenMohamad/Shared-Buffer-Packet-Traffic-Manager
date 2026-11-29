@@ -162,26 +162,34 @@ module queue_production_formal
     end
 
     if (CAPACITY_COVER) begin : g_capacity_schedule
+        localparam int FILL_START = 4;
+        localparam int DRAIN_START = 22;
+        localparam int RETIRE_WINDOW = 12;
+        localparam int DRAIN_ROUNDS = N_DESC / N_TX;
+        localparam int REUSE = DRAIN_START + RETIRE_WINDOW * DRAIN_ROUNDS;
         int unsigned step = 0;
         always @(posedge clk) begin
             step <= step + 1;
             assume (reset_n == (step >= 2));
-            if (step >= 2 && step < N_DESC + 2) begin
+            if (step >= FILL_START && step < FILL_START + 2 * N_DESC && step % 2 == 0) begin
+                automatic int fill_id = int'((step - FILL_START) / 2);
                 assume (publication.present);
-                assume (publication.owner.desc == desc_id_t'(step - 2));
-                assume (publication.owner.qid == qid_t'((step % N_TX) * N_CLASS));
-            end else if (step < N_DESC + 8) begin
-                assume (!publication.present);
+                assume (publication.owner.desc == desc_id_t'(fill_id));
+                assume (publication.owner.qid == qid_t'((fill_id % N_TX) * N_CLASS));
             end else begin
-                assume (publication.present == (step == N_DESC + 8));
+                assume (publication.present == (step == REUSE));
                 if (publication.present) assume (publication.owner.desc == 0);
             end
             if (publication.present) begin
                 assume (publication.length == 60 && publication.cells == 1);
                 assume (!publication.mark_request);
             end
+            // Two one-cell frames can be read on consecutive edges and
+            // serialized on separate egresses before the next binding round.
             for (int lane = 0; lane < N_TX; lane++) begin
-                assume (select_head[lane].present == (step >= N_DESC + 2));
+                assume (select_head[lane].present ==
+                        (step >= DRAIN_START && step < REUSE &&
+                         (step - DRAIN_START) % RETIRE_WINDOW == 0));
                 assume (select_head[lane].traffic_class == 0);
             end
         end
