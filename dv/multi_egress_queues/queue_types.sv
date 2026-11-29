@@ -49,6 +49,9 @@ package queue_types;
         selections_t selected;
         publication_t published;
         queue_views_t before_edge;
+`ifdef QUEUE_PRODUCTION
+        publication_t [N_TX-1:0] binding_commit;
+`endif
         edge_batch_t events;
         queue_views_t after_edge;
     } observed_t;
@@ -56,7 +59,7 @@ package queue_types;
     typedef enum int {
         LEGAL, BYPASS, LOST_EXCHANGE, WRONG_SUCCESSOR, DROPPED_HIGH_LANE,
         STALE_METADATA, ACTIVE_DRIFT, SAMPLE, RESET_STATE, OLD_HEAD, DISPATCH,
-        HEAD_IDENTITY, DEPTH, LIFETIME
+        HEAD_IDENTITY, DEPTH, LIFETIME, TX_SLOT, BINDING_METADATA
     } detector_t;
 
     typedef enum logic [2:0] { FREE, RECEIVING, QUEUED, TRANSMITTING, ABORTING } phase_t;
@@ -74,4 +77,7 @@ interface queue_observation_if(input logic clk);
     publication_t published;
     queue_views_t views;
     edge_batch_t batch;
+`ifdef QUEUE_PRODUCTION
+    publication_t [N_TX-1:0] binding_commit;
+`endif
 endinterface

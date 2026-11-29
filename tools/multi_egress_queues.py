@@ -2,10 +2,12 @@
 import argparse
 import json
 import os
+import re
+import subprocess
 from pathlib import Path
 from uuid import uuid4
 
-from evidence import Case, IGNORED, ROOT, Run, completed, output, utc
+from evidence import Case, IGNORED, ROOT, Run, completed, output, sha, utc
 from registry import read, sources
 
 PREPARATION = 'multi-egress-queues-preparation'
@@ -22,10 +24,10 @@ def create_case(run, name, paths, seed=None):
     return case
 
 
-def build(run, args, registered, paths):
-    case = create_case(run, 'uvm-build', paths)
+def build(run, args, registered, paths, mutation=None):
+    case = create_case(run, 'uvm-build' if mutation is None else f'build-{mutation}', paths)
     uvm = Path(os.environ.get('UVM_HOME', str(ROOT / '.deps/src/uvm'))) / 'src'
-    if uvm.resolve() != ROOT / '.deps/src/uvm/src':
+    if run.source_set == PREPARATION and uvm.resolve() != ROOT / '.deps/src/uvm/src':
         case.finish('TOOL_ERROR', 'UVM_HOME must select the locked installation')
         return None
     version = case.execute(['verilator', '--version'], stem='version', timeout=30)
@@ -33,7 +35,7 @@ def build(run, args, registered, paths):
         case.finish(version['result'], version['first_failure'])
         return None
     run.versions['verilator'] = output(version).strip()
-    top = read('sources/' + PREPARATION + '.json')['top']
+    top = read('sources/' + run.source_set + '.json')['top']
     argv = ['verilator', '--binary', '--timing', '--assert', '--coverage',
             '--timescale', '1ns/1ps', '+define+UVM_NO_DPI', '--build-jobs', str(args.jobs),
             '--output-groups', '4', '--output-split', '20000', '--output-split-cfuncs', '500',
@@ -41,7 +43,22 @@ def build(run, args, registered, paths):
     if run.profile == 'small':
         argv.append('+define+QUEUE_SMALL')
     argv.extend('+incdir+' + path for path in registered['include_dirs'])
-    argv.extend(registered['sources'])
+    source_files = registered['sources']
+    if run.source_set == CANDIDATE:
+        argv.append('+define+QUEUE_PRODUCTION')
+    if mutation is not None:
+        original = ROOT / QUEUE_RTL
+        old, new = MUTATIONS[mutation]
+        content = original.read_text()
+        if content.count(old) != 1:
+            case.finish('NOT_RUN', 'Mutation anchor does not identify exactly one statement')
+            return None
+        mutated = case.path / original.name
+        mutated.write_text(content.replace(old, new))
+        case.data['mutation_source_sha256'] = sha(mutated)
+        case.data['artifacts']['disposable_mutation_source'] = str(mutated)
+        source_files = [str(mutated) if path == QUEUE_RTL else path for path in source_files]
+    argv.extend(source_files)
     argv.extend(['--top-module', top, '--Mdir', str(case.path / 'obj')])
     compiled = case.execute(argv, timeout=args.build_timeout, stem='compile')
     result, reason = compiled['result'], compiled['first_failure']
@@ -53,42 +70,140 @@ def build(run, args, registered, paths):
     return executable if case.finish(result, reason) else None
 
 
-def simulate(run, args, executable, paths, name, seed=None, replay=None):
+def simulate(run, args, executable, paths, name, seed=None, replay=None, plusargs=()):
+    production = run.source_set == CANDIDATE
     case = create_case(run, name, paths, seed)
     trace = case.path / 'observed.hex'
     if executable is None:
         case.finish('NOT_RUN', 'UVM compilation did not qualify')
         return None
-    argv = [str(executable), '+UVM_NO_RELNOTES', f'+QUEUE_CAPTURE={trace}']
+    database = case.path / 'coverage.dat'
+    argv = [str(executable), '+UVM_NO_RELNOTES', f'+QUEUE_CAPTURE={trace}',
+            f'+verilator+coverage+file+{database}', *plusargs]
     argv.append('+QUEUE_DIRECTED' if seed is None else f'+QUEUE_SEED={seed}')
     if replay is not None:
         argv.append(f'+QUEUE_REPLAY={replay}')
         case.data['artifacts']['replay_input'] = str(replay)
     case.data['artifacts']['sealed_monitor_trace'] = str(trace)
     step = case.execute(argv, timeout=args.timeout, cwd=case.path, stem='simulate')
-    result, reason = completed(step, 'QUEUE_PREPARATION_PASS')
-    if result == 'PASS' and output(step).splitlines().count('QUEUE_PREPARATION_PASS') != 1:
+    marker = 'QUEUE_PRODUCTION_PASS' if production else 'QUEUE_PREPARATION_PASS'
+    result, reason = completed(step, marker)
+    if result == 'PASS' and output(step).splitlines().count(marker) != 1:
         result, reason = 'FAIL', 'Expected exactly one HDL completion marker'
+    if production and result == 'PASS':
+        if not database.is_file() or database.stat().st_size == 0:
+            case.finish('TOOL_ERROR', 'Missing native production code coverage')
+            return None
+        case.data['artifacts']['native_coverage'] = str(database)
     return trace if case.finish(result, reason) else None
+
+
+
+QUEUE_RTL = 'rtl/multi_egress/tm_queues.sv'
+LOCKS = ('tools/dependencies.json', 'tools/packages.lock.json')
+MUTATIONS = {
+    'bypass': (
+        "            dispatched[egress] = '{\n                present: pop[egress],",
+        '            if (!pop[egress] && select_head[egress].present && publish &&\n'
+        '                selected_qid[egress] == publication_qid) binding[egress] = publication;\n'
+        "            dispatched[egress] = '{\n                present: binding[egress].present,",
+    ),
+    'refill': (
+        '.publication_desc(publication.owner.desc), .successor(successor[EGRESS]),',
+        '.publication_desc(publication.owner.desc), .successor(queue_state[queue_id].head),',
+    ),
+    'lane': (
+        'assign pop[egress] = select_head[egress].present',
+        'assign pop[egress] = (egress != N_TX-1) && select_head[egress].present',
+    ),
+}
+
+def git(*args):
+    return subprocess.check_output(['git', *args], cwd=ROOT, text=True, timeout=30).strip()
+
+
+def verify_sources(run, args, registered):
+    for label, revision in (('candidate', args.candidate_revision),
+                            ('frozen preparation', args.preparation_revision)):
+        if not revision or not re.fullmatch(r'[0-9a-f]{40}', revision):
+            raise ValueError(f'{label} requires a full lowercase commit SHA')
+        if git('cat-file', '-t', revision) != 'commit':
+            raise ValueError(f'{label} SHA must name a commit')
+        git('merge-base', '--is-ancestor', revision, 'HEAD')
+    if git('status', '--porcelain'):
+        raise ValueError('Run production qualification in a clean disposable worktree')
+    paths = registered['sources'] + registered['headers']
+    if QUEUE_RTL not in paths or any(path.startswith('dv/designer/') for path in paths):
+        raise ValueError('Queue RTL and independent DV source set required')
+    names = {Path(path).name for path in paths} | {'uvm_macros.svh'}
+    for path in paths:
+        includes = re.findall(r'(?m)^\s*`include\s+"([^"]+)"', (ROOT / path).read_text())
+        if set(includes) - names:
+            raise ValueError(f'Unregistered HDL includes in {path}: {includes}')
+    for path in [p for p in paths if p.startswith('rtl/')] + list(LOCKS):
+        if git('hash-object', path) != git('rev-parse', f'{args.candidate_revision}:{path}'):
+            raise ValueError(f'Build input differs from the validated revision: {path}')
+
+    uvm = Path(os.environ['UVM_HOME']).resolve()
+    installation = uvm.parents[2]
+    stamp = json.loads((installation / '.tools/setup.json').read_text())
+    uvm_paths = stamp['uvm_digests']
+    if (uvm != installation / '.deps/src/uvm' or not uvm_paths or
+            stamp['sources'] != json.loads((ROOT / LOCKS[0]).read_text())):
+        raise ValueError('Select the validated, locked toolchain before running the candidate')
+    for path, digest in uvm_paths.items():
+        if not path.startswith('.deps/src/uvm/') or sha(installation / path) != digest:
+            raise ValueError(f'Locked UVM input mismatch: {path}')
+    verilator = Path(subprocess.check_output(['which', 'verilator'], text=True, timeout=30).strip())
+    if not verilator.resolve().is_relative_to(installation / '.tools/install'):
+        raise ValueError('Verilator and UVM must use the same qualified installation')
+    run.provenance.update(candidate_revision=args.candidate_revision,
+                          frozen_preparation_revision=args.preparation_revision,
+                          effective_tree=git('rev-parse', 'HEAD^{tree}'),
+                          locked_uvm_digests=uvm_paths)
+
+
+def production_campaign(run, args, registered, identity):
+    executable = build(run, args, registered, identity)
+    simulate(run, args, executable, identity, 'directed')
+    for seed in (17, 31, 53):
+        trace = simulate(run, args, executable, identity, f'seed-{seed}', seed)
+        if seed == 17:
+            if trace is None:
+                create_case(run, 'seed-17-replay', identity, 17).finish('NOT_RUN', 'No passing seed-17 trace')
+            else:
+                simulate(run, args, executable, identity, 'seed-17-replay', 17, replay=trace)
+    simulate(run, args, executable, identity, 'tx-slot-legal', plusargs=('+QUEUE_TX_SLOT',))
+    simulate(run, args, executable, identity, 'tx-slot-early',
+             plusargs=('+QUEUE_TX_SLOT', '+QUEUE_TX_SLOT_EARLY'))
+    if args.mutations:
+        for mutation in MUTATIONS:
+            selected = (f'+QUEUE_RTL_MUTATION={mutation}',)
+            simulate(run, args, executable, identity, f'{mutation}-baseline',
+                     plusargs=(*selected, '+QUEUE_MUTATION_BASELINE'))
+            binary = build(run, args, registered, identity, mutation)
+            simulate(run, args, binary, identity, f'{mutation}-neighbor',
+                     plusargs=(*selected, '+QUEUE_LEGAL_NEIGHBOR'))
+            simulate(run, args, binary, identity, f'{mutation}-detect', plusargs=selected)
+    return run.finish()
 
 
 def execute_profile(args, profile):
     registry_path = 'verification/sources/' + args.action + '.json'
-    settings = read('sources/' + args.action + '.json')
-    registered = sources(PREPARATION) if args.action == PREPARATION else {}
-    identity = [*MAIN_FILES, registry_path, *registered.get('sources', []), *registered.get('headers', [])]
+    registered = sources(args.action)
+    identity = [*MAIN_FILES, registry_path, *registered['sources'], *registered['headers']]
     prefix = args.action + '-' + profile + '-' + utc().replace(':', '') + '-' + uuid4().hex[:8]
     run = Run(args.output.resolve() / prefix, profile, source_paths=identity)
     run.scope = 'Semantic queue preparation fixture only'
     run.source_set = args.action
     if args.action == CANDIDATE:
-        run.scope = 'Production queue candidate binding'
-        case = create_case(run, 'candidate-binding', identity)
-        if settings['binding'] is None:
-            case.finish('NOT_RUN', 'Production queue observation adapter is unbound')
-        else:
-            case.finish('NOT_IMPLEMENTED', 'Production queue candidate execution is unavailable')
-        return run.finish()
+        run.scope = 'Production queue RTL with modeled publisher, scheduler, admission and retirement'
+        try:
+            verify_sources(run, args, registered)
+        except (KeyError, OSError, ValueError, subprocess.SubprocessError) as error:
+            create_case(run, 'source-validation', identity).finish('FAIL', str(error))
+            return run.finish()
+        return production_campaign(run, args, registered, identity)
 
     executable = build(run, args, registered, identity)
     simulate(run, args, executable, identity, 'directed')
@@ -108,6 +223,9 @@ def main(argv):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('action', choices=(PREPARATION, CANDIDATE))
     parser.add_argument('--profile', choices=('primary', 'small'))
+    parser.add_argument('--candidate-revision')
+    parser.add_argument('--preparation-revision')
+    parser.add_argument('--mutations', action='store_true')
     parser.add_argument('--jobs', type=int, default=2)
     parser.add_argument('--timeout', type=float, default=120)
     parser.add_argument('--build-timeout', type=float, default=1200)
@@ -115,6 +233,8 @@ def main(argv):
     args = parser.parse_args(argv)
     if not 1 <= args.jobs <= 8 or not 0 < args.timeout <= 3600 or not 0 < args.build_timeout <= 3600:
         parser.error('jobs must be 1..8; timeouts must be >0 and <=3600 seconds')
+    if args.action == PREPARATION and (args.candidate_revision or args.preparation_revision or args.mutations):
+        parser.error('candidate switches require the production command')
     activation = ROOT / '.tools/environment.json'
     if activation.is_file() and args.action == PREPARATION:
         os.environ.update(json.loads(activation.read_text()))

@@ -58,6 +58,22 @@ class queue_driver extends uvm_component;
         return slots;
     endfunction
 
+    function bit can_select(int lane);
+        if (tx_slots(lane) >= TX_FRAME_SLOTS) return 0;
+`ifdef QUEUE_PRODUCTION
+        begin
+            int id = oldest(TRANSMITTING, lane);
+            if (id >= 0) begin
+                publication_t packet = ledger[id].publication;
+                int beats = (int'(packet.length) + 7) / 8;
+                int retired_cells = int'(packet.cells) - ledger[id].credit;
+                return beats <= 16 + 8 * retired_cells;
+            end
+        end
+`endif
+        return 1;
+    endfunction
+
     function int total_credit();
         int credit = 0;
         foreach (ledger[id]) credit += ledger[id].credit;
@@ -199,7 +215,7 @@ class queue_driver extends uvm_component;
             if (ready_id >= 0) request.publication = ledger[ready_id].publication;
             for (int lane = 0; lane < N_TX; lane++) begin
                 retire(request, lane);
-                if (tx_slots(lane) == TX_FRAME_SLOTS) continue;
+                if (!can_select(lane)) continue;
                 for (int traffic_class = 0; traffic_class < N_CLASS; traffic_class++) begin
                     int qid = lane * N_CLASS + traffic_class;
                     if (oldest(QUEUED, qid) >= 0) begin
@@ -216,6 +232,9 @@ class queue_driver extends uvm_component;
             $fatal(1, "QUEUE_DRAIN incomplete");
     endtask
 
+`ifdef QUEUE_PRODUCTION
+    `include "queue_production_witnesses.svh"
+`endif
     `include "queue_witnesses.svh"
     `include "queue_random.svh"
 endclass

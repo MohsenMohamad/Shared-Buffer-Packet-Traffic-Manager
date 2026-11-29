@@ -8,7 +8,7 @@ def read(name):
 
 
 def sources(name, seen=()):
-    if name in seen or name not in ('formal', 'multi-egress-declarations', 'multi-egress-queues-preparation'):
+    if name in seen or name not in ('formal', 'multi-egress-declarations', 'multi-egress-queues-preparation', 'multi-egress-queues-candidate'):
         raise ValueError('Unknown or cyclic source set: ' + name)
     data = read('sources/' + name + '.json')
     if name in ('multi-egress-declarations', 'multi-egress-queues-preparation'):

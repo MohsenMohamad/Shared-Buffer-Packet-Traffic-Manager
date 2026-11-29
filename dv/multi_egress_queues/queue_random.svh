@@ -28,7 +28,7 @@
                                        cell_count_t'(ledger[aborting].credit)};
                 for (int lane = 0; lane < N_TX; lane++) begin
                     if ((random_word() % 4) != 0) retire(request, lane);
-                    if (tx_slots(lane) < TX_FRAME_SLOTS && (random_word() % 4) != 0)
+                    if (can_select(lane) && (random_word() % 4) != 0)
                         set_selection(request, lane*N_CLASS + int'(random_word() % N_CLASS));
                 end
                 step(request, LEGAL, LEGAL, 1, (random_word() % 2) == 0);

@@ -35,6 +35,9 @@ class queue_monitor extends uvm_component;
             captured.before_edge = observation.views;
             #1;
             captured.events = observation.batch;
+`ifdef QUEUE_PRODUCTION
+            captured.binding_commit = observation.binding_commit;
+`endif
             captured.after_edge = observation.views;
             sealed_sample = new(captured);
             samples.write(sealed_sample);
