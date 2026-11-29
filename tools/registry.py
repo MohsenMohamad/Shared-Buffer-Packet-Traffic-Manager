@@ -8,17 +8,19 @@ def read(name):
 
 
 def sources(name, seen=()):
-    if name in seen or name not in ('formal', 'multi-egress-declarations'):
+    if name in seen or name not in ('formal', 'multi-egress-declarations', 'multi-egress-queues-preparation'):
         raise ValueError('Unknown or cyclic source set: ' + name)
     data = read('sources/' + name + '.json')
-    if name == 'multi-egress-declarations':
+    if name in ('multi-egress-declarations', 'multi-egress-queues-preparation'):
         if 'extends' in data:
-            raise ValueError('Multi-egress declarations must have an isolated source list')
+            raise ValueError(name + ' must have an isolated source list')
+        fixture_dir = ('tests/multi_egress' if name == 'multi-egress-declarations'
+                       else 'dv/multi_egress_queues')
         for filename in data['sources'] + data['headers'] + data['include_dirs']:
             target = (ROOT / filename).resolve()
-            allowed = (ROOT / 'rtl/include/multi_egress', ROOT / 'tests/multi_egress')
+            allowed = (ROOT / 'rtl/include/multi_egress', ROOT / fixture_dir)
             if not any(target.is_relative_to(directory) for directory in allowed):
-                raise ValueError('Unexpected multi-egress declaration input: ' + filename)
+                raise ValueError(f'Unexpected {name} input: {filename}')
     inherited = sources(data['extends'], (*seen, name)) if 'extends' in data else dict(
         sources=[], headers=[], include_dirs=[])
     result = {key: list(dict.fromkeys(inherited[key] + data[key]))

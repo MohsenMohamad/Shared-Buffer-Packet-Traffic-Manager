@@ -340,6 +340,10 @@ def main(argv=None):
                                        'multi-egress-pools-formal'):
         from multi_egress_pools import main as pool_main
         return pool_main(arguments)
+    if arguments and arguments[0] in ('multi-egress-queues-preparation',
+                                       'multi-egress-queues-candidate'):
+        from multi_egress_queues import main as queue_main
+        return queue_main(arguments)
     parser = ManifestParser(description=__doc__)
     parser.add_argument('action')
     parser.add_argument('--profile', default=None)
