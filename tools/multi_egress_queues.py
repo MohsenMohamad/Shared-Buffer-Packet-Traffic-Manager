@@ -236,15 +236,18 @@ def formal_campaign(run, args, registered, paths):
     inputs = [*production, 'dv/multi_egress_queues/queue_types.sv', FORMAL_HARNESS]
     headers = [name for name in registered['headers'] if name.startswith('rtl/')]
     check_sources([ROOT / name for name in inputs + headers], [ROOT / name for name in include_dirs])
-    for test in (args.formal_mode,) if args.formal_mode else ('order', 'metadata', 'cover', 'bmc'):
+    for test in (args.formal_mode,) if args.formal_mode else ('order', 'metadata', 'cover', 'capacity-cover', 'bmc'):
         case = create_case(run, test, paths)
-        mode = {'order': 'prove', 'metadata': 'prove', 'cover': 'cover', 'bmc': 'bmc'}[test]
-        depth = 3 if mode == 'prove' else (22 if mode == 'cover' else 8)
+        mode = {'order': 'prove', 'metadata': 'prove', 'cover': 'cover',
+                'capacity-cover': 'cover', 'bmc': 'bmc'}[test]
+        depth = 2 if mode == 'prove' else (22 if mode == 'cover' else 8)
         engine = 'smtbmc z3' if mode in ('prove', 'cover') else 'abc bmc3'
         metadata = int(test in ('metadata', 'bmc'))
         top = 'queue_production_formal'
         flags = ' '.join('-I' + str(ROOT / path) for path in include_dirs)
+        capacity = int(test == 'capacity-cover')
         read_hdl = (f'read_slang --top {top} -DQUEUE_SMALL -GCHECK_METADATA={metadata} '
+                    f'-GCAPACITY_COVER={capacity} '
                     + flags + ' ' + ' '.join(str(ROOT / path) for path in inputs))
         config = case.path / 'queue.sby'
         config.write_text(
@@ -307,7 +310,7 @@ def main(argv):
     parser.add_argument('--candidate-revision')
     parser.add_argument('--preparation-revision')
     parser.add_argument('--mutations', action='store_true')
-    parser.add_argument('--formal-mode', choices=('order', 'metadata', 'cover', 'bmc'))
+    parser.add_argument('--formal-mode', choices=('order', 'metadata', 'cover', 'capacity-cover', 'bmc'))
     parser.add_argument('--jobs', type=int, default=2)
     parser.add_argument('--timeout', type=float, default=120)
     parser.add_argument('--build-timeout', type=float, default=1200)

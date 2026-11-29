@@ -4,6 +4,7 @@ module queue_production_formal
     import queue_types::*;
 #(
     parameter bit CHECK_METADATA = 0,
+    parameter bit CAPACITY_COVER = 0,
     parameter int META_BITS = $bits(frame_id_t) + $bits(tm_multi_fixed::opaque_tag_t) +
                              $bits(cell_id_t) + $bits(cell_count_t) + 16 + 2 + 1,
     parameter int WITNESS_BITS = $clog2(META_BITS)
@@ -45,19 +46,19 @@ module queue_production_formal
                 record.length, record.original_ecn, record.mark_request};
     endfunction
 
-    always_comb begin
-        size = '0;
-        for (int id = 0; id < N_DESC; id++)
-            if (live[id]) size[route[id]] = size[route[id]] + desc_count_t'(1);
-    end
-
     for (genvar q = 0; q < N_Q; q++) begin : g_queue
         localparam int EGRESS = q / N_CLASS;
         localparam int CLASS = q % N_CLASS;
+        logic [N_DESC-1:0] resident;
+        logic [N_DESC-1:0] head_position, tail_position;
+        assign size[q] = desc_count_t'($countones(resident));
         assign removing[q] = select_head[EGRESS].present &&
                              select_head[EGRESS].traffic_class == class_id_t'(CLASS) &&
                              size[q] != 0;
         for (genvar id = 0; id < N_DESC; id++) begin : g_end
+            assign resident[id] = live[id] && route[id] == qid_t'(q);
+            assign head_position[id] = resident[id] && ordinal[id] == 0;
+            assign tail_position[id] = resident[id] && ordinal[id] == size[q] - desc_count_t'(1);
             always @(posedge clk) begin
                 if (history && reset_n && live[id] && route[id] == qid_t'(q)) begin
                     assert (ordinal[id] < size[q]);
@@ -77,6 +78,8 @@ module queue_production_formal
         // Depth is the cardinality of the independent old ownership set.
         always @(posedge clk) begin
             if (history && reset_n) begin
+                assert ((|head_position) == (size[q] != 0));
+                assert ((|tail_position) == (size[q] != 0));
                 assert (depth[q] == size[q]);
                 assert (size[q] <= desc_count_t'(N_DESC));
                 assert (head[q].present == (size[q] != 0));
@@ -142,6 +145,32 @@ module queue_production_formal
         end
     end
 
+    if (CAPACITY_COVER) begin : g_capacity_schedule
+        int unsigned step = 0;
+        always @(posedge clk) begin
+            step <= step + 1;
+            assume (reset_n == (step >= 2));
+            if (step >= 2 && step < N_DESC + 2) begin
+                assume (publication.present);
+                assume (publication.owner.desc == desc_id_t'(step - 2));
+                assume (publication.owner.qid == qid_t'((step % N_TX) * N_CLASS));
+            end else if (step < N_DESC + 8) begin
+                assume (!publication.present);
+            end else begin
+                assume (publication.present);
+                assume (publication.owner.desc == 0);
+            end
+            if (publication.present) begin
+                assume (publication.length == 60 && publication.cells == 1);
+                assume (!publication.mark_request);
+            end
+            for (int lane = 0; lane < N_TX; lane++) begin
+                assume (select_head[lane].present == (step >= N_DESC + 2));
+                assume (select_head[lane].traffic_class == 0);
+            end
+        end
+    end
+
     always @(posedge clk) begin
         automatic int qid = int'(publication.owner.qid);
         automatic int id = int'(publication.owner.desc);
@@ -156,7 +185,7 @@ module queue_production_formal
 
         if (!reset_n) begin
             assert (!published.present);
-            c_live_reset: cover (history && live != '0);
+            if (!CAPACITY_COVER) c_live_reset: cover (history && live != '0);
             live <= '0;
             reached_capacity <= 0;
             drained_capacity <= 0;
@@ -168,14 +197,17 @@ module queue_production_formal
                 assume (!live[id]);
                 assert (published == publication);
             end
-            c_empty_publication: cover (publication.present && size[qid] == 0 &&
-                select_head[qid / N_CLASS].present &&
-                select_head[qid / N_CLASS].traffic_class == class_id_t'(qid % N_CLASS));
-            c_singleton_exchange: cover (publication.present && size[qid] == 1 && removing[qid]);
-            c_multi_exchange: cover (publication.present && size[qid] > 1 && removing[qid]);
-            c_concurrent_dispatch: cover (publication.present && $countones(removing) >= 2);
-            c_all_ids_queued: cover (&live);
-            c_capacity_drain_reuse: cover (drained_capacity && publication.present && capacity_ids[id]);
+            if (CAPACITY_COVER) begin
+                c_capacity_drain_reuse: cover (drained_capacity && publication.present && capacity_ids[id]);
+            end else begin
+                c_empty_publication: cover (publication.present && size[qid] == 0 &&
+                    select_head[qid / N_CLASS].present &&
+                    select_head[qid / N_CLASS].traffic_class == class_id_t'(qid % N_CLASS));
+                c_singleton_exchange: cover (publication.present && size[qid] == 1 && removing[qid]);
+                c_multi_exchange: cover (publication.present && size[qid] > 1 && removing[qid]);
+                c_concurrent_dispatch: cover (publication.present && $countones(removing) >= 2);
+                c_all_ids_queued: cover (&live);
+            end
             if (&live) begin
                 reached_capacity <= 1;
                 capacity_ids <= live;
