@@ -208,9 +208,9 @@ def formal_campaign(run, args, registered, paths):
         engine = 'smtbmc z3' if mode in ('prove', 'cover') else 'abc bmc3'
         metadata = int(test in ('metadata', 'bmc'))
         top = 'queue_production_formal'
-        flags = ' '.join('-I' + path for path in include_dirs)
+        flags = ' '.join('-I' + str(ROOT / path) for path in include_dirs)
         read_hdl = (f'read_slang --top {top} -DQUEUE_SMALL -GCHECK_METADATA={metadata} '
-                    + flags + ' ' + ' '.join(inputs))
+                    + flags + ' ' + ' '.join(str(ROOT / path) for path in inputs))
         config = case.path / 'queue.sby'
         config.write_text(
             f'[options]\nmode {mode}\ndepth {depth}\n\n[engines]\n{engine}\n\n'
