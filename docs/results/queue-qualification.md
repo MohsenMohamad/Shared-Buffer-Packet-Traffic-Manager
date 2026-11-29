@@ -4,7 +4,7 @@
 | --- | --- | --- | ---: | ---: |
 | Primary 4×4 | Live UVM, 130 mandatory bins, three seeds and exact replay | PASS | — | — |
 | Small 2×2 | Live UVM, 50 mandatory bins, three seeds and exact replay | PASS | — | — |
-| Small 2×2 | FP-QUEUE and FP-ORDER, reachability, bounded run | In progress | — | — |
+| Small 2×2 | Unbounded FP-QUEUE and FP-ORDER, seven covers, eight-step BMC | PASS | — | — |
 | Both | Three disposable RTL mutations and legal neighbors | In progress | — | — |
 | Primary 4×4 | RTL owner's R01 map | FAIL, hold and capacitance | +6.23983 / −0.00873 | 762,239.49 |
 | Small 2×2 | RTL owner's R01 map | FAIL, hold | +6.67697 / −0.00873 | 32,117.37 |
@@ -43,5 +43,7 @@ coverage report lists line, branch, expression and toggle points separately.
 The small formal run checks both egresses, eight queues and eight descriptors.
 A reset base and four induction obligations cover queues, links, commit ports
 and metadata. The independent ordinal model tracks an abstract FIFO.
-Reachability and eight-edge bounded checks have separate statuses.
+Seven covers reached. Capacity, drain and reuse reached step 17.
+Eight bounded steps passed. The earlier combined induction and unrestricted
+capacity reachability runs timed out.
 See the [formal premises](../../formal/multi_egress_queues/README.md).

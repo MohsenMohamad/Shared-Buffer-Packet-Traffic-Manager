@@ -62,4 +62,3 @@
             default: ;
         endcase
     endfunction
-
