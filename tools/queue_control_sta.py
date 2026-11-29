@@ -121,7 +121,7 @@ def timing(text):
     return measurements
 
 
-def mapped_measurements(path, top):
+def mapped_measurements(path, top, *, constant_outputs=None):
     design = json.loads((path / "mapped.json").read_text())["modules"][top]
     stats = json.loads((path / "stats.json").read_text())["modules"]["\\" + top]
     histogram = Counter(c["type"] for c in design["cells"].values())
@@ -142,8 +142,13 @@ def mapped_measurements(path, top):
                 else:
                     drivers[bit] = f"{n}/{pin}"
     outputs = {n: len(p["bits"]) for n, p in design["ports"].items() if p["direction"] == "output"}
-    if any(b not in drivers for p in design["ports"].values() if p["direction"] == "output" for b in p["bits"]):
-        raise ValueError("Constant or undriven consumer bit")
+    allowed = constant_outputs or {}
+    for name in outputs:
+        for index, bit in enumerate(design["ports"][name]["bits"]):
+            if bit not in drivers and (name, index) not in allowed:
+                raise ValueError(f"Constant or undriven consumer bit: {name}[{index}]")
+            if bit not in drivers and bit != allowed[name, index]:
+                raise ValueError(f"Wrong constant consumer bit: {name}[{index}]")
     roots = {design["ports"][p]["bits"][0]: kind for p, kind in (("clk", "clock"), ("rst_n", "reset"))}
     buffers = [c for c in design["cells"].values() if c["type"].startswith(("BUF_X", "INV_X"))]
     while True:
