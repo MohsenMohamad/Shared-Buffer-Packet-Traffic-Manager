@@ -8,10 +8,12 @@ def read(name):
 
 
 def sources(name, seen=()):
-    if name in seen or name not in ('formal', 'multi-egress-declarations', 'multi-egress-queues-preparation'):
+    isolated = ('multi-egress-declarations', 'multi-egress-queues-preparation',
+                'multi-egress-queues-compact-preparation')
+    if name in seen or name not in (*isolated, 'formal', 'multi-egress-queues-candidate'):
         raise ValueError('Unknown or cyclic source set: ' + name)
     data = read('sources/' + name + '.json')
-    if name in ('multi-egress-declarations', 'multi-egress-queues-preparation'):
+    if name in isolated:
         if 'extends' in data:
             raise ValueError(name + ' must have an isolated source list')
         fixture_dir = ('tests/multi_egress' if name == 'multi-egress-declarations'

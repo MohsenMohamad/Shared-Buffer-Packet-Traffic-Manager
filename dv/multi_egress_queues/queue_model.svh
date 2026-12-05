@@ -34,6 +34,9 @@ class caller_model;
     phase_t ownership[N_DESC];
     owner_t owner[N_DESC];
     int credit[N_DESC];
+`ifdef QUEUE_PRODUCTION
+    int beats_remaining[N_DESC];
+`endif
     bit seen[N_DESC];
     epoch_t last_epoch[N_DESC];
 
@@ -70,12 +73,18 @@ class caller_model;
     function void publish(publication_t publication);
         int id = int'(publication.owner.desc);
         ownership[id] = QUEUED;
+`ifdef QUEUE_PRODUCTION
+        beats_remaining[id] = (int'(publication.length) + 7) / 8;
+`endif
         seen[id] = 1;
         last_epoch[id] = publication.owner.frame.epoch;
     endfunction
 
     function void return_credit(int id, bit release_id);
         credit[id]--;
+`ifdef QUEUE_PRODUCTION
+        beats_remaining[id] = release_id ? 0 : beats_remaining[id] - 8;
+`endif
         if (release_id) ownership[id] = FREE;
     endfunction
 

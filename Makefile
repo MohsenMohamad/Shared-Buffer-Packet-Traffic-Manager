@@ -13,6 +13,6 @@ doctor repo-check lint test-unit test-uvm-smoke uvm-dpi formal-smoke formal-rtl 
 multi-egress-pools-preparation multi-egress-pools-candidate multi-egress-pools-formal:
 	$(PYTHON) tools/run.py $@ --jobs $(JOBS) $(RUN_ARGS)
 
-.PHONY: multi-egress-queues-preparation multi-egress-queues-candidate
-multi-egress-queues-preparation multi-egress-queues-candidate:
+.PHONY: multi-egress-queues-preparation multi-egress-queues-compact-preparation multi-egress-queues-candidate multi-egress-queues-formal
+multi-egress-queues-preparation multi-egress-queues-compact-preparation multi-egress-queues-candidate multi-egress-queues-formal:
 	$(PYTHON) tools/run.py $@ --jobs $(JOBS) $(RUN_ARGS)

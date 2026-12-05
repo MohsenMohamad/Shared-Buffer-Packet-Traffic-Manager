@@ -1,10 +1,18 @@
 class queue_scoreboard extends uvm_subscriber #(queue_sample);
     queue_model fifo;
+`ifdef QUEUE_COMPACT_PREPARATION
+    compact_caller_ledger ledger;
+    bit repeated_tag_binds;
+`else
     caller_model pool;
+`endif
     queue_coverage checked_coverage;
     int unsigned samples;
     int unsigned active_edges;
     detector_t last_detector;
+`ifdef QUEUE_PRODUCTION
+    bit [2:0] legal_trigger;
+`endif
     local int capture_file;
     local int replay_file;
     local int reset_edges;
@@ -18,7 +26,11 @@ class queue_scoreboard extends uvm_subscriber #(queue_sample);
     function new(string name, uvm_component parent);
         super.new(name, parent);
         fifo = new;
+`ifdef QUEUE_COMPACT_PREPARATION
+        ledger = new;
+`else
         pool = new;
+`endif
         checked_coverage = new;
     endfunction
 
@@ -39,7 +51,7 @@ class queue_scoreboard extends uvm_subscriber #(queue_sample);
             capture_file = 0;
         end
         if (replay_file != 0) begin
-            observed_t extra;
+            queue_sample_data_t extra;
             if ($fscanf(replay_file, "%h", extra) != -1 || !$feof(replay_file))
                 $fatal(1, "QUEUE_REPLAY unconsumed or malformed sample");
             $fclose(replay_file);
@@ -49,17 +61,37 @@ class queue_scoreboard extends uvm_subscriber #(queue_sample);
     endfunction
 
     function void write(queue_sample item);
-        observed_t observed = item.read();
+        queue_sample_data_t observed = item.read();
         if (capture_file != 0) $fdisplay(capture_file, "%h", observed);
         if (replay_file != 0) begin
-            observed_t baseline;
+            queue_sample_data_t baseline;
             if ($fscanf(replay_file, "%h", baseline) != 1 || baseline !== observed)
                 $fatal(1, "QUEUE_REPLAY mismatch cycle=%0d", samples);
         end
+`ifdef QUEUE_PRODUCTION
+        legal_trigger = '0;
+        if (observed.reset_n && check_grants(observed.events) && check_returns(observed.events)) begin
+            foreach (observed.selected[lane]) begin
+                selection_t selected = observed.selected[lane];
+                publication_t offered = observed.published;
+                int qid = int'(selected.qid);
+                if (!selected.valid || !binding_opportunity(lane)) continue;
+                if (offered.present && offered.owner.qid == selected.qid && fifo.size(qid) == 0 &&
+                    pool.matches_owner(offered.owner, RECEIVING)) legal_trigger[0] = 1;
+                if (fifo.size(qid) > 1 && pool.matches_owner(fifo.head(qid).owner, QUEUED))
+                    legal_trigger[1] = 1;
+                if (lane == N_TX-1 && fifo.size(qid) > 0 &&
+                    pool.matches_owner(fifo.head(qid).owner, QUEUED)) legal_trigger[2] = 1;
+            end
+        end
+`endif
         last_detector = check_edge(observed);
         samples++;
     endfunction
 
+`ifdef QUEUE_COMPACT_PREPARATION
+    `include "queue_compact_scoreboard.svh"
+`else
     function detector_t check_views(queue_views_t observed, bit before_update,
                                     selections_t selected, publication_t publication);
         for (int qid = 0; qid < N_Q; qid++) begin
@@ -163,6 +195,21 @@ class queue_scoreboard extends uvm_subscriber #(queue_sample);
         return 1;
     endfunction
 
+`ifdef QUEUE_PRODUCTION
+    // The modeled TX caller owns slot eligibility. Count old bindings before
+    // any retirement, including when the active frame retires on this edge.
+    function bit binding_opportunity(int lane);
+        int bound = 0;
+        foreach (pool.ownership[id]) begin
+            if (pool.ownership[id] == TRANSMITTING && lane_of(pool.owner[id].qid) == lane) begin
+                bound++;
+                if (bound > 1 || pool.beats_remaining[id] > 16) return 0;
+            end
+        end
+        return 1;
+    endfunction
+`endif
+
     function detector_t check_edge(observed_t observed);
         edge_batch_t batch = observed.events;
         publication_t publication = observed.published;
@@ -184,6 +231,12 @@ class queue_scoreboard extends uvm_subscriber #(queue_sample);
             fifo.reset();
             pool.reset_live();
             foreach (sequence_seen[source]) sequence_seen[source] = 0;
+`ifdef QUEUE_PRODUCTION
+            if (batch.publication.present) return RESET_STATE;
+            foreach (batch.dispatch[lane])
+                if (batch.dispatch[lane].present || observed.binding_commit[lane].present)
+                    return RESET_STATE;
+`endif
             if (batch.present || check_views(observed.after_edge, 1, '0, '0) != LEGAL)
                 return RESET_STATE;
             return LEGAL;
@@ -240,15 +293,23 @@ class queue_scoreboard extends uvm_subscriber #(queue_sample);
                 return expected[lane].present && lane == N_TX-1 ? DROPPED_HIGH_LANE : DISPATCH;
             if (expected[lane].present && expected[lane] !== batch.dispatch[lane])
                 return DISPATCH;
+`ifdef QUEUE_PRODUCTION
+            if (expected[lane].present && !binding_opportunity(lane)) return TX_SLOT;
+            if (expected[lane].present !== observed.binding_commit[lane].present ||
+                (expected[lane].present &&
+                 observed.binding_commit[lane] !== fifo.head(int'(expected[lane].owner.qid))))
+                return BINDING_METADATA;
+`endif
         end
         if (!apply_caller_events(batch)) return LIFETIME;
-        foreach (expected[lane]) begin
-            if (!expected[lane].present) continue;
-            fifo.pop(int'(expected[lane].owner.qid));
-            pool.ownership[expected[lane].owner.desc] = TRANSMITTING;
+        foreach (batch.dispatch[lane]) begin
+            dispatch_t commit = batch.dispatch[lane];
+            if (!commit.present) continue;
+            fifo.pop(int'(commit.owner.qid));
+            pool.ownership[commit.owner.desc] = TRANSMITTING;
         end
-        if (publication.present) begin
-            if (!pool.matches_owner(publication.owner, RECEIVING)) return LIFETIME;
+        if (batch.publication.present) begin
+            if (!pool.matches_owner(batch.publication.owner, RECEIVING)) return LIFETIME;
             fifo.append(publication);
             pool.publish(publication);
         end
@@ -259,9 +320,15 @@ class queue_scoreboard extends uvm_subscriber #(queue_sample);
         return LEGAL;
     endfunction
 
+`endif
+
     function bit drained();
         for (int qid = 0; qid < N_Q; qid++)
             if (fifo.size(qid) != 0) return 0;
+`ifdef QUEUE_COMPACT_PREPARATION
+        return ledger.drained();
+`else
         return pool.drained();
+`endif
     endfunction
 endclass

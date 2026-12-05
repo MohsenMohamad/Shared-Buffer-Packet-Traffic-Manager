@@ -1,36 +1,28 @@
-# Queue formal preparation
+# Queue formal verification
 
-`queue_properties.sv` specifies FP-QUEUE and FP-ORDER for the small
-2×2 profile with eight qids and eight descriptors. The independent lists
-check every old head and accepted physical-lane dispatch, then the merged
-depth, active bit, head metadata and tail descriptor at each qid. Arbitrary
-operation duration is the target for both safety families. All arbitrary
-caller actions are explicit input ports under the selected Slang flow.
+Start with the small profile's two egresses, eight queues and eight
+descriptors. The independent model assigns each queued descriptor a FIFO
+ordinal. An old-head pop shifts the surviving ordinals. A publication takes
+the next ordinal after removals.
 
-The future production binding supplies raw candidate views and events, plus
-the independently validated caller controls. Reset starts asserted and is held
-for two rising edges at each episode. The supplied epoch is stable while
-running. Only one already validated publication is available per edge.
-A publication descriptor must be in RX at the start of the edge with a
-matching full owner and reservation. A new grant requires a pre-edge-free ID
-and sufficient pre-edge credit. A TX return or cleanup requires an old owner
-in the applicable state. One grant per edge is sufficient to reach every
-queue-update witness and leaves the multi-grant pool proof to FP-DESC. No
-scheduler policy, ready progress, fairness, memory response timing or
-implementation-provided owner counters constrain queue safety. Frame payload
-and physical cell addresses are outside the proof. The ghost tracks credits
-only to make the caller's ownership transitions legible and legal.
+| Premise or obligation | Source |
+| --- | --- |
+| Initial local reset, later reset and arbitrary stalls | [Local reset and release](../../docs/spec/reset-timing.md#production-release). Prove empty state and suppressed commits during reset. |
+| One publication from an old, owned, unqueued descriptor | [Publication and ownership](../../docs/spec/multi-egress-traffic-manager.md#datapath-and-ordered-events). Check ownership and final-write pairing at the caller boundary. |
+| At most one eligible selection per physical egress | [Binding rule](../../docs/spec/multi-egress-traffic-manager.md#scheduling-lookahead-and-shaping). Scheduler and TX provide eligible class and pre-edge slot state. Empty attempts exercise no bypass. |
+| Head, binding and dispatch | [Compact records](../../docs/spec/multi-egress-interfaces.md#queue-and-binding-records). Check descriptor, queue/lane and the matching binding's metadata. |
+| Arbitrary stimulus and fixed metadata witness | [F01](../../docs/spec/formal.md#selected-frontend-and-arbitrary-inputs). Use explicit inputs. Keep the selected bit stable across resets. Cover all 45 small-profile metadata bits in the retention property. |
 
-Covers target empty publication with a selection attempt, two simultaneously
-active qids, singleton exchange, multi-entry exchange, both lanes with
-publication, highest lane alone with publication, all IDs queued, near-full
-exchange, retirement followed by reuse and reset with outstanding work.
-Their legal setup is constructive. Start with old-free IDs, reserve then
-publish on later edges, and populate the required qids before choosing the
-concurrent selections. Near-full uses seven queued IDs and one separately
-owned RX ID. Retirement or cleanup frees an ID for a later edge. A reset
-may interrupt any populated state. No cover needs a full-queue publication,
-same-edge return reuse or an empty-head dispatch.
+Keep FIFO order, bounded depth and merged updates in the invariant.
+Keep uniqueness, link adjacency, active coherence and dispatch selection
+in separate preservation jobs where useful. Compare metadata at live
+heads, refills and bindings. Use published inputs for metadata transport.
+Observer epoch and sequence stay in the DV ownership ledger.
 
-Production elaboration, cover reachability execution, unbounded proof and
-formal mutations are pending the candidate binding and are NOT_RUN.
+Reach empty publication, singleton and multi-entry exchanges, concurrent
+pop, capacity followed by drain and reuse, and reset with active ownership.
+Run cover schedules separately from arbitrary-stall safety. Record
+proof, cover, bounded and timeout outcomes separately.
+
+[Preparation plan](../../docs/implementation/queue-verification.md) ·
+[Earlier candidate proof results](../../docs/results/queue-qualification.md)
