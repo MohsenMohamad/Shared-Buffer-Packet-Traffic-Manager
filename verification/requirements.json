@@ -14,7 +14,22 @@
     {
       "id": "IF-03",
       "name": "Metadata",
-      "requirement": "Take metadata from the first accepted beat. Preserve the specified egress metadata across the frame. Reused opaque tags do not alias frame identity."
+      "requirement": "Take metadata from the first accepted beat. Preserve the specified egress metadata across the frame. Copy the opaque tag, which may repeat."
+    },
+    {
+      "id": "IF-04",
+      "name": "Compact physical records",
+      "requirement": "Preserve physical ingress, queue and descriptor association through TX retirement or abort cleanup. Use the specified compact publication, head, binding and dispatch records. Epoch and frame sequence are absent from production queue storage, binding payload and payload memory."
+    },
+    {
+      "id": "IF-05",
+      "name": "Observer-owned identity",
+      "requirement": "Number first captured frames by epoch and ingress, including later rejects and aborts. Associate actual grants and live descriptors with captures and verify ordered publication, dispatch, TX, retirement, reuse and reset against independent expectations."
+    },
+    {
+      "id": "IF-06",
+      "name": "Raw edge observation",
+      "requirement": "Sample actual handshakes, actions and IDs at their commit boundaries, including RAM read address, destination reservation and actual due-slot write. Reconstruct enriched events in the observer."
     },
     {
       "id": "LEN-01",
@@ -58,8 +73,8 @@
     },
     {
       "id": "ADM-06",
-      "name": "DROP and WAIT",
-      "requirement": "Drain when DROP rejects. Under WAIT, keep temporarily blocked heads pending and reject invalid or permanently impossible heads."
+      "name": "DROP-only admission",
+      "requirement": "At eligible header service reserve atomically if the request fits. Otherwise reject once, consume no reservation and drain through the serviced frame boundary. Continue evaluating later eligible ingress heads."
     },
     {
       "id": "ADM-07",
@@ -79,12 +94,12 @@
     {
       "id": "MEM-03",
       "name": "Payload ports",
-      "requirement": "Support one 512-bit read and one write per edge. Ownership excludes same-address read/write."
+      "requirement": "Support one enabled 512-bit write and one enabled read per edge. Read return carries only data. Ownership excludes same-address read and write."
     },
     {
       "id": "MEM-04",
       "name": "Fixed read latency",
-      "requirement": "Return mandatory tagged responses after one or two cycles. Reserve buffer credit at issue and consume the response at the published edge."
+      "requirement": "A read at t reserves a slot and its data is captured at t+L for L=1 or 2. TX delays valid and reservation routing through bubbles and consecutive issues. Eligibility starts at t+L+1."
     },
     {
       "id": "MEM-05",
@@ -99,7 +114,7 @@
     {
       "id": "MEM-07",
       "name": "Read credit",
-      "requirement": "Each egress has six slots including outstanding responses and the cell being serialized. Use pre-edge slot credit."
+      "requirement": "Each egress has six slots, partitioned into free, outstanding and buffered including the cell being serialized. Use pre-edge slot credit. Capture moves existing credit and accepted cell-final releases it."
     },
     {
       "id": "Q-01",
@@ -184,12 +199,12 @@
     {
       "id": "RST-01",
       "name": "Logical reset",
-      "requirement": "Gate transfers during reset. Flush live ownership and initialize pools and control before enabling packet traffic."
+      "requirement": "The production TM top or wrapper asserts local reset asynchronously and releases it through two stages on the TM clock. Suppress transfers and writes, flush ownership and initialize before RUN traffic."
     },
     {
       "id": "RST-02",
-      "name": "Epoch isolation",
-      "requirement": "Prevent old responses, outputs, dispositions and returns from changing new-epoch state after reset."
+      "name": "Reset isolation",
+      "requirement": "Invalidate outstanding reads and slots and preserve RAM contents. Old read data, outputs, dispositions and returns have no new-epoch state effect."
     },
     {
       "id": "CSR-01",
@@ -199,7 +214,7 @@
     {
       "id": "CSR-02",
       "name": "Register map",
-      "requirement": "Use the public register map, address decoding, access restrictions, strobes and error responses."
+      "requirement": "Use the public register map and ABI_VERSION 2. ADMISSION bit 1 selects dynamic thresholds and bit 0 reads zero. A strobed write setting bit 0 returns SLVERR and preserves the entire word."
     },
     {
       "id": "CSR-03",
@@ -219,7 +234,7 @@
     {
       "id": "CSR-06",
       "name": "ECN",
-      "requirement": "Mark ECT frames at the configured threshold from pre-publication queue credit and preserve the specified handling of other codepoints."
+      "requirement": "Mark only admitted, published ECT frames at the configured threshold using pre-publication queue credit. Preserve packet bytes and original ECN."
     },
     {
       "id": "PAR-01",

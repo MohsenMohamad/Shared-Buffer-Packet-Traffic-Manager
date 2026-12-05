@@ -1,12 +1,9 @@
 # Multi-egress interface declarations
 
-The [behavior contract](multi-egress-traffic-manager.md) defines sampling,
-holding, reset, fixed latency, admission, scheduling and disposition timing.
-This document defines the wiring and software-visible ABI. The public ANSI
-boundary is [tm_multi_ports](../../rtl/include/multi_egress/tm_multi_ports.sv).
-Consumers may use the same scoped dependent types without inheriting production
-sources. The [CSR package](../../rtl/include/multi_egress/tm_multi_csr.sv)
-publishes constant addresses, word metadata and coordinate helpers.
+The [behavior contract](multi-egress-traffic-manager.md) defines packet and
+control behavior. This document defines production records and the register
+map. The [payload memory](payload-memory.md) and [observation contract](verification.md#raw-edge-observations)
+define the remaining boundaries.
 
 ## Profiles and encodings
 
@@ -75,114 +72,54 @@ Mark request is separate and the TM preserves packet bytes.
 | 6 | FRAME_ERROR |
 | 7 | Reserved |
 
-## Memory and frame identity
+<a name="memory-and-frame-identity"></a>
+<a name="edge-observation"></a>
+<a name="observation-wire-layout"></a>
 
-There is one always-accepted read command and one always-accepted write
-command per edge, each with its own valid and cell address. There is no
-command or response ready port. A valid read sampled at edge `t` requires
-one valid response at `t+MEM_RD_LATENCY`, echoing its address and full read
-tag. Response bytes become eligible for TX at the following edge. A
-response converts an existing outstanding credit into an occupied slot
-and cannot create a new slot. A new issue consumes one credit, and
-retirement releases one slot. Read and write may coincide at distinct
-owned addresses. Payload byte `i` uses `[8*i+7:8*i]`; byte zero is first
-within the cell and there are no byte strobes on this interface.
+See [fixture compatibility](../implementation/multi-egress-contract-migration.md#scoped-compatibility)
+when using declaration or replay fixtures.
 
-| Record | Packed field | Primary bits | Small bits |
-| --- | --- | --- | --- |
-| `cell_read` | valid / read tag / address | 181 / 180:10 / 9:0 | 161 / 160:4 / 3:0 |
-| `cell_write` | valid / address / data | 522 / 521:512 / 511:0 | 516 / 515:512 / 511:0 |
-| `cell_response` | valid / read tag / address / data | 693 / 692:522 / 521:512 / 511:0 | 673 / 672:516 / 515:512 / 511:0 |
-| Read tag | owner / destination / zero-based frame cell index | 170:13 / 12:11 / 10:0 | 156:6 / 5 / 4:0 |
-| Owner | frame identity / queue ID / descriptor ID / opaque tag | 157:28 / 27:24 / 23:16 / 15:0 | 150:22 / 21:19 / 18:16 / 15:0 |
-| Frame identity | epoch / ingress ID / sequence number | 129:66 / 65:64 / 63:0 | 128:65 / 64 / 63:0 |
+## Queue and binding records
 
-The reset coordinator supplies `epoch_id` at release and holds it for the
-epoch. Any epoch whose response can still be presented must have a
-different value. Verification supplies distinct epoch values throughout
-its run. An integration that flushes all old responses during reset may
-tie the input to a constant when batch observation is unused. The
-receiver may discard stale responses by clearing validity or comparing
-epochs as specified by the behavior contract.
+The production owner is the live descriptor, its queue coordinate and its
+physical ingress. A grant establishes that association. It stays fixed
+through RX, publication and binding until accepted frame-final or completed
+abort cleanup. Reset invalidates all owners. IDs returned on an edge become
+allocatable on the next edge. The opaque tag is copied and may repeat.
 
-The TM assigns the unsigned 64-bit sequence on first *capture* of a frame,
-starting at zero independently per ingress on each epoch. Each next first
-capture increments the sequence, including frames later rejected or
-aborted. Observers can associate ingress handshakes and per-port ordered
-dispositions with that identity. The opaque packet tag is copied and is
-free to repeat on the same or a different ingress. One verification run
-must stay within the 64-bit sequence and epoch spaces. Descriptor IDs may
-be recycled once ownership ends, independently of frame sequence.
+Pack the fields in the listed order from most to least significant bit.
+Widths use [profile geometry](#profiles-and-encodings). A lane index supplies
+its implicit coordinate. Presence is one bit and qualifies the entire record.
+ID zero is valid. Ignore payload when presence is clear.
 
-## Edge observation
+| Record | Fields from high to low | Primary bits | Small bits |
+| --- | --- | ---: | ---: |
+| Stored metadata | ingress (`R`), tag (16), first cell (`C`), cell count (`K`), length (16), original ECN (2), mark request (1) | 58 | 45 |
+| Publication | present, qid (`Q`), descriptor (`D`), stored metadata | 71 | 52 |
+| Head, indexed by qid | present, descriptor (`D`), stored metadata | 67 | 49 |
+| Binding, indexed by egress | present, qid (`Q`), descriptor (`D`), stored metadata | 71 | 52 |
+| Dispatch, indexed by egress | present, qid (`Q`), descriptor (`D`) | 13 | 7 |
 
-The observation represents the edge sampled by an independent monitor.
-Outer `present` is high on every sampled edge outside reset, including
-empty batches. The epoch identifies that edge. Each nested presence
-field identifies an event committed on that edge, except a WAIT admission
-entry which records a considered head without service, and a stale
-read-response entry which has no state effect. Capture, egress and
-disposition handshakes are observed directly at the packet ports.
-Use no observation field or port to backpressure the TM.
+The descriptor address and queue coordinate supply descriptor and qid for
+stored metadata. Cell count encodes the number of cells in the published
+chain. First cell names its first assigned address. The queue coordinate of
+a binding or dispatch belongs to its physical egress lane. RX ingress and
+original ECN come from the admitted frame. Sample mark request at publication
+using [pre-edge queue credit](multi-egress-traffic-manager.md#ecn-control-and-counters).
+Epoch and frame sequence are absent from production queue storage, binding
+payloads and the [payload-memory interface](payload-memory.md).
 
-| Batch member | Max primary / small | Lane order | Relevance and legal simultaneous events |
-| --- | ---: | --- | --- |
-| Ingress service | 4 / 2 | physical ingress | One serviced beat per ingress, even in discard. `first` identifies header service, `discard` means the beat does not enter assembly, including an offending beat. |
-| Admission | 4 / 2 | dense rotating prefix | One considered head per ingress. Full raw metadata retained. Result 0 grant, 1 reject, 2 WAIT pending, 3 reserved. Reason is meaningful on reject/WAIT. `qid_valid` means raw destination/class are valid; requested count is meaningful for legal lengths with valid route. Descriptor is meaningful on grants only. |
-| Cell write | 1 / 1 | scalar | Allocation and the corresponding payload write are one event. Uses the command address, with owning frame, cell index and final-cell flag. Can overlap admission, publication, TX returns and cleanup. |
-| Publication | 1 / 1 | scalar | Head, cell count, length, original ECN and mark request at publication. A final write on this edge publishes on the next edge. |
-| Dispatch | 4 / 2 | physical egress | One binding per egress from a pre-edge queue head. May overlap publication and retirement where the start-of-edge slot state permits binding. |
-| Egress service | 4 / 2 | physical egress | One accepted beat per egress. Cell address plus cell-last and frame-last flags tie the transfer to return events. |
-| Read issue | 1 / 1 | scalar | `command.valid` qualifies an exact copy of `cell_read`. Next-link value is meaningful only if `next_valid`, which is asserted on a nonfinal cell. |
-| Read response | 1 / 1 | scalar | `identity.valid` marks a presented response. `identity` mirrors its valid, tag and address. `accepted_epoch` marks a response associated with the current epoch and its outstanding credit. |
-| Abort mark | 4 / 2 | physical ingress | Each serviced malformed active frame can mark an abort, including newly granted frames. Fields name the owner and full reservation. |
-| Cleanup | 1 / 1 | scalar | One abort service grant. `done` marks completion, with released reserved credit and a descriptor return. A nonfinal grant returns a cell and has no released credit. A zero-cell cleanup may complete without a cell return. |
-| Cell return | 5 / 3 | physical egress 0 through `N_TX-1`, cleanup `N_TX` | All egresses may retire a cell and cleanup may reclaim another on the same edge, independently of the one allocation. |
-| Descriptor return | 5 / 3 | physical egress 0 through `N_TX-1`, cleanup `N_TX` | All egresses may retire a final frame and cleanup may finish on that edge, independently of up to `N_RX` prefix allocations. |
+| Boundary | Presence and sampling |
+| --- | --- |
+| Publication | One unbackpressured record on the edge after a good final write. The producer presents it before the edge and the queue accepts it on that edge. |
+| Head | Present for a nonempty queue. Select from the settled pre-edge view. The post-edge view reflects merged append and pop and is selectable on the next edge. |
+| Binding | Present only for a committed old-head pop with a destination frame slot available under the binding rule. Capture the complete record in that slot on the binding edge. |
+| Dispatch | Present on the same committed edge as its binding. Sample the actual popped qid and descriptor. The matching binding carries length and the other attributes. |
 
-Except the ordered admission prefix, arrays retain physical indices including
-holes. ID zero is valid with presence asserted. Absent entries and irrelevant
-fields do not carry information. For all owner records, the descriptor,
-queue, frame and opaque tag name the owner before release or at acquisition.
-An abort return is identified by the dedicated cleanup lane.
-
-For accounting, resource eligibility and descriptor IDs come from the pre-edge
-pools with preceding prefix grants applied. Returned IDs become selectable the
-following edge. Validate beat framing before assembly. Allow a same-edge
-grant and abort, and a prior staged write for the aborting frame, with
-cleanup starting no earlier than the following edge. Scheduler selection,
-token comparison, ECN and prefetch credit eligibility sample their respective
-pre-edge state. Merge publication and dispatch on the same queue, and apply
-all ownership and counter deltas once. These independent maxima size an edge
-batch; the behavior contract defines which combinations are reachable.
-
-### Observation wire layout
-
-For each row, lane zero starts at the indicated base bit. Adjacent lanes
-start at `base + i*W`. Divide the row into components from right to left
-starting with bit zero of the lane, using the listed widths. This gives
-each field the exact inclusive range `[sum(widths to right)+width-1 :
-sum(widths to right)]` relative to the lane. `owner` and `frame` expand
-as in the memory table. `beat` is 73 bits, ingress `metadata` is 50 bits
-and `command` and `identity` use the cell-read layout. Width `1` is
-implicit for presence and flags.
-
-| Member | Base primary / small | Lane width primary / small | Lane fields from high to low |
-| --- | ---: | ---: | --- |
-| Descriptor return | 0 / 0 | 159 / 152 | present, owner |
-| Cell return | 795 / 456 | 169 / 156 | present, owner, address (`C`) |
-| Cleanup | 1,640 / 924 | 171 / 158 | present, owner, done, released (`K`) |
-| Abort mark | 1,811 / 1,082 | 170 / 157 | present, owner, reserved (`K`) |
-| Read response | 2,491 / 1,396 | 183 / 163 | identity, accepted_epoch |
-| Read issue | 2,674 / 1,559 | 193 / 167 | command, next_valid, next_cell (`C`) |
-| Egress service | 2,867 / 1,726 | 171 / 158 | present, owner, address (`C`), cell_last, frame_last |
-| Dispatch | 3,551 / 2,042 | 175 / 168 | present, owner, length (16) |
-| Publication | 4,251 / 2,378 | 199 / 180 | present, owner, head (`C`), cells (`K`), length (16), original_ecn (2), mark_request |
-| Cell write | 4,450 / 2,558 | 181 / 162 | present, owner, cell_index (`K`), address (`C`), final_cell |
-| Admission | 4,631 / 2,720 | 210 / 197 | present, frame, metadata, result (2), reason (3), qid_valid, qid (`Q`), requested (`K`), desc (`D`) |
-| Ingress service | 5,471 / 3,114 | 206 / 205 | present, frame, first, discard, beat |
-| Epoch | 6,295 / 3,524 | 64 / 64 | epoch |
-| Present | 6,359 / 3,588 | 1 / 1 | present |
+A tentative scheduling choice has no binding or dispatch presence. A
+publication cannot supply its own same-edge binding. Suppress presence
+during local reset. The [observer](verification.md#observer-owned-identity)
+joins these records to ingress captures.
 
 ## AXI4-Lite register map
 
@@ -207,17 +144,17 @@ constraints fail.
 
 | Address | Name | Access | Bits and reset value |
 | --- | --- | --- | --- |
-| 0x0000 | ABI_VERSION | RO constant | 31:0 = 1 |
+| 0x0000 | ABI_VERSION | RO constant | 31:0 = 2 |
 | 0x0004 | RUN | RW | bit 0 enable, reset 0 |
 | 0x0008 | STATUS | RO live | bit 0 idle, bit 1 initialized, bit 2 snapshot valid, reset 0 |
-| 0x000c | ADMISSION | RW policy | bit 0 WAIT, bit 1 dynamic, reset 0 (DROP/static) |
+| 0x000c | ADMISSION | RW policy | bit 1 dynamic, bit 0 reserved and read-zero, reset 0 (static) |
 | 0x0010 | SNAPSHOT | WO | bit 0 trigger, merge base 0 |
 | 0x0014 / 0x0018 / 0x001c | Unreserved credit / physical free cells / free descriptors | RO live | low `K` / `K` / descriptor count bits, zero before initialization, full pool at initialization |
 | 0x0020 / 0x0024 / 0x0028 | Same three pool counts | RO snapshot | same bit ranges, reset 0 |
 
 Policy writes require `RUN=0` and idle. RUN 0→1 requires initialization
 and idle and fills enabled balances. RUN 1→0 requires idle, including
-empty captured data, blocked headers, contexts, dispositions and internal
+empty captured data, queued capture heads, contexts, dispositions and internal
 work. A write preserving RUN has no state transition. The same AXI error precedence applies during RUN transitions. STATUS idle
 is asserted when initialized and all owned work and ingress/disposition
 state are empty, regardless of RUN. Committing a trigger with bit zero
@@ -227,6 +164,21 @@ has no effect. Snapshot is legal while running. A coincident read samples
 the previous snapshot. Either word may be read first and both halves
 remain stable until the next trigger or reset. Snapshot reset is all zero
 and each published counter saturates at `2^64-1`.
+
+### Admission discovery
+
+Software reads `ABI_VERSION` at 0x0000 before using admission controls.
+Version 2 requires DROP and supports static or dynamic thresholds.
+Version 1 defines a writable WAIT bit at ADMISSION[0]. Software targeting
+version 2 writes bit 0 as zero. The register address and dynamic bit stay
+at 0x000c and bit 1.
+
+| ADMISSION write while policy writes are allowed | Response and effect |
+| --- | --- |
+| Byte 0 is strobed and data bit 0 is set | SLVERR. Preserve the entire pre-edge word, including dynamic. |
+| Byte 0 is masked | Ignore data bits 0 and 1. Apply the reserved-bit rule to every strobed byte. |
+| All strobes are zero | OKAY. Preserve the entire word. |
+| Byte 0 is strobed, bit 0 is zero and reserved bits pass | Update dynamic from bit 1. |
 
 ### Queue words
 
