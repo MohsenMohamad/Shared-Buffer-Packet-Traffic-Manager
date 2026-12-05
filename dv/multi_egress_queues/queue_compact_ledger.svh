@@ -113,19 +113,21 @@ class compact_caller_ledger;
 
     function bit valid_returns(modeled_actions_t events);
         for (int lane = 0; lane < N_TX; lane++) begin
-            modeled_id_t cell_retire = events.cell_retired[lane];
+            modeled_tx_t beat = events.tx_accepted[lane];
+            modeled_cell_return_t cell_return = events.cell_returned[lane];
             modeled_id_t desc_return = events.desc_returned[lane];
             desc_id_t id;
-            if (!cell_retire.present) begin
-                if (desc_return.present) return 0;
-                continue;
-            end
+            if (cell_return.present !== (beat.present && beat.cell_last) ||
+                desc_return.present !== (beat.present && beat.frame_last)) return 0;
+            if (!beat.present) continue;
             if (bound[lane].size() == 0) return 0;
             id = bound[lane][0];
-            if (cell_retire.desc !== id || owner[id].phase != TRANSMITTING ||
-                owner[id].credit <= 0 ||
-                (desc_return.present !== (owner[id].credit == 1)) ||
-                (desc_return.present && desc_return.desc !== id)) return 0;
+            if (beat.desc !== id || owner[id].phase != TRANSMITTING ||
+                owner[id].credit <= 0) return 0;
+            if (cell_return.present &&
+                (cell_return.desc !== id || cell_return.address !== beat.address ||
+                 (owner[id].credit == 1) != beat.frame_last)) return 0;
+            if (desc_return.present && (!cell_return.present || desc_return.desc !== id)) return 0;
         end
         if (events.desc_returned[N_TX].present !== events.cleanup.present) return 0;
         if (events.cleanup.present) begin
@@ -139,7 +141,7 @@ class compact_caller_ledger;
     function void apply_returns(modeled_actions_t events);
         for (int lane = 0; lane < N_TX; lane++) begin
             desc_id_t id;
-            if (!events.cell_retired[lane].present) continue;
+            if (!events.cell_returned[lane].present) continue;
             id = bound[lane][0];
             if (events.desc_returned[lane].present) begin
                 id = bound[lane].pop_front();
@@ -154,7 +156,8 @@ class compact_caller_ledger;
 
     function bit abort_frame(modeled_abort_t abort_mark);
         desc_id_t id = abort_mark.desc;
-        if (owner[id].phase != RECEIVING || int'(abort_mark.credit) != owner[id].credit ||
+        if (owner[id].phase != RECEIVING || owner[id].frame.identity.source !== abort_mark.ingress ||
+            int'(abort_mark.credit) != owner[id].credit ||
             (due.present && due.desc == id)) return 0;
         owner[id].phase = ABORTING;
         aborted_capture = 1;

@@ -53,6 +53,18 @@
         drain();
     endtask
 
+    task cell_return_witness(detector_t fault = LEGAL);
+        caller_t request = '0;
+        reset_epoch();
+        append_packet(0, 0, 0, 65);
+        set_selection(request, 0);
+        step(request);
+        request = '0;
+        retire(request, 0);
+        step(request, fault, fault == MISSING_CELL_RETURN ? LIFETIME : LEGAL);
+        if (fault == LEGAL) drain();
+    endtask
+
     task lookahead_witness(int length, bit retire_first = 0, bit early = 0);
         caller_t request = '0;
         reset_epoch();
@@ -96,6 +108,8 @@
         reset_epoch();
         step('0, LEGAL, LEGAL, 0);
         step('0, RESET_COMMIT, RESET_COMMIT, 0);
+        cell_return_witness();
+        cell_return_witness(MISSING_CELL_RETURN);
         retirement_reuse_witness();
         retirement_reuse_witness(EARLY_REUSE);
         lookahead_witness(128);

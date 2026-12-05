@@ -72,15 +72,37 @@
         logic present;
         desc_id_t desc;
         cell_count_t credit;
+    } modeled_cleanup_t;
+
+    typedef struct packed {
+        logic present;
+        rx_id_t ingress;
+        desc_id_t desc;
+        cell_count_t credit;
     } modeled_abort_t;
+
+    typedef struct packed {
+        logic present;
+        desc_id_t desc;
+        cell_id_t address;
+        logic cell_last;
+        logic frame_last;
+    } modeled_tx_t;
+
+    typedef struct packed {
+        logic present;
+        desc_id_t desc;
+        cell_id_t address;
+    } modeled_cell_return_t;
 
     typedef struct packed {
         modeled_capture_t capture;
         modeled_admission_t admission;
         modeled_final_write_t final_write;
         modeled_abort_t abort_mark;
-        modeled_abort_t cleanup;
-        modeled_id_t [N_TX-1:0] cell_retired;
+        modeled_cleanup_t cleanup;
+        modeled_tx_t [N_TX-1:0] tx_accepted;
+        modeled_cell_return_t [N_TX-1:0] cell_returned;
         modeled_id_t [N_TX:0] desc_returned;
     } modeled_actions_t;
 

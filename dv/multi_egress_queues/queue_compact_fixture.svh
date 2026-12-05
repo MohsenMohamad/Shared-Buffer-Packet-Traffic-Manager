@@ -33,12 +33,16 @@
             sampled.appended = compact_record(raw.publication);
             foreach (raw.dispatch[lane]) begin
                 dispatch_t pop = raw.dispatch[lane];
+                egress_service_t beat = raw.egress_service[lane];
+                cell_return_t cell_return = raw.cell_return[lane];
                 if (pop.present) begin
                     sampled.dispatches[lane] = {1'b1, pop.owner.qid, pop.owner.desc};
                     sampled.bindings[lane] = compact_record(old_view.queue_state[pop.owner.qid].head);
                 end
-                modeled.cell_retired[lane] = {raw.cell_return[lane].present,
-                                              raw.cell_return[lane].owner.desc};
+                modeled.tx_accepted[lane] = {beat.present, beat.owner.desc, beat.address,
+                                             beat.cell_last, beat.frame_last};
+                modeled.cell_returned[lane] = {cell_return.present, cell_return.owner.desc,
+                                               cell_return.address};
             end
             foreach (raw.descriptor_return[lane])
                 modeled.desc_returned[lane] = {raw.descriptor_return[lane].present,
@@ -49,8 +53,8 @@
                                  raw.admission[0].desc, raw.admission[0].requested};
             modeled.capture = caller.capture;
             modeled.final_write = caller.final_write;
-            modeled.abort_mark = {request.abort_mark.present, request.abort_mark.owner.desc,
-                                  request.abort_mark.reserved};
+            modeled.abort_mark = {request.abort_mark.present, request.abort_mark.owner.frame.source,
+                                  request.abort_mark.owner.desc, request.abort_mark.reserved};
             modeled.cleanup = {request.cleanup.present && request.cleanup.done,
                                request.cleanup.owner.desc, request.cleanup.released};
             if (caller.poison_absent) poison_compact(sampled);
@@ -130,6 +134,7 @@
             PUBLICATION_COMMIT: sampled.appended.present = !sampled.appended.present;
             ADMISSION: modeled.admission.result = 2'd2;
             EARLY_REUSE: modeled.admission.desc = modeled.desc_returned[0].desc;
+            MISSING_CELL_RETURN: modeled.cell_returned[0].present = 0;
             default: ;
         endcase
     endfunction

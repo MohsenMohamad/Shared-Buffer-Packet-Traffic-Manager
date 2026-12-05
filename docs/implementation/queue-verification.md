@@ -75,7 +75,7 @@ followed by drain and reuse, and active reset. Track safety and cover separately
 | Publication owner | Predict the publication from the modeled final-write ledger. Compare presence, qid, descriptor and wire metadata against both the offer and accepted append. |
 | Head owner | Use the physical queue index and compare descriptor plus all stored metadata to that FIFO entry. Compare presence, depth and activity independently. |
 | Dispatch owner and length | Compare qid and descriptor on the expected physical lane. Compare length and the other metadata in the co-edge binding against the expected old head. |
-| Return owner | Compare physical lane and returned descriptor to the pre-edge bound-slot owner or cleanup owner. Link lifetime to the observer identity and reserve counts. |
+| Return owner | Match modeled cell and frame returns to accepted final-beat flags, physical lane and cell address. Match the descriptor to the pre-edge bound-slot or cleanup owner. Check abort ingress against the capture ledger. |
 | Event epoch from a record | Track epoch and sequence in the observer. Check cycle and commit pairing at sampling. Reset discards the ledger and the FIFO. |
 
 The queue fixture uses one abstract first capture and one admission decision
