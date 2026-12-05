@@ -341,6 +341,8 @@ occupancies for coherent split reads. Snapshot has no effect on live
 counters. Reset clears counters and snapshot. No control or status consumer can
 backpressure datapath events.
 
+<a name="reset-epochs-and-observation"></a>
+
 ## Reset and observation
 
 The [production reset boundary](reset-timing.md#production-release) owns
@@ -354,4 +356,6 @@ packet boundaries at restart. Capture requires initialization and RUN.
 
 The [independent observer](verification.md#raw-edge-observations) samples
 actual actions along with packet and bus handshakes. It reconstructs frame
-identity, ownership and edge ordering for verification.
+identity, ownership and edge ordering for verification. See
+[fixture compatibility](../implementation/multi-egress-contract-migration.md#scoped-compatibility)
+for replay inputs.

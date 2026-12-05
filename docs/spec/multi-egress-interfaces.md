@@ -72,6 +72,13 @@ Mark request is separate and the TM preserves packet bytes.
 | 6 | FRAME_ERROR |
 | 7 | Reserved |
 
+<a name="memory-and-frame-identity"></a>
+<a name="edge-observation"></a>
+<a name="observation-wire-layout"></a>
+
+See [fixture compatibility](../implementation/multi-egress-contract-migration.md#scoped-compatibility)
+when using declaration or replay fixtures.
+
 ## Queue and binding records
 
 The production owner is the live descriptor, its queue coordinate and its
