@@ -1,32 +1,20 @@
 # Queue verification
 
-The live UVM scoreboard checks production publication and binding commits,
-FIFO order, head metadata, queue depth and the active bitmap. Admission,
-publication timing, scheduler policy and TX retirement are modeled.
+The compact SystemVerilog/UVM preparation checks publication, FIFO order,
+physical dispatch lanes, binding metadata and settled queue state.
+A fixture models capture, admission, final writes, selections and retirement.
 
 ```sh
-make multi-egress-queues-preparation
-tools/qualify_queues.sh FROZEN_PREPARATION_SHA RTL_SHA
+make multi-egress-queues-compact-preparation RUN_ARGS='--profile primary'
+make multi-egress-queues-compact-preparation RUN_ARGS='--profile small'
 ```
 
-Use the validated toolchain. The production command builds in a disposable
-worktree and writes evidence under `.build/queue-evidence/`.
+Use the validated toolchain. Case logs, manifests and sealed samples are under
+`.build/runs/`. The directed suite checks mandatory bins and qualifies named
+checker failures with legal neighbors. Seeded runs require 2,048 active edges,
+complete drain and exact seed-17 replay.
 
-## Frozen acceptance matrix
-
-| Risk | Witness | Checker negative |
-| --- | --- | --- |
-| Empty bypass | Publish with an empty selection attempt | `BYPASS` |
-| Singleton exchange | Dispatch the old entry and retain the new head | `LOST_EXCHANGE` |
-| Multi-entry exchange | Dispatch the old entry and refill from its successor | `WRONG_SUCCESSOR` |
-| Physical lanes | All masks, holes and highest lane alone | `DROPPED_HIGH_LANE` |
-| Ownership | Saturation, near-full exchange, retirement and cleanup | `LIFETIME` |
-| Reset | Live reset and ID reuse with distinctive metadata | `STALE_METADATA` |
-| Untouched queue | Check every active bit and queue view | `ACTIVE_DRIFT` |
-| Misaligned event | Check the cycle and epoch on every sample | `SAMPLE` |
-
-The directed campaign gates all 130 primary and 50 small reachable bins.
-Random runs require 2,048 active edges each and complete drain.
-Seed 17 replays every sealed sample in a separate simulation.
-
-[Preparation evidence](PREPARATION.md) · [Formal harness](../../formal/multi_egress_queues/) · [Qualification results](../../docs/results/queue-qualification.md)
+- [Checks and coverage mapping](../../docs/implementation/queue-verification.md)
+- [Compact preparation results](../../docs/results/queue-compact-preparation.md)
+- [Formal binding plan](../../formal/multi_egress_queues/)
+- [Earlier preparation](PREPARATION.md) and [candidate results](../../docs/results/queue-qualification.md)
