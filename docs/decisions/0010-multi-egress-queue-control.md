@@ -16,9 +16,8 @@ the 1R1W 512-bit payload interface. The registered request experiment adds one e
 binds. Its late first-cell handoffs make it a weaker default at the published
 buffer depths.
 
-Before freezing the architecture, choose a primary admission implementation
-that preserves atomic rotated prefixes, or review a contract change with
-explicit reservation and reuse edges. Re-measure the static and dynamic
+Before freezing the architecture, measure the selected same-edge admission
+architecture against the [DROP-only contract](../spec/multi-egress-traffic-manager.md#admission-and-conservation). Re-measure the static and dynamic
 consumers, including early availability, four grants, all return lanes and
 next-edge policy feedback. A staged alternative also needs exact-latency
 replay with the current pools, including the small mixed workload and the
@@ -35,11 +34,10 @@ reservation, service and return visibility. A serialized two-edge admission
 batch improves setup, but loses balanced throughput with the published
 capture and staging depths. Retain it as a diagnostic.
 
-Keep the dependent RTL gate open. The maintainer's next decision is whether
-to carry the balanced same-edge control forward for integrated timing after
-identifying the reset release boundary. Compare that boundary with the
-required release window and check the remaining scheduler and datapath
-composition before freezing the design.
+The admission measurements in this follow-up use the original DROP/WAIT
+fixtures. Keep their scope and recorded revisions. Carry the balanced
+same-edge control forward for integrated timing. Compare measured reset
+release with the required window and check scheduler and datapath composition.
 
 ## Composed control disposition
 
@@ -49,10 +47,16 @@ clears the known capacitance violations and the newly measured short control
 paths with mapped buffers. The buffers preserve all logical connections and
 ownership edges. Both latency settings pass the balanced traffic model gate.
 
-Keep the RTL freeze gate open. The integration maintainer needs to identify
-the coordinator's reset launch, slew and distribution and demonstrate the
-resulting envelope at the actual capture and write endpoints. The connected
+Keep the RTL freeze gate open. The [production reset boundary](../spec/reset-timing.md#production-release)
+assigns release to the TM top or in-tree wrapper. Reset integration must
+characterize its launch, slew and distribution at actual capture and write
+endpoints. The connected
 primary reference requires 0.34368–6.88617 ns at its ideal reset root and
 leaves 0.73 ps of data hold margin. Before freezing, remeasure with the
 remaining ingress, payload and CSR paths live and a specified fanout limit.
 Independent qualification remains a separate phase.
+
+Use the [compact queue records](../spec/multi-egress-interfaces.md#queue-and-binding-records)
+and [untagged payload interface](../spec/payload-memory.md) for new integration.
+The [migration map](../implementation/multi-egress-contract-migration.md)
+records the remaining declaration and qualification work.

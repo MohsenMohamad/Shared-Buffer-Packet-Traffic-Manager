@@ -1,5 +1,12 @@
 # Multi-egress observation and CSR ABI
 
+This record describes the original declaration ABI and its fixtures.
+Current contracts define [observer-owned identity](../spec/verification.md#observer-owned-identity),
+[untagged payload memory](../spec/payload-memory.md) and
+[CSR discovery](../spec/multi-egress-interfaces.md#admission-discovery).
+See the [migration map](../implementation/multi-egress-contract-migration.md)
+for the scope of the original encodings.
+
 The multi-egress control and verification consumers need a stable way to
 identify physical events and read coherent statistics. Opaque tags may
 repeat, an abort can reclaim independently of all egresses, and a split
@@ -25,5 +32,5 @@ counter read can straddle a live increment.
   profile leaves primary-only coordinates unmapped, while software can
   use the same stride math for either profile.
 
-The [public interface](../spec/multi-egress-interfaces.md) specifies the
-packed encodings, access precedence, reset defaults and snapshot lifecycle.
+The [original declaration qualification](../results/TM03-multi-egress-declarations.md)
+records the tested sources for these encodings.
