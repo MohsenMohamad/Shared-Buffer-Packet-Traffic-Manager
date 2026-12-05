@@ -23,8 +23,10 @@ Waveforms should be generated on a failing rerun with the identical revision/see
 
 Use `make doctor`, `make repo-check`, `make lint`, `make test-unit`,
 `make test-uvm-smoke`, `make formal-smoke`, `make synth-smoke` and `make ci`
-for repository and toolchain gates. `make multi-egress-declarations` covers
-the two published interfaces at both read latencies.
+for repository and toolchain gates. `make multi-egress-declarations` checks
+both profiles and both read latencies. See the
+[fixture migration map](../implementation/multi-egress-contract-migration.md)
+for the declaration and frozen pool gates.
 `make multi-egress-pools-preparation` runs independent pool replay on both
 profiles. `make multi-egress-pools-candidate` requires a production adapter
 and exact candidate source identity. Unimplemented actions exit nonzero with
