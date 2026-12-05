@@ -341,6 +341,7 @@ def main(argv=None):
         from multi_egress_pools import main as pool_main
         return pool_main(arguments)
     if arguments and arguments[0] in ('multi-egress-queues-preparation',
+                                       'multi-egress-queues-compact-preparation',
                                        'multi-egress-queues-candidate', 'multi-egress-queues-formal'):
         from multi_egress_queues import main as queue_main
         return queue_main(arguments)

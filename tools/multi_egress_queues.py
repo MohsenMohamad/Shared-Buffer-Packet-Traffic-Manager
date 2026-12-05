@@ -12,6 +12,8 @@ from evidence import Case, IGNORED, ROOT, Run, completed, output, sha, utc
 from registry import read, sources
 
 PREPARATION = 'multi-egress-queues-preparation'
+COMPACT_PREPARATION = 'multi-egress-queues-compact-preparation'
+PREPARATION_ACTIONS = (PREPARATION, COMPACT_PREPARATION)
 CANDIDATE = 'multi-egress-queues-candidate'
 FORMAL = 'multi-egress-queues-formal'
 FROZEN_PREPARATION = '8d95d1564a71228aedbf77e31419ded9c51ef1a5'
@@ -30,7 +32,7 @@ def create_case(run, name, paths, seed=None):
 def build(run, args, registered, paths, mutation=None):
     case = create_case(run, 'uvm-build' if mutation is None else f'build-{mutation}', paths)
     uvm = Path(os.environ.get('UVM_HOME', str(ROOT / '.deps/src/uvm'))) / 'src'
-    if run.source_set == PREPARATION and uvm.resolve() != ROOT / '.deps/src/uvm/src':
+    if run.source_set in PREPARATION_ACTIONS and uvm.resolve() != ROOT / '.deps/src/uvm/src':
         case.finish('TOOL_ERROR', 'UVM_HOME must select the locked installation')
         return None
     version = case.execute(['verilator', '--version'], stem='version', timeout=30)
@@ -49,6 +51,8 @@ def build(run, args, registered, paths, mutation=None):
     source_files = registered['sources']
     if run.source_set == CANDIDATE:
         argv.append('+define+QUEUE_PRODUCTION')
+    elif run.source_set == COMPACT_PREPARATION:
+        argv.append('+define+QUEUE_COMPACT_PREPARATION')
 
     if mutation is not None:
         argv.append('+define+QUEUE_MUTATION_ONLY')
@@ -91,7 +95,11 @@ def simulate(run, args, executable, paths, name, seed=None, replay=None, plusarg
         case.data['artifacts']['replay_input'] = str(replay)
     case.data['artifacts']['sealed_monitor_trace'] = str(trace)
     step = case.execute(argv, timeout=args.timeout, cwd=case.path, stem='simulate')
-    marker = 'QUEUE_PRODUCTION_PASS' if production else 'QUEUE_PREPARATION_PASS'
+    marker = {
+        CANDIDATE: 'QUEUE_PRODUCTION_PASS',
+        PREPARATION: 'QUEUE_PREPARATION_PASS',
+        COMPACT_PREPARATION: 'QUEUE_COMPACT_PREPARATION_PASS',
+    }[run.source_set]
     result, reason = completed(step, marker)
     if result == 'PASS' and output(step).splitlines().count(marker) != 1:
         result, reason = 'FAIL', 'Expected exactly one HDL completion marker'
@@ -304,6 +312,11 @@ def execute_profile(args, profile):
     registry_path = 'verification/sources/' + source_set + '.json'
     declared = read('sources/' + source_set + '.json')
     identity = [*MAIN_FILES, registry_path, *declared['sources'], *declared['headers']]
+    if source_set == COMPACT_PREPARATION:
+        identity.extend(('docs/spec/multi-egress-interfaces.md',
+                         'docs/spec/multi-egress-traffic-manager.md',
+                         'docs/spec/verification.md', 'docs/spec/reset-timing.md',
+                         'docs/spec/formal.md', 'docs/implementation/queue-verification.md'))
     if args.action == FORMAL:
         identity.extend((FORMAL_HARNESS, 'tools/formal_symbols.py'))
     prefix = args.action + '-' + profile + '-' + utc().replace(':', '') + '-' + uuid4().hex[:8]
@@ -314,6 +327,10 @@ def execute_profile(args, profile):
         run.scope = 'Production queue RTL with modeled publisher, scheduler, admission and retirement'
         run.provenance.update(candidate_revision=args.candidate_revision,
                               frozen_preparation_revision=args.preparation_revision)
+        if declared.get('binding_status') == 'pending':
+            create_case(run, 'source-validation', identity).finish(
+                'NOT_RUN', 'Compact queue observation adapter and proof bindings are pending')
+            return run.finish()
         if not (ROOT / QUEUE_RTL).is_file():
             create_case(run, 'source-validation', identity).finish('NOT_RUN', 'Production queue RTL is absent')
             return run.finish()
@@ -345,7 +362,7 @@ def execute_profile(args, profile):
 
 def main(argv):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('action', choices=(PREPARATION, CANDIDATE, FORMAL))
+    parser.add_argument('action', choices=(*PREPARATION_ACTIONS, CANDIDATE, FORMAL))
     parser.add_argument('--profile', choices=('primary', 'small'))
     parser.add_argument('--candidate-revision')
     parser.add_argument('--preparation-revision')
@@ -359,11 +376,11 @@ def main(argv):
     args = parser.parse_args(argv)
     if not 1 <= args.jobs <= 8 or not 0 < args.timeout <= 3600 or not 0 < args.build_timeout <= 3600:
         parser.error('jobs must be 1..8; timeouts must be >0 and <=3600 seconds')
-    if args.action == PREPARATION and (
+    if args.action in PREPARATION_ACTIONS and (
             args.candidate_revision or args.preparation_revision or args.mutations or args.prune_builds):
         parser.error('candidate switches require the production command')
     activation = ROOT / '.tools/environment.json'
-    if activation.is_file() and args.action == PREPARATION:
+    if activation.is_file() and args.action in PREPARATION_ACTIONS:
         os.environ.update(json.loads(activation.read_text()))
     if args.action == FORMAL and (args.profile == 'primary' or args.mutations or args.prune_builds):
         parser.error('queue formal uses the small geometry and separate proof modes')

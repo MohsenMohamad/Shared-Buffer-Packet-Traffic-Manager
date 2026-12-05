@@ -266,6 +266,14 @@ jobs:
             mv "$result" .build/queue-evidence/
           done
           exit "$status"
+      - name: Run the compact queue preparation on both profiles
+        if: ${{ !cancelled() && steps.validate-toolchain.outcome == 'success' }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          status=0
+          make multi-egress-queues-compact-preparation JOBS=2 RUN_ARGS='--profile primary --timeout 120 --build-timeout 1200 --output .build/queue-evidence' || status=1
+          make multi-egress-queues-compact-preparation JOBS=1 RUN_ARGS='--profile small --timeout 120 --build-timeout 1200 --output .build/queue-evidence' || status=1
+          exit "$status"
       - name: Qualify production queues with live UVM, mutations and formal
         if: ${{ !cancelled() && steps.validate-toolchain.outcome == 'success' }}
         env:

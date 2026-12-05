@@ -56,10 +56,16 @@ package queue_types;
         queue_views_t after_edge;
     } observed_t;
 
+`ifdef QUEUE_COMPACT_PREPARATION
+    `include "queue_compact_types.svh"
+`endif
+
     typedef enum int {
         LEGAL, BYPASS, LOST_EXCHANGE, WRONG_SUCCESSOR, DROPPED_HIGH_LANE,
         STALE_METADATA, ACTIVE_DRIFT, SAMPLE, RESET_STATE, OLD_HEAD, DISPATCH,
-        HEAD_IDENTITY, DEPTH, LIFETIME, TX_SLOT, BINDING_METADATA
+        HEAD_IDENTITY, DEPTH, LIFETIME, TX_SLOT, BINDING_METADATA,
+        WRONG_EGRESS, WRONG_DESCRIPTOR, PUBLICATION_COMMIT, ADMISSION,
+        NO_SAMPLE, DUPLICATE_SAMPLE, RESET_COMMIT, EARLY_REUSE
     } detector_t;
 
     typedef enum logic [2:0] { FREE, RECEIVING, QUEUED, TRANSMITTING, ABORTING } phase_t;
@@ -77,6 +83,12 @@ interface queue_observation_if(input logic clk);
     publication_t published;
     queue_views_t views;
     edge_batch_t batch;
+`ifdef QUEUE_COMPACT_PREPARATION
+    compact_publication_t compact_offered;
+    compact_views_t compact_views;
+    compact_commits_t compact_commits;
+    modeled_actions_t modeled;
+`endif
 `ifdef QUEUE_PRODUCTION
     publication_t [N_TX-1:0] binding_commit;
 `endif

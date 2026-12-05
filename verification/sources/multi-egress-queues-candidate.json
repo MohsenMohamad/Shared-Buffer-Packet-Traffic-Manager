@@ -1,4 +1,5 @@
 {
+  "binding_status": "pending",
   "top": "queue_bench",
   "sources": [
     "rtl/include/multi_egress/tm_multi_fixed.sv",

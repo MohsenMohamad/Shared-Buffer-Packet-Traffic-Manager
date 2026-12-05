@@ -1,12 +1,18 @@
-class queue_sample extends uvm_sequence_item;
-    local observed_t value;
+`ifdef QUEUE_COMPACT_PREPARATION
+typedef compact_observed_t queue_sample_data_t;
+`else
+typedef observed_t queue_sample_data_t;
+`endif
 
-    function new(observed_t observed);
+class queue_sample extends uvm_sequence_item;
+    local queue_sample_data_t value;
+
+    function new(queue_sample_data_t observed);
         super.new("queue_sample");
         value = observed;
     endfunction
 
-    function observed_t read();
+    function queue_sample_data_t read();
         return value;
     endfunction
 endclass
@@ -22,7 +28,7 @@ class queue_monitor extends uvm_component;
     endfunction
 
     task run_phase(uvm_phase phase);
-        observed_t captured;
+        queue_sample_data_t captured;
         queue_sample sealed_sample;
         int unsigned cycle = 0;
         forever begin
@@ -31,6 +37,13 @@ class queue_monitor extends uvm_component;
             captured.cycle = cycle++;
             captured.epoch = observation.epoch;
             captured.selected = observation.selected;
+`ifdef QUEUE_COMPACT_PREPARATION
+            captured.offered = observation.compact_offered;
+            captured.before_edge = observation.compact_views;
+            #1;
+            captured.modeled = observation.modeled;
+            captured.commits = observation.compact_commits;
+`else
             captured.published = observation.published;
             captured.before_edge = observation.views;
             #1;
@@ -39,6 +52,7 @@ class queue_monitor extends uvm_component;
             captured.binding_commit = observation.binding_commit;
 `endif
             captured.after_edge = observation.views;
+`endif
             sealed_sample = new(captured);
             samples.write(sealed_sample);
         end

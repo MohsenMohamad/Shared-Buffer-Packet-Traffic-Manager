@@ -52,3 +52,35 @@ arbitrary in safety. Compare compact metadata for live heads and bindings.
 Prove merged count and FIFO updates, uniqueness, reset and active coherence.
 Cover empty publication, both exchange lengths, concurrent egresses, capacity
 followed by drain and reuse, and active reset. Track safety and cover separately.
+
+## Coverage and checker mapping
+
+| Frozen obligation | Compact witness and observed verdict |
+| --- | --- |
+| All legal depth × overlap × dispatch masks | Keep the full cross. Read publication and physical pop presence from the checked commit batch. |
+| Empty selection, singleton exchange and longer exchange | Keep every case. Reject empty bypass, a lost replacement, and the old head substituted for the successor during concurrent binds. |
+| Dispatch masks, holes, highest lane and all queue coordinates | Keep every mask and queue. Reject a lost high lane, a swapped physical lane, and a wrong descriptor carrying another live frame's fields. |
+| Fresh ID and reuse by ID class | Cross ID zero, middle and highest with fresh, retired and reset reuse. Reject early reuse on the edge returning the same descriptor. |
+| ECN and metadata | Keep six legal ECN/mark combinations. Check every present compact field on publication, head and binding. Reject stale metadata and a corrupted binding length. |
+| Saturation, near-full exchange, retirement and cleanup | Keep the sampled pre-edge ownership rules. Check descriptor returns against the modeled bound-slot head or abort completion. |
+| Live reset, unaffected queues and sampling | Keep reset discard and active-map checks. Reject commit presence under reset and missing, repeated or mixed-edge samples. Ignore absent payload. |
+| Opaque tag reuse and capture association | Bind distinct ledger frames with equal tags together. Reject and abort captures before a later grant and check its physical ingress sequence. |
+| TX lookahead | Accept a binding with 16 old beats remaining. Reject it with 17, even alongside retirement. Accept it on the following edge. |
+
+## Full-owner migration
+
+| Old comparison | Independent compact comparison |
+| --- | --- |
+| Grant frame tuple and owner | Allocate observer epoch and sequence from capture lane and first-beat order. Match a decision to the oldest unserved capture. Check route and reservation before associating its actual descriptor. |
+| Publication owner | Predict the publication from the modeled final-write ledger. Compare presence, qid, descriptor and wire metadata against both the offer and accepted append. |
+| Head owner | Use the physical queue index and compare descriptor plus all stored metadata to that FIFO entry. Compare presence, depth and activity independently. |
+| Dispatch owner and length | Compare qid and descriptor on the expected physical lane. Compare length and the other metadata in the co-edge binding against the expected old head. |
+| Return owner | Compare physical lane and returned descriptor to the pre-edge bound-slot owner or cleanup owner. Link lifetime to the observer identity and reserve counts. |
+| Event epoch from a record | Track epoch and sequence in the observer. Check cycle and commit pairing at sampling. Reset discards the ledger and the FIFO. |
+
+The queue fixture uses one abstract first capture and one admission decision
+at a time. The modeled final write supplies first cell, count and marking
+policy. The queue checker predicts mark using pre-edge credit. TX
+retirement uses accepted modeled cell/frame events. Integrated ingress
+capture, physical cell assignment, slot writes, RAM, TX and raw reset
+have their own observation boundaries.

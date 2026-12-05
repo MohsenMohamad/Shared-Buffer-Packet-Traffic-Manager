@@ -1,6 +1,11 @@
 class queue_scoreboard extends uvm_subscriber #(queue_sample);
     queue_model fifo;
+`ifdef QUEUE_COMPACT_PREPARATION
+    compact_caller_ledger ledger;
+    bit repeated_tag_binds;
+`else
     caller_model pool;
+`endif
     queue_coverage checked_coverage;
     int unsigned samples;
     int unsigned active_edges;
@@ -21,7 +26,11 @@ class queue_scoreboard extends uvm_subscriber #(queue_sample);
     function new(string name, uvm_component parent);
         super.new(name, parent);
         fifo = new;
+`ifdef QUEUE_COMPACT_PREPARATION
+        ledger = new;
+`else
         pool = new;
+`endif
         checked_coverage = new;
     endfunction
 
@@ -42,7 +51,7 @@ class queue_scoreboard extends uvm_subscriber #(queue_sample);
             capture_file = 0;
         end
         if (replay_file != 0) begin
-            observed_t extra;
+            queue_sample_data_t extra;
             if ($fscanf(replay_file, "%h", extra) != -1 || !$feof(replay_file))
                 $fatal(1, "QUEUE_REPLAY unconsumed or malformed sample");
             $fclose(replay_file);
@@ -52,10 +61,10 @@ class queue_scoreboard extends uvm_subscriber #(queue_sample);
     endfunction
 
     function void write(queue_sample item);
-        observed_t observed = item.read();
+        queue_sample_data_t observed = item.read();
         if (capture_file != 0) $fdisplay(capture_file, "%h", observed);
         if (replay_file != 0) begin
-            observed_t baseline;
+            queue_sample_data_t baseline;
             if ($fscanf(replay_file, "%h", baseline) != 1 || baseline !== observed)
                 $fatal(1, "QUEUE_REPLAY mismatch cycle=%0d", samples);
         end
@@ -80,6 +89,9 @@ class queue_scoreboard extends uvm_subscriber #(queue_sample);
         samples++;
     endfunction
 
+`ifdef QUEUE_COMPACT_PREPARATION
+    `include "queue_compact_scoreboard.svh"
+`else
     function detector_t check_views(queue_views_t observed, bit before_update,
                                     selections_t selected, publication_t publication);
         for (int qid = 0; qid < N_Q; qid++) begin
@@ -308,9 +320,15 @@ class queue_scoreboard extends uvm_subscriber #(queue_sample);
         return LEGAL;
     endfunction
 
+`endif
+
     function bit drained();
         for (int qid = 0; qid < N_Q; qid++)
             if (fifo.size(qid) != 0) return 0;
+`ifdef QUEUE_COMPACT_PREPARATION
+        return ledger.drained();
+`else
         return pool.drained();
+`endif
     endfunction
 endclass

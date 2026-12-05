@@ -6,6 +6,9 @@ package queue_bench_pkg;
     import uvm_pkg::*;
     `include "queue_model.svh"
     `include "queue_coverage.svh"
+`ifdef QUEUE_COMPACT_PREPARATION
+    `include "queue_compact_ledger.svh"
+`endif
     `include "queue_monitor.svh"
     `include "queue_scoreboard.svh"
     `include "queue_driver.svh"
@@ -63,7 +66,11 @@ package queue_bench_pkg;
 `ifdef QUEUE_PRODUCTION
             $display("QUEUE_PRODUCTION_PASS");
 `else
+`ifdef QUEUE_COMPACT_PREPARATION
+            $display("QUEUE_COMPACT_PREPARATION_PASS");
+`else
             $display("QUEUE_PREPARATION_PASS");
+`endif
 `endif
             phase.drop_objection(this);
         endtask

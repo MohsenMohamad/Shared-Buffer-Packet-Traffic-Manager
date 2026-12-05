@@ -151,6 +151,11 @@
                 if (mask != 0 && depth_class != 0) lane_witness(mask, depth_class, 1);
             end
         end
+`ifdef QUEUE_COMPACT_PREPARATION
+        identity_witness();
+        if (!scoreboard.repeated_tag_binds) $fatal(1, "QUEUE_COVERAGE missing repeated-tag concurrent binds");
+        $display("QUEUE_COMPACT_IDENTITY_COVERAGE repeated_tag_binds reject_capture abort_capture");
+`endif
         if (!scoreboard.checked_coverage.complete()) $fatal(1, "QUEUE_COVERAGE incomplete");
 
         // Every below pair differs only in what the passive observation sees.
@@ -171,6 +176,9 @@
         return_witness(LIFETIME);
         exchange_witness(0);
         exchange_witness(0, SAMPLE);
+`ifdef QUEUE_COMPACT_PREPARATION
+        compact_negatives();
+`endif
         reset_epoch();
         drain();
     endtask
