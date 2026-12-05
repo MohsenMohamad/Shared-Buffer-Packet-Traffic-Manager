@@ -2,7 +2,8 @@
 
 Work from the latest integrated default branch and select one ready task from the implementation plan. Use a short-lived topic branch. Confirm its dependencies and relevant contracts before coding. Deliver one cohesive change with appropriate tests and current documentation.
 
-PR descriptions lead with the concrete problem and resulting behavior. Summarize validation outcomes, keep essential qualifications visible, and link to the authoritative evidence. Report unsupported or unexecuted cases explicitly. Follow the [documentation conventions](docs/documentation.md) and the PR template. A reviewer evaluates the diff and evidence against the contract. Fix consequential findings and rerun affected checks before integration.
+Follow the [PR description guidance](AGENTS.md#pr-descriptions) and
+[documentation conventions](docs/documentation.md). A reviewer evaluates the diff and evidence against the contract. Fix consequential findings and rerun affected checks before integration.
 
 Keep durable decisions in `docs/decisions/` only when an important alternative, trade-off or compatibility boundary needs preservation. Use an issue or a compact task handoff for a reproducible unresolved problem. Follow the [durable evidence policy](docs/documentation.md#durable-evidence-for-new-work) for run output and reproduction inputs.
 

@@ -21,18 +21,18 @@ mixture. Queue/control realization and independent hardware acceptance are open.
 | Resource pools | Prove widened cell and descriptor selection, exact merges and no bypass. Use the public geometry and qualify distinct old IDs, reservation ownership and cleanup. |
 | Queues | Preserve FIFO order by publication. Check concurrent egress pops, merged active bitmaps, singleton replacement and pre-edge successor visibility. |
 | Scheduler | Qualify per-egress byte DRR, packet round robin, strict priority, shaping visits, token buckets and successor binding. |
-| Memory and TX | Qualify one shared 512-bit read and write per edge, per-egress prefetch and successor state, both read latencies, backpressure, reset epochs and simultaneous returns. |
-| Registers | Qualify decoupled AW/W, controls and snapshots, and count simultaneous datapath events coherently. |
-| Ingress and admission | Check framing, prefix-ordered reservations, protected capacity, independent drain and dedicated cleanup. |
-| Timing | Use the reset convention and measure the actual selection and consumer paths at both geometry sizes before architecture freeze. |
+| Memory and TX | Qualify one shared 512-bit read and write per edge, per-egress prefetch and successor state, both read latencies, actual slot writes, backpressure, reset cancellation and simultaneous returns. |
+| Registers | Qualify decoupled AW/W, ABI discovery, reserved bits and snapshots. Count simultaneous datapath events coherently. |
+| Ingress and admission | Check framing, DROP-only prefix decisions, protected capacity, independent drain and dedicated cleanup. |
+| Timing | Implement the production release boundary. Measure reset and the actual selection and consumer paths at both geometry sizes before architecture freeze. |
 
 ### Public declarations and queue/control prerequisite
 
-The [public declarations](../spec/multi-egress-interfaces.md) define the stream,
-event-batch, memory, profile and CSR boundaries. Run the separately registered
-`make multi-egress-declarations` fixture gate before consuming a declaration change.
-Independent DV prepares and freezes expectations from the public declarations
-and behavior contract. Queue/control analysis can use the declarations and the
+The [public contracts](../spec/README.md) define the target declarations.
+Use the [migration map](multi-egress-contract-migration.md) to identify the
+implementation owner and the fixture gate for each boundary. Independent DV
+prepares and freezes expectations from the public contracts and applicable
+declarations. Queue/control analysis can use the declarations and the
 feasibility study. Production RTL and independent DV retain separate owners,
 branches and PRs under the [root role policy](../../AGENTS.md#separate-rtl-and-independent-dv-ownership).
 
@@ -67,8 +67,9 @@ pending the remaining reset and integration characterization.
 The [composed timing study](../results/TM04-composed-timing.md) closes slew,
 capacitance and data timing in its bounded fixtures with buffer-only
 repairs. The [queue/control decision](../decisions/0010-multi-egress-queue-control.md#composed-control-disposition)
-keeps the freeze gate open for reset ownership and remaining integration
-timing.
+keeps the freeze gate open for production reset characterization and remaining
+integration timing. The [reset contract](../spec/reset-timing.md#production-release)
+assigns the release boundary.
 
 Also replay independent legal frame-length streams on all four inputs under
 the same fixed one-to-one routing. The supplemental review probe used default
@@ -87,7 +88,7 @@ workloads above remain the acceptance gate.
   ordered trace batches and credit deltas against observed handshakes and a
   separately derived policy model. Qualify omission/duplication/corruption
   detectors and repeated tags. Execute the base gate and separate
-  mixed-destination, bounded stall, incast DROP/WAIT, shaping and ECN tests.
+  mixed-destination, bounded stall, incast DROP, shaping and ECN tests.
   For mixed destinations, rotate each source's egress each frame and check
   committed order and per-egress service without imposing the permutation
   rate. For shaping, exercise queue-only, port-only and dual limits with
@@ -97,11 +98,13 @@ workloads above remain the acceptance gate.
   resource accounting after drain. Use both latencies, at least three random
   seeds per applicable profile, and deterministic directed replay.
 - **SVA and coverage.** Bind checks for stall stability, frame boundaries,
-  reset epoch, old-state grants, distinct reservations/returns, fixed response
-  timing, prefetch credit and binding/debit. Observe required bins for each
+  reset cancellation, old-state grants, distinct reservations/returns, fixed
+  read timing, actual prefetch writes, credit and binding/debit. Observe required bins for each
   port/class, every legal final keep, partial cells, length bounds, full pools,
   same-edge publish/pop/return, contested abort, late strict arrival, bucket
   comparison at threshold, all ECN codepoints and resets with pending work.
+  Cover DROP under temporary scarcity, later eligible ingress service in the
+  same batch, fresh traffic after drain and ADMISSION bit-0 strobes.
   Review critical crosses and justified exclusions against the multi-egress
   requirement matrix. Record checker and intended-fault detection evidence.
 - **Selected formal.** Prove conservation including reserved versus assigned
@@ -129,19 +132,29 @@ workloads above remain the acceptance gate.
 ### Directed multi-egress qualification obligations
 
 Each applicable launch assignment carries forward the trigger, expected
-observation and targeted detector from this table. Independent DV owns
+observation and targeted detector from these tables. Independent DV owns
 executable scenarios and the frozen policy oracle.
 
 | Risk | Directed trigger and expected observation | Targeted detector |
 | --- | --- | --- |
 | Publish while dispatching | Dispatch old singleton A on the publication target queue and old heads on other egresses while publishing B to A's queue. B becomes head and tail, with merged nonempty asserted. Repeat with a longer queue (follow old successor) and an empty target (first selectable on the next edge). | Dropped append, stale head, bad active bitmap or same-edge selection of B. |
-| Prefix grants vs returns | Start with one free descriptor, enough cells and multiple eligible heads. Overlap a TX/abort return. Only the first prefix candidate may receive the old free ID. Check individual DROP outcomes, WAIT pending and next-edge reuse. Separately align four accepted TX finals with final abort reclaim and account for five distinct cell and descriptor returns and their merged deltas. | Return bypass, duplicate allocation, lost high/cleanup lane or wrong merged credit. |
-| Admission arithmetic and first-beat validation | Small profile with zero minima, zero target occupancy, `A[q]=64`, a free descriptor and a 65-byte header requesting two cells. `U=10` grants (shared remainder 8, threshold 2); `U=9` gives temporary QUEUE_LIMIT (threshold 1), rejecting in DROP and holding in WAIT. Invalid route plus invalid length gives BAD_ROUTE without reservation. Valid header with a malformed first serviced beat reserves and aborts on one edge, writes/publishes nothing, then cleans up once and emits FRAME_ERROR. | Pre-reservation threshold, precedence swap, malformed write or double cleanup. |
+| Prefix grants vs returns | Start with one free descriptor, enough cells and multiple eligible heads. Overlap a TX/abort return. Only the first prefix candidate may receive the old free ID. Check individual rejections and next-edge reuse by a different eligible frame. Separately align four accepted TX finals with final abort reclaim and account for five distinct cell and descriptor returns and their merged deltas. | Return bypass, duplicate allocation, lost high/cleanup lane or wrong merged credit. |
+| Admission arithmetic and first-beat validation | Small profile with zero minima, zero target occupancy, `A[q]=64`, a free descriptor and a 65-byte header requesting two cells. `U=10` grants (shared remainder 8, threshold 2); `U=9` gives temporary QUEUE_LIMIT (threshold 1), rejecting once and draining. Invalid route plus invalid length gives BAD_ROUTE without reservation. Valid header with a malformed first serviced beat reserves and aborts on one edge, writes/publishes nothing, then cleans up once and emits FRAME_ERROR. | Pre-reservation threshold, precedence swap, malformed write or double cleanup. |
 | Late strict priority | Prepare a tentative low choice while the active frame goes from 17 to 16 unaccepted beats. A token-eligible high head published before binding wins. If published on the low binding edge it becomes visible next edge and the bound low successor survives stalls. Check no pop, debit or speculative read for tentative work. | Early ownership/charge, missed strict priority or changed binding under stall. |
 | Dual shaping and parked DRR | Compare a 65-byte head at pre-edge balance 64.75 with 0.5 refill, then at 65. Test queue-only and port-only limiting balances and both enabled. Debit once at binding before refill. Park an open visit while token-blocked and resume its saved deficit without a second quantum. Name eligibility and service assumptions for fairness. | Post-refill eligibility, repeat debit, lost deficit or double quantum. |
-| Exact credits and reset | Occupy six prefetch slots including a pending response and a stalled cell-final beat. At `issue+L` the response moves existing credit. The full pre-edge egress cannot issue on that edge even if it retires a cell. Align response and retirement with issue to another egress and a simultaneous payload write to a distinct owned cell, at L=1 and L=2. Reset with pending/held work then reuse IDs and tags with distinctive bytes after restart. | Early/surplus issue, late response, payload collision or stale data, credit, return or status. |
+| Exact credits and reset | Occupy six prefetch slots including a pending response and a stalled cell-final beat. At `issue+L` the response moves existing credit. The full pre-edge egress cannot issue on that edge even if it retires a cell. Align response and retirement with issue to another egress and a simultaneous payload write to a distinct owned cell, at L=1 and L=2. Sample actual issue address, reserved slot and due write. Include bubbles and consecutive issues. Reset with pending/held work, then reuse IDs and tags with distinctive bytes. | Early/surplus issue, late response, payload collision or stale data, credit, return or status. |
+| Production reset release | Assert raw reset between edges with held output, pending read and a write candidate. Check immediate suppression, the two release edges, the initialization edge and first transfer after RUN commits. Reassert during stage 1 and before initialization and repeat the sequence. | Late gating, early release or transfer, stale bus transaction, stale slot write or extra restart delay. |
 | ECN and snapshot coherence | Publish below and at the threshold with a coincident reservation or return. ECT(0) and ECT(1) mark at threshold using pre-edge H, unlike Not-ECT and CE. Snapshot during live increments, read in both half orders and check the same pre-edge sample. Use a scoped near-low-word-boundary harness for carry and saturation. Use independent AW/W and held responses with real RTL, including merged increments. | Post-edge ECN sample, wrong marking, torn words, bad carry or dropped increments. |
 | Full rate and head-of-line isolation | Run the balanced primary permutations and supplemental pending-first-cell replay at both latencies. Stall one egress with shared capacity available while other eligible flows continue. Reconcile packet, byte and ownership totals and attribute shared-capacity pressure and local scheduling/prefetch stalls separately. | Missed eligible beat, flow coupling, accounting error or misattributed pressure. |
+
+### DROP and CSR regression ownership
+
+| Check | Directed trigger and observed result | Owner |
+| --- | --- | --- |
+| Temporary scarcity and credit visibility | On edge t, present a legal eligible header whose only failure is temporary cell scarcity. Return enough credit on t. Observe one NO_CELLS decision, zero reservation for that frame and no retry on t+1 when another eligible frame can use the credit. Qualify the analogous descriptor case. | Admission RTL implements decision and drain. Admission DV checks actual reservations, returns and dispositions. |
+| Same-ingress recovery | Capture a rejected frame with additional beats, followed by another frame on that ingress. Drain through the rejected frame's serviced TLAST and then admit the next eligible header with available resources. Include a rejected first beat carrying TLAST. Check exactly one reject, ordered dispositions and bytes only for the admitted frame. | Ingress/admission RTL implements service. Admission DV owns replay and coverage. |
+| Later rotated lane | Use a nonzero rotation and a scarce pool. An early eligible two-cell request fails with one cell left. A later legal one-cell request grants in the same batch. Check ordered decisions, unchanged prefix on reject and distinct allocations. | Admission RTL implements prefix decisions. Admission DV checks the batch and covers the collision. |
+| ADMISSION bit 0 | Start with dynamic set, strobe byte 0 and request bit 0 set with dynamic clear. Observe SLVERR and dynamic still set. Mask byte 0 with data bit 0 set and only valid upper bytes, then repeat with all strobes zero. Observe OKAY and preserved state. Write bit 1 with bit 0 clear, verify bit 0 reads zero and discover ABI version 2. | CSR RTL implements decode and ABI constant. CSR DV owns register and AXI checks. |
 
 Use [P05 qualification](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/blob/4634d5a4dacb00304635ddb64a3f83747d8b03e8/docs/results/P05-candidate-qualification.md) as the model
 for exact stimulus, independent expectations, mandatory observed bins,
@@ -193,8 +206,8 @@ them and preserve the first unexpected counterexample.
 3. Implement and qualify queues, scheduler, memory/TX, ingress/admission/cleanup
    and CSR/statistics at their public boundaries. Record dependencies and policy
    decisions before implementing consumers.
-4. Establish reset ownership and close the composed timing and functional gates
-   on production RTL. Use both published profiles and both read latencies.
+4. Implement the production reset wrapper and close the composed timing and
+   functional gates on production RTL. Use both published profiles and both read latencies.
 
 [Current status](../status.md) records evidence and remaining scope. Historical
 sources and results remain available at the [retired baseline](../results/README.md#historical-baseline).

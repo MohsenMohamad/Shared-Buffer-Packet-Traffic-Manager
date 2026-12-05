@@ -2,6 +2,12 @@
 
 The pool checker derives eligibility from live ownership and pre-edge capacity. It accepts any unique free address or descriptor and treats grants and service choices as inputs. Admission decisions, queue order, arbitration, framing, and memory response timing have their own composed checks.
 
+This freeze uses the original observation format. The
+[current observer](../spec/verification.md#enriched-events-and-reset-checks)
+derives the enriched owner from raw events. The
+[migration map](../implementation/multi-egress-contract-migration.md#scoped-compatibility)
+preserves replay of the frozen pool suite.
+
 ## Frozen expectations
 
 - A descriptor grant consumes one distinct old free ID and its full reservation from the shrinking credit prefix. A returned ID and credit become usable on the following edge.
@@ -18,4 +24,4 @@ The branch starts at `4d6940fda61e44b3c73cd4962a0c4d1857889e61`, the merge of PR
 
 The allowlist governs the source projection. The baseline doctor ran against a separate Git repository of those public inputs and the locked tool installation. Repository-wide Markdown readers would load feasibility and author reports. Repository-wide syntax checks and test discovery would load retained DV and unlisted tooling. These checks are deferred to hosted repository CI. Preparation uses scoped builds and provenance. [Baseline allowlist](../../verification/multi-egress-pools/baseline-allowlist.txt)
 
-Primary and small use the public behavior and edge ABI. P02 supplies local resource risks. The widened contract governs lane counts, cleanup independence, allocation boundaries and owner identity. [Behavior](../spec/multi-egress-traffic-manager.md) · [ABI](../spec/multi-egress-interfaces.md) · [P02 task](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/blob/4634d5a4dacb00304635ddb64a3f83747d8b03e8/docs/implementation/tasks/P02-storage-primitives.md)
+Primary and small use the public behavior and edge ABI at the frozen baseline. P02 supplies local resource risks. The widened contract governs lane counts, cleanup independence, allocation boundaries and owner identity. [Frozen preparation](../results/TM05-pool-dv-preparation.md) · [P02 task](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/blob/4634d5a4dacb00304635ddb64a3f83747d8b03e8/docs/implementation/tasks/P02-storage-primitives.md)

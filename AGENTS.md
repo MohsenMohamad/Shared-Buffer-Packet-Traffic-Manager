@@ -70,11 +70,20 @@ behavior for acceptance, qualify faults from traces or enforce functional bins.
 - Check that reference data originate from observed handshakes and that trace/status assertions are independently cross-checked.
 - Check the actual scope of verification evidence. Local proofs, two-state simulation and positive pre-layout slack must not be reported as broader validation.
 
-## Documentation and PR presentation
+## PR descriptions
 
-Follow [documentation conventions](docs/documentation.md) for repository documents, PR bodies and delivery summaries. Lead with the behavior or result; give each paragraph, bullet or table row one purpose. Keep summaries, contracts, reproduction instructions and raw evidence separate.
+Write the description the way an engineer would explain the PR to a
+colleague in two minutes. Choose whatever structure fits this PR.
 
-Use the PR template as a default. Keep validation concise and link to existing authoritative evidence for details. Keep material qualifications beside the result and label expected seeded-defect detections explicitly. Preserve precise requirements and proof boundaries. Follow the [README review rule](CONTRIBUTING.md#front-page-review) and check Markdown structure and links before delivery.
+- Start with what changed and why, in plain words.
+- Keep it short: most PRs need under 30 lines. Longer only if the reviewer
+  truly needs it.
+- Use a table only when comparing numbers or listing check results.
+- No provenance narrative, read audits, process history, restated prompts
+  or defensive wording ("does not establish", "retains its scope").
+- State what passed, what failed and what is still open, plainly.
+- Put SHAs and links at the end, not in the prose. Details belong in the
+  linked report or CI artifacts.
 
 ## Separate RTL and independent DV ownership
 

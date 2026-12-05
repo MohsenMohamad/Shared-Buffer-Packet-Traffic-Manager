@@ -6,12 +6,99 @@ and [public ABI](multi-egress-interfaces.md). The
 and expected behavior. Associate test IDs with requirements in suite or coverage
 definitions. Publish measured outcomes separately.
 
+## Observer-owned identity
+
+An independent observer assigns `(epoch, physical ingress, sequence)` on
+each first captured beat. The sequence is unsigned 64-bit, starts at zero
+per ingress in each epoch and advances once per first capture, including
+later rejects and aborts. An accepted ingress `TLAST` ends capture for that
+frame. Use a fresh unsigned 64-bit epoch after each reset. Keep both numbers
+within their ranges for the run. If the observation boundary retains an
+`epoch_id` input, the verification reset coordinator supplies the observer's
+epoch and holds it throughout that epoch. The input serves observation only.
+
+Pair header service with the oldest unserved frame on that physical ingress.
+Use the actual grant to associate its descriptor and reservation with that
+capture. A reject opens no live descriptor entry. Preserve the association
+through publication, dispatch and bound service or abort cleanup. Associate
+same-edge effects with a grant or a pre-existing owner as applicable. Release
+the descriptor from the live map only at accepted TX frame-final, completed
+abort cleanup or reset. Check returned IDs against pre-edge ownership and
+permit allocation only from the pre-edge free set. Track ordered dispositions
+per ingress even if the corresponding descriptor retires or is reused.
+
+Build expected route, bytes and header fields from ingress captures and
+expected decisions from independent policy and pre-edge models. Use actual
+IDs to correlate actions after checking their legality. Use final-write order
+to check publication, published FIFO order to check dispatch, and binding
+order to check output. Compare actual metadata, marks and valid bytes against
+independent expectations. Tags may repeat. DUT-selected routes, reported
+metadata, RAM read data and expected-model cursors cannot substitute for raw
+facts or expected packet content.
+
+## Raw edge observations
+
+Sample pre-edge signals and committed actions at the rising edge. Sample
+settled head, occupancy and credit views after the edge where exposed.
+Represent one observation per edge outside local reset, including empty
+batches. Sample reset separately, including asynchronous assertion. Clear the
+observer's live capture, reservation and pending-read maps on assertion.
+The sampling may use ports or passive binds to the actual commit controls,
+addresses and data. Hold a presence bit for each action in the sampled batch.
+Absent payload is irrelevant and zero is a valid ID.
+
+| Action | Facts to sample |
+| --- | --- |
+| Ingress capture and service | Physical lane, input valid/ready and full beat, first-capture metadata, and actual service pop, first flag, discarded flag and serviced beat. Sample both accepted captures and serviced beats. |
+| Admission | Dense decision lanes in actual rotated order, each with physical ingress, grant or reject, raw header fields and valid qid when the route is legal. Sample requested count for a legal header and actual reserved count and allocated descriptor on grant. Sample rejection reason on reject. Check grants against the reservation commit and allocation controls. |
+| Allocation and write | Actual cell allocation and RAM write enable, address and data. Associate the serviced RX descriptor with its cell position and final-cell flag. Check that the allocated and written address agree and that cell bytes match the captured frame. |
+| Publication and queue state | Actual append and complete publication record, pre-edge queue heads used for selection, and settled head, depth and activity where exposed. |
+| Dispatch and binding | Actual pop on each physical egress, popped qid and descriptor, captured binding payload and destination frame-slot write. Compare the binding to the expected FIFO head. |
+| Read issue | Actual RAM read enable and address, selected bound descriptor, cell position, destination egress and reserved prefetch slot. Sample the actual next-link value on a nonfinal issue. Check the address against the observed cell chain and the reservation against pre-edge slot state. |
+| Read capture | Sample raw RAM data and actual prefetch write enable, destination egress, slot and written data. Check timing and routing against the live issue and compare bytes against capture-derived cell data. Observe absence of a write through bubbles and reset. |
+| Egress and disposition | Actual stream valid/ready, full beat and metadata, bound descriptor and cell address on accepted output, cell-final and frame-final flags, and disposition valid and payload per ingress. |
+| Abort and cleanup | Actual abort mark with descriptor and reserved count; cleanup grant, reclaimed address when present, and completion and released credit. |
+| Resource returns | Actual cell and descriptor return enables and IDs at the pool boundary, including the pre-release association. Compare TX returns with accepted cell-final and frame-final beats and abort returns with accepted cleanup actions. Check merged credit deltas. |
+| Control | Sample raw and local reset, initialization and RUN, AXI request/response handshakes and payloads, and observed live/snapshot values where applicable. |
+
+Ingress and abort records use the physical ingress lane. Dispatch and
+egress records use the physical egress lane. Cell and descriptor returns
+use the physical egress lanes plus cleanup at index `N_TX`. Keep holes
+in these arrays. The scalar write, publication, read issue, read capture and
+cleanup each allow at most one event per edge. The admission result encoding
+is 0 grant, 1 reject, 2 reserved and 3 reserved. Compare the full edge as a
+batch so that permitted concurrent operations remain visible.
+
+## Enriched events and reset checks
+
+Join raw facts to the capture and live-descriptor maps to add epoch,
+sequence and tag for a DV event. Add route and other metadata from the
+appropriate sampled record. Recover response address, frame and cell
+position from the live issue at `t-L`. Record captured response only when
+the actual due-slot write occurs. Report an old issue canceled by reset
+from the pre-reset issue history. A physically scheduled arrival can be
+identified by the RAM model or by issue timing, including across reset.
+The raw RAM word has no response presence or epoch acceptance indication.
+Check that a canceled arrival or bubble causes no actual write, credit or
+TX effect. An unexpected write, absent due write or wrong destination is a
+failure even if payload bytes happen to match.
+
+| Component boundary | Modeled caller duties |
+| --- | --- |
+| Resource pools | Supply legal reservation commits, allocations, returns and cleanup inputs. The caller supplies any abstract owner context. Check the actual pool pins and counts. |
+| Queues | Model the upstream publication producer and scheduler/TX slot consumer. Give publications known owned descriptors and capture associations. Drive eligible selections and check the actual append, old heads and binding. Queue-local retirement or reset inputs to the caller model govern reuse. |
+| Memory and TX | Model the RX/queue binding producer, link source, fixed-latency RAM, and stream sink. Where applicable, model the pool accepting real return outputs. Keep issue addresses, reservations and prefetch writes observable from TX itself. |
+| Admission, CSR and reset | Model absent traffic or pool callers at the component boundary. Supply local reset for isolated components. Test raw reset and its release on the production wrapper boundary. Use real stream and AXI handshakes where implemented. |
+
+Component callers provide omitted actions as explicit test assumptions.
+Integrated checking must establish those actions at their actual boundaries.
+
 ## Stimulus, checking and coverage
 
 Use SystemVerilog/UVM drivers and independent passive packet, control, memory
 and edge-event monitors. Reconstruct accepted transactions from handshakes.
 Check output bytes, metadata, disposition and ordering from independent frame
-and resource ownership models. Check trace batches against port observations.
+and resource ownership models. Check enriched batches against raw observations.
 Retain the checked pre-edge state, accepted events and expected next state in
 replayable evidence.
 

@@ -13,18 +13,15 @@ after the final validated write, and schedules four traffic classes per egress.
 
 Both profiles use 64-byte cells, one shared read and one shared write per
 cycle, and fixed read latency of one or two cycles. The contract defines
-static or dynamic admission, byte DRR and packet round robin, an optional
-strict class, token-bucket shaping, ECN metadata and AXI4-Lite control.
+DROP admission with static or dynamic thresholds, byte DRR, packet round robin,
+strict priority, token-bucket shaping, ECN metadata and AXI4-Lite control.
 [Behavior](docs/spec/multi-egress-traffic-manager.md) · [Interfaces](docs/spec/multi-egress-interfaces.md)
 
 ## Status
 
-The public ABI and independent pool replay bench are integrated. The cycle
-model met the balanced four-port throughput target in the specified workloads.
-Control timing studies support carrying balanced same-edge admission and
-cached queue heads into integration. Production datapath implementation,
-independent RTL qualification and composed reset/timing acceptance remain
-open. [Current evidence and gates](docs/status.md)
+Pool replay is integrated and the cycle model met the balanced throughput target.
+Compact queue records, untagged memory, production reset release and CSR ABI 2
+are specified for upcoming stages. [Current evidence and gates](docs/status.md)
 
 ## Run the available checks
 
@@ -38,8 +35,5 @@ make multi-egress-pools-preparation
 make formal-symbols
 ```
 
-The declaration checks exercise the public interfaces. The pool command
-runs directed and seeded SV/UVM replay with independent ownership and credit
-checking, functional coverage and planted-fault detection. The symbolic check
-qualifies the formal frontend. See the [verification plan](docs/spec/verification.md)
-and [results](docs/results/README.md) for exact scopes and replay commands.
+See [verification](docs/spec/verification.md) and [results](docs/results/README.md)
+for the declaration fixture, independent pool replay and formal frontend scopes.

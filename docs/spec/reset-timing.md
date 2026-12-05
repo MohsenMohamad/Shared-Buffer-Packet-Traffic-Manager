@@ -1,9 +1,37 @@
 # Reset timing analysis convention
 
-The functional reset contract remains active-low asynchronous assertion,
-synchronous release by the environment, and flush/reinitialization without
-payload-memory clearing. This document defines reporting/constraint obligations;
-it does not claim that a reset-release source has been implemented or characterized.
+## Production release
+
+The production TM top or an in-tree wrapper owns the active-low raw reset
+input and a two-stage release synchronizer on the TM clock. Raw assertion
+asynchronously clears both stages and asserts local reset. After raw reset
+releases, stage 1 samples one and stage 2 samples stage 1 on each rising
+edge. Stage 2 drives local reset release. Hold raw reset across at least
+two rising TM edges. Components receive local reset. Their standalone
+caller supplies active-low asynchronous assertion held across at least two
+rising edges and synchronous release on the component clock.
+
+Raw assertion immediately suppresses packet transfer, disposition valid,
+AXI acceptance and response valid, memory commands and prefetch writes.
+It invalidates staged work, ownership and outstanding slots. Payload RAM
+keeps its contents. A raw reassertion during release or initialization
+restarts both stages and cancels pending initialization, RUN and any bus
+transaction. The next release follows the same sequence.
+
+| Time | Reset and state | Legal transfer |
+| --- | --- | --- |
+| Raw assertion, between edges | Both stages and local reset go low. | Transfer and write enables go low. |
+| Raw held across two rising edges, then released before E1 | Both stages and local reset stay low until clocked. | Transfers remain suppressed. |
+| E1 | Stage 1 goes high after the edge. Stage 2 and local reset stay low. | No transfer. |
+| E2 | Stage 2 goes high after the edge. Consumers sampled local reset low. | No transfer on E2. |
+| E3 | Consumers first sample local reset high. Initialize free pools and control on this edge with RUN clear. | No packet or payload-memory transfer. |
+| E4 | Initialized and idle before the edge. | A completed AXI RUN write may commit. Packet capture remains disabled until the edge after RUN commits. |
+| Edge after RUN commits | Initialized and RUN high before the edge. | First eligible packet capture with valid and ready. A RUN commit at E4 permits capture at E5. |
+
+The [payload-memory contract](payload-memory.md#reset-and-restart) defines
+old RAM data and the first legal new read. Reset integration owns the
+synchronizer RTL, CDC and RDC treatment, pulse-width characterization and
+recovery/removal STA at the real consumer endpoints.
 
 ## Required separation
 

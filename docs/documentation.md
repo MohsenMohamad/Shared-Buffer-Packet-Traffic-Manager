@@ -35,20 +35,7 @@ Avoid fixed word counts, mandatory empty sections, decorative formatting and lon
 
 ## Pull requests
 
-Use the repository PR template as a default, adapting it to the size of the change.
-
-1. **Summary:** Explain the concrete problem and resulting behavior in one short paragraph. Link the work item when relevant.
-2. **Changes:** List the important changes in a few focused bullets. Omit this section when the summary is sufficient.
-3. **Validation:** Summarize checks by capability or behavior, with their actual result and essential qualification. Link the supporting report or CI run.
-4. **Scope or open items, only when material:** Keep a result's essential boundary beside that result. Add a separate short section only for an unresolved issue or qualification that affects the reviewer's decision. Name its consequence and, for scheduled work, its owner/entry gate. Omit it when it adds no information.
-
-Use a small validation table when it improves comparison. A single check may be clearer in a sentence. Keep a result's essential qualification beside it even if the limitations section adds detail.
-
-Put full hashes, seed lists, digests, long artifact paths and detailed measurements in the authoritative evidence when they are needed. Include a number or short command in the PR when it materially helps assess the change. Keep the complete scope and assumptions in the linked evidence. A material failure or unexecuted required check must remain visible in the PR.
-
-An expected seeded-defect detection is a successful negative check only if the intended violation was detected. A generic crash, unrelated assertion or missing executable does not establish that result. Label the expected detection explicitly.
-
-Do not equate fixture qualification with traffic-manager validation, bounded checking with an unbounded proof, or pre-layout timing with physical signoff. Coverage collection does not establish coverage closure. Use each check's actual recorded status, such as PASS, FAIL, UNSUPPORTED, NOT_RUN, TIMEOUT or INCONCLUSIVE; do not replace these with optimistic wording.
+Follow the [PR description guidance](../AGENTS.md#pr-descriptions).
 
 ## Results and reproduction
 
@@ -60,6 +47,11 @@ A supporting results report should make the result traceable without reading a d
 - Put exact reproduction commands, profiles, seeds and required setup in a separate section. Keep command blocks executable; place explanatory prose outside them.
 - Link raw artifacts and identify how to regenerate outputs after hosted artifacts expire.
 - Separate successful positive checks, expected negative detections, unexpected failures and unsupported or unexecuted checks.
+
+A seeded-defect check passes when it detects the intended violation. Name
+that violation and report the actual execution status. State the scope of
+fixture qualification, bounded or unbounded proof, pre-layout timing and
+coverage separately.
 
 Never infer a pass from an existing prose claim alone. Distinguish recorded prior results from checks executed for the current change. If an earlier executable revision is cited, identify it and verify whether later changes affect the result; do not imply execution on a later revision without evidence.
 

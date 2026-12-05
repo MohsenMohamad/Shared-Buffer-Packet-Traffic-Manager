@@ -10,7 +10,7 @@ probabilistic marking/WRED, multicast and cut-through are outside this contract.
 The [specification index](README.md) identifies which design each contract
 applies to. The [implementation plan](../implementation/plan.md#multi-egress-migration-and-gates)
 defines the implementation entry and acceptance gates. The [public interface](multi-egress-interfaces.md)
-defines packed declarations, observation lanes and the CSR address map.
+defines production metadata and the CSR address map.
 
 ## Profiles and target
 
@@ -123,21 +123,28 @@ Minimums protect cells; the descriptor pool has no protected allocation.
 Up to one header per ingress is considered in a cycle. Visit eligible capture
 FIFO heads in rotating port order, starting at port 0 after reset. Each
 successful reservation updates the prefix credit, queue occupancy and
-descriptor selection seen by later headers. A failed request consumes no
-credit. Advance the cursor to the port after the first serviced header decision
-in the batch; retain it on an empty batch. Same-edge returns are reusable
-starting on the following edge. Cell and descriptor allocation need only pick
-a unique pre-edge-free ID, with no numeric ordering requirement.
+descriptor selection seen by later headers. A failed request leaves prefix resources unchanged. Continue visiting
+eligible later ports. Advance the cursor to the port after the first
+serviced header decision in the batch. Retain it on an empty batch.
+Same-edge returns are reusable starting on the following edge. Cell and
+descriptor allocation may pick any unique pre-edge-free ID.
 
-Decision precedence is `BAD_ROUTE`, `BAD_LENGTH`, permanently impossible
-`QUEUE_LIMIT`, `NO_DESCRIPTOR`, `NO_CELLS`, then temporary `QUEUE_LIMIT`.
-A queue request is permanently impossible if its test fails with all queues
-empty, full shared capacity and free descriptors. Static and dynamic tests in
-that state use the configured limits/minima. DROP rejects temporary shortages
-and drains. WAIT keeps resource-blocked heads pending, including a valid header
-that lost to the batch prefix. WAIT always rejects invalid or permanently
-impossible headers. A first beat with valid metadata can reserve then abort on
-the same edge, without materializing a cell.
+| Header outcome | Decision and effect |
+| --- | --- |
+| Fits at eligible service | Reserve all requested cell credit and one descriptor atomically. Service the first beat on this edge. |
+| Fails at eligible service | Reject once with the reason below. Consume no reservation. Service the first beat as discard and drain that frame through its serviced `TLAST`. |
+| Ineligible for structural service | Keep the capture and ready/valid rules. Header service requires the pre-edge capture head, completed prior drain and cleanup where applicable, and a disposition slot available after that edge's pop. Other structural ready/valid constraints continue to apply. |
+
+Admission uses DROP only. A return on the reject edge can make credit available
+on the next edge. The rejected frame stays rejected through drain.
+A failure on one ingress cannot suppress an otherwise eligible later
+ingress. The rejection precedence is `BAD_ROUTE`, `BAD_LENGTH`, permanently
+impossible `QUEUE_LIMIT`, `NO_DESCRIPTOR`, `NO_CELLS`, then temporary
+`QUEUE_LIMIT`. Classify a request as permanently impossible if its queue
+test fails with all queues empty, full shared capacity and free descriptors.
+Use the configured static limits or dynamic minima and alpha in that test.
+A legal header with a malformed first beat can reserve and abort on the
+same edge without materializing a cell.
 
 At every edge let `A_phys` be assigned physical cells and `R` be physically
 free but reserved cells. Enforce
@@ -191,16 +198,12 @@ completes. A recycled ID may serve a different already-reserved frame.
   empty queue cannot dispatch a same-edge publication. The active bitmap equals
   the merged nonempty state. An egress dispatch owns the frame exclusively until
   final transfer and serializes frames in its binding order across classes.
-- **Read and response.** Issue at most one 512-bit read per edge with rotating
+- **Read and return.** Issue at most one 512-bit read per edge with rotating
   arbitration across eligible egresses. Per egress, issue the oldest bound
   frame's next unread cell before reading for its successor. Capture the next
-  link at issue except on the last cell. An issue at edge `t` produces a
-  mandatory tagged response at `t+L`, visible to TX starting at `t+L+1`.
-  Reserve a local prefetch slot at issue for the response through acceptance of
-  that cell's last beat. Eligibility uses pre-edge slot credit. Never let a
-  stalled port consume slots from another egress. Output can serialize from a
-  complete prefetched cell starting at its first beat and presents all fields
-  unchanged while valid and stalled.
+  link at issue except on the last cell. The [payload-memory contract](payload-memory.md)
+  defines the reserved slot, return edge and TX eligibility. A stalled port
+  uses only its own slots. Output holds the full beat record stable through stalls.
 - **Retirement and cleanup.** Retire a cell only on acceptance of its last
   valid beat and retire a descriptor only on acceptance of the final frame
   beat. Up to four egresses may return a cell and descriptor on the same edge.
@@ -230,9 +233,8 @@ sink progress. A permanently stalled egress retains only its own
 local prefetch and bound frames, but shared credits can fill with traffic
 destined there. It cannot directly stall arbitration, drain, service or delivery
 elsewhere. New admissions elsewhere still require both pools and their queue
-policy. A WAIT request progresses only if its complete reservation becomes
-available on its turn; scarce intermittent credit or an indefinitely stalled
-sink gives no unconditional admission bound.
+policy. An eligible header that lacks capacity drops even if capacity returns
+on the next edge.
 
 ## Scheduling, lookahead and shaping
 
@@ -306,14 +308,14 @@ frame onward.
 The 32-bit AXI4-Lite slave accepts independent AW and W, with one outstanding
 write and one outstanding read. It presents a stable response within three
 core cycles of the completed request, and holds it until handshake. Reads
-sample pre-edge register state. Configuration provides global RUN and DROP/WAIT,
-static/dynamic admission, per-queue limits/minimum/α, quanta, queue bucket and
+sample pre-edge register state. Configuration provides global RUN,
+static/dynamic thresholds, per-queue limits/minimum/α, quanta, queue bucket and
 ECN settings, and per-egress mode, strict class and port bucket. Reset selects
 RUN=0, DROP/static, full per-queue static limits, zero minima/α, pure DRR
 with default quanta, and disabled marking and buckets (valid inactive bucket
 settings use max-frame capacity and rate 8). Change policy only with RUN=0
 and idle. A write disabling RUN requires idle, including no captured data,
-blocked headers, drain contexts, statuses or internal work. A malformed stream
+queued capture heads, drain contexts, statuses or internal work. A malformed stream
 stuck in drain can be recovered by reset. Validate merged byte strobes and
 cross-field ranges atomically. Misaligned mapped accesses and invalid or
 read-only writes return SLVERR. Unmapped addresses return DECERR. A zero-strobe
@@ -339,26 +341,21 @@ occupancies for coherent split reads. Snapshot has no effect on live
 counters. Reset clears counters and snapshot. No control or status consumer can
 backpressure datapath events.
 
-## Reset epochs and observation
+<a name="reset-epochs-and-observation"></a>
 
-Assert common active-low reset asynchronously and hold it across at least two
-rising edges. The environment releases it synchronously. Packet ready, output
-valid, disposition valid and AXI response valid are low during reset, with no
-memory write or request accepted. Reset discards FIFO contents, partial and
-staged cells, descriptors, queues, admission/cleanup/scheduler state, buckets,
-statistics and unfinished bus operations. RAM and stale link contents may
-persist. Clear response tags/validity or distinguish epochs so any pre-reset
-response, including one physically arriving after release, cannot alter
-prefetch, counters or credits. Initialize free pools and control state by the
-first edge after release and keep packet capture disabled until initialized
-and RUN is enabled. No pre-reset packet or disposition is emitted in the new
-epoch. Stream partners reestablish packet boundaries on reset release.
+## Reset and observation
 
-Expose verification events for ingress service and ordered admission vectors,
-cell allocations and writes, publication, dispatch, read issue/response with
-epoch and identity, abort mark/cleanup, accepted cell returns and descriptor
-reclaims. Include port, qid and relevant owner identity and reason. Bundle an
-edge's full event set and presence bits. Independent monitors check against the
-external stream and bus handshakes, including captured-but-unserviced data and
-status timing. Byte comparison ignores invalid lanes and uses ingress frame
-identity and published order, including repeated tags.
+The [production reset boundary](reset-timing.md#production-release) owns
+asynchronous assertion and synchronized release. While in local reset,
+suppress packet transfers, disposition and AXI response valid, and memory
+commands. Reset discards live ownership, buffered work, policy state,
+statistics and unfinished bus transactions. Payload RAM contents may
+persist. The [TX return pipeline](payload-memory.md#reset-and-restart)
+invalidates outstanding slots before new work. Stream partners reestablish
+packet boundaries at restart. Capture requires initialization and RUN.
+
+The [independent observer](verification.md#raw-edge-observations) samples
+actual actions along with packet and bus handshakes. It reconstructs frame
+identity, ownership and edge ordering for verification. See
+[fixture compatibility](../implementation/multi-egress-contract-migration.md#scoped-compatibility)
+for replay inputs.
