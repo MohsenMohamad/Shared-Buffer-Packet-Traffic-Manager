@@ -25,4 +25,5 @@ Run cover schedules separately from arbitrary-stall safety. Record
 proof, cover, bounded and timeout outcomes separately.
 
 [Preparation plan](../../docs/implementation/queue-verification.md) ·
+[Compact qualification](../../docs/results/queue-compact-qualification.md) ·
 [Earlier candidate proof results](../../docs/results/queue-qualification.md)
