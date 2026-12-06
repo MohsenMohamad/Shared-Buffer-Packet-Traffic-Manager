@@ -53,7 +53,7 @@ Absent payload is irrelevant and zero is a valid ID.
 | Admission | Dense decision lanes in actual rotated order, each with physical ingress, grant or reject, raw header fields and valid qid when the route is legal. Sample requested count for a legal header and actual reserved count and allocated descriptor on grant. Sample rejection reason on reject. Check grants against the reservation commit and allocation controls. |
 | Allocation and write | Actual cell allocation and RAM write enable, address and data. Associate the serviced RX descriptor with its cell position and final-cell flag. Check that the allocated and written address agree and that cell bytes match the captured frame. |
 | Publication and queue state | Actual append and complete publication record, pre-edge queue heads used for selection, and settled head, depth and activity where exposed. |
-| Dispatch and binding | Actual pop on each physical egress, popped qid and descriptor, captured binding payload and destination frame-slot write. Compare the binding to the expected FIFO head. |
+| Dispatch and binding | On each physical egress, sample the actual pop, popped qid and descriptor, binding payload, every physical frame-slot destination write and its complete captured record, and the ownership controls and settled logical owners. Compare the binding to the expected FIFO head. |
 | Read issue | Actual RAM read enable and address, selected bound descriptor, cell position, destination egress and reserved prefetch slot. Sample the actual next-link value on a nonfinal issue. Check the address against the observed cell chain and the reservation against pre-edge slot state. |
 | Read capture | Sample raw RAM data and actual prefetch write enable, destination egress, slot and written data. Check timing and routing against the live issue and compare bytes against capture-derived cell data. Observe absence of a write through bubbles and reset. |
 | Egress and disposition | Actual stream valid/ready, full beat and metadata, bound descriptor and cell address on accepted output, cell-final and frame-final flags, and disposition valid and payload per ingress. |
@@ -68,6 +68,13 @@ in these arrays. The scalar write, publication, read issue, read capture and
 cleanup each allow at most one event per edge. The admission result encoding
 is 0 grant, 1 reject, 2 reserved and 3 reserved. Compare the full edge as a
 batch so that permitted concurrent operations remain visible.
+
+A frame-slot observation adapter may use actual hardware state and ownership
+controls to normalize physical indices into logical roles. Preserve every
+committed destination write and its data, including concurrent writes to
+different destinations. Deriving writes or owner changes from expected
+scheduler decisions is prohibited. The raw batch must retain evidence of
+missing, duplicate and incorrect writes independently of the logical view.
 
 ## Enriched events and reset checks
 
