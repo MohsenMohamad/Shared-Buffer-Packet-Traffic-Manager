@@ -10,6 +10,9 @@ module scheduler_fixture #(parameter int PROFILE = 0)(scheduler_bus bus);
   config_t setup;
   state_t pending;
   sampled_t actions;
+  slot_writes_t captures;
+  bit [LANES-1:0] stored_active_bank;
+  bit [LANES-1:0] pending_active_bank;
   bit fired;
 
   function automatic logic [31:0] start_balance(bucket_t bucket);
@@ -105,7 +108,6 @@ module scheduler_fixture #(parameter int PROFILE = 0)(scheduler_bus bus);
     int qid = int'(head.qid);
     actions.popped[lane] = '{1, head.qid, head.descriptor};
     actions.binding[lane] = head;
-    actions.slot_write[lane] = head;
     pending.depth[qid]--;
     if (pending.depth[qid] == 0) pending.head[qid] = '0;
     else pending.head[qid] = records[links[head.descriptor]];
@@ -125,7 +127,16 @@ module scheduler_fixture #(parameter int PROFILE = 0)(scheduler_bus bus);
 
   task automatic service_slots(int lane, record_t binding, bit accept);
     record_t promoted;
-    if (binding.present) pending.successor[lane] = binding;
+    bit destination = stored_active_bank[lane];
+    if (binding.present) begin
+      // Even lanes replace a retiring active register. Odd lanes use the
+      // other bank and rotate ownership. Both paths emit a single write.
+      if (stored.current[lane].record.present &&
+          !(accept && stored.current[lane].remaining == 1 && lane % 2 == 0))
+        destination = !destination;
+      captures[lane][destination] = binding;
+      pending.successor[lane] = binding;
+    end
     if (accept) begin
       actions.accepted[lane] = '{1, stored.current[lane].remaining == 1,
                                   stored.current[lane].record.descriptor};
@@ -135,7 +146,11 @@ module scheduler_fixture #(parameter int PROFILE = 0)(scheduler_bus bus);
       promoted = pending.successor[lane];
       pending.current[lane] = '{promoted, 8'(frame_beats(promoted))};
       pending.successor[lane] = '0;
-      if (actions.accepted[lane].final_beat) actions.promoted[lane] = promoted;
+      if (actions.accepted[lane].final_beat) begin
+        actions.promoted[lane] = promoted;
+        if (stored.successor[lane].present) pending_active_bank[lane] = !stored_active_bank[lane];
+        else if (binding.present) pending_active_bank[lane] = destination;
+      end
     end
   endtask
 
@@ -162,10 +177,13 @@ module scheduler_fixture #(parameter int PROFILE = 0)(scheduler_bus bus);
 
   task automatic calculate(request_t request);
     actions = '0;
+    captures = '0;
     pending = stored;
+    pending_active_bank = stored_active_bank;
     case (request.control)
       LOCAL_RESET: begin
         pending = '0;
+        pending_active_bank = '0;
         setup = default_policy(PROFILE);
       end
       INIT: pending.initialized = 1;
@@ -186,7 +204,8 @@ module scheduler_fixture #(parameter int PROFILE = 0)(scheduler_bus bus);
   // Each fault changes one sampled fact. The underlying fixture continues
   // along the legal neighboring trace so a second symptom cannot qualify it.
   task automatic corrupt(fault_t fault, request_t request,
-                          ref sampled_t pins, ref state_t settled);
+                          ref sampled_t pins, ref slot_writes_t writes,
+                          ref state_t settled);
     record_t bound = actions.binding[0];
     bit [3:0] eligible = eligible_mask(0, 0);
     int qid = int'(bound.qid);
@@ -269,12 +288,23 @@ module scheduler_fixture #(parameter int PROFILE = 0)(scheduler_bus bus);
         settled.current[0] = stored.current[0];
         fired = 1;
       end
+      CLEAR_IDLE_CURSOR: if (request.control == CONFIGURE && !stored.run &&
+                            stored.cursor[1] != 0) begin
+        settled.cursor[1] = 0;
+        fired = 1;
+      end
+      DUPLICATE_SLOT_WRITE: if (bound.present && actions.accepted[0].final_beat &&
+                                !stored.successor[0].present) begin
+        writes[0][!pending_active_bank[0]] = bound;
+        fired = 1;
+      end
       default: ;
     endcase
   endtask
 
   initial forever begin
     sampled_t pins;
+    slot_writes_t write_pins;
     state_t state_pins;
     @(negedge bus.clk);
     #1;
@@ -282,13 +312,17 @@ module scheduler_fixture #(parameter int PROFILE = 0)(scheduler_bus bus);
       calculate(bus.request);
       pins = actions;
       state_pins = pending;
-      corrupt(bus.fault, bus.request, pins, state_pins);
+      write_pins = captures;
+      corrupt(bus.fault, bus.request, pins, write_pins, state_pins);
       bus.actions = pins;
+      bus.physical_writes = write_pins;
       bus.triggered = fired;
       if (bus.request.control == LOCAL_RESET) bus.settled = state_pins;
       @(posedge bus.clk);
       bus.settled <= state_pins;
+      bus.active_bank <= pending_active_bank;
       stored = pending;
+      stored_active_bank = pending_active_bank;
     end
   end
 endmodule

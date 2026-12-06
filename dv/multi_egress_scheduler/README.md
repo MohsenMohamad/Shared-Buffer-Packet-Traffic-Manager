@@ -9,6 +9,9 @@ The fixture uses descriptor links and rotating masks. The scoreboard uses
 per-queue FIFOs, independent cursor/visit and balance history, and pre-edge TX
 ownership. SV checks complete edges, bound and delivered accounting, required
 functional bins, isolated detector alarms and exact seed-17 stream replay.
+The directed campaign crosses idle mode changes and RUN-only restarts on
+every egress. It checks actual slot writes for direct replacement and
+physical-slot rotation during coincident retirement and binding.
 See the [verification plan](verification-plan.md) and
 [FP-SCHED plan](../../formal/multi_egress_scheduler/fp-sched.md).
 

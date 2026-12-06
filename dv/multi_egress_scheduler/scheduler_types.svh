@@ -139,13 +139,18 @@ typedef enum bit [4:0] {
   CLEAN, WRONG_RR, BEAT_CREDIT, EXTRA_QUANTUM, CLEAR_REPLACEMENT,
   POST_REFILL, OMIT_DEBIT, LATE_DEBIT, DOUBLE_DEBIT, LOSE_CARRY,
   EARLY_BIND, TENTATIVE_DEBIT, REPLACE_SUCCESSOR, CROSS_LANE,
-  OMIT_LAST_BIND, STALE_RESET
+  OMIT_LAST_BIND, STALE_RESET, CLEAR_IDLE_CURSOR, DUPLICATE_SLOT_WRITE
 } fault_t;
+
+typedef record_t [LANES-1:0][1:0] slot_writes_t;
 
 typedef struct packed {
   int unsigned serial;
   request_t request;
   sampled_t observed;
+  slot_writes_t physical_writes;
+  bit [LANES-1:0] active_bank_before;
+  bit [LANES-1:0] active_bank_after;
   bit async_quiet;
   fault_t fault;
   bit triggered;

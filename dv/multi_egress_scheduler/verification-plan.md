@@ -27,6 +27,8 @@ frame-size limits and owner counts bound the feasible tuples.
 | SCH-03 priority starvation or state changes | Strict eligibility from old heads, entire lower-state equality on strict service | All strict indices win over an eligible lower group. An ineligible strict head permits eligible lower service. Measure strict-only and capped windows. |
 | SCH-03, SCH-05 successor steals or early binding | Old slot availability, actual captures, accepted finals, promotion and post-edge active record | Remainder 17/16/15 with one occupied slot and 16/15 with two. Include priority arrivals one edge before, on and after the binding edge, stalled EOF and the next-edge offer after promotion. |
 | SCH-04 fixed-point or ordering error | Queue and port pre-edge tests and balances after debit, refill and saturation. Count bound and delivered bytes separately. | Each enabled combination and limiting side, with below, equal and above threshold. Include 0.25/0.5, one LSB, min/max rate and capacity, saturation carry, and refill through stalls and full slots. |
+| SCH-01, SCH-02, SCH-03, CSR-03 cursor loss on idle policy or RUN changes | Seed nonzero cursors independently. Check the entire cursor vector at STOP, each CONFIGURE and START, then hand-check arbitration. | Every physical lane in all six directed mode changes and all three unchanged-mode restarts. Strict precedence preserves the cursor and lower arbitration resumes from it. |
+| SCH-05, IF-06 final and same-edge binding | Verify old final, single actual destination write with complete record, logical promotion, empty next slot and earliest subsequent accept. | Both fixture placement styles and a checked same-edge retire/bind followed immediately by a new-owner beat on every lane. |
 | SCH-06 serial bottleneck or stolen slot | Full physical lane mask including holes and independent slot use per egress. | Every bind count 0..N_TX and lane holes. Cross 0..N_TX-1 peer binds with every physically stalled full lane. |
 | RST-01/02, CSR-03 stale epoch or illegal lifecycle | Immediate absence, clear state and owner map, initialized idle, RUN edge full balances, clean restart | Reset with a parked visit, threshold balance, candidate, and two occupied slots. Exercise idle RUN off, legal reconfiguration, reused tags and IDs, and first selection. |
 | SCH-01–06 missing last edge or nondeterminism | Compare every event presence and payload on each lane and require no outstanding owners at shutdown | Eight named 2,048-edge RUN-active seeds/profile with full drain, seed 17 replay compared exactly in SV |
@@ -102,18 +104,26 @@ alarms cover wrong eligible RR class/wrap, byte-versus-beat credit, double
 quantum on resume, erroneous replacement clear, post-refill bind, missing,
 late and duplicate debit, saturation carry loss, early binding at 17,
 tentative debit, successor replacement, cross-egress corruption, missing
-last binding and stale reset state. Nonempty shutdown is a separate detector.
+last binding, stale reset state, an erroneous cursor clear on idle mode change,
+and a duplicate physical frame-slot write on coincident final and binding.
+Nonempty shutdown is a separate detector.
 Missing triggers, unrelated alarms, crashes and timeouts fail preparation.
 
-## Contract rulings
+## Approved expectation extension
 
-Physical slot address on simultaneous active-final and successor capture needs
-an adapter or ruling if the two names are physical rather than logical. The
-check compares the actual capture payload, final owner, promotion and settled
-active/next records. Only the logical slot role participates in preparation.
-Treat the balance of a disabled bucket as inactive. Tentative metadata leaves
-commit presence clear. Expose actual commit
-signals and semantic settled state via an adapter without recomputing the
-selection. A RUN restart after idle policy reconfiguration with a nonzero
-old cursor needs a ruling if a mode change is intended to reinitialize that
-cursor. Exercise idle reconfiguration from reset cursor zero until clarified.
+The extension revision records the approved cursor and slot semantics in the
+specification. The original freeze and independent model remain the reference.
+
+1. Seed each egress with a single legal lower-class dispatch and drain. Check
+   the independently computed nonzero cursor vector after STOP, after each
+   per-egress mode write, and after START. Cross all old and new modes,
+   including a RUN-only restart for each unchanged mode. Hold a long active
+   frame to stage competitors. Check rotation through the saved cursor and
+   strict priority followed by lower arbitration from that cursor.
+2. Publish a distinct successor record one edge before the only active
+   frame's final acceptance. On the next edge require the old final, the
+   complete successor record in exactly one observed physical destination,
+   and the settled logical active role with the next slot empty. Check the
+   old owner is released and the successor accepts the following beat.
+   Observe both destination lanes and the actual bank ownership controls.
+   The fixture exercises direct replacement and physical-slot rotation.

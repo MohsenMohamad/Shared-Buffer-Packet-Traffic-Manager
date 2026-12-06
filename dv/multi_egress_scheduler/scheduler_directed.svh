@@ -3,6 +3,8 @@ class scheduler_directed extends scheduler_sequence;
     super.new(name);
   endfunction
 
+  `include "scheduler_ruling_witnesses.svh"
+
   function automatic bit opportunity(int lane = 0);
     state_t observed = state();
     return !observed.successor[lane].present && observed.current[lane].remaining <= 16;
@@ -671,6 +673,12 @@ class scheduler_directed extends scheduler_sequence;
     sustained_drr();
     reset_and_shutdown();
     reset_and_shutdown(STALE_RESET);
+    for (int prior_mode = 0; prior_mode < 3; prior_mode++)
+      for (int next_mode = 0; next_mode < 3; next_mode++)
+        cursor_restart(mode_t'(prior_mode), mode_t'(next_mode));
+    cursor_restart(RR, STRICT_DRR, CLEAR_IDLE_CURSOR);
+    for (int lane = 0; lane < lanes; lane++) retire_and_bind(lane);
+    retire_and_bind(0, DUPLICATE_SLOT_WRITE);
     control(STOP);
   endtask
 endclass

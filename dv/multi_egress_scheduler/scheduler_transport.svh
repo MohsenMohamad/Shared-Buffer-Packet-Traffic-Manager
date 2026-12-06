@@ -62,6 +62,13 @@ class scheduler_monitor extends uvm_monitor;
     return pins;
   endfunction
 
+  function automatic slot_writes_t normalize_writes(slot_writes_t writes);
+    for (int lane = 0; lane < LANES; lane++)
+      for (int bank = 0; bank < 2; bank++)
+        if (!writes[lane][bank].present) writes[lane][bank] = '0;
+    return writes;
+  endfunction
+
   virtual task run_phase(uvm_phase phase);
     scheduler_edge item;
     bit quiet;
@@ -70,18 +77,27 @@ class scheduler_monitor extends uvm_monitor;
       #2;
       quiet = 0;
       if (bus.valid && bus.request.control == LOCAL_RESET)
-        quiet = normalize(bus.actions) == '0;
+        quiet = normalize(bus.actions) == '0 && normalize_writes(bus.physical_writes) == '0;
       @(posedge bus.clk);
       if (bus.valid) begin
         item = new();
         item.sample.serial = bus.serial;
         item.sample.request = bus.request;
         item.sample.observed = bus.actions;
+        item.sample.physical_writes = normalize_writes(bus.physical_writes);
+        item.sample.active_bank_before = bus.active_bank;
+        for (int lane = 0; lane < LANES; lane++) begin
+          // Preserve raw writes even when the architectural capture has one record.
+          item.sample.observed.slot_write[lane] = item.sample.physical_writes[lane][0].present ?
+                                                item.sample.physical_writes[lane][0] :
+                                                item.sample.physical_writes[lane][1];
+        end
         item.sample.fault = bus.fault;
         item.sample.triggered = bus.triggered;
         item.sample.async_quiet = quiet;
         #1;
         item.sample.observed.settled = bus.settled;
+        item.sample.active_bank_after = bus.active_bank;
         item.sample.observed = normalize(item.sample.observed);
         sampled.write(item);
       end

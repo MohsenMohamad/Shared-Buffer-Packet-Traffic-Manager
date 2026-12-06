@@ -6,6 +6,8 @@ function automatic string expected_alarm(fault_t fault);
     OMIT_DEBIT, LATE_DEBIT, DOUBLE_DEBIT, LOSE_CARRY, TENTATIVE_DEBIT: return "PORT_BALANCE";
     REPLACE_SUCCESSOR: return "SUCCESSOR";
     STALE_RESET: return "RESET_STATE";
+    CLEAR_IDLE_CURSOR: return "CURSOR";
+    DUPLICATE_SLOT_WRITE: return "SLOT_WRITE_COUNT";
     default: return "";
   endcase
 endfunction
@@ -55,6 +57,9 @@ class scheduler_scoreboard extends uvm_subscriber #(scheduler_edge);
     if (actual.appended !== expected.appended) return "APPEND";
     if (actual.popped !== expected.popped) return "DISPATCH";
     if (actual.binding !== expected.binding) return "BINDING";
+    for (int lane = 0; lane < LANES; lane++)
+      if (txn.physical_writes[lane][0].present && txn.physical_writes[lane][1].present)
+        return "SLOT_WRITE_COUNT";
     if (actual.slot_write !== expected.slot_write) return "SLOT_CAPTURE";
     if (actual.accepted !== expected.accepted) return "ACCEPT";
     if (actual.promoted !== expected.promoted) return "PROMOTE";
@@ -73,6 +78,14 @@ class scheduler_scoreboard extends uvm_subscriber #(scheduler_edge);
     end
     if (actual.settled.current !== expected.settled.current) return "CURRENT";
     if (actual.settled.successor !== expected.settled.successor) return "SUCCESSOR";
+    for (int lane = 0; lane < lanes; lane++) begin
+      record_t capture = actual.slot_write[lane];
+      bit bank = txn.active_bank_after[lane];
+      if (capture.present) begin
+        if (actual.settled.current[lane].record != capture) bank = !bank;
+        if (txn.physical_writes[lane][bank] != capture) return "SLOT_WRITE_OWNER";
+      end
+    end
     if (actual.settled.run !== expected.settled.run ||
         actual.settled.initialized !== expected.settled.initialized) return "CONTROL_STATE";
     return "";
@@ -191,14 +204,14 @@ class scheduler_scoreboard extends uvm_subscriber #(scheduler_edge);
     string hole;
     if (shutdown_alarm() != "") `uvm_fatal("NONEMPTY_SHUTDOWN", "Ownership remained at shutdown")
     if (directed) begin
-      for (int fault_id = 1; fault_id <= int'(STALE_RESET); fault_id++)
+      for (int fault_id = 1; fault_id <= int'(DUPLICATE_SLOT_WRITE); fault_id++)
         if (!qualified.exists(fault_t'(fault_id)) || qualified[fault_t'(fault_id)] != 1)
           `uvm_fatal("DETECTOR", $sformatf("fault qualification count for %0d", fault_id))
       coverage_state.report_crosses();
       hole = coverage_state.missing();
       if (hole != "") `uvm_fatal("MANDATORY_BIN", hole)
-      $display("MANDATORY_BINS_PASS profile=%0d rr_cursor_mask=%0d mode_event=21 visit_result=6 parallel_bins=%0d concurrency_stall_cross=%0d",
-               profile, 64 * lanes, lanes + 1, lanes * lanes);
+      $display("MANDATORY_BINS_PASS profile=%0d rr_cursor_mask=%0d mode_event=21 visit_result=6 parallel_bins=%0d concurrency_stall_cross=%0d cursor_restart_cross=%0d retire_bind_emit_lanes=%0d placement_styles=2",
+               profile, 64 * lanes, lanes + 1, lanes * lanes, 9 * lanes, lanes);
     end
     if (replay_in != 0) begin
       int tail_byte = $fgetc(replay_in);

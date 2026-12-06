@@ -6,6 +6,8 @@
 | Visit and deficit | Add one quantum per new visit, zero on true emptiness, subtract byte length on bind, preserve parked credit and strict peer state. Widen before checking the 13-bit bound. | New and retained misses, save/resume plus miss, multiple parked, singleton replacement |
 | Shaper | Each enabled old balance must fit. Each binding debits exactly once per enabled bucket before widened saturating refill. | One LSB below, equals/over, independent limits, full-slot refill, carry into saturation |
 | Binding and ownership | Use old slots and remainder. Capture and promote in FIFO order, forbid displacement and same-edge post-promotion emit, preserve other lanes. | 17→16, two occupied slots, accepted final with simultaneous capture, stalled final and strict arrivals |
+| Idle lifecycle | Legal idle RUN transitions and policy writes preserve each cursor. Hardware reset clears each cursor. | Nonzero cursors with all six mode changes and a RUN-only restart |
+| Same-edge retirement and binding | Capture once at an actual destination when binding coincides with the old final. The new owner settles active with next empty and can first emit on the following edge if ready. | Same-edge handoff and following-edge accept using the implementation's physical placement |
 | Reset | Local assertion suppresses presence and clears policy, owner and slot state. Initialization and RUN precede work. | Reset with parked visit, full slots or queued work, followed by descriptor reuse |
 
 Assume a legal scalar publication from a pre-edge-free descriptor, bounded

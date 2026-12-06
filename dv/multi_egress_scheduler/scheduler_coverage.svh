@@ -14,6 +14,13 @@ class scheduler_coverage;
   bit slots[3][3][4];
   bit limit_cross[4][4][3];
   bit reset_bins[4];
+  bit cursor_restart[3][3][LANES];
+  mode_t stop_mode[LANES];
+  bit [LANES-1:0][1:0] stopped_cursor;
+  record_t handoff_owner[LANES];
+  bit handoff_rotated[LANES];
+  bit [LANES-1:0] handoff_emit;
+  bit [1:0] handoff_styles;
   bit different_queue_append;
   bit multiple_parked;
   bit carried_at_max;
@@ -130,17 +137,56 @@ class scheduler_coverage;
     observe_limits(old, policy, lane);
   endfunction
 
+  function automatic void observe_control(trace_t txn, config_t policy);
+    case (txn.request.control)
+      LOCAL_RESET: stopped_cursor = '0;
+      STOP: begin
+        stopped_cursor = txn.observed.settled.cursor;
+        for (int lane = 0; lane < lanes; lane++) stop_mode[lane] = policy.mode[lane];
+      end
+      START: begin
+        for (int lane = 0; lane < lanes; lane++)
+          if (stopped_cursor[lane] != 0 && txn.observed.settled.cursor[lane] == stopped_cursor[lane])
+            cursor_restart[stop_mode[lane]][policy.mode[lane]][lane] = 1;
+        stopped_cursor = '0;
+      end
+      default: ;
+    endcase
+  endfunction
+
+  function automatic void observe_handoff(trace_t txn, state_t old, int lane);
+    sampled_t actual = txn.observed;
+    record_t captured = actual.slot_write[lane];
+    if (handoff_owner[lane].present && actual.accepted[lane].present &&
+        actual.accepted[lane].descriptor == handoff_owner[lane].descriptor) begin
+      handoff_emit[lane] = 1;
+      handoff_styles[handoff_rotated[lane]] = 1;
+    end
+    handoff_owner[lane] = '0;
+    if (actual.accepted[lane].final_beat && !old.successor[lane].present &&
+        captured.present && captured == actual.promoted[lane] &&
+        captured == actual.settled.current[lane].record && !actual.settled.successor[lane].present) begin
+      handoff_owner[lane] = captured;
+      handoff_rotated[lane] = txn.active_bank_before[lane] != txn.active_bank_after[lane];
+    end
+  endfunction
+
   function automatic void sample(trace_t txn, state_t old, config_t policy,
                                  decisions_t decisions);
     int count = 0;
     bit [LANES-1:0] binds = 0;
     int parked;
+    observe_control(txn, policy);
     if (txn.request.control == LOCAL_RESET) observe_reset(old);
-    if (txn.request.control != HOLD || !old.run) return;
+    if (txn.request.control != HOLD || !old.run) begin
+      foreach (handoff_owner[lane]) handoff_owner[lane] = '0;
+      return;
+    end
 
     for (int lane = 0; lane < lanes; lane++) begin
       binds[lane] = txn.observed.binding[lane].present;
       observe_lane(txn, old, policy, decisions, lane);
+      observe_handoff(txn, old, lane);
     end
     count = $countones(binds);
     parallel_count[count] = 1;
@@ -165,6 +211,12 @@ class scheduler_coverage;
   endfunction
 
   function automatic void report_crosses();
+    foreach (cursor_restart[old_mode, new_mode, lane])
+      if (cursor_restart[old_mode][new_mode][lane])
+        $display("BIN profile=%0d stop_mode=%0d restart_mode=%0d cursor_lane=%0d",
+                 profile, old_mode, new_mode, lane);
+    for (int lane = 0; lane < lanes; lane++)
+      if (handoff_emit[lane]) $display("BIN profile=%0d retire_bind_next_edge_lane=%0d", profile, lane);
     foreach (mode_events[mode, event_id])
       if (mode_events[mode][event_id])
         $display("BIN profile=%0d mode=%0d event=%0d", profile, mode, event_id);
@@ -186,6 +238,11 @@ class scheduler_coverage;
 
   function automatic string missing();
     for (int lane = 0; lane < lanes; lane++) begin
+      if (!handoff_emit[lane]) return $sformatf("retire, bind and next-edge emit lane %0d", lane);
+      for (int old_mode = 0; old_mode < 3; old_mode++)
+        for (int new_mode = 0; new_mode < 3; new_mode++)
+          if (!cursor_restart[old_mode][new_mode][lane])
+            return $sformatf("cursor restart %0d to %0d lane %0d", old_mode, new_mode, lane);
       for (int cursor = 0; cursor < 4; cursor++)
         for (int mask = 0; mask < 16; mask++)
           if (!rr_masks[lane][cursor][mask])
@@ -197,6 +254,7 @@ class scheduler_coverage;
     for (int count = 0; count <= lanes; count++)
       if (!parallel_count[count]) return $sformatf("parallel count %0d", count);
     if (!lane_hole) return "lane hole";
+    if (handoff_styles != 2'b11) return "same-edge capture placement styles";
     foreach (mode_events[mode, event_id])
       if (!mode_events[mode][event_id])
         return $sformatf("mode %0d event %0d", mode, event_id);
