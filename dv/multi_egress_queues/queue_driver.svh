@@ -95,13 +95,14 @@ class queue_driver extends uvm_component;
     endfunction
 
     function void grant(ref caller_t request, input int id, int qid, int length, int ecn_mark,
-                        logic [15:0] tag_value = 16'hcc55, int source = 0);
+                        logic [15:0] tag_value = 16'hcc55, int source = 0,
+                        int first_cell = -1);
         publication_t publication = '0;
         if (id < 0 || ledger[id].phase != FREE) $fatal(1, "invalid driver reservation id=%0d", id);
         publication.present = 1;
         publication.owner = {epoch, rx_id_t'(source), sequence_number[source]++, qid_t'(qid),
                              desc_id_t'(id), tag_value};
-        publication.head = cell_id_t'(id);
+        publication.head = cell_id_t'(first_cell < 0 ? id : first_cell);
         publication.length = 16'(length);
         publication.cells = cell_count_t'((length + 63) / 64);
         publication.original_ecn = 2'(ecn_mark >> 1);

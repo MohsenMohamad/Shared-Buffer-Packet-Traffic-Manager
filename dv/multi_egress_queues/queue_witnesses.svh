@@ -137,6 +137,10 @@
         lane_witness((1 << N_TX)-1, 0, 0);
         lane_witness(1 << (N_TX-1), 1, 0);
         full_witness();
+`ifdef QUEUE_PRODUCTION
+        metadata_toggle_witness();
+        depth_toggle_witness();
+`endif
         epoch_witness();
         cleanup_witness();
         return_witness();

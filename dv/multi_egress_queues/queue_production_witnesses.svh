@@ -1,3 +1,30 @@
+    task metadata_toggle_witness();
+        for (int lane = 0; lane < N_TX; lane++) begin
+            int qid = lane * N_CLASS;
+            append_packet(qid, 0);
+            for (int id = 1; id <= 2; id++) begin
+                caller_t request = '0;
+                if (id == 1)
+                    grant(request, id, qid, MAX_FRAME_BYTES, 0, '1, 0, N_CELL-1);
+                else
+                    grant(request, id, qid, 60, 0, '0);
+                step(request);
+                request = '0;
+                request.publication = ledger[id].publication;
+                step(request);
+            end
+            drain();
+        end
+    endtask
+
+    task depth_toggle_witness();
+        // Queue zero reaches full depth in full_witness.
+        for (int qid = 1; qid < N_Q; qid++) begin
+            for (int id = 0; id < N_DESC; id++) append_packet(qid, id);
+            drain();
+        end
+    endtask
+
     task tx_slot_witness();
         caller_t request = '0;
         bit illegal_early = $test$plusargs("QUEUE_TX_SLOT_EARLY");
