@@ -70,20 +70,6 @@ class queue_scoreboard extends uvm_subscriber #(queue_sample);
         end
 `ifdef QUEUE_PRODUCTION
         legal_trigger = '0;
-        if (observed.reset_n && check_grants(observed.events) && check_returns(observed.events)) begin
-            foreach (observed.selected[lane]) begin
-                selection_t selected = observed.selected[lane];
-                publication_t offered = observed.published;
-                int qid = int'(selected.qid);
-                if (!selected.valid || !binding_opportunity(lane)) continue;
-                if (offered.present && offered.owner.qid == selected.qid && fifo.size(qid) == 0 &&
-                    pool.matches_owner(offered.owner, RECEIVING)) legal_trigger[0] = 1;
-                if (fifo.size(qid) > 1 && pool.matches_owner(fifo.head(qid).owner, QUEUED))
-                    legal_trigger[1] = 1;
-                if (lane == N_TX-1 && fifo.size(qid) > 0 &&
-                    pool.matches_owner(fifo.head(qid).owner, QUEUED)) legal_trigger[2] = 1;
-            end
-        end
 `endif
         last_detector = check_edge(observed);
         samples++;

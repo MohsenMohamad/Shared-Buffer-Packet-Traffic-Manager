@@ -9,6 +9,7 @@ interface queue_caller_if;
 `endif
 endinterface
 
+`ifndef QUEUE_PRODUCTION
 // Executable semantic observation adapter for preparation. The ring state is
 // exercise stimulus for the passive monitor, not a source of expectations.
 module queue_fixture(queue_caller_if caller, queue_observation_if observation);
@@ -96,3 +97,4 @@ module queue_fixture(queue_caller_if caller, queue_observation_if observation);
         observation.views <= new_view;
     end
 endmodule
+`endif

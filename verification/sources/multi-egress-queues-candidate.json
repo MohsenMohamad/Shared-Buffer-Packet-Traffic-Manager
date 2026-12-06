@@ -1,5 +1,4 @@
 {
-  "binding_status": "pending",
   "top": "queue_bench",
   "sources": [
     "rtl/include/multi_egress/tm_multi_fixed.sv",
@@ -25,7 +24,14 @@
     "dv/multi_egress_queues/queue_fixture_events.svh",
     "rtl/include/multi_egress/tm_multi_parameters.svh",
     "rtl/include/multi_egress/tm_multi_validate.svh",
-    "dv/multi_egress_queues/queue_production_witnesses.svh"
+    "dv/multi_egress_queues/queue_production_witnesses.svh",
+    "dv/multi_egress_queues/queue_compact_boundary.svh",
+    "rtl/include/multi_egress/tm_multi_queue_types.svh",
+    "dv/multi_egress_queues/queue_compact_types.svh",
+    "dv/multi_egress_queues/queue_compact_fixture.svh",
+    "dv/multi_egress_queues/queue_compact_ledger.svh",
+    "dv/multi_egress_queues/queue_compact_scoreboard.svh",
+    "dv/multi_egress_queues/queue_compact_witnesses.svh"
   ],
   "include_dirs": [
     "rtl/include/multi_egress",

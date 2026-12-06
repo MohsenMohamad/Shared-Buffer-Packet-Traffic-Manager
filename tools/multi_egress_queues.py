@@ -16,7 +16,7 @@ COMPACT_PREPARATION = 'multi-egress-queues-compact-preparation'
 PREPARATION_ACTIONS = (PREPARATION, COMPACT_PREPARATION)
 CANDIDATE = 'multi-egress-queues-candidate'
 FORMAL = 'multi-egress-queues-formal'
-FROZEN_PREPARATION = '8d95d1564a71228aedbf77e31419ded9c51ef1a5'
+FROZEN_PREPARATION = 'de814bcf6c74f4cb9fcb04c5e445104376d8dea3'
 SEEDS = (17, 31, 53, 67, 89, 113, 149, 197)
 MAIN_FILES = ('Makefile', 'tools/run.py', 'tools/registry.py', 'tools/evidence.py',
               'tools/failure_capture.py', 'tools/multi_egress_queues.py',
@@ -50,7 +50,7 @@ def build(run, args, registered, paths, mutation=None):
     argv.extend('+incdir+' + path for path in registered['include_dirs'])
     source_files = registered['sources']
     if run.source_set == CANDIDATE:
-        argv.append('+define+QUEUE_PRODUCTION')
+        argv.extend(('+define+QUEUE_PRODUCTION', '+define+QUEUE_COMPACT_PREPARATION'))
     elif run.source_set == COMPACT_PREPARATION:
         argv.append('+define+QUEUE_COMPACT_PREPARATION')
 
@@ -116,20 +116,21 @@ QUEUE_RTL = 'rtl/multi_egress/tm_queues.sv'
 LOCKS = ('tools/dependencies.json', 'tools/packages.lock.json')
 MUTATIONS = {
     'bypass': (
-        "            dispatched[egress] = '{\n                present: pop[egress],",
-        '            if (!pop[egress] && select_head[egress].present && publish &&\n'
-        '                selected_qid[egress] == publication_qid) binding[egress] = publication;\n'
-        "            dispatched[egress] = '{\n                present: binding[egress].present,",
+        "            present: pop[egress], qid: selected_qid[egress], desc: selected_head[egress]",
+        "            present: pop[egress] || (select_head[egress].present && publish &&\n"
+        "                      selected_qid[egress] == publication_qid),\n"
+        "            qid: selected_qid[egress], desc: selected_head[egress]",
     ),
     'refill': (
-        '.publication_desc(publication.owner.desc), .successor(successor[EGRESS]),',
-        '.publication_desc(publication.owner.desc), .successor(queue_state[queue_id].head),',
+        '.publication_desc(publication.desc), .successor(successor[EGRESS]),',
+        '.publication_desc(publication.desc), .successor(queue_state[queue_id].head),',
     ),
     'lane': (
         'assign pop[egress] = select_head[egress].present',
         'assign pop[egress] = (egress != N_TX-1) && select_head[egress].present',
     ),
 }
+
 
 def git(*args):
     return subprocess.check_output(['git', *args], cwd=ROOT, text=True, timeout=30).strip()
@@ -284,7 +285,7 @@ def formal_campaign(run, args, registered, paths):
         top = 'queue_production_formal'
         flags = ' '.join('-I' + str(ROOT / path) for path in include_dirs)
         capacity = int(test == 'capacity-cover')
-        read_hdl = (f'read_slang --top {top} -DQUEUE_SMALL -GCHECK_METADATA={metadata} '
+        read_hdl = (f'read_slang --top {top} -DQUEUE_SMALL -DQUEUE_COMPACT_PREPARATION -GCHECK_METADATA={metadata} '
                     f'-GCAPACITY_COVER={capacity} -GINDUCT_GROUP={group} '
                     + flags + ' ' + ' '.join(str(ROOT / path) for path in inputs))
         config = case.path / 'queue.sby'

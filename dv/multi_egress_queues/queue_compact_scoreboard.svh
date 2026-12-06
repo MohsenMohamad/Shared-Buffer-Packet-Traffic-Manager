@@ -76,6 +76,25 @@
         return LEGAL;
     endfunction
 
+`ifdef QUEUE_PRODUCTION
+    function void record_mutation_triggers(selections_t selected, publication_t due);
+        foreach (selected[lane]) begin
+            int qid = int'(selected[lane].qid);
+            int old_depth;
+            if (!selected[lane].valid || lane_of(selected[lane].qid) != lane ||
+                !ledger.slot_available(lane)) continue;
+            old_depth = fifo.size(qid);
+            if (due.present && due.owner.qid == selected[lane].qid && old_depth == 0 &&
+                ledger.owner[due.owner.desc].phase == RECEIVING)
+                legal_trigger[0] = 1;
+            if (old_depth > 0 && ledger.owner[fifo.head(qid).owner.desc].phase == QUEUED) begin
+                if (old_depth > 1) legal_trigger[1] = 1;
+                if (lane == N_TX-1) legal_trigger[2] = 1;
+            end
+        end
+    endfunction
+`endif
+
     function detector_t check_edge(compact_observed_t observed);
         compact_commits_t commit = observed.commits;
         modeled_actions_t events = observed.modeled;
@@ -114,6 +133,9 @@
             old_depth_class = old_depth > 1 ? 2 : old_depth;
             reuse = ledger.reuse(expected_publication.owner.desc, epoch);
         end
+`ifdef QUEUE_PRODUCTION
+        record_mutation_triggers(observed.selected, expected_publication);
+`endif
         foreach (commit.dispatches[lane]) begin
             result = check_dispatch(lane, observed.selected[lane], commit.dispatches[lane],
                                     commit.bindings[lane], expected_publication, expected_bind[lane]);

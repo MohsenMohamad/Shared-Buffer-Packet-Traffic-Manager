@@ -266,10 +266,15 @@ jobs:
             mv "$result" .build/queue-evidence/
           done
           exit "$status"
-      - name: Run the compact queue preparation on both profiles
+      - name: Replay the frozen compact queue preparation
         if: ${{ !cancelled() && steps.validate-toolchain.outcome == 'success' }}
+        env:
+          QUEUE_PREPARATION_SHA: de814bcf6c74f4cb9fcb04c5e445104376d8dea3
         run: |
-          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git merge-base --is-ancestor "$QUEUE_PREPARATION_SHA" "$GITHUB_SHA"
+          git -c advice.detachedHead=false switch --detach "$QUEUE_PREPARATION_SHA"
+          trap 'git switch --detach "$GITHUB_SHA"' EXIT
+          test "$(git rev-parse HEAD)" = "$QUEUE_PREPARATION_SHA"
           status=0
           make multi-egress-queues-compact-preparation JOBS=2 RUN_ARGS='--profile primary --timeout 120 --build-timeout 1200 --output .build/queue-evidence' || status=1
           make multi-egress-queues-compact-preparation JOBS=1 RUN_ARGS='--profile small --timeout 120 --build-timeout 1200 --output .build/queue-evidence' || status=1
@@ -277,7 +282,7 @@ jobs:
       - name: Qualify production queues with live UVM, mutations and formal
         if: ${{ !cancelled() && steps.validate-toolchain.outcome == 'success' }}
         env:
-          QUEUE_PREPARATION_SHA: 8d95d1564a71228aedbf77e31419ded9c51ef1a5
+          QUEUE_PREPARATION_SHA: de814bcf6c74f4cb9fcb04c5e445104376d8dea3
           QUEUE_CANDIDATE_SHA: ${{ inputs.queue_candidate_revision }}
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |

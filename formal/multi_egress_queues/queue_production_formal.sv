@@ -6,22 +6,21 @@ module queue_production_formal
     parameter bit CHECK_METADATA = 0,
     parameter bit CAPACITY_COVER = 0,
     parameter int INDUCT_GROUP = -1,
-    parameter int META_BITS = $bits(frame_id_t) + $bits(tm_multi_fixed::opaque_tag_t) +
-                             $bits(cell_id_t) + $bits(cell_count_t) + 16 + 2 + 1,
+    parameter int META_BITS = $bits(compact_metadata_t),
     parameter int WITNESS_BITS = $clog2(META_BITS)
 ) (
     input logic clk,
     input logic reset_n,
-    input publication_t publication,
+    input compact_publication_t publication,
     input tm_queue_pkg::selection_t [N_TX-1:0] select_head,
     input logic [WITNESS_BITS-1:0] metadata_bit
 );
     typedef logic [META_BITS-1:0] metadata_bits_t;
 
-    publication_t published;
-    dispatches_t dispatched;
-    publication_t [N_TX-1:0] binding_record;
-    publication_t [N_Q-1:0] head;
+    compact_publication_t published;
+    compact_dispatches_t dispatched;
+    compact_bindings_t binding_record;
+    compact_head_t [N_Q-1:0] head;
     desc_count_t [N_Q-1:0] depth;
     logic [N_Q-1:0] active;
 
@@ -57,11 +56,6 @@ module queue_production_formal
             assert (predicate);
     endfunction
 
-    function automatic metadata_bits_t payload(publication_t record);
-        return {record.owner.frame, record.owner.tag_value, record.head, record.cells,
-                record.length, record.original_ecn, record.mark_request};
-    endfunction
-
     for (genvar q = 0; q < N_Q; q++) begin : g_queue
         localparam int EGRESS = q / N_CLASS;
         localparam int CLASS = q % N_CLASS;
@@ -79,10 +73,9 @@ module queue_production_formal
                 if (history && reset_n && live[id] && route[id] == qid_t'(q)) begin
                     invariant(ordinal[id] < size[q], VIEWS);
                     if (ordinal[id] == 0) begin
-                        invariant(head[q].owner.desc == desc_id_t'(id), VIEWS);
-                        invariant(head[q].owner.qid == qid_t'(q), VIEWS);
+                        invariant(head[q].desc == desc_id_t'(id), VIEWS);
                         if (CHECK_METADATA) begin
-                            automatic metadata_bits_t data = payload(head[q]);
+                            automatic metadata_bits_t data = head[q].metadata;
                             invariant(data[metadata_bit] == expected_metadata[id], METADATA);
                         end
                     end
@@ -143,14 +136,12 @@ module queue_production_formal
                 invariant(dispatched[lane].present == removing[chosen], PORTS);
                 invariant(binding_record[lane].present == removing[chosen], PORTS);
                 if (removing[chosen]) begin
-                    invariant(dispatched[lane].owner.desc == head[chosen].owner.desc, PORTS);
-                    invariant(dispatched[lane].owner.qid == chosen, PORTS);
-                    invariant(binding_record[lane].owner.desc == head[chosen].owner.desc, PORTS);
-                    invariant(binding_record[lane].owner.qid == chosen, PORTS);
+                    invariant(dispatched[lane].desc == head[chosen].desc, PORTS);
+                    invariant(dispatched[lane].qid == chosen, PORTS);
+                    invariant(binding_record[lane].desc == head[chosen].desc, PORTS);
+                    invariant(binding_record[lane].qid == chosen, PORTS);
                     if (CHECK_METADATA) begin
-                        invariant(binding_record[lane] == head[chosen], METADATA);
-                        invariant(dispatched[lane].owner == binding_record[lane].owner, METADATA);
-                        invariant(dispatched[lane].length == binding_record[lane].length, METADATA);
+                        invariant(binding_record[lane].metadata == head[chosen].metadata, METADATA);
                     end
                 end
             end
@@ -177,17 +168,17 @@ module queue_production_formal
             if (step >= FILL_START && step < DRAIN_START &&
                 (step - FILL_START) % PUBLICATION_INTERVAL == 0) begin
                 automatic int fill_id = int'((step - FILL_START) / PUBLICATION_INTERVAL);
-                assume (publication.owner.frame.source == rx_id_t'(fill_id % N_RX));
+                assume (publication.metadata.ingress == rx_id_t'(fill_id % N_RX));
                 assume (publication.present);
-                assume (publication.owner.desc == desc_id_t'(fill_id));
-                assume (publication.owner.qid == qid_t'((fill_id % N_TX) * N_CLASS));
+                assume (publication.desc == desc_id_t'(fill_id));
+                assume (publication.qid == qid_t'((fill_id % N_TX) * N_CLASS));
             end else begin
                 assume (publication.present == (step == REUSE));
-                if (publication.present) assume (publication.owner.desc == 0);
+                if (publication.present) assume (publication.desc == 0);
             end
             if (publication.present) begin
-                assume (publication.length == 60 && publication.cells == 1);
-                assume (!publication.mark_request);
+                assume (publication.metadata.length == 60 && publication.metadata.cells == 1);
+                assume (!publication.metadata.mark_request);
             end
             // Two one-cell frames can be read on consecutive edges and
             // serialized on separate egresses before the next binding round.
@@ -201,9 +192,9 @@ module queue_production_formal
     end
 
     always @(posedge clk) begin
-        automatic int qid = int'(publication.owner.qid);
-        automatic int id = int'(publication.owner.desc);
-        automatic metadata_bits_t data = payload(publication);
+        automatic int qid = int'(publication.qid);
+        automatic int id = int'(publication.desc);
+        automatic metadata_bits_t data = publication.metadata;
         if (!history) assume (!reset_n);
         history <= 1;
         if (CHECK_METADATA) begin
@@ -253,7 +244,7 @@ module queue_production_formal
             end
             if (publication.present) begin
                 live[id] <= 1;
-                route[id] <= publication.owner.qid;
+                route[id] <= publication.qid;
                 ordinal[id] <= size[qid] - desc_count_t'(removing[qid]);
                 if (CHECK_METADATA) expected_metadata[id] <= data[metadata_bit];
             end
