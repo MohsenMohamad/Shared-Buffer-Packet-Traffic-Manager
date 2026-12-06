@@ -100,6 +100,9 @@
     record_t old_frame;
     record_t new_frame;
     sampled_t handoff_edge;
+    transfer_t old_final;
+    transfer_t new_first;
+    slot_t new_active;
     boot(policy);
     old_frame = publication(qid, 64);
     require(old_frame.present, "retire-bind old owner");
@@ -114,14 +117,17 @@
 
     cycle(ready, '0, fault);
     handoff_edge = checks.latest.observed;
-    require(handoff_edge.accepted[lane] == transfer_t'('{1, 1, old_frame.descriptor}) &&
+    old_final = '{1, 1, old_frame.descriptor};
+    new_first = '{1, 0, new_frame.descriptor};
+    new_active = '{new_frame, 8'(frame_beats(new_frame))};
+    require(handoff_edge.accepted[lane] == old_final &&
             handoff_edge.binding[lane] == new_frame && handoff_edge.slot_write[lane] == new_frame &&
             handoff_edge.promoted[lane] == new_frame, "final accepts the old owner and captures the complete new owner");
-    require(state().current[lane] == slot_t'('{new_frame, 8'(frame_beats(new_frame))}) &&
+    require(state().current[lane] == new_active &&
             !state().successor[lane].present && !descriptors[old_frame.descriptor] &&
             descriptors[new_frame.descriptor], "new owner settles active and old owner retires");
     cycle(ready);
-    require(checks.latest.observed.accepted[lane] == transfer_t'('{1, 0, new_frame.descriptor}) &&
+    require(checks.latest.observed.accepted[lane] == new_first &&
             int'(state().current[lane].remaining) == frame_beats(new_frame) - 1,
             "new owner accepts its first beat on the following edge");
     drain();
