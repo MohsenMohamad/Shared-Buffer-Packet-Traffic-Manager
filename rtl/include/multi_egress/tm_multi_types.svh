@@ -26,6 +26,8 @@ localparam type deficit_t = logic [DEFICIT_W-1:0] `TM_MULTI_TYPE_END
 localparam type class_id_t = logic [1:0] `TM_MULTI_TYPE_END
 localparam type cell_payload_t = logic [CELL_W-1:0] `TM_MULTI_TYPE_END
 
+// Queue modules use the common geometry and their own production records.
+`ifndef TM_MULTI_GEOMETRY_ONLY
 localparam type egress_t = struct packed {
     logic valid;
     tm_multi_fixed::stream_beat_t beat;
@@ -38,6 +40,7 @@ localparam type egress_t = struct packed {
     logic mark_request;
 } `TM_MULTI_TYPE_END
 
+// Enriched identity remains in the tagged-memory and historical observation fixture.
 localparam type frame_id_t = struct packed {
     tm_multi_fixed::epoch_t epoch;
     rx_id_t source;
@@ -176,5 +179,6 @@ localparam type edge_batch_t = struct packed {
 }
 `ifndef TM_MULTI_ANSI_TYPES
 ;
+`endif
 `endif
 `undef TM_MULTI_TYPE_END
