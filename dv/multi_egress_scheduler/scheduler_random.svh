@@ -8,12 +8,16 @@ class scheduler_random extends scheduler_sequence;
   function automatic config_t random_policy(int epoch);
     config_t policy = default_policy(profile);
     int unsigned choice;
+    // Keep fractional rates in both geometries. Primary packets and pools
+    // are larger, so use higher rates to keep the explicit drain practical.
+    int slower_rate = profile == 0 ? 2 * UNIT + UNIT / 4 : UNIT / 4;
+    int faster_rate = profile == 0 ? 4 * UNIT + UNIT / 2 : UNIT / 2;
     for (int lane = 0; lane < lanes; lane++) begin
       choice = next_random();
       policy.mode[lane] = mode_t'((epoch + lane) % 3);
       policy.high_class[lane] = choice[1:0];
       if (choice[2] || epoch == 3)
-        policy.port_bucket[lane] = bucket(choice[3] ? UNIT / 4 : UNIT / 2);
+        policy.port_bucket[lane] = bucket(choice[3] ? slower_rate : faster_rate);
       for (int c = 0; c < CLASSES; c++) begin
         int qid = lane * CLASSES + c;
         choice = next_random();
@@ -23,7 +27,7 @@ class scheduler_random extends scheduler_sequence;
           2: policy.quantum[qid] = 4096;
           default: policy.quantum[qid] = 13'(max_bytes);
         endcase
-        if (choice[2]) policy.queue_bucket[qid] = bucket(choice[3] ? UNIT / 4 : UNIT / 2);
+        if (choice[2]) policy.queue_bucket[qid] = bucket(choice[3] ? slower_rate : faster_rate);
       end
     end
     return policy;
