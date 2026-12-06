@@ -20,6 +20,11 @@ REFERENCE = Path("experiments/queue-control")
 WRAPPER = "experiments/multi-egress-queues/tm_queue_timing.sv"
 TOP = "tm_queue_timing"
 
+GEOMETRY = {
+    "primary": dict(egresses=4, descriptors=256, metadata=58, publication=71, head=67, dispatch=13),
+    "small": dict(egresses=2, descriptors=8, metadata=45, publication=52, head=49, dispatch=7),
+}
+
 
 def map_design(case, profile):
     path = case.path
@@ -38,14 +43,75 @@ def map_design(case, profile):
         raise ValueError(step["first_failure"])
 
 
-def focus_groups(path, top):
-    design = json.loads((path / "mapped.json").read_text())["modules"][top]
-    flops = {}
-    for name, cell in design["cells"].items():
-        if cell["type"].startswith("DFF"):
-            for pin in ("Q", "QN"):
-                for bit in cell["connections"].get(pin, []):
-                    flops[bit] = name
+def register_outputs(design):
+    return {bit: name for name, cell in design["cells"].items() if cell["type"].startswith("DFF")
+            for pin in ("Q", "QN") for bit in cell["connections"].get(pin, [])}
+
+
+def check_queue_layout(design, flops, geometry):
+    """Account for every storage bit and every functional wrapper output."""
+    egresses = geometry["egresses"]
+    descriptors = geometry["descriptors"]
+    metadata = geometry["metadata"]
+    publication = geometry["publication"]
+    queues = 4 * egresses
+    desc_width = (descriptors - 1).bit_length()
+    depth_width = descriptors.bit_length()
+    input_ports = dict(clk=1, rst_n=1, publication=publication, bind_window=egresses,
+                       queue_credit_bytes=16 * queues, port_credit_bytes=16 * egresses)
+    output_ports = dict(active=queues, depth=queues * depth_width, bound=egresses * publication)
+    ports = {name: (row["direction"], len(row["bits"])) for name, row in design["ports"].items()}
+    expected = {**{key: ("input", width) for key, width in input_ports.items()},
+                **{key: ("output", width) for key, width in output_ports.items()}}
+    if ports != expected:
+        raise ValueError(f"Mapped queue timing port layout differs: {ports}")
+
+    nets = design["netnames"]
+    for name, width in {
+        "dut.publication": publication, "dut.published": publication,
+        "dut.binding": egresses * publication, "dut.dispatched": egresses * geometry["dispatch"],
+        "dut.head": queues * geometry["head"],
+    }.items():
+        if len(nets[name]["bits"]) != width:
+            raise ValueError(f"Mapped queue boundary width differs: {name}")
+
+    def registered_words(pattern, count, width):
+        words = [net["bits"] for name, net in nets.items() if re.fullmatch(pattern, name)]
+        if len(words) != count or any(len(word) != width for word in words):
+            raise ValueError(f"Mapped storage shape differs: {pattern}")
+        if any(bit not in flops for word in words for bit in word):
+            raise ValueError(f"Mapped storage has unregistered bits: {pattern}")
+        registers = {flops[bit] for word in words for bit in word}
+        if len(registers) != count * width:
+            raise ValueError(f"Mapped storage has merged bits: {pattern}")
+        return registers
+
+    descriptor_regs = registered_words(r"dut.head_cache.metadata\[\d+\]", descriptors, metadata)
+    cache_regs = registered_words(r"dut.cached", 1, queues * metadata)
+    link_regs = registered_words(r"dut.links.g_bank\[\d+\].next_link\[\d+\]",
+                                 egresses * descriptors, desc_width)
+    state_regs = registered_words(r"dut.queue_state", 1, queues * (1 + 2 * desc_width + depth_width))
+    cursor_regs = registered_words(r"g_consumer\[\d+\].cursor", egresses, 2)
+    allowed = fixed_lane_bits(geometry)
+    binding_bits = design["ports"]["bound"]["bits"]
+    functional_bits = [bit for index, bit in enumerate(binding_bits) if ("bound", index) not in allowed]
+    if any(bit not in flops for bit in functional_bits):
+        raise ValueError("Mapped binding has unregistered functional bits")
+    functional = [flops[bit] for bit in functional_bits]
+    if len(set(functional)) != len(functional):
+        raise ValueError("Mapped binding merged functional fields")
+    binding_regs = {flops[bit] for bit in binding_bits if bit in flops}
+    groups = (descriptor_regs, cache_regs, link_regs, state_regs, cursor_regs, binding_regs)
+    accounted = set().union(*groups)
+    if accounted != set(flops.values()) or len(accounted) != sum(map(len, groups)):
+        raise ValueError("Mapped queue has missing, overlapping or extra register state")
+    return dict(metadata_bits=metadata, descriptor_registers=len(descriptor_regs),
+                cache_registers=len(cache_regs), link_registers=len(link_regs),
+                queue_registers=len(state_regs), cursor_registers=len(cursor_regs),
+                binding_registers=len(binding_regs))
+
+
+def focus_groups(design, flops, top):
 
     def bits(pattern):
         found = {bit for name, net in design["netnames"].items()
@@ -93,18 +159,21 @@ def focus_groups(path, top):
     return groups
 
 
-def fixed_lane_bits(profile):
+def fixed_lane_bits(geometry):
     """Port coordinates are fixed by the physical lane of each binding."""
-    lanes, cells, descriptors = (4, 1024, 256) if profile == "primary" else (2, 16, 8)
+    lanes = geometry["egresses"]
     egress_bits = (lanes - 1).bit_length()
-    qid_base = 1 + 2 + 16 + cells.bit_length() + (cells - 1).bit_length() + 16 + (descriptors - 1).bit_length()
-    width = qid_base + 2 + egress_bits + 64 + egress_bits + 64 + 1
+    qid_base = geometry["metadata"] + (geometry["descriptors"] - 1).bit_length()
+    width = geometry["publication"]
     return {("bound", lane * width + qid_base + 2 + bit): str((lane >> bit) & 1)
             for lane in range(lanes) for bit in range(egress_bits)}
 
 
-def measure(case, path, top, constant_outputs=None):
-    groups = focus_groups(path, top)
+def measure(case, path, top, geometry=None):
+    design = json.loads((path / "mapped.json").read_text())["modules"][top]
+    flops = register_outputs(design)
+    layout = check_queue_layout(design, flops, geometry) if geometry else None
+    groups = focus_groups(design, flops, top)
     focus = []
     for name, selection in groups.items():
         for delay in ("max", "min"):
@@ -135,10 +204,11 @@ def measure(case, path, top, constant_outputs=None):
             arcs = re.findall(r"(?m)^\s*[\d. -]+[v^]\s+\S+\s+\(([A-Z][A-Z0-9]+_X\d+)\)", section)
             path_data["logic_levels"] = sum(not cell.startswith("DFF") for cell in arcs)
             data[f"{group.lower()}_{delay}"] = path_data
-    mapped = mapped_measurements(path, top, constant_outputs=constant_outputs)
+    mapped = mapped_measurements(path, top, constant_outputs=fixed_lane_bits(geometry) if geometry else None)
     if data["registers"] != mapped["flops"] or data["outputs"] != sum(mapped["outputs"].values()):
         raise ValueError("OpenSTA and mapping endpoint counts differ")
-    return {"timing": data, "mapping": mapped, "netlist_sha256": sha(path / "mapped.v")}
+    return {"timing": data, "mapping": mapped, "queue_layout": layout,
+            "netlist_sha256": sha(path / "mapped.v")}
 
 
 def main():
@@ -146,6 +216,8 @@ def main():
     parser.add_argument("--profile", choices=PROFILES, required=True)
     parser.add_argument("--reference", type=Path, help="Directory holding the matching TM04 map")
     parser.add_argument("--reuse-map", type=Path, help="Previously mapped candidate with identical RTL")
+    parser.add_argument("--measure-only", action="store_true",
+                        help="Require complete measurements and report timing violations separately")
     args = parser.parse_args()
     if sha(LIBERTY) != json.loads(Path(LOCKS[0]).read_text())["liberty"]["sha256"]:
         parser.error("Liberty checksum differs from the tool lock")
@@ -160,12 +232,13 @@ def main():
     try:
         if args.reuse_map is None:
             map_design(case, args.profile)
-        report = measure(case, args.reuse_map or case.path, TOP, fixed_lane_bits(args.profile))
+        report = measure(case, args.reuse_map or case.path, TOP, GEOMETRY[args.profile])
         measured = report["timing"]
         data_pass = all(measured[k]["slack_ns"] >= 0 for k in ("data_max", "data_min"))
         electrical = all(measured["electrical"][k]["met"] for k in ("max slew", "max capacitance"))
         case.finish("PASS" if data_pass and electrical else "FAIL",
                     None if data_pass and electrical else "R01 data timing or electrical miss",
+                    measurement="PASS",
                     **report)
     except (IndexError, KeyError, OSError, ValueError) as error:
         case.finish("TOOL_ERROR", str(error))
@@ -176,7 +249,12 @@ def main():
             reference.finish("PASS", None, **report)
         except (IndexError, KeyError, OSError, ValueError) as error:
             reference.finish("TOOL_ERROR", str(error))
-    return run.finish()
+    result = run.finish()
+    if args.measure_only and case.data.get("measurement") == "PASS" and (
+        not args.reference or reference.data["result"] == "PASS"
+    ):
+        return 0
+    return result
 
 
 if __name__ == "__main__":

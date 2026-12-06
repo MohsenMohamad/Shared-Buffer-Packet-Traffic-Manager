@@ -5,6 +5,7 @@ module tm_multi_layout #(
 `undef TM_MULTI_ANSI_TYPES
 ) (output bit done);
     import tm_multi_fixed::*;
+`include "tm_multi_queue_types.svh"
 
     // Independent offsets and widths from the interface tables.
     localparam bit IS_SMALL = PROFILE == 1;
@@ -91,6 +92,46 @@ module tm_multi_layout #(
               $bits(boundary.cell_write) == C+513 && boundary.MEM_RD_LATENCY == MEM_RD_LATENCY,
               "port-width");
         mark("profile");
+    endtask
+
+    task automatic check_queue_layout();
+        localparam int META = IS_SMALL ? 45 : 58;
+        localparam int PUBLICATION = IS_SMALL ? 52 : 71;
+        localparam int HEAD = IS_SMALL ? 49 : 67;
+        localparam int DISPATCH = IS_SMALL ? 7 : 13;
+        queue_metadata_t metadata;
+        queue_publication_t publication;
+        queue_head_t head;
+        queue_binding_t [N_TX-1:0] binding;
+        queue_dispatch_t [N_TX-1:0] dispatch;
+        logic [META-1:0] metadata_bits, expected;
+        logic [PORTS*PUBLICATION-1:0] binding_bits;
+        logic [PORTS*DISPATCH-1:0] dispatch_bits;
+
+        check($bits(metadata) == META && $bits(publication) == PUBLICATION &&
+              $bits(head) == HEAD && $bits(binding) == PORTS*PUBLICATION &&
+              $bits(dispatch) == PORTS*DISPATCH, "queue-record-widths");
+        metadata = '{source: P'(PORTS-1), tag_value: 16'ha5c3, first_cell: C'(9),
+                     cells: K'(2), length: 16'd65, original_ecn: 2'b10, mark_request: 1'b1};
+        expected = {P'(PORTS-1), 16'ha5c3, C'(9), K'(2), 16'd65, 2'b10, 1'b1};
+        metadata_bits = metadata;
+        check(metadata_bits[2:0] == 3'b101, "queue-ecn-mark-layout");
+        publication = '{1'b1, Q'(PORTS*4-1), D'(0), metadata};
+        head = '{1'b1, D'(0), metadata};
+        check(metadata_bits == expected && publication == {1'b1, Q'(PORTS*4-1), D'(0), expected} &&
+              head == {1'b1, D'(0), expected}, "queue-record-layout");
+
+        binding = '0;
+        dispatch = '0;
+        binding[PORTS-1] = publication;
+        dispatch[PORTS-1] = '{1'b1, Q'(PORTS*4-1), D'(0)};
+        binding_bits = binding;
+        dispatch_bits = dispatch;
+        check(binding_bits[(PORTS-1)*PUBLICATION+:PUBLICATION] == publication &&
+              dispatch_bits[(PORTS-1)*DISPATCH+:DISPATCH] == {1'b1, Q'(PORTS*4-1), D'(0)} &&
+              binding_bits[(PORTS-1)*PUBLICATION-1:0] == '0 &&
+              dispatch_bits[(PORTS-1)*DISPATCH-1:0] == '0, "queue-lane-order");
+        mark("queue-layout");
     endtask
 
     task automatic check_bytes();
@@ -284,6 +325,7 @@ module tm_multi_layout #(
             force boundary.cell_write = write_stim;
             force boundary.observation = observation_stim;
             check_profile();
+            check_queue_layout();
             check_bytes();
             check_headers();
             check_ports();

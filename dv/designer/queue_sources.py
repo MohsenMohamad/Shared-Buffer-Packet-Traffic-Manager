@@ -9,5 +9,5 @@ RTL = [
     "rtl/multi_egress/tm_queue_head_cache.sv",
     "rtl/multi_egress/tm_queues.sv",
 ]
-HEADERS = [f"{INCLUDE}/tm_multi_{name}.svh" for name in ("parameters", "types", "validate")]
+HEADERS = [f"{INCLUDE}/tm_multi_{name}.svh" for name in ("parameters", "types", "queue_types", "validate")]
 LOCKS = ["tools/dependencies.json", "tools/packages.lock.json"]

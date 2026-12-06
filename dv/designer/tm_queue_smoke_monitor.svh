@@ -24,27 +24,29 @@ class queue_monitor extends uvm_component;
         case (fault)
             "BYPASS": if (edge_number == 3) begin
                 sample.binding[0] = sample.pins.publication;
-                sample.dispatched[0] = '{1'b1, sample.binding[0].owner, sample.binding[0].length};
+                sample.dispatched[0] = '{1'b1, sample.binding[0].qid, sample.binding[0].desc};
             end else return;
             "LOST_EXCHANGE": if (edge_number == 4) sample.depth[0] = '0; else return;
             "WRONG_SUCCESSOR": if (edge_number == 7)
-                sample.heads[0] = sample.binding[0];
+                sample.heads[0] = '{1'b1, sample.binding[0].desc, sample.binding[0].metadata};
             else return;
             "DROPPED_HIGH_LANE": if (edge_number == 7) begin
                 sample.binding[N_TX-1] = '0;
                 sample.dispatched[N_TX-1] = '0;
             end else return;
-            "OWNERSHIP": if (edge_number == 7) begin
-                sample.binding[0].owner.frame.epoch ^= tm_multi_fixed::epoch_t'(1);
-                sample.dispatched[0].owner = sample.binding[0].owner;
-            end else return;
+            "OWNERSHIP": if (edge_number == 7)
+                sample.binding[0].metadata.source ^= rx_id_t'(1);
+            else return;
+            "DISPATCH_RECORD": if (edge_number == 7)
+                sample.dispatched[0].desc ^= desc_id_t'(1);
+            else return;
             "STALE_METADATA": if (edge_number == 10)
-                sample.heads[0].original_ecn ^= 2'b01;
+                sample.heads[0].metadata.original_ecn ^= 2'b01;
             else return;
             "ACTIVE_DRIFT": if (edge_number == 3) sample.active[N_Q-1] = 1; else return;
             "STALL_COMMIT": if (edge_number == 6) begin
-                sample.binding[0] = sample.heads[0];
-                sample.dispatched[0] = '{1'b1, sample.binding[0].owner, sample.binding[0].length};
+                sample.binding[0] = '{1'b1, qid_t'(0), sample.heads[0].desc, sample.heads[0].metadata};
+                sample.dispatched[0] = '{1'b1, sample.binding[0].qid, sample.binding[0].desc};
             end else return;
             default: `uvm_fatal("CONFIG", {"Unknown detector ", fault})
         endcase

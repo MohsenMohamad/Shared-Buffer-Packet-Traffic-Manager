@@ -2,16 +2,19 @@
 module tm_queues #(
 `include "tm_multi_parameters.svh"
 `define TM_MULTI_ANSI_TYPES
+`define TM_MULTI_GEOMETRY_ONLY
 `include "tm_multi_types.svh"
+`undef TM_MULTI_GEOMETRY_ONLY
+`include "tm_multi_queue_types.svh"
 `undef TM_MULTI_ANSI_TYPES
 ) (
     input  logic clk, rst_n,
-    input  publication_t publication,
+    input  queue_publication_t publication,
     input  tm_queue_pkg::selection_t [N_TX-1:0] select_head,
-    output publication_t published,
-    output dispatches_t dispatched,
-    output publication_t [N_TX-1:0] binding,
-    output publication_t [N_Q-1:0] head,
+    output queue_publication_t published,
+    output queue_dispatch_t [N_TX-1:0] dispatched,
+    output queue_binding_t [N_TX-1:0] binding,
+    output queue_head_t [N_Q-1:0] head,
     output logic [N_Q-1:0] active,
     output desc_count_t [N_Q-1:0] depth
 );
@@ -24,21 +27,9 @@ module tm_queues #(
         desc_count_t depth;
     } queue_state_t;
 
-    // The descriptor address and queue coordinate reconstruct the rest of the owner.
-    typedef struct packed {
-        frame_id_t frame;
-        tm_multi_fixed::opaque_tag_t tag_value;
-        cell_id_t head;
-        cell_count_t cells;
-        logic [15:0] length;
-        logic [1:0] original_ecn;
-        logic mark_request;
-    } metadata_t;
-
     queue_state_t [N_Q-1:0] queue_state, next_state;
     logic [N_Q-1:0] take_publication, follow_successor, append_link;
-    metadata_t publication_metadata;
-    metadata_t [N_Q-1:0] cached;
+    queue_metadata_t [N_Q-1:0] cached;
     qid_t [N_TX-1:0] selected_qid;
     desc_id_t [N_TX-1:0] selected_head, successor;
     logic [N_TX-1:0] pop;
@@ -47,17 +38,8 @@ module tm_queues #(
     tx_id_t publication_egress;
 
     assign publish = rst_n && publication.present;
-    assign publication_qid = publication.owner.qid;
+    assign publication_qid = publication.qid;
     assign publication_egress = tx_id_t'(publication_qid >> $bits(class_id_t));
-    assign publication_metadata = '{
-        frame: publication.owner.frame,
-        tag_value: publication.owner.tag_value,
-        head: publication.head,
-        cells: publication.cells,
-        length: publication.length,
-        original_ecn: publication.original_ecn,
-        mark_request: publication.mark_request
-    };
     always_comb begin
         published = publication;
         published.present = publish;
@@ -67,15 +49,15 @@ module tm_queues #(
         assign selected_qid[egress] = {tx_id_t'(egress), select_head[egress].traffic_class};
         assign selected_head[egress] = queue_state[selected_qid[egress]].head;
         assign pop[egress] = select_head[egress].present && head[selected_qid[egress]].present;
-        always_comb begin
-            binding[egress] = head[selected_qid[egress]];
-            binding[egress].present = pop[egress];
-            dispatched[egress] = '{
-                present: pop[egress],
-                owner: binding[egress].owner,
-                length: binding[egress].length
-            };
-        end
+        assign binding[egress] = '{
+            present: pop[egress],
+            qid: selected_qid[egress],
+            desc: selected_head[egress],
+            metadata: head[selected_qid[egress]].metadata
+        };
+        assign dispatched[egress] = '{
+            present: pop[egress], qid: selected_qid[egress], desc: selected_head[egress]
+        };
     end
 
     tm_queue_links #(
@@ -84,14 +66,15 @@ module tm_queues #(
         .clk, .write_link(append_link[publication_qid]),
         .write_egress(publication_egress),
         .write_tail(queue_state[publication_qid].tail),
-        .write_successor(publication.owner.desc), .lookup_head(selected_head), .successor
+        .write_successor(publication.desc), .lookup_head(selected_head), .successor
     );
 
     tm_queue_head_cache #(
         .N_TX(N_TX), .N_CLASS(N_CLASS), .N_DESC(N_DESC),
-        .desc_id_t(desc_id_t), .metadata_t(metadata_t)
+        .desc_id_t(desc_id_t), .metadata_t(queue_metadata_t)
     ) head_cache (
-        .clk, .publish, .publication_desc(publication.owner.desc), .publication_metadata,
+        .clk, .publish, .publication_desc(publication.desc),
+        .publication_metadata(publication.metadata),
         .successor, .take_publication, .follow_successor, .cached
     );
 
@@ -107,7 +90,7 @@ module tm_queues #(
             .state_t(queue_state_t), .desc_id_t(desc_id_t), .desc_count_t(desc_count_t)
         ) merge (
             .old_state(queue_state[queue_id]), .append, .remove,
-            .publication_desc(publication.owner.desc), .successor(successor[EGRESS]),
+            .publication_desc(publication.desc), .successor(successor[EGRESS]),
             .next_state(next_state[queue_id]), .take_publication(take_publication[queue_id]),
             .follow_successor(follow_successor[queue_id]), .append_link(append_link[queue_id])
         );
@@ -122,18 +105,8 @@ module tm_queues #(
         assign active[queue_id] = rst_n && queue_state[queue_id].active;
         assign depth[queue_id] = queue_state[queue_id].depth;
         assign head[queue_id] = '{
-            present: active[queue_id],
-            owner: '{
-                frame: cached[queue_id].frame,
-                qid: QID,
-                desc: queue_state[queue_id].head,
-                tag_value: cached[queue_id].tag_value
-            },
-            head: cached[queue_id].head,
-            cells: cached[queue_id].cells,
-            length: cached[queue_id].length,
-            original_ecn: cached[queue_id].original_ecn,
-            mark_request: cached[queue_id].mark_request
+            present: active[queue_id], desc: queue_state[queue_id].head,
+            metadata: cached[queue_id]
         };
 
 `ifdef TM_QUEUE_ASSERTIONS
@@ -165,18 +138,18 @@ module tm_queues #(
             queued_desc <= '0;
         else
             queued_desc <= (queued_desc & ~released_heads) |
-                           (publish ? (N_DESC'(1) << publication.owner.desc) : '0);
+                           (publish ? (N_DESC'(1) << publication.desc) : '0);
     end
 
     queue_publication_fresh: assert property (@(posedge clk) disable iff (!rst_n)
-        publish |-> !queued_desc[publication.owner.desc]);
+        publish |-> !queued_desc[publication.desc]);
 
     queue_publication_fields: assert property (@(posedge clk) disable iff (!rst_n)
-        publish |-> (publication.length >= 16'(tm_multi_fixed::MIN_FRAME_BYTES) &&
-                     publication.length <= 16'(MAX_FRAME_BYTES) &&
-                     int'(publication.cells) == (int'(publication.length) + 63) / 64 &&
-                     (!publication.mark_request ||
-                      publication.original_ecn inside {2'b01, 2'b10})));
+        publish |-> (publication.metadata.length >= 16'(tm_multi_fixed::MIN_FRAME_BYTES) &&
+                     publication.metadata.length <= 16'(MAX_FRAME_BYTES) &&
+                     int'(publication.metadata.cells) == (int'(publication.metadata.length) + 63) / 64 &&
+                     (!publication.metadata.mark_request ||
+                      publication.metadata.original_ecn inside {2'b01, 2'b10})));
 
     queue_global_append: assert property (@(posedge clk) disable iff (!rst_n)
         $onehot0(append_link));
@@ -193,7 +166,7 @@ module tm_queues #(
             |-> selected_head[egress] != queue_state[publication_qid].tail);
 
         queue_metadata_read_write_disjoint: assert property (@(posedge clk) disable iff (!rst_n)
-            refill && publish |-> successor[egress] != publication.owner.desc);
+            refill && publish |-> successor[egress] != publication.desc);
     end
 `endif
 endmodule

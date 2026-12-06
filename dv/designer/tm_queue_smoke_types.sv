@@ -7,22 +7,25 @@ package tm_queue_smoke_types;
     localparam int N_DESC = PROFILE == tm_multi_fixed::SMALL ? 8 : 256;
     localparam int MAX_FRAME_BYTES = PROFILE == tm_multi_fixed::SMALL ? 192 : 1536;
     localparam int CELL_W = 512;
+`define TM_MULTI_GEOMETRY_ONLY
 `include "tm_multi_types.svh"
+`undef TM_MULTI_GEOMETRY_ONLY
+`include "tm_multi_queue_types.svh"
 
-    typedef publication_t [N_TX-1:0] frames_t;
+    typedef queue_binding_t [N_TX-1:0] frames_t;
     typedef struct packed {
         logic rst_n;
-        publication_t publication;
+        queue_publication_t publication;
         tm_queue_pkg::selection_t [N_TX-1:0] select_head;
         frames_t retire;
     } drive_t;
 
     typedef struct packed {
         drive_t pins;
-        publication_t published;
-        dispatches_t dispatched;
+        queue_publication_t published;
+        queue_dispatch_t [N_TX-1:0] dispatched;
         frames_t binding;
-        publication_t [N_Q-1:0] heads;
+        queue_head_t [N_Q-1:0] heads;
         desc_count_t [N_Q-1:0] depth;
         logic [N_Q-1:0] active;
     } edge_t;
@@ -34,10 +37,10 @@ interface tm_queue_smoke_if;
     bit clk;
     bit sampling;
     drive_t pins;
-    publication_t published;
-    dispatches_t dispatched;
+    queue_publication_t published;
+    queue_dispatch_t [N_TX-1:0] dispatched;
     frames_t binding;
-    publication_t [N_Q-1:0] heads;
+    queue_head_t [N_Q-1:0] heads;
     desc_count_t [N_Q-1:0] depth;
     logic [N_Q-1:0] active;
     always #5ns clk = !clk;

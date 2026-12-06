@@ -22,7 +22,7 @@ BENCH_HEADERS = [f"{HERE}/tm_queue_smoke_{name}.svh"
                  for name in ("model", "monitor", "scoreboard", "test")]
 WAIVERS = f"{HERE}/multi_egress_queues.vlt"
 FAULTS = ("BYPASS", "LOST_EXCHANGE", "WRONG_SUCCESSOR", "DROPPED_HIGH_LANE", "OWNERSHIP",
-          "STALE_METADATA", "ACTIVE_DRIFT", "STALL_COMMIT")
+          "DISPATCH_RECORD", "STALE_METADATA", "ACTIVE_DRIFT", "STALL_COMMIT")
 PROBES = {"duplicate": "queue_publication_fresh", "fields": "queue_publication_fields"}
 
 

@@ -2,21 +2,24 @@
 module tm_queue_timing #(
 `include "tm_multi_parameters.svh"
 `define TM_MULTI_ANSI_TYPES
+`define TM_MULTI_GEOMETRY_ONLY
 `include "tm_multi_types.svh"
+`undef TM_MULTI_GEOMETRY_ONLY
+`include "tm_multi_queue_types.svh"
 `undef TM_MULTI_ANSI_TYPES
 ) (
     input logic clk, rst_n,
-    input publication_t publication,
+    input queue_publication_t publication,
     input logic [N_TX-1:0] bind_window,
     input logic [N_Q-1:0][15:0] queue_credit_bytes,
     input logic [N_TX-1:0][15:0] port_credit_bytes,
     output logic [N_Q-1:0] active,
     output desc_count_t [N_Q-1:0] depth,
-    output publication_t [N_TX-1:0] bound
+    output queue_binding_t [N_TX-1:0] bound
 );
     tm_queue_pkg::selection_t [N_TX-1:0] select_head;
-    publication_t [N_TX-1:0] binding;
-    publication_t [N_Q-1:0] head;
+    queue_binding_t [N_TX-1:0] binding;
+    queue_head_t [N_Q-1:0] head;
 
     tm_queues #(.PROFILE(PROFILE)) dut (
         .clk, .rst_n, .publication, .select_head, .published(), .dispatched(),
@@ -30,8 +33,8 @@ module tm_queue_timing #(
         for (genvar traffic_class = 0; traffic_class < N_CLASS; traffic_class++) begin : g_class
             localparam int QID = egress * N_CLASS + traffic_class;
             assign eligible[traffic_class] = active[QID] &&
-                head[QID].length <= queue_credit_bytes[QID] &&
-                head[QID].length <= port_credit_bytes[egress];
+                head[QID].metadata.length <= queue_credit_bytes[QID] &&
+                head[QID].metadata.length <= port_credit_bytes[egress];
         end
 
         assign rotated = (eligible >> cursor) | (eligible << (N_CLASS - int'(cursor)));

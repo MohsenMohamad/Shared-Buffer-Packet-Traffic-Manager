@@ -1,4 +1,4 @@
-# Multi-egress queue candidate
+# Original queue candidate with enriched records
 
 | Profile | Checks | Result | Setup / hold (ns) | Area (µm²) |
 | --- | --- | --- | ---: | ---: |
@@ -73,3 +73,5 @@ retain exact setup, hold, reset and load pins.
 - The independent command reports `NOT_RUN` on both profiles. TM10 owns
   observation binding and qualification. See the
   [queue handoff](../implementation/notes/queue-interface.md).
+- The [compact queue candidate](compact-queue-candidate.md) reports the
+  implementation under the merged queue record contract.

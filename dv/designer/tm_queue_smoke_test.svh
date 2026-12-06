@@ -8,8 +8,7 @@ class queue_smoke_test extends uvm_test;
     int allocated_cells = 0;
     int driven = 0, stimulus_in = 0, stimulus_out = 0;
     int unsigned prng = 17;
-    tm_multi_fixed::epoch_t epoch = 0;
-    tm_multi_fixed::frame_sequence_t sequence_number[N_RX];
+    int reset_generation = 0;
 
     function new(string name, uvm_component parent);
         super.new(name, parent);
@@ -43,22 +42,19 @@ class queue_smoke_test extends uvm_test;
         return prng;
     endfunction
 
-    function publication_t frame(int descriptor, int q, int length, int ecn);
+    function queue_publication_t frame(int descriptor, int q, int length, int ecn);
         int source = descriptor % N_RX;
-        publication_t item = '0;
-        item.present = 1;
-        item.owner = '{
-            frame: '{epoch, rx_id_t'(source), sequence_number[source]},
-            qid: qid_t'(q), desc: desc_id_t'(descriptor),
-            tag_value: q % 2 == 0 ? 16'h005a : 16'(descriptor)
+        return '{
+            present: 1, qid: qid_t'(q), desc: desc_id_t'(descriptor),
+            metadata: '{
+                source: rx_id_t'(source),
+                tag_value: q % 2 == 0 ? 16'h005a : 16'(descriptor),
+                first_cell: cell_id_t'((descriptor + reset_generation) % N_CELL),
+                cells: cell_count_t'((length + 63) / 64),
+                length: 16'(length), original_ecn: 2'(ecn),
+                mark_request: (ecn == 1 || ecn == 2) && length[0]
+            }
         };
-        sequence_number[source]++;
-        item.head = cell_id_t'((descriptor + int'(epoch)) % N_CELL);
-        item.cells = cell_count_t'((length + 63) / 64);
-        item.length = 16'(length);
-        item.original_ecn = 2'(ecn);
-        item.mark_request = (ecn == 1 || ecn == 2) && length[0];
-        return item;
     endfunction
 
     task drive_edge(drive_t item);
@@ -75,21 +71,21 @@ class queue_smoke_test extends uvm_test;
         end else begin
             foreach (item.retire[e]) begin
                 if (item.retire[e].present) begin
-                    allocated_cells -= int'(allocated[item.retire[e].owner.desc]);
-                    allocated[item.retire[e].owner.desc] = '0;
+                    allocated_cells -= int'(allocated[item.retire[e].desc]);
+                    allocated[item.retire[e].desc] = '0;
                 end
                 if (bus.binding[e].present)
                     pending_retire[e] = bus.binding[e];
             end
             if (item.publication.present) begin
-                allocated_cells += int'(item.publication.cells);
-                allocated[item.publication.owner.desc] = item.publication.cells;
+                allocated_cells += int'(item.publication.metadata.cells);
+                allocated[item.publication.desc] = item.publication.metadata.cells;
             end
         end
         #2ns;
     endtask
 
-    task step(publication_t publication = '0, logic [N_TX-1:0] select_mask = '0,
+    task step(queue_publication_t publication = '0, logic [N_TX-1:0] select_mask = '0,
               class_id_t [N_TX-1:0] classes = '0);
         drive_t item = '{rst_n: 1, publication: publication, select_head: '0, retire: pending_retire};
         foreach (item.select_head[e])
@@ -97,11 +93,10 @@ class queue_smoke_test extends uvm_test;
         drive_edge(item);
     endtask
 
-    task reset_epoch();
+    task reset_component();
         drive_edge('0);
         drive_edge('0);
-        epoch++;
-        sequence_number = '{default: '0};
+        reset_generation++;
     endtask
 
     task drain();
@@ -128,13 +123,13 @@ class queue_smoke_test extends uvm_test;
 
     task directed();
         localparam logic [N_TX-1:0] HIGH = N_TX'(1) << (N_TX-1);
-        reset_epoch();
+        reset_component();
         step(frame(0, 0, 60, 1), N_TX'(1));                 // Empty selection on publication.
         step(frame(1, 0, 65, 2), N_TX'(1));                 // Exchange the singleton.
         step(frame(N_DESC-1, (N_TX-1)*N_CLASS, 62, 3));
         step(frame(2, 0, 63, 0));                           // Stall with a valid old head.
         step(frame(3, 0, 64, 3), HIGH | N_TX'(1));           // Refill and append at the old tail.
-        reset_epoch();                                      // Flush queued and TX ownership.
+        reset_component();                                      // Flush queued and TX ownership.
         step(frame(0, 0, 61, 0));
         step(frame(N_DESC-1, (N_TX-1)*N_CLASS, 65, 2));
         step('0, HIGH);
@@ -160,7 +155,7 @@ class queue_smoke_test extends uvm_test;
     task random_edges();
         logic [N_TX-1:0] select_mask;
         class_id_t [N_TX-1:0] classes;
-        publication_t publication;
+        queue_publication_t publication;
         int descriptor, length, max_length, q, ecn;
         for (int edge_number = 0; edge_number < 768; edge_number++) begin
             select_mask = N_TX'(draw());
@@ -187,12 +182,12 @@ class queue_smoke_test extends uvm_test;
     endtask
 
     task illegal_publication(string probe);
-        publication_t item;
-        reset_epoch();
+        queue_publication_t item;
+        reset_component();
         step(frame(0, 0, 60, 0));
         item = frame(probe == "duplicate" ? 0 : 1, 0, 61, 0);
         if (probe == "fields")
-            item.cells = '0;
+            item.metadata.cells = '0;
         step(item);
         `uvm_fatal("MISSING_ASSERTION", probe)
     endtask

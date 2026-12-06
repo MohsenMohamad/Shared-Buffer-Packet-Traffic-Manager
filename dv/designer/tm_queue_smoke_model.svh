@@ -1,6 +1,6 @@
 class queue_model;
-    publication_t fifo[N_Q][$];
-    publication_t transmitting[N_DESC];
+    queue_publication_t fifo[N_Q][$];
+    queue_publication_t transmitting[N_DESC];
 
     function void reset();
         foreach (fifo[q])
@@ -18,12 +18,12 @@ class queue_model;
         return 1;
     endfunction
 
-    function void check_fresh(publication_t frame);
-        if (transmitting[frame.owner.desc].present)
+    function void check_fresh(queue_publication_t frame);
+        if (transmitting[frame.desc].present)
             `uvm_fatal("MODEL_REUSE", "Publication used a descriptor still owned by TX")
         foreach (fifo[q])
             foreach (fifo[q][index])
-                if (fifo[q][index].owner.desc == frame.owner.desc)
+                if (fifo[q][index].desc == frame.desc)
                     `uvm_fatal("MODEL_REUSE", "Publication used a descriptor still in a queue")
     endfunction
 
@@ -40,9 +40,9 @@ class queue_model;
         foreach (pins.retire[e]) begin
             if (!pins.retire[e].present)
                 continue;
-            if (transmitting[pins.retire[e].owner.desc] !== pins.retire[e])
+            if (transmitting[pins.retire[e].desc] !== pins.retire[e])
                 `uvm_fatal("MODEL_RETIRE", "Retirement must match a previously bound frame")
-            transmitting[pins.retire[e].owner.desc] = '0;
+            transmitting[pins.retire[e].desc] = '0;
         end
 
         foreach (pins.select_head[e]) begin
@@ -51,9 +51,9 @@ class queue_model;
                 continue;
             refill[e] = fifo[q].size() > 1;
             expected[e] = fifo[q].pop_front();
-            transmitting[expected[e].owner.desc] = expected[e];
+            transmitting[expected[e].desc] = expected[e];
         end
         if (pins.publication.present)
-            fifo[pins.publication.owner.qid].push_back(pins.publication);
+            fifo[pins.publication.qid].push_back(pins.publication);
     endfunction
 endclass
