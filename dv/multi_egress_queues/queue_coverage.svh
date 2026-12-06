@@ -42,23 +42,34 @@ class queue_coverage;
     // Enumerate the same legal cross space so missing bins cause an HDL
     // verdict on every supported profile, independent of coverage exporter.
     function void sample(observed_t edge_sample, int depth_class, int relation, int reuse, int old_total);
+        selections_t dispatched = '0;
+        publication_t publication = edge_sample.events.publication;
+        foreach (edge_sample.events.dispatch[lane])
+            dispatched[lane] = {edge_sample.events.dispatch[lane].present,
+                                edge_sample.events.dispatch[lane].owner.qid};
+        sample_checked(edge_sample.selected, dispatched, publication.present, publication.owner.qid,
+                       publication.owner.desc, int'({publication.original_ecn, publication.mark_request}),
+                       edge_sample.events.cleanup.present && edge_sample.events.cleanup.done,
+                       depth_class, relation, reuse, old_total);
+    endfunction
+
+    function void sample_checked(selections_t selected, selections_t dispatched, bit published,
+                                 qid_t qid, desc_id_t desc, int ecn_mark, bit cleaned,
+                                 int depth_class, int relation, int reuse, int old_total);
         bit [N_TX-1:0] lanes = '0;
-        foreach (edge_sample.events.dispatch[lane]) begin
-            if (edge_sample.events.dispatch[lane].present) begin
+        foreach (dispatched[lane]) begin
+            if (dispatched[lane].valid) begin
                 lanes[lane] = 1;
-                queue_popped[edge_sample.events.dispatch[lane].owner.qid] = 1;
+                queue_popped[dispatched[lane].qid] = 1;
             end
         end
         if (old_total == N_DESC) saturation_seen = 1;
-        if (edge_sample.events.cleanup.present && edge_sample.events.cleanup.done) cleanup_seen = 1;
-        if (edge_sample.events.publication.present) begin
-            publication_t publication = edge_sample.events.publication;
-            int id_class = publication.owner.desc == 0 ? 0 :
-                (publication.owner.desc == desc_id_t'(N_DESC-1) ? 2 : 1);
-            int ecn_mark = int'({publication.original_ecn, publication.mark_request});
-            selection_t selection = edge_sample.selected[lane_of(publication.owner.qid)];
+        if (cleaned) cleanup_seen = 1;
+        if (published) begin
+            int id_class = desc == 0 ? 0 : (desc == desc_id_t'(N_DESC-1) ? 2 : 1);
+            selection_t selection = selected[lane_of(qid)];
             if (old_total == N_DESC-1 && relation == 1) near_full_exchange_seen = 1;
-            if (depth_class == 0 && selection.valid && selection.qid == publication.owner.qid)
+            if (depth_class == 0 && selection.valid && selection.qid == qid)
                 empty_attempt_seen = 1;
             exchange[depth_class][relation][lanes] = 1;
             identity[id_class][reuse] = 1;

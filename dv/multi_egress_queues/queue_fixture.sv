@@ -3,8 +3,13 @@ interface queue_caller_if;
     caller_t request;
     detector_t fault = LEGAL;
     logic poison_absent;
+`ifdef QUEUE_COMPACT_PREPARATION
+    modeled_capture_t capture;
+    modeled_final_write_t final_write;
+`endif
 endinterface
 
+`ifndef QUEUE_PRODUCTION
 // Executable semantic observation adapter for preparation. The ring state is
 // exercise stimulus for the passive monitor, not a source of expectations.
 module queue_fixture(queue_caller_if caller, queue_observation_if observation);
@@ -29,69 +34,18 @@ module queue_fixture(queue_caller_if caller, queue_observation_if observation);
         return result;
     endfunction
 
-    function automatic void retire(caller_t request, ref edge_batch_t batch);
-        for (int lane = 0; lane < N_TX; lane++) begin
-            cell_return_t cell_return = request.tx_retire[lane];
-            int id = int'(cell_return.owner.desc);
-            if (!cell_return.present) continue;
-            remaining[id]--;
-            batch.cell_return[lane] = cell_return;
-            batch.egress_service[lane] = {1'b1, cell_return.owner, cell_return.address,
-                                         1'b1, remaining[id] == 0};
-            if (remaining[id] == 0) batch.descriptor_return[lane] = {1'b1, cell_return.owner};
-        end
-        batch.cleanup = request.cleanup;
-        if (request.cleanup.present && request.cleanup.done) begin
-            batch.descriptor_return[N_TX] = {1'b1, request.cleanup.owner};
-            remaining[request.cleanup.owner.desc] = 0;
-        end
-    endfunction
-
-    function automatic void poison(ref edge_batch_t batch, ref queue_views_t view);
-        if (!batch.publication.present) begin
-            batch.publication = '1;
-            batch.publication.present = 0;
-        end
-        for (int lane = 0; lane < N_TX; lane++) begin
-            if (!batch.dispatch[lane].present) begin
-                batch.dispatch[lane] = '1;
-                batch.dispatch[lane].present = 0;
-            end
-        end
-        for (int qid = 0; qid < N_Q; qid++) begin
-            if (!view.queue_state[qid].head.present) begin
-                view.queue_state[qid].head = '1;
-                view.queue_state[qid].head.present = 0;
-            end
-        end
-    endfunction
-
-    function automatic void corrupt(detector_t fault, caller_t request, queue_views_t old_view,
-                                    ref edge_batch_t batch, ref queue_views_t new_view);
-        automatic int qid = int'(request.publication.owner.qid);
-        int lane = lane_of(request.publication.owner.qid);
-        case (fault)
-            BYPASS: batch.dispatch[lane] = {1'b1, request.publication.owner,
-                                             request.publication.length};
-            LOST_EXCHANGE: begin
-                new_view.active[qid] = 0;
-                new_view.queue_state[qid] = '0;
-            end
-            WRONG_SUCCESSOR: new_view.queue_state[qid].head = old_view.queue_state[qid].head;
-            DROPPED_HIGH_LANE: batch.dispatch[N_TX-1].present = 0;
-            STALE_METADATA: begin
-                new_view.queue_state[qid].head.original_ecn = 2'b01;
-                new_view.queue_state[qid].head.mark_request = 1;
-            end
-            ACTIVE_DRIFT: new_view.active[N_Q-1] = !new_view.active[N_Q-1];
-            SAMPLE: batch.epoch = batch.epoch - 1;
-            LIFETIME: begin
-                batch.descriptor_return[0].present = 1;
-                batch.descriptor_return[0].owner = batch.dispatch[0].owner;
-            end
-            default: ;
-        endcase
-    endfunction
+    `include "queue_fixture_events.svh"
+`ifdef QUEUE_COMPACT_PREPARATION
+    `include "queue_compact_fixture.svh"
+    initial begin
+        if ($bits(compact_metadata_t) != (PROFILE == 0 ? 58 : 45) ||
+            $bits(compact_publication_t) != (PROFILE == 0 ? 71 : 52) ||
+            $bits(compact_head_t) != (PROFILE == 0 ? 67 : 49) ||
+            $bits(compact_binding_t) != (PROFILE == 0 ? 71 : 52) ||
+            $bits(compact_dispatch_t) != (PROFILE == 0 ? 13 : 7))
+            $fatal(1, "QUEUE_COMPACT_ABI widths");
+    end
+`endif
 
     always @(posedge observation.clk or negedge observation.reset_n) begin
         automatic edge_batch_t batch = '0;
@@ -108,10 +62,10 @@ module queue_fixture(queue_caller_if caller, queue_observation_if observation);
         end else begin
             batch.present = 1;
             batch.epoch = observation.epoch;
-            retire(request, batch);
+            retire(request, batch, remaining);
             batch.admission[0] = request.admission;
             batch.abort_mark[request.abort_mark.owner.frame.source] = request.abort_mark;
-            if (request.admission.present)
+            if (request.admission.present && request.admission.result == tm_multi_fixed::GRANT)
                 remaining[request.admission.desc] = int'(request.admission.requested);
             for (int lane = 0; lane < N_TX; lane++) begin
                 automatic int qid = int'(request.selected[lane].qid);
@@ -131,11 +85,16 @@ module queue_fixture(queue_caller_if caller, queue_observation_if observation);
             end
         end
         new_view = views();
+`ifdef QUEUE_COMPACT_PREPARATION
+        record_compact(request, old_view, batch, new_view);
+`else
         if (observation.reset_n) begin
             if (caller.poison_absent) poison(batch, new_view);
             corrupt(caller.fault, request, old_view, batch, new_view);
         end
+`endif
         observation.batch <= batch;
         observation.views <= new_view;
     end
 endmodule
+`endif

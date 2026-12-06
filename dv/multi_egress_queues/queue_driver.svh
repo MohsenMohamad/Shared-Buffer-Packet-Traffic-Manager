@@ -14,6 +14,15 @@ class queue_driver extends uvm_component;
     local int unsigned random_state;
     local int rank_counter;
     local epoch_t epoch;
+`ifdef QUEUE_COMPACT_PREPARATION
+    local modeled_capture_t capture;
+    local modeled_final_write_t final_write;
+    localparam bit CHECK_TX_LOOKAHEAD = 1;
+`elsif QUEUE_PRODUCTION
+    localparam bit CHECK_TX_LOOKAHEAD = 1;
+`else
+    localparam bit CHECK_TX_LOOKAHEAD = 0;
+`endif
 
     function new(string name, uvm_component parent, virtual queue_observation_if observation_bus,
                  virtual queue_caller_if caller_bus, queue_scoreboard checker_handle);
@@ -58,6 +67,20 @@ class queue_driver extends uvm_component;
         return slots;
     endfunction
 
+    function bit can_select(int lane);
+        if (tx_slots(lane) >= TX_FRAME_SLOTS) return 0;
+        if (CHECK_TX_LOOKAHEAD) begin
+            int id = oldest(TRANSMITTING, lane);
+            if (id >= 0) begin
+                publication_t packet = ledger[id].publication;
+                int beats = (int'(packet.length) + 7) / 8;
+                int retired_cells = int'(packet.cells) - ledger[id].credit;
+                return beats <= 16 + 8 * retired_cells;
+            end
+        end
+        return 1;
+    endfunction
+
     function int total_credit();
         int credit = 0;
         foreach (ledger[id]) credit += ledger[id].credit;
@@ -72,13 +95,14 @@ class queue_driver extends uvm_component;
     endfunction
 
     function void grant(ref caller_t request, input int id, int qid, int length, int ecn_mark,
-                        logic [15:0] tag_value = 16'hcc55, int source = 0);
+                        logic [15:0] tag_value = 16'hcc55, int source = 0,
+                        int first_cell = -1);
         publication_t publication = '0;
         if (id < 0 || ledger[id].phase != FREE) $fatal(1, "invalid driver reservation id=%0d", id);
         publication.present = 1;
         publication.owner = {epoch, rx_id_t'(source), sequence_number[source]++, qid_t'(qid),
                              desc_id_t'(id), tag_value};
-        publication.head = cell_id_t'(id);
+        publication.head = cell_id_t'(first_cell < 0 ? id : first_cell);
         publication.length = 16'(length);
         publication.cells = cell_count_t'((length + 63) / 64);
         publication.original_ecn = 2'(ecn_mark >> 1);
@@ -127,7 +151,7 @@ class queue_driver extends uvm_component;
             end
         end
         if (request.cleanup.present && request.cleanup.done) ledger[request.cleanup.owner.desc] = '0;
-        if (request.admission.present) begin
+        if (request.admission.present && request.admission.result == GRANT) begin
             int id = int'(request.admission.desc);
             ledger[id].phase = RECEIVING;
             ledger[id].credit = int'(request.admission.requested);
@@ -142,11 +166,33 @@ class queue_driver extends uvm_component;
 
     task step(caller_t request = '0, detector_t fault = LEGAL, detector_t expected = LEGAL,
               bit reset_n = 1, bit poison_absent = 0);
+`ifdef QUEUE_COMPACT_PREPARATION
+        if (reset_n && (request.admission.present || request.publication.present)) begin
+            if (request.admission.present)
+                capture = {1'b1, request.admission.frame.source, request.admission.metadata};
+            if (request.publication.present) begin
+                publication_t staged = ledger[request.publication.owner.desc].publication;
+                final_write = {1'b1, staged.owner.desc, staged.head, staged.cells,
+                               staged.mark_request, cell_count_t'(1)};
+            end
+            drive('0, LEGAL, LEGAL, 1, 0);
+            capture = '0;
+            final_write = '0;
+        end
+`endif
+        drive(request, fault, expected, reset_n, poison_absent);
+    endtask
+
+    task drive(caller_t request, detector_t fault, detector_t expected, bit reset_n, bit poison_absent);
         int prior_samples;
         @(negedge observation.clk);
         prior_samples = scoreboard.samples;
         caller.request = request;
         caller.fault = fault;
+`ifdef QUEUE_COMPACT_PREPARATION
+        caller.capture = capture;
+        caller.final_write = final_write;
+`endif
         caller.poison_absent = poison_absent;
         observation.epoch = epoch;
         observation.reset_n = reset_n;
@@ -199,7 +245,7 @@ class queue_driver extends uvm_component;
             if (ready_id >= 0) request.publication = ledger[ready_id].publication;
             for (int lane = 0; lane < N_TX; lane++) begin
                 retire(request, lane);
-                if (tx_slots(lane) == TX_FRAME_SLOTS) continue;
+                if (!can_select(lane)) continue;
                 for (int traffic_class = 0; traffic_class < N_CLASS; traffic_class++) begin
                     int qid = lane * N_CLASS + traffic_class;
                     if (oldest(QUEUED, qid) >= 0) begin
@@ -216,6 +262,12 @@ class queue_driver extends uvm_component;
             $fatal(1, "QUEUE_DRAIN incomplete");
     endtask
 
+`ifdef QUEUE_PRODUCTION
+    `include "queue_production_witnesses.svh"
+`endif
+`ifdef QUEUE_COMPACT_PREPARATION
+    `include "queue_compact_witnesses.svh"
+`endif
     `include "queue_witnesses.svh"
     `include "queue_random.svh"
 endclass

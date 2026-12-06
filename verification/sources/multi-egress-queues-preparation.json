@@ -14,7 +14,8 @@
     "dv/multi_egress_queues/queue_coverage.svh",
     "dv/multi_egress_queues/queue_driver.svh",
     "dv/multi_egress_queues/queue_witnesses.svh",
-    "dv/multi_egress_queues/queue_random.svh"
+    "dv/multi_egress_queues/queue_random.svh",
+    "dv/multi_egress_queues/queue_fixture_events.svh"
   ],
   "include_dirs": [
     "rtl/include/multi_egress",
