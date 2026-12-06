@@ -3,12 +3,15 @@
 | Gate | Primary | Small |
 | --- | --- | --- |
 | Geometry | 4×4, 60–1,536 bytes | 2×2, 60–192 bytes |
-| Required main-push CI and current-main doctor | PASS | PASS |
-| Directed sampled edges | PASS, 30,384 | PASS, 9,936 |
+| Queue qualification main-push CI and toolchain doctor | PASS | PASS |
+| Directed sampled edges | PASS, 31,309 | PASS, 10,693 |
 | RR lane × cursor × eligible mask | PASS, 256 | PASS, 128 |
 | Concurrent bind count × full stalled lane | PASS, 16 | PASS, 4 |
 | Required event, visit, depth, slot and token crosses | PASS | PASS |
-| Named isolated faults and shutdown detector | PASS, 15 + 1 | PASS, 15 + 1 |
+| Nonzero cursor restart, mode pair × egress | PASS, 36 | PASS, 18 |
+| Coincident retire/bind followed by next-edge emit | PASS, 4 lanes | PASS, 2 lanes |
+| Physical capture placement | PASS, direct and rotated | PASS, direct and rotated |
+| Named isolated faults and shutdown detector | PASS, 17 + 1 | PASS, 17 + 1 |
 | Eight seeds, 2,048 stimulus RUN edges each | PASS, 3,474 drained frames | PASS, 750 drained frames |
 | Seed 17 exact replay | PASS twice, 19,084 edges each | PASS twice, 6,218 edges each |
 | Candidate action, production coverage and FP-SCHED proofs | NOT_RUN | NOT_RUN |
@@ -36,23 +39,21 @@ In both 640-edge DRR windows, queues with quanta 64 and 128 each made
 ending work in flight was 0 and 99 bytes. The strict window bound 15
 strict and zero lower frames. The capped window bound one of each.
 
-Local runs used clean sources. Manifests, compile logs, SV bin records
-and sampled streams are in ignored storage. Hosted scheduler jobs upload
-these records as CI artifacts.
-The prerequisite run and tested revisions are in the PR description.
-Pre-freeze preflight listed instruction-file paths and commit subjects
-before the scheduler projection was established.
+The cursor witnesses cover all six directed mode changes and a RUN-only
+restart in each mode. They check every egress after STOP, each mode
+write and START, then check strict precedence and rotation. The planted
+idle cursor clear reported CURSOR. The duplicate physical capture reported
+SLOT_WRITE_COUNT. Both passed their legal neighboring cases.
 
-The reserved SV identifier and width diagnostics were captured as
-verification defects before correction. The whitespace finding was
-captured and fixed. Exploratory primary rate runs
-were superseded after seed 17 took 109,877 total RUN edges including drain.
-Their manifests and partial traces remain in ignored run storage.
+The original expectation freeze and separate approved extension are recorded
+in the PR. The SV reference model is byte-identical to the earlier PR head.
+The selected frontend rejected cast assignment patterns in the first build.
+Both failure captures were retained before typed records replaced the casts.
+Clean run manifests, coverage records and traces are in ignored storage and
+are uploaded by the hosted scheduler jobs. Hosted status is in the PR.
 
 ## Open items
 
-- Rule on physical slot capture identity for simultaneous active-final
-  acceptance and successor binding.
-- Rule on nonzero cursor retention across idle RUN-low mode changes.
-- Bind exact production RTL to the passive observation adapter and run
-  production simulation, coverage and FP-SCHED.
+- Bind exact production RTL with an adapter that observes physical writes
+  and logical ownership controls. Run production simulation, coverage and
+  FP-SCHED on the combined source tree.
