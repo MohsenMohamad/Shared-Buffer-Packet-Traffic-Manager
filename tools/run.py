@@ -336,6 +336,10 @@ def unit(run, args):
 
 def main(argv=None):
     arguments = sys.argv[1:] if argv is None else argv
+    if arguments and arguments[0] in ('multi-egress-scheduler-preparation',
+                                       'multi-egress-scheduler-candidate'):
+        from multi_egress_scheduler import main as scheduler_main
+        return scheduler_main(arguments)
     if arguments and arguments[0] in ('multi-egress-pools-preparation', 'multi-egress-pools-candidate',
                                        'multi-egress-pools-formal'):
         from multi_egress_pools import main as pool_main

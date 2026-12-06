@@ -1,0 +1,207 @@
+// Functional bins are populated from checked observations. Array indices are
+// physical lanes and published encodings; the instance supplies the profile.
+class scheduler_coverage;
+  bit rr_masks[LANES][4][16];
+  bit mode_events[3][7];
+  bit queue_updates[3][2][7];
+  bit pop_updates[3][2];
+  bit priority_win[4];
+  bit lower_when_blocked;
+  bit visit_results[7];
+  bit [LANES-1:0] isolated;
+  bit parallel_count[LANES+1];
+  bit lane_hole;
+  bit slots[3][3][4];
+  bit limit_cross[4][4][3];
+  bit reset_bins[4];
+  bit different_queue_append;
+  bit multiple_parked;
+  bit carried_at_max;
+  bit refill_full;
+  bit quantum_min;
+  bit quantum_max;
+  bit credit_bound;
+  int profile;
+  int lanes;
+  int previous_high[LANES];
+  int previous_low_bind[LANES];
+
+  function new(int profile);
+    this.profile = profile;
+    lanes = egress_count(profile);
+    foreach (previous_high[lane]) begin
+      previous_high[lane] = -10;
+      previous_low_bind[lane] = -10;
+    end
+  endfunction
+
+  function automatic void observe_limits(state_t old, config_t policy, int lane);
+    for (int c = 0; c < CLASSES; c++) begin
+      int qid = CLASSES * lane + c;
+      record_t head = old.head[qid];
+      int enabled = int'(policy.queue_bucket[qid].enabled) +
+                    2 * int'(policy.port_bucket[lane].enabled);
+      logic [31:0] cost = {head.metadata.bytes, 16'b0};
+      int side = 0;
+      int relation_code = 2;
+      if (!head.present) continue;
+      if (enabled[0] && old.queue_balance[qid] < cost) side |= 1;
+      if (enabled[1] && old.port_balance[lane] < cost) side |= 2;
+      if (side != 0) relation_code = 0;
+      else if ((enabled[0] && old.queue_balance[qid] == cost) ||
+               (enabled[1] && old.port_balance[lane] == cost)) relation_code = 1;
+      limit_cross[enabled][side][relation_code] = 1;
+    end
+  endfunction
+
+  function automatic void observe_reset(state_t old);
+    reset_bins[2] |= old.active != 0;
+    for (int lane = 0; lane < lanes; lane++) begin
+      reset_bins[3] |= old.successor[lane].present;
+      previous_high[lane] = -10;
+      previous_low_bind[lane] = -10;
+      for (int c = 0; c < CLASSES; c++) begin
+        int qid = lane * CLASSES + c;
+        reset_bins[0] |= old.visit_open[qid] && !(old.retained[lane] && old.cursor[lane] == 2'(c));
+        reset_bins[1] |= old.head[qid].present &&
+                          (old.queue_balance[qid] == {old.head[qid].metadata.bytes, 16'b0} ||
+                           old.port_balance[lane] == {old.head[qid].metadata.bytes, 16'b0});
+      end
+    end
+  endfunction
+
+  function automatic void observe_lane(trace_t txn, state_t old, config_t policy,
+                                       decisions_t decisions, int lane);
+    sampled_t actual = txn.observed;
+    record_t binding = actual.binding[lane];
+    int mode = int'(policy.mode[lane]);
+    int high = int'(policy.high_class[lane]);
+    int occupancy = int'(old.current[lane].record.present) + int'(old.successor[lane].present);
+    int remaining = int'(old.current[lane].remaining);
+    int arrival = 3;
+    int qid;
+    int depth;
+    bit same_q;
+    visit_t result = decisions.visit[lane];
+
+    mode_events[mode][0] |= !binding.present && !actual.appended.present;
+    mode_events[mode][1] |= actual.appended.present && int'(actual.appended.qid) / CLASSES == lane;
+    mode_events[mode][2] |= binding.present;
+    mode_events[mode][3] |= actual.accepted[lane].present;
+    mode_events[mode][4] |= actual.promoted[lane].present;
+    mode_events[mode][5] |= txn.request.offer[lane] && !txn.request.ready[lane];
+    mode_events[mode][6] |= occupancy == 2;
+    if (mode == int'(RR) && decisions.opportunity[lane])
+      rr_masks[lane][old.cursor[lane]][decisions.eligible[lane]] = 1;
+
+    if (actual.appended.present && old.depth[actual.appended.qid] == 0)
+      queue_updates[0][1][NO_VISIT] = 1;
+    if (binding.present) begin
+      qid = int'(binding.qid);
+      depth = old.depth[qid] == 1 ? 1 : 2;
+      same_q = actual.appended.present && actual.appended.qid == binding.qid;
+      pop_updates[depth][same_q] = 1;
+      queue_updates[depth][same_q][result] = 1;
+      different_queue_append |= actual.appended.present && !same_q;
+    end
+    if (result != NO_VISIT) begin
+      visit_results[result] = 1;
+      quantum_min |= policy.quantum[decisions.visited_qid[lane]] == 64;
+      quantum_max |= policy.quantum[decisions.visited_qid[lane]] == 4096;
+      credit_bound |= int'(decisions.visit_credit[lane]) == 4096 + frame_max(profile) - 1;
+    end
+
+    if (mode == int'(STRICT_DRR)) begin
+      if (binding.present && int'(binding.qid) % CLASSES == high) begin
+        if ($countones(decisions.eligible[lane]) > 1) priority_win[high] = 1;
+      end else if (binding.present && old.head[lane * CLASSES + high].present &&
+                   !decisions.eligible[lane][high]) lower_when_blocked = 1;
+      if (actual.appended.present && int'(actual.appended.qid) == lane * CLASSES + high) begin
+        previous_high[lane] = int'(txn.serial);
+        if (remaining == 17 && actual.accepted[lane].present) arrival = 0;
+        else if (remaining == 16 && occupancy == 1) arrival = 1;
+        else if (previous_low_bind[lane] == int'(txn.serial) - 1) arrival = 2;
+      end else if (remaining == 16 && occupancy == 1 &&
+                   previous_high[lane] == int'(txn.serial) - 1) arrival = 0;
+      if (remaining inside {[15:17]}) slots[17 - remaining][occupancy][arrival] = 1;
+      if (binding.present && int'(binding.qid) % CLASSES != high)
+        previous_low_bind[lane] = int'(txn.serial);
+    end
+    observe_limits(old, policy, lane);
+  endfunction
+
+  function automatic void sample(trace_t txn, state_t old, config_t policy,
+                                 decisions_t decisions);
+    int count = 0;
+    bit [LANES-1:0] binds = 0;
+    int parked;
+    if (txn.request.control == LOCAL_RESET) observe_reset(old);
+    if (txn.request.control != HOLD || !old.run) return;
+
+    for (int lane = 0; lane < lanes; lane++) begin
+      binds[lane] = txn.observed.binding[lane].present;
+      observe_lane(txn, old, policy, decisions, lane);
+    end
+    count = $countones(binds);
+    parallel_count[count] = 1;
+    lane_hole |= (binds >> 1) != 0 && !binds[0];
+    for (int lane = 0; lane < lanes; lane++) begin
+      parked = 0;
+      for (int c = 0; c < CLASSES; c++) begin
+        if (txn.observed.settled.visit_open[lane * CLASSES + c] &&
+            !(txn.observed.settled.retained[lane] && txn.observed.settled.cursor[lane] == 2'(c)))
+          parked++;
+      end
+      multiple_parked |= parked > 1;
+      if (count > 0 && !binds[lane] && old.successor[lane].present &&
+          txn.request.offer[lane] && !txn.request.ready[lane]) isolated[lane] = 1;
+      if (old.successor[lane].present &&
+          txn.observed.settled.port_balance[lane] > old.port_balance[lane]) refill_full = 1;
+      if (policy.port_bucket[lane].enabled && !binds[lane] &&
+          ({1'b0, old.port_balance[lane]} + {13'b0, policy.port_bucket[lane].rate}
+           >= 33'h1_0000_0000))
+        carried_at_max |= txn.observed.settled.port_balance[lane] == 32'hffff0000;
+    end
+  endfunction
+
+  function automatic string missing();
+    for (int lane = 0; lane < lanes; lane++) begin
+      for (int cursor = 0; cursor < 4; cursor++)
+        for (int mask = 0; mask < 16; mask++)
+          if (!rr_masks[lane][cursor][mask])
+            return $sformatf("RR mask lane=%0d cursor=%0d mask=%0h", lane, cursor, mask);
+      if (!isolated[lane]) return $sformatf("isolated stalled lane %0d", lane);
+    end
+    for (int count = 0; count <= lanes; count++)
+      if (!parallel_count[count]) return $sformatf("parallel count %0d", count);
+    if (!lane_hole) return "lane hole";
+    foreach (mode_events[mode, event_id])
+      if (!mode_events[mode][event_id])
+        return $sformatf("mode %0d event %0d", mode, event_id);
+    for (int result = 1; result <= int'(RESUME_MISS); result++)
+      if (!visit_results[result]) return $sformatf("visit result %0d", result);
+    for (int depth = 1; depth <= 2; depth++)
+      for (int same_q = 0; same_q <= 1; same_q++)
+        if (!pop_updates[depth][same_q])
+          return $sformatf("pop depth %0d append %0d", depth, same_q);
+    if (!queue_updates[0][1][NO_VISIT] || !queue_updates[1][1][NEW_BIND] ||
+        !queue_updates[1][0][NEW_BIND] || !queue_updates[2][0][KEEP_BIND] ||
+        !queue_updates[1][1][KEEP_BIND] || !different_queue_append)
+      return "queue update and visit cross";
+    foreach (priority_win[high]) if (!priority_win[high])
+      return $sformatf("strict class %0d wins", high);
+    if (!lower_when_blocked || !multiple_parked) return "priority cap or multiple parked";
+    if (!slots[0][1][0] || !slots[1][1][0] || !slots[1][1][1] || !slots[2][2][2] ||
+        !slots[2][1][3] || !slots[1][2][3] || !slots[2][2][3]) return "strict arrival and slot boundary";
+    if (!limit_cross[0][0][2] || !limit_cross[1][1][0] ||
+        !limit_cross[2][2][0] || !limit_cross[3][1][0] || !limit_cross[3][2][0] ||
+        !limit_cross[3][3][0]) return "token limiting-side cross";
+    for (int enabled = 1; enabled <= 3; enabled++)
+      if (!limit_cross[enabled][0][1] || !limit_cross[enabled][0][2])
+        return $sformatf("token balance relations enabled %0d", enabled);
+    foreach (reset_bins[index]) if (!reset_bins[index]) return $sformatf("reset bin %0d", index);
+    if (!carried_at_max || !refill_full) return "carry or refill while full";
+    if (!quantum_min || !quantum_max || !credit_bound) return "quantum limits or exact deficit bound";
+    return "";
+  endfunction
+endclass

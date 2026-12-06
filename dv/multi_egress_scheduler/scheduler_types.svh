@@ -98,6 +98,8 @@ typedef struct packed {
   bit [LANES-1:0][3:0] visited_qid;
   bit [LANES-1:0] parked;
   bit [LANES-1:0] opportunity;
+  bit [LANES-1:0][12:0] visit_credit;
+  bit [LANES-1:0] credit_overflow;
 } decisions_t;
 
 function automatic int egress_count(int profile);
@@ -132,3 +134,19 @@ function automatic config_t default_policy(int profile);
   end
   return result;
 endfunction
+
+typedef enum bit [4:0] {
+  CLEAN, WRONG_RR, BEAT_CREDIT, EXTRA_QUANTUM, CLEAR_REPLACEMENT,
+  POST_REFILL, OMIT_DEBIT, LATE_DEBIT, DOUBLE_DEBIT, LOSE_CARRY,
+  EARLY_BIND, TENTATIVE_DEBIT, REPLACE_SUCCESSOR, CROSS_LANE,
+  OMIT_LAST_BIND, STALE_RESET
+} fault_t;
+
+typedef struct packed {
+  int unsigned serial;
+  request_t request;
+  sampled_t observed;
+  bit async_quiet;
+  fault_t fault;
+  bit triggered;
+} trace_t;

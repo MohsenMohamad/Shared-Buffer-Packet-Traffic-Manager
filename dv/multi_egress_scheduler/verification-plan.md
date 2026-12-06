@@ -30,7 +30,7 @@ frame-size limits and owner counts bound the feasible tuples.
 | SCH-06 serial bottleneck or stolen slot | Full physical lane mask including holes; independent slot/use per egress | Every bind count 0..N_TX; lane holes; at least one other egress binds while a named lane has a full window and stalled active; all physical stalled lanes with a peer bind |
 | RST-01/02, CSR-03 stale epoch or illegal lifecycle | Immediate absence, clear state and owner map, initialized idle, RUN edge full balances, clean restart | Reset with parked visit, threshold balance, candidate, and two slots; idle RUN off, legal reconfiguration, reused tags/IDs and checked first selection |
 | SCH-01–06 missing last edge or nondeterminism | Compare every event presence and payload on each lane and require no outstanding owners at shutdown | Eight named 2,048-edge RUN-active seeds/profile with full drain, seed 17 replay compared exactly in SV |
- 
+
 The mode/event/profile bins require idle, append, bind, acceptance, promotion
 and stall/full for RR, DRR and strict-plus-DRR. Credit outcome bins apply only
 to lower-group DRR visits. Strict-arrival offset is relative to the **first**

@@ -31,8 +31,8 @@ class scheduler_model;
   endfunction
 
   function automatic bit valid_bucket(bucket_t setup);
-    return setup.rate <= 8 * UNIT &&
-           (!setup.enabled || (setup.rate > 0 && setup.capacity >= frame_max(profile)));
+    return int'(setup.rate) <= 8 * UNIT &&
+           (!setup.enabled || (setup.rate > 0 && int'(setup.capacity) >= frame_max(profile)));
   endfunction
 
   function automatic longint unsigned demand(record_t frame);
@@ -54,11 +54,11 @@ class scheduler_model;
   endfunction
 
   function automatic bit legal_publication(record_t frame);
-    return frame.qid < CLASSES * lanes && frame.metadata.ingress < lanes &&
-           frame.descriptor < descriptor_count(profile) && !live[frame.descriptor] &&
+    return int'(frame.qid) < CLASSES * lanes && int'(frame.metadata.ingress) < lanes &&
+           int'(frame.descriptor) < descriptor_count(profile) && !live[frame.descriptor] &&
            frame.metadata.bytes inside {[60:frame_max(profile)]} &&
-           frame.metadata.first_cell < cell_count(profile) &&
-           frame.metadata.cells == (int'(frame.metadata.bytes) + 63) / 64 &&
+           int'(frame.metadata.first_cell) < cell_count(profile) &&
+           int'(frame.metadata.cells) == (int'(frame.metadata.bytes) + 63) / 64 &&
            (!frame.metadata.mark || frame.metadata.ecn inside {2, 1});
   endfunction
 
@@ -126,6 +126,9 @@ class scheduler_model;
     credit = int'(state.deficit[selected]);
     if (!state.visit_open[selected]) credit += int'(policy.quantum[selected]);
     decision.visited_qid[lane] = 4'(selected);
+    decision.visit_credit[lane] = 13'(credit);
+    if (credit > 4096 + frame_max(profile) - 1)
+      decision.credit_overflow[lane] = 1;
     if (credit < int'(old_head.metadata.bytes)) begin
       if (state.retained[lane]) decision.visit[lane] = KEEP_MISS;
       else if (state.visit_open[selected]) decision.visit[lane] = RESUME_MISS;
@@ -141,7 +144,7 @@ class scheduler_model;
     else if (state.visit_open[selected]) decision.visit[lane] = RESUME_BIND;
     else decision.visit[lane] = NEW_BIND;
     merged_nonempty = fifo[selected].size() > 1 ||
-                      (publication.present && publication.qid == selected);
+                      (publication.present && publication.qid == 4'(selected));
     state.visit_open[selected] = merged_nonempty;
     state.retained[lane] = merged_nonempty;
     if (merged_nonempty) begin
@@ -217,11 +220,11 @@ class scheduler_model;
         if (!state.initialized || state.run || !empty()) return "START_CALLER";
         state.run = 1;
         for (int lane = 0; lane < lanes; lane++)
-          if (policy.port_bucket[lane].enabled)
-            state.port_balance[lane] = 32'(longint'(policy.port_bucket[lane].capacity) * UNIT);
+          state.port_balance[lane] = policy.port_bucket[lane].enabled ?
+                                     {policy.port_bucket[lane].capacity, 16'b0} : 0;
         for (int qid = 0; qid < CLASSES * lanes; qid++)
-          if (policy.queue_bucket[qid].enabled)
-            state.queue_balance[qid] = 32'(longint'(policy.queue_bucket[qid].capacity) * UNIT);
+          state.queue_balance[qid] = policy.queue_bucket[qid].enabled ?
+                                     {policy.queue_bucket[qid].capacity, 16'b0} : 0;
       end
       STOP: begin
         if (!state.run || !empty()) return "STOP_CALLER";
@@ -230,6 +233,7 @@ class scheduler_model;
       HOLD: if (state.run) begin
         for (int lane = 0; lane < lanes; lane++) begin
           record_t binding = choose(lane, request.publication);
+          if (decision.credit_overflow[lane]) return "DEFICIT_BOUND";
           if (binding.present) begin
             record_t removed = fifo[binding.qid].pop_front();
             edge_data.popped[lane] = '{1, removed.qid, removed.descriptor};
@@ -241,7 +245,7 @@ class scheduler_model;
                                             state.port_balance[lane], binding);
           for (int c = 0; c < CLASSES; c++) begin
             int qid = CLASSES * lane + c;
-            record_t charge = binding.present && binding.qid == qid ? binding : '0;
+            record_t charge = binding.present && binding.qid == 4'(qid) ? binding : '0;
             state.queue_balance[qid] = refill(policy.queue_bucket[qid],
                                               state.queue_balance[qid], charge);
           end
@@ -259,7 +263,7 @@ class scheduler_model;
       state.depth[qid] = 9'(fifo[qid].size());
       state.active[qid] = state.depth[qid] != 0;
       state.head[qid] = state.active[qid] ? fifo[qid][0] : '0;
-      if (state.deficit[qid] > 4096 + frame_max(profile) - 1)
+      if (int'(state.deficit[qid]) > 4096 + frame_max(profile) - 1)
         return "DEFICIT_BOUND";
     end
     edge_data.settled = state;
