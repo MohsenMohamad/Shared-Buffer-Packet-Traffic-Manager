@@ -11,7 +11,7 @@ on the active owner and independent sink ready; accepted finals release the
 descriptor. Early cell return can be omitted conservatively by reserving
 all cells until frame-final. The control caller supplies at least two sampled
 local-reset edges, initialization, legal idle policy commits and RUN commits.
-There is no memory-read latency axis in this suite.
+Payload readiness is abstracted at this boundary, omitting the read-latency axis.
 
 ## Risks, checks and mandatory bins
 
@@ -27,7 +27,7 @@ frame-size limits and owner counts bound the feasible tuples.
 | SCH-03 priority starvation or state changes | Strict eligibility from old heads, entire lower-state equality on strict service | All strict indices win over an eligible lower group; ineligible strict with eligible lower; measured strict-only and capped windows |
 | SCH-03, SCH-05 successor steals or early binding | Old slot availability, actual captures, accepted finals, promotion and post-edge active record | Remainder 17/16/15 with one occupied slot; full at 16/15; one-before/same/after priority arrivals with active + expected slot transition; bound successor through stalled EOF and following-edge offer |
 | SCH-04 fixed-point or ordering error | Queue and port side pre-edge tests and current balance after debit/refill/saturation; bound and delivered bytes counted separately | Disabled, queue-only, port-only, dual; each independent limiting side and both; <, =, > threshold for enabled limits; 0.25/0.5, one LSB, min/max rate and capacity, saturation carry, refill through stalls/full slots |
-| SCH-06 serial bottleneck or stolen slot | Full physical lane mask including holes; independent slot/use per egress | Every bind count 0..N_TX; lane holes; at least one other egress binds while a named lane has a full window and stalled active; all physical stalled lanes with a peer bind |
+| SCH-06 serial bottleneck or stolen slot | Full physical lane mask including holes; independent slot/use per egress | Every bind count 0..N_TX; lane holes; 0..N_TX-1 peers bind cross every physically stalled full lane |
 | RST-01/02, CSR-03 stale epoch or illegal lifecycle | Immediate absence, clear state and owner map, initialized idle, RUN edge full balances, clean restart | Reset with parked visit, threshold balance, candidate, and two slots; idle RUN off, legal reconfiguration, reused tags/IDs and checked first selection |
 | SCH-01–06 missing last edge or nondeterminism | Compare every event presence and payload on each lane and require no outstanding owners at shutdown | Eight named 2,048-edge RUN-active seeds/profile with full drain, seed 17 replay compared exactly in SV |
 
@@ -64,9 +64,9 @@ a successor without an active frame, and two binds to one port are infeasible.
 3. Park. Use Q=4096 with a minimum-capacity bucket. Deplete enough credit after
    a bind that the next head is blocked; park through a fitting peer. Delay
    the next opportunity and refill to exact threshold, then resume with saved
-   deficit. For a failing resume use Q=64 and a short first debit leaving
-   1–4 bytes, followed by a token-blocked head. Park two visits on the same
-   egress before making them eligible. A skipped never-visited head has zero
+   deficit. For a failing resume use Q=MAX_FRAME_BYTES+4, a maximum-frame
+   debit leaving four bytes, and a token-blocked maximum head. Park two visits on the same
+   egress before making them eligible together in cursor order. A skipped never-visited head has zero
    deficit. In strict mode save the entire lower state across strict service.
 4. Priority/binding. For each strict index choose a 136-byte active (17 beats),
    a lower head and a distinct strict publication. Accept beat 1 with no
@@ -82,7 +82,7 @@ a successor without an active frame, and two binds to one port are infeasible.
    is 65 and permits binding. Retroactively applying refill to eligibility
    violates the old-head check. Rate .5 and a 69-byte second bind yield
    64.5 at 11 and 65 at 12. For a one-LSB case accrue from
-   64 at rate 1/65536 until 65 minus one LSB (65,535 increments); arrange
+   64 at rate 257/65,536 for 255 increments to reach 65 minus one LSB. Arrange
    an otherwise open opportunity on that edge. Use 64.75 + .5 = 65.25 as
    a standalone arithmetic check; that pre-balance is unreachable at a
    constant .5 from integer initialization. Compare queue-only, port-only

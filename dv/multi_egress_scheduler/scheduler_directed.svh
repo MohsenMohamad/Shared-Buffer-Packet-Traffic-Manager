@@ -41,8 +41,19 @@ class scheduler_directed extends scheduler_sequence;
     original = expected_class < 0 ? '0 : state().head[base_qid + expected_class];
     cycle(0, '0, fault);
     require(binding(lane) == original, "RR exact rotated eligible class and FIFO head");
-    if (expected_class >= 0)
+    if (expected_class >= 0) begin
       require(state().cursor[lane] == 2'(expected_class + 1), "RR advance past selected class");
+      for (int offset = 0; offset < CLASSES; offset++) begin
+        int c = (cursor + offset) % CLASSES;
+        if (mask[c] && c != expected_class) begin
+          await_opportunity(lane);
+          original = state().head[base_qid + c];
+          cycle(ready);
+          require(binding(lane).present && binding(lane) == original,
+                  "exact RR dequeue order across the remaining classes");
+        end
+      end
+    end
   endtask
 
   task automatic rr_sweep();
@@ -56,22 +67,58 @@ class scheduler_directed extends scheduler_sequence;
     bit [LANES-1:0] selected = LANES'((1 << count) - 1);
     bit [LANES-1:0] expected;
     bit [LANES-1:0] observed = 0;
+    record_t candidates[LANES];
     int peer = (stalled + 1) % lanes;
     boot(policy_for(RR));
     for (int lane = 0; lane < lanes; lane++) publish(CLASSES * lane, 136, 0, lane[0]);
     cycle();
-    for (int lane = 0; lane < lanes; lane++) publish(CLASSES * lane + 1, 60 + 5 * lane, 0, !lane[0]);
+    for (int lane = 0; lane < lanes; lane++) begin
+      candidates[lane] = publication(CLASSES * lane + 1, lane == 0 ? max_bytes : 60 + 5 * lane,
+                                     !lane[0]);
+      require(candidates[lane].present, "parallel candidate ownership");
+      cycle(0, candidates[lane]);
+    end
     expected = count == 1 ? selected << 1 : selected;
     cycle(expected);
     cycle();
-    for (int lane = 0; lane < lanes; lane++) observed[lane] = binding(lane).present;
+    for (int lane = 0; lane < lanes; lane++) begin
+      observed[lane] = binding(lane).present;
+      if (expected[lane]) require(binding(lane) == candidates[lane], "parallel complete old records");
+    end
     require(observed == expected, "parallel binding mask, including physical holes");
     if (stalled < 0) return;
     publish(peer * CLASSES + 2, 65);
     repeat (16) cycle(LANES'(1 << peer));
+    await_opportunity(peer);
     cycle();
     require(binding(peer).present && binding(peer).qid == 4'(peer * CLASSES + 2) &&
             state().successor[stalled].present, "stalled full lane must leave peer opportunity usable");
+  endtask
+
+  task automatic stalled_cross(int stalled, int count);
+    bit [LANES-1:0] open_peers = 0;
+    bit [LANES-1:0] bound = 0;
+    int selected = 0;
+    boot(policy_for(RR));
+    for (int lane = 0; lane < lanes; lane++) publish(CLASSES * lane, 136);
+    cycle();
+    for (int lane = 0; lane < lanes; lane++) publish(CLASSES * lane + 1, 60);
+    cycle(LANES'(1 << stalled));
+    cycle();
+    require(binding(stalled).present && state().successor[stalled].present,
+            "stalled lane fills before advancing peer lanes");
+    for (int lane = 0; lane < lanes; lane++) begin
+      if (lane != stalled && selected < count) begin
+        open_peers[lane] = 1;
+        selected++;
+      end
+    end
+    cycle(open_peers);
+    cycle();
+    for (int lane = 0; lane < lanes; lane++) bound[lane] = binding(lane).present;
+    require(bound == open_peers && state().successor[stalled].present,
+            "cross of peer concurrency and full stalled lane");
+    drain();
   endtask
 
   task automatic descriptor_order(int depth, bit replace_head, fault_t fault = CLEAN);
@@ -547,6 +594,7 @@ class scheduler_directed extends scheduler_sequence;
   task automatic reset_and_shutdown(fault_t fault = CLEAN);
     config_t policy = policy_for(RR);
     record_t old;
+    record_t replacement;
     policy.port_bucket[0] = bucket(UNIT / 2);
     boot(policy);
     old = publication(0, 65);
@@ -562,9 +610,13 @@ class scheduler_directed extends scheduler_sequence;
     require(state().port_balance[0] == (32'(max_bytes) << 16) &&
             state().cursor[0] == 0 && state().visit_open == 0 && state().deficit == 0,
             "reset and RUN restart state");
-    cycle(0, old);
+    replacement = publication(0, 129);
+    require(replacement.descriptor == old.descriptor && replacement.metadata.tag == old.metadata.tag &&
+            replacement.metadata != old.metadata, "reused ID and tag carry distinctive new metadata");
+    cycle(0, replacement);
+    require(!binding().present, "new epoch publication keeps next-edge visibility");
     cycle();
-    require(binding() == old, "reused descriptor and opaque tag with clean selection");
+    require(binding() == replacement, "reused descriptor and opaque tag with clean selection");
     drain();
   endtask
 
@@ -573,7 +625,10 @@ class scheduler_directed extends scheduler_sequence;
     require(arithmetic_example == 65 * UNIT + UNIT / 4, "arithmetic-only 64.75 + 0.5");
     rr_sweep();
     for (int count = 0; count <= lanes; count++) parallel_edge(count);
-    for (int stalled = 0; stalled < lanes; stalled++) parallel_edge(lanes, stalled);
+    for (int stalled = 0; stalled < lanes; stalled++) begin
+      parallel_edge(lanes, stalled);
+      for (int count = 0; count < lanes; count++) stalled_cross(stalled, count);
+    end
     descriptor_order(1, 1);
     descriptor_order(1, 0);
     descriptor_order(2, 1);

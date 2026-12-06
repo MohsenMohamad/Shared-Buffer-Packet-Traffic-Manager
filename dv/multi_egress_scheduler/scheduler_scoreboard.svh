@@ -194,10 +194,11 @@ class scheduler_scoreboard extends uvm_subscriber #(scheduler_edge);
       for (int fault_id = 1; fault_id <= int'(STALE_RESET); fault_id++)
         if (!qualified.exists(fault_t'(fault_id)) || qualified[fault_t'(fault_id)] != 1)
           `uvm_fatal("DETECTOR", $sformatf("fault qualification count for %0d", fault_id))
+      coverage_state.report_crosses();
       hole = coverage_state.missing();
       if (hole != "") `uvm_fatal("MANDATORY_BIN", hole)
-      $display("MANDATORY_BINS_PASS profile=%0d rr_cursor_mask=%0d mode_event=21 visit_result=6 parallel_bins=%0d stalled_lanes=%0d",
-               profile, 64 * lanes, lanes + 1, lanes);
+      $display("MANDATORY_BINS_PASS profile=%0d rr_cursor_mask=%0d mode_event=21 visit_result=6 parallel_bins=%0d concurrency_stall_cross=%0d",
+               profile, 64 * lanes, lanes + 1, lanes * lanes);
     end
     if (replay_in != 0) begin
       int tail_byte = $fgetc(replay_in);

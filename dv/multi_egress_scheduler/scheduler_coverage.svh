@@ -8,7 +8,7 @@ class scheduler_coverage;
   bit priority_win[4];
   bit lower_when_blocked;
   bit visit_results[7];
-  bit [LANES-1:0] isolated;
+  bit stalled_cross[LANES+1][LANES];
   bit parallel_count[LANES+1];
   bit lane_hole;
   bit slots[3][3][4];
@@ -153,8 +153,8 @@ class scheduler_coverage;
           parked++;
       end
       multiple_parked |= parked > 1;
-      if (count > 0 && !binds[lane] && old.successor[lane].present &&
-          txn.request.offer[lane] && !txn.request.ready[lane]) isolated[lane] = 1;
+      if (!binds[lane] && old.successor[lane].present &&
+          txn.request.offer[lane] && !txn.request.ready[lane]) stalled_cross[count][lane] = 1;
       if (old.successor[lane].present &&
           txn.observed.settled.port_balance[lane] > old.port_balance[lane]) refill_full = 1;
       if (policy.port_bucket[lane].enabled && !binds[lane] &&
@@ -164,13 +164,35 @@ class scheduler_coverage;
     end
   endfunction
 
+  function automatic void report_crosses();
+    foreach (mode_events[mode, event_id])
+      if (mode_events[mode][event_id])
+        $display("BIN profile=%0d mode=%0d event=%0d", profile, mode, event_id);
+    foreach (queue_updates[depth, same_q, result])
+      if (queue_updates[depth][same_q][result])
+        $display("BIN profile=%0d depth=%0d same_q_append=%0d visit=%0d", profile, depth, same_q, result);
+    foreach (slots[remainder, occupied, arrival])
+      if (slots[remainder][occupied][arrival])
+        $display("BIN profile=%0d remainder=%0d slots=%0d arrival_code=%0d",
+                 profile, 17 - remainder, occupied, arrival);
+    foreach (limit_cross[enabled, limiting, relation_code])
+      if (limit_cross[enabled][limiting][relation_code])
+        $display("BIN profile=%0d enabled=%0d limiting=%0d relation=%0d",
+                 profile, enabled, limiting, relation_code);
+    foreach (stalled_cross[binds, lane])
+      if (stalled_cross[binds][lane])
+        $display("BIN profile=%0d concurrent_binds=%0d stalled_full_lane=%0d", profile, binds, lane);
+  endfunction
+
   function automatic string missing();
     for (int lane = 0; lane < lanes; lane++) begin
       for (int cursor = 0; cursor < 4; cursor++)
         for (int mask = 0; mask < 16; mask++)
           if (!rr_masks[lane][cursor][mask])
             return $sformatf("RR mask lane=%0d cursor=%0d mask=%0h", lane, cursor, mask);
-      if (!isolated[lane]) return $sformatf("isolated stalled lane %0d", lane);
+      for (int count = 0; count < lanes; count++)
+        if (!stalled_cross[count][lane])
+          return $sformatf("concurrency %0d with full stalled lane %0d", count, lane);
     end
     for (int count = 0; count <= lanes; count++)
       if (!parallel_count[count]) return $sformatf("parallel count %0d", count);
