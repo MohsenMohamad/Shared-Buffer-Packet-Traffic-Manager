@@ -8,7 +8,8 @@ module scheduler_formal #(
 `undef TM_MULTI_ANSI_TYPES
     ,
 `include "tm_scheduler_types.svh"
-    , parameter bit PARKED_WITNESS = 0
+    , parameter bit PARKED_WITNESS = 0,
+      parameter int COVER_WITNESS = 0
 ) (
   input logic clk, rst_n, run_enable,
   input queue_publication_t publication,
@@ -114,6 +115,10 @@ module scheduler_formal #(
     end
   end
 
+  if (COVER_WITNESS != 0) begin : g_cover_caller
+    `include "scheduler_cover_caller.svh"
+  end
+
   always @(posedge clk) begin
     sampled <= 1;
     if (!sampled) assume (!rst_n);
@@ -148,9 +153,13 @@ module scheduler_formal #(
     end
     if (sampled && rst_n && $past(rst_n))
       a_run: assert (running == $past(run_enable));
-    c_multi: cover (rst_n && (&commits));
-    c_restart: cover (rst_n && seen_reset_with_work && |commits);
   end
+
+  if (COVER_WITNESS == 0)
+    always @(posedge clk) c_multi: cover (rst_n && (&commits));
+
+  if (COVER_WITNESS inside {0, 2})
+    always @(posedge clk) c_restart: cover (rst_n && seen_reset_with_work && |commits);
 
   for (genvar lane = 0; lane < N_TX; lane++) begin : g_lane
     localparam int FIRST = lane * N_CLASS;
@@ -228,9 +237,11 @@ module scheduler_formal #(
           a_deficit_bound: assert (int'(deficit[Q]) <= 4096 + MAX_FRAME_BYTES - 1);
           if (visiting) a_trial_credit: assert (int'(credit) <= 4096 + MAX_FRAME_BYTES - 1);
         end
-        c_replace: cover (rst_n && charging && depth[Q] == 1 &&
-                          published.present && published.qid == qid_t'(Q) && !merged_empty);
       end
+      if (COVER_WITNESS == 0)
+        always @(posedge clk)
+          c_replace: cover (rst_n && charging && depth[Q] == 1 &&
+                            published.present && published.qid == qid_t'(Q) && !merged_empty);
     end
 
     always_comb begin
@@ -347,18 +358,32 @@ module scheduler_formal #(
         if (sampled && !$past(rst_n))
           a_reset_state: assert (cursor[lane] == 0 && remaining[lane] == 0 && port_balance[lane] == 0);
       end
-      c_miss_dispatch: cover (rst_n && missed_last && binding[lane].present && chosen == missed_class);
-      c_park_resume: cover (rst_n && saw_park && binding[lane].present && chosen == parked_class &&
-                            visit_open[chosen_q]);
-      c_buckets: cover (rst_n && binding[lane].present && queue_config[chosen_q].bucket.enabled &&
-                        port_config[lane].bucket.enabled);
-      c_fallback: cover (rst_n && binding[lane].present && port_config[lane].mode == STRICT_DRR &&
-                         head[FIRST + int'(port_config[lane].strict_class)].present && !strict_wins);
-      c_17_to_16: cover (sampled && rst_n && $past(rst_n) && $past(remaining[lane]) == 17 &&
-                         remaining[lane] == 16 && bind_window[lane]);
-      c_retire_bind: cover (rst_n && retired[lane] && binding[lane].present);
-      c_full_refill: cover (sampled && rst_n && active_present[lane] && next_owner[lane].present &&
-                            port_balance[lane] > $past(port_balance[lane]));
+    end
+
+    if (COVER_WITNESS == 0) begin : g_symbolic_covers
+      always @(posedge clk) begin
+        c_miss_dispatch: cover (rst_n && missed_last && binding[lane].present && chosen == missed_class);
+        c_buckets: cover (rst_n && binding[lane].present && queue_config[chosen_q].bucket.enabled &&
+                          port_config[lane].bucket.enabled);
+        c_fallback: cover (rst_n && binding[lane].present && port_config[lane].mode == STRICT_DRR &&
+                           head[FIRST + int'(port_config[lane].strict_class)].present && !strict_wins);
+        c_17_to_16: cover (sampled && rst_n && $past(rst_n) && $past(remaining[lane]) == 17 &&
+                           remaining[lane] == 16 && bind_window[lane]);
+      end
+    end
+
+    if (COVER_WITNESS == 0 || (COVER_WITNESS == 1 && lane == 0)) begin : g_park_cover
+      always @(posedge clk)
+        c_park_resume: cover (rst_n && saw_park && !retain[lane] && binding[lane].present &&
+                              chosen == parked_class && visit_open[chosen_q]);
+    end
+
+    if (COVER_WITNESS == 0 || (COVER_WITNESS == 2 && lane == 0)) begin : g_slot_covers
+      always @(posedge clk) begin
+        c_retire_bind: cover (rst_n && retired[lane] && binding[lane].present);
+        c_full_refill: cover (sampled && rst_n && active_present[lane] && next_owner[lane].present &&
+                              port_balance[lane] > $past(port_balance[lane]));
+      end
     end
   end
 endmodule

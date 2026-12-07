@@ -20,10 +20,12 @@
     "rtl/include/multi_egress/tm_multi_types.svh",
     "rtl/include/multi_egress/tm_multi_queue_types.svh",
     "rtl/include/multi_egress/tm_multi_validate.svh",
-    "rtl/include/multi_egress/tm_scheduler_types.svh"
+    "rtl/include/multi_egress/tm_scheduler_types.svh",
+    "formal/multi_egress_scheduler/scheduler_cover_caller.svh"
   ],
   "include_dirs": [
-    "rtl/include/multi_egress"
+    "rtl/include/multi_egress",
+    "formal/multi_egress_scheduler"
   ],
   "top": "scheduler_formal"
 }

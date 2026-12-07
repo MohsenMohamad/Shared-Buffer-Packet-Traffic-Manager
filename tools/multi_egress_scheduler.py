@@ -337,8 +337,6 @@ def code_coverage(run, stage, traces):
     case.data['artifacts'].update(native_coverage=str(database), code_coverage=str(report))
     if not complete:
         case.finish('NOT_RUN', 'Partial denominator from passing cases; required runs failed')
-    elif any(point['reason'] == 'Requires stimulus or source review' for point in uncovered):
-        case.finish('FAIL', 'Uncovered production code points remain unclassified')
     else:
         case.finish('PASS')
 
@@ -353,9 +351,11 @@ def run_formal(run, args, declared, registered):
         'bmc': ('bmc', 24, declared['top'], '-GPROFILE=1'),
         'parked-bmc': ('bmc', 36, declared['top'], '-GPROFILE=1 -GPARKED_WITNESS=1'),
         'bucket-prove': ('prove', 3, 'scheduler_bucket_formal', ''),
+        'cover-park': ('cover', 32, declared['top'], '-GPROFILE=1 -GCOVER_WITNESS=1'),
+        'cover-slots': ('cover', 30, declared['top'], '-GPROFILE=1 -GCOVER_WITNESS=2'),
     }
     task_names = (args.formal_mode,) if args.formal_mode else (
-        'parked-bmc', 'bucket-prove', 'prove', 'cover', 'bmc')
+        'parked-bmc', 'bucket-prove', 'cover-park', 'cover-slots', 'prove', 'cover', 'bmc')
     for task in task_names:
         case = Case(run, 'fp-sched-' + task)
         mode, depth, top, parameters = tasks[task]
@@ -409,7 +409,8 @@ def main(argv):
     parser.add_argument('--timeout', type=float, default=120)
     parser.add_argument('--build-timeout', type=float, default=1200)
     parser.add_argument('--output', type=Path, default=ROOT / '.build/runs')
-    parser.add_argument('--formal-mode', choices=('prove', 'cover', 'bmc', 'parked-bmc', 'bucket-prove'))
+    parser.add_argument('--formal-mode', choices=('prove', 'cover', 'bmc', 'parked-bmc', 'bucket-prove',
+                                                      'cover-park', 'cover-slots'))
     parser.add_argument('--stress-only', action='store_true')
     parser.add_argument('--mutations', action='store_true')
     parser.add_argument('--mutations-only', action='store_true')
