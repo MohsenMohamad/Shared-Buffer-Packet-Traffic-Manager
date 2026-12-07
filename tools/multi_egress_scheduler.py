@@ -4,6 +4,7 @@ import json
 import os
 import re
 import resource
+import shlex
 import shutil
 import subprocess
 from pathlib import Path
@@ -40,7 +41,7 @@ def launch_run(args, profile, declared):
     identity = [*RUNNER_FILES, *CONTRACTS, registry, f'verification/{SUITE}',
                 *declared['sources'], *declared['headers']]
     if args.action == CANDIDATE:
-        identity.append('tools/scheduler_mutations.py')
+        identity.extend(('tools/scheduler_mutations.py', 'tools/qualify_scheduler.sh'))
     if args.action == FORMAL:
         identity.extend(('tools/formal_symbols.py', 'formal/multi_egress_scheduler/fp-sched.md'))
     run = Run(directory, profile, source_paths=identity)
@@ -391,7 +392,7 @@ def main(argv):
     args = parser.parse_args(argv)
     if not 1 <= args.jobs <= 8 or not 0 < args.timeout <= 3600 or not 0 < args.build_timeout <= 3600:
         parser.error('jobs must be 1..8 and timeouts must be >0 and <=3600 seconds')
-    args.command = 'python3 tools/run.py ' + ' '.join(argv)
+    args.command = shlex.join(['python3', 'tools/run.py', *argv])
     if args.mutations or args.mutations_only or args.only_mutation:
         from scheduler_mutations import MUTATIONS
         if (args.action != CANDIDATE or args.profile != 'small' or

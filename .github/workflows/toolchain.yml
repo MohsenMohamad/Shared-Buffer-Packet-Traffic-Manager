@@ -14,6 +14,10 @@ on:
         description: Full unmerged queue RTL commit SHA for independent qualification
         required: false
         type: string
+      scheduler_candidate_revision:
+        description: Full scheduler RTL commit SHA for independent qualification
+        required: false
+        type: string
 permissions:
   contents: read
 concurrency:
@@ -127,7 +131,7 @@ jobs:
     needs: prepare
     name: capability-${{ matrix.gate }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: ${{ matrix.gate == 'scheduler-small' && 90 || 45 }}
     strategy:
       fail-fast: false
       matrix:
@@ -141,6 +145,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: ${{ startsWith(matrix.gate, 'scheduler-') }}
         with:
+          fetch-depth: 0
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /.gitignore
@@ -162,6 +167,7 @@ jobs:
             /tools/multi_egress_scheduler.py
             /tools/packages.lock.json
             /tools/registry.py
+            /tools/qualify_scheduler.sh
             /tools/run.py
             /tools/setup.sh
             /tools/setup_toolchain.py
@@ -177,6 +183,7 @@ jobs:
           name: ${{ needs.prepare.outputs.artifact }}
           path: .build/toolchain-transfer
       - name: Unpack and validate; consumers never build
+        id: validation
         run: |
           tar --zstd -xpf .build/toolchain-transfer/toolchain.tar.zst
           python3 tools/toolchain_cache.py validate
@@ -188,6 +195,29 @@ jobs:
         env:
           SCHEDULER_GATE: ${{ matrix.gate }}
         run: make multi-egress-scheduler-preparation JOBS=2 RUN_ARGS="--profile ${SCHEDULER_GATE#scheduler-}"
+      - name: Qualify the exact production scheduler revision
+        if: ${{ !cancelled() && steps.validation.outcome == 'success' && startsWith(matrix.gate, 'scheduler-') }}
+        env:
+          SCHEDULER_GATE: ${{ matrix.gate }}
+          SCHEDULER_CANDIDATE: ${{ inputs.scheduler_candidate_revision }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_HEAD_BRANCH: ${{ github.event.pull_request.head.ref }}
+        run: |
+          dv=${PR_HEAD_SHA:-$GITHUB_SHA}
+          rtl=${PR_BASE_SHA:-$GITHUB_SHA}
+          if [[ -n "$SCHEDULER_CANDIDATE" ]]; then
+            [[ "$SCHEDULER_CANDIDATE" =~ ^[0-9a-f]{40}$ ]]
+            git fetch origin "$SCHEDULER_CANDIDATE"
+            rtl=$SCHEDULER_CANDIDATE
+          elif ! git cat-file -e "$rtl:rtl/multi_egress/tm_scheduler.sv" 2>/dev/null; then
+            mkdir -p .build/scheduler-evidence
+            printf '%s\n' 'NOT_RUN: dispatch this workflow with the exact scheduler candidate SHA.' \
+              | tee .build/scheduler-evidence/production-status.txt
+            if [[ "$PR_HEAD_BRANCH" == dv/multi-egress-scheduler-qualification ]]; then exit 1; fi
+            exit 0
+          fi
+          tools/qualify_scheduler.sh "$rtl" "${SCHEDULER_GATE#scheduler-}" "$dv"
       - name: Smoke and map the production resource pools
         if: ${{ matrix.gate == 'multi-egress-declarations' }}
         run: |
@@ -211,6 +241,8 @@ jobs:
           path: |
             .build/runs/
             !.build/runs/multi-egress-scheduler-preparation-*/uvm-build/obj/**
+            .build/scheduler-evidence/
+            !.build/scheduler-evidence/**/obj/**
             .build/setup-cache/
           include-hidden-files: true
           retention-days: 14
