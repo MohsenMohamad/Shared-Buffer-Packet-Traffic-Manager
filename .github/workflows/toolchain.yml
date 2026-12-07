@@ -207,6 +207,8 @@ jobs:
         if: ${{ matrix.gate == 'multi-egress-declarations' }}
         run: |
           source .tools/activate.sh
+          original_rtl=$(PYTHONPATH=dv/designer python3 -c 'from scheduler_sources import ORIGINAL_RTL; print(ORIGINAL_RTL)')
+          git fetch --no-tags --depth=1 origin "$original_rtl"
           python3 dv/designer/scheduler_park_witness.py --profile small --original
           for profile in primary small; do
             python3 dv/designer/scheduler_park_witness.py --profile "$profile"
