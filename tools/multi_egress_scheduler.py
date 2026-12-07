@@ -270,7 +270,7 @@ def run_formal(run, args, declared, registered):
     task_names = (args.formal_mode,) if args.formal_mode else ('prove', 'cover', 'bmc')
     for task in task_names:
         case = Case(run, 'fp-sched-' + task)
-        depth = {'prove': 8, 'cover': 52, 'bmc': 24}[task]
+        depth = {'prove': 32, 'cover': 52, 'bmc': 24}[task]
         config = case.path / 'fp-sched.sby'
         config.write_text(
             f'[options]\nmode {task}\ndepth {depth}\n\n[engines]\nsmtbmc z3\n'

@@ -213,7 +213,7 @@ module scheduler_formal #(
       found = strict_wins;
       chosen = strict_wins ? port_config[lane].strict_class : start_at;
       for (int offset = 0; offset < N_CLASS; offset++) begin
-        class_id_t cls = start_at + class_id_t'(offset);
+        automatic class_id_t cls = start_at + class_id_t'(offset);
         if (!found && lower[cls]) begin
           found = 1;
           chosen = cls;
