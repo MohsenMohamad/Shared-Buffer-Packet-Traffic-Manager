@@ -15,8 +15,11 @@ physical-slot rotation during coincident retirement and binding.
 See the [verification plan](verification-plan.md) and
 [FP-SCHED plan](../../formal/multi_egress_scheduler/fp-sched.md).
 
-`make multi-egress-scheduler-candidate` reports NOT_RUN with a nonzero exit
-until production scheduler source and the passive observation adapter are
-registered. Use the [scheduler handoff](../../docs/implementation/scheduler-handoff.md)
-to prepare that binding. Manifests and raw edge streams are in ignored
-`.build/runs/` and the hosted scheduler matrix artifacts.
+Use `tools/qualify_scheduler.sh RTL_SHA PROFILE` to run the production command
+in an isolated worktree. It runs the standalone scheduler with a modeled
+queue, then the production scheduler and cached queues. Small also runs the
+RTL mutations and FP-SCHED. Both use the component local reset.
+
+See the [qualification report](../../docs/results/multi-egress-scheduler-qualification.md).
+Manifests and raw edge streams are in ignored `.build/runs/` and the hosted
+scheduler matrix artifacts.
