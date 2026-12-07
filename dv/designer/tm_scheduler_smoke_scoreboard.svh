@@ -13,7 +13,15 @@ class scheduler_scoreboard extends uvm_subscriber #(edge_t);
     bit [2:0] limiting;
     bit cursor_disable, cursor_mode, cursor_enable, direct_replace;
     bit reset_active, reset_next, reset_parked;
-    state_t last_state;
+    bit park_alone, peer_retains, peer_drains, peer_short;
+    bit wrap_parked, wrap_closed, multiple_parked, both_eligible, published_competitor;
+    bit resumed_exchange, repark, strict_interrupt, strict_blocked_current;
+    bit full_window, reset_two_states, isolated_updates;
+    int blocked_streak[N_TX];
+    bit continued_block;
+    bit [N_Q-1:0] was_resumed;
+    state_t last_state, last_pre;
+    queue_publication_t last_append;
     port_schedule_t [N_TX-1:0] last_config;
 
     function new(string name, uvm_component parent);
@@ -146,6 +154,86 @@ class scheduler_scoreboard extends uvm_subscriber #(edge_t);
         end
     endfunction
 
+    function string check_visit_controls(edge_t actual, edge_t expected);
+        if (actual.new_park != expected.new_park)
+            return "PARK_CAUSE";
+        foreach (actual.new_park[e]) begin
+            if (actual.settled.cursor[e] !== expected.settled.cursor[e] ||
+                actual.settled.current_valid[e] !== expected.settled.current_valid[e])
+                return expected.new_park[e] && model.inspected[e] >= 0 ?
+                    "PARK_PEER_PRIORITY" : "VISIT_POSITION";
+            if (expected.new_park[e]) begin
+                int q = e*N_CLASS + int'(actual.old_state.cursor[e]);
+                if (actual.settled.deficit[q] != expected.settled.deficit[q])
+                    return "PARK_SAVED_CREDIT";
+            end
+        end
+        return "";
+    endfunction
+
+    function void cover_visits(edge_t sample);
+        state_t old = sample.old_state;
+        foreach (sample.new_park[e]) begin
+            int base = e*N_CLASS;
+            int old_current = base + int'(old.cursor[e]);
+            int high = base + int'(sample.pins.port_config[e].strict_class);
+            int q = model.inspected[e];
+            int parked_count = 0;
+            int eligible_parked = 0;
+            bit binds = sample.binding[e].present;
+            bit strict_mode = sample.pins.port_config[e].mode == STRICT_DRR;
+
+            for (int c = base; c < base + N_CLASS; c++) begin
+                if (!old.visit_open[c] || (old.current_valid[e] && c == old_current))
+                    continue;
+                parked_count++;
+                eligible_parked += int'(model.queue_fits[c] && model.port_fits[c]);
+            end
+            multiple_parked |= parked_count >= 2;
+            both_eligible |= sample.window[e] && eligible_parked >= 2;
+            if (last_append.present && int'(last_append.qid)/N_CLASS == e &&
+                !last_pre.active[last_append.qid] && old.active[last_append.qid])
+                published_competitor |= sample.window[e] && eligible_parked >= 2 &&
+                    model.queue_fits[last_append.qid] && model.port_fits[last_append.qid];
+            park_alone |= sample.new_park[e] && q < 0;
+            peer_retains |= sample.new_park[e] && q >= 0 && binds && sample.settled.current_valid[e];
+            peer_drains |= sample.new_park[e] && q >= 0 && binds && !sample.settled.current_valid[e];
+            peer_short |= sample.new_park[e] && q >= 0 && !binds;
+            if (sample.new_park[e])
+                repark |= was_resumed[old_current];
+            for (int c = base; c < base + N_CLASS; c++)
+                if (!sample.settled.visit_open[c])
+                    was_resumed[c] = 0;
+            if (q >= 0 && binds && model.visit_resumed[q]) begin
+                was_resumed[q] = sample.settled.current_valid[e];
+                resumed_exchange |= old.depth[q] == 1 && sample.published.present &&
+                                    sample.published.qid == qid_t'(q) && sample.settled.current_valid[e];
+            end
+            if (q == base + N_CLASS-1 && sample.settled.cursor[e] == 0) begin
+                wrap_parked |= sample.settled.visit_open[base];
+                wrap_closed |= !sample.settled.visit_open[base];
+            end
+            if (sample.window[e] && !old.current_valid[e] && old.visit_open[old_current] &&
+                !(model.queue_fits[old_current] && model.port_fits[old_current]) && q < 0 && !binds)
+                blocked_streak[e]++;
+            else
+                blocked_streak[e] = 0;
+            continued_block |= blocked_streak[e] >= 3;
+            full_window |= old.next_owner[e].present && !sample.window[e] &&
+                           (old.current_valid[e] || parked_count != 0);
+            strict_interrupt |= strict_mode && old.current_valid[e] && binds &&
+                                sample.binding[e].qid == qid_t'(high);
+            strict_blocked_current |= strict_mode && old.current_valid[e] && q >= 0 && binds &&
+                                      old.active[high] && !(model.queue_fits[high] && model.port_fits[high]);
+            if (q >= 0 && binds)
+                foreach (sample.binding[n])
+                    isolated_updates |= n != e && model.inspected[n] >= 0 && sample.binding[n].present &&
+                        sample.settled.current_valid[e] != sample.settled.current_valid[n];
+        end
+        last_pre = old;
+        last_append = sample.published;
+    endfunction
+
     function void write(edge_t sample);
         edge_t expected;
         edge_t saved;
@@ -158,8 +246,13 @@ class scheduler_scoreboard extends uvm_subscriber #(edge_t);
                 reset_active |= last_state.active_owner[e].present;
                 reset_next |= last_state.next_owner[e].present;
             end
-            foreach (model.parked[q])
-                reset_parked |= model.parked[q];
+            foreach (model.visits[q]) begin
+                if (model.visits[q] == scheduler_model::PARKED) begin
+                    reset_parked = 1;
+                    reset_two_states |= last_state.current_valid[q/N_CLASS];
+                end
+            end
+            was_resumed = '0;
         end
         if (sample.published.present)
             empty_append |= !sample.old_state.active[sample.published.qid];
@@ -170,6 +263,18 @@ class scheduler_scoreboard extends uvm_subscriber #(edge_t);
         expected.capture = '0;
         expected.controls = '0;
         model.advance(sample.pins, expected);
+        diagnosis = check_visit_controls(sample, expected);
+        if (diagnosis != "") begin
+            if (diagnosis != fault || fault_seen)
+                `uvm_fatal(diagnosis, $sformatf("Unexpected transition at edge %0d", samples))
+            fault_seen = 1;
+            `uvm_info(diagnosis, $sformatf("Detected visit corruption at edge %0d", samples), UVM_LOW)
+            // Reconcile the deliberately altered observation before checking the rest of the edge.
+            sample.new_park = expected.new_park;
+            sample.settled.cursor = expected.settled.cursor;
+            sample.settled.current_valid = expected.settled.current_valid;
+            sample.settled.deficit = expected.settled.deficit;
+        end
         if (sample.old_state !== expected.old_state || sample.settled !== expected.settled)
             `uvm_fatal("STATE", $sformatf("Edge %0d expected old=%h settled=%h, sampled old=%h settled=%h",
                 samples, expected.old_state, expected.settled, sample.old_state, sample.settled))
@@ -188,6 +293,7 @@ class scheduler_scoreboard extends uvm_subscriber #(edge_t);
 
         all_lanes |= count_bindings(sample.binding) == N_TX;
         cover_policy(sample);
+        cover_visits(sample);
         cover_tokens(sample);
         last_state = sample.settled;
         if (trace_out != 0)
@@ -206,6 +312,8 @@ class scheduler_scoreboard extends uvm_subscriber #(edge_t);
     function void need(bit hit, string label);
         if (!hit)
             `uvm_error("COVERAGE", label)
+        else
+            `uvm_info("COVERAGE", label, UVM_LOW)
     endfunction
 
     function void finish(int driven, bit directed_only, bit probe_neighbor);
@@ -230,6 +338,13 @@ class scheduler_scoreboard extends uvm_subscriber #(edge_t);
             need(frac_short && frac_exact && max_carry && run_fill && (&limiting), "bucket boundary and RUN fill");
             need(cursor_disable && cursor_mode && cursor_enable && direct_replace, "cursor and immediate replacement");
             need(reset_active && reset_next && reset_parked, "reset of active, successor and parked state");
+            need(park_alone, "new park alone");
+            need(peer_retains && peer_drains && peer_short, "park peer retains, drains and fails deficit");
+            need(wrap_parked && wrap_closed && continued_block, "cursor wrap and repeated blocked opportunities");
+            need(multiple_parked && both_eligible && published_competitor, "parked eligibility crossing and competing append");
+            need(resumed_exchange && repark, "resumed singleton exchange and subsequent legitimate park");
+            need(strict_interrupt && strict_blocked_current, "strict interruption and token-blocked lower service");
+            need(full_window && reset_two_states && isolated_updates, "full slots, reset of current and parked, isolated egress updates");
             need(directed_only || random_edges >= 1024, "random active edges");
             need(service_available > 0 && service_available == service_dispatches, "RR service on every eligible window");
         end

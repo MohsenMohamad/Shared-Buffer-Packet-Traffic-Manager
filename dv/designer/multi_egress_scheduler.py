@@ -23,7 +23,8 @@ ASSERTIONS = [f"{HERE}/tm_{name}_assertions.sv" for name in ("scheduler", "drr")
 BENCH = [f"{HERE}/tm_scheduler_smoke_{name}.sv" for name in ("types", "pkg", "tb")]
 BENCH_HEADERS = [f"{HERE}/tm_scheduler_smoke_{name}.svh"
                  for name in ("model", "monitor", "scoreboard", "test")]
-FAULTS = ("SLOT_MISSING", "SLOT_DUPLICATE", "SLOT_DESTINATION")
+FAULTS = ("SLOT_MISSING", "SLOT_DUPLICATE", "SLOT_DESTINATION",
+          "PARK_CAUSE", "VISIT_POSITION", "PARK_PEER_PRIORITY", "PARK_SAVED_CREDIT")
 PROBES = {
     "empty_beat": "scheduler_legal_beat",
     "early_final": "scheduler_legal_frame_final",

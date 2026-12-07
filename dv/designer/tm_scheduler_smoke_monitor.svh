@@ -16,9 +16,46 @@ class scheduler_monitor extends uvm_component;
         void'($value$plusargs("fault=%s", fault));
     endfunction
 
+    function void inject_visit(ref edge_t sample);
+        foreach (sample.new_park[e]) begin
+            int q = e*N_CLASS + int'(sample.old_state.cursor[e]);
+            case (fault)
+                "PARK_CAUSE", "VISIT_POSITION": begin
+                    if (!sample.window[e] || sample.old_state.current_valid[e] ||
+                        !sample.old_state.visit_open[q] || sample.binding[e].present ||
+                        sample.old_state.heads[q].metadata.length <= sample.old_state.queue_balance[q][31:16])
+                        continue;
+                    if (fault == "PARK_CAUSE")
+                        sample.new_park[e] = 1;
+                    else
+                        sample.settled.cursor[e] = sample.old_state.cursor[e] + class_id_t'(1);
+                end
+                "PARK_PEER_PRIORITY": begin
+                    if (!sample.new_park[e] || !sample.binding[e].present || !sample.settled.current_valid[e])
+                        continue;
+                    sample.settled.current_valid[e] = 0;
+                    sample.settled.cursor[e] = sample.old_state.cursor[e] + class_id_t'(1);
+                end
+                "PARK_SAVED_CREDIT": begin
+                    if (!sample.new_park[e])
+                        continue;
+                    sample.settled.deficit[q] ^= deficit_t'(1);
+                end
+                default: return;
+            endcase
+            injected = 1;
+            return;
+        end
+    endfunction
+
     function void inject(ref edge_t sample);
         if (fault == "" || injected)
             return;
+        if (fault == "PARK_CAUSE" || fault == "VISIT_POSITION" ||
+            fault == "PARK_PEER_PRIORITY" || fault == "PARK_SAVED_CREDIT") begin
+            inject_visit(sample);
+            return;
+        end
         foreach (sample.binding[e]) begin
             if (!sample.binding[e].present)
                 continue;

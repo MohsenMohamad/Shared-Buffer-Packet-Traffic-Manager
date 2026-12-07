@@ -10,7 +10,7 @@ import subprocess
 import sys
 from uuid import uuid4
 
-from scheduler_sources import HEADERS, INCLUDE, LOCKS, PROFILES, RTL
+from scheduler_sources import HEADERS, INCLUDE, LOCKS, PROFILES, RTL, stage_original_rtl
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
@@ -27,7 +27,7 @@ FIXTURES = {
 }
 
 
-def map_design(case, profile, fixture):
+def map_design(case, profile, fixture, original):
     source = FIXTURES[fixture]
     top = Path(source).stem
     if fixture == "queue-head":
@@ -36,7 +36,8 @@ def map_design(case, profile, fixture):
                             params=dict(P=g.ports, N_CELL=g.cells, N_DESC=g.descriptors,
                                         CACHED=1, TOKEN_FEEDBACK=1))
     else:
-        read = read_sources([*RTL, source], top, includes=[INCLUDE],
+        rtl, include = stage_original_rtl(case) if original else (RTL, INCLUDE)
+        read = read_sources([*rtl, source], top, includes=[include],
                             params={"PROFILE": PROFILES[profile]})
     path = case.path
     template = (REFERENCE / "mapping.ys.in").read_text()
@@ -111,7 +112,18 @@ def focus_paths(design, fixture):
     else:
         heads = "[get_ports head*]"
         append = "[get_ports {append_* depth*}]"
+    cursor = core + r"\.cursor"
+    current = core + r"\.g_egress\[\d+\]\.visits\.current_valid"
+    visit_storage = core + r"\.(deficit|visit_open)"
+    position = cursor + "|" + current
+    focused = {
+        "cursor_feedback": f"-from {cell_pins(cursor, 'CK')} -to {cell_pins(position, 'D')}",
+        "deficit_feedback": f"-from {cell_pins(visit_storage, 'CK')} -to {cell_pins(visit_storage, 'D')}",
+    }
+    if any(re.fullmatch(current, name) for name in nets):
+        focused["current_valid_feedback"] = f"-from {cell_pins(current, 'CK')} -to {cell_pins(position, 'D')}"
     return {
+        **focused,
         "head_choice_bind": f"-from [concat {heads} {balances}] -through {choice} -to {bound}",
         "append_visit": f"-from {append} -to {visit}",
         "debit_refill": f"-from [concat {heads} {balances} {refill}] -to {tokens}",
@@ -158,10 +170,10 @@ def measure(case, fixture, top):
     return measured, mapped
 
 
-def run_fixture(run, profile, fixture):
+def run_fixture(run, profile, fixture, original):
     case = Case(run, fixture)
     try:
-        top = map_design(case, profile, fixture)
+        top = map_design(case, profile, fixture, original)
         measured, mapped = measure(case, fixture, top)
         passed = all(measured[f"data_{delay}"]["slack_ns"] >= 0 for delay in ("max", "min"))
         passed &= all(measured["electrical"][check]["met"] for check in ("max slew", "max capacitance"))
@@ -179,6 +191,7 @@ def main():
     parser.add_argument("--jobs", type=int, choices=range(1, 4), default=2)
     parser.add_argument("--fixture", choices=FIXTURES, action="append")
     parser.add_argument("--measure-only", action="store_true")
+    parser.add_argument("--original", action="store_true")
     args = parser.parse_args()
     if sha(LIBERTY) != json.loads(Path(LOCKS[0]).read_text())["liberty"]["sha256"]:
         parser.error("Liberty differs from the validated lock")
@@ -192,7 +205,7 @@ def main():
     run.versions["opensta"] = subprocess.check_output(["sta", "-version"], text=True).strip()
     run.provenance["liberty_sha256"] = sha(LIBERTY)
     with ThreadPoolExecutor(args.jobs) as pool:
-        measured = list(pool.map(lambda fixture: run_fixture(run, args.profile, fixture),
+        measured = list(pool.map(lambda fixture: run_fixture(run, args.profile, fixture, args.original),
                                  args.fixture or FIXTURES))
     status = run.finish()
     return 0 if args.measure_only and all(measured) else status

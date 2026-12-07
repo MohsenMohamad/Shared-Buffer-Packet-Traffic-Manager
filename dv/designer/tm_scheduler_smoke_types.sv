@@ -28,6 +28,7 @@ package tm_scheduler_smoke_types;
 
     typedef struct packed {
         logic running;
+        logic [N_TX-1:0] current_valid;
         queue_head_t [N_Q-1:0] heads;
         desc_count_t [N_Q-1:0] depth;
         logic [N_Q-1:0] active, visit_open;
@@ -50,7 +51,7 @@ package tm_scheduler_smoke_types;
         lanes_t binding;
         slots_t capture;
         slot_control_t [N_TX-1:0][FRAME_SLOTS-1:0] controls;
-        logic [N_TX-1:0] window;
+        logic [N_TX-1:0] window, new_park;
     } edge_t;
 
     function automatic state_t normalized(state_t state);

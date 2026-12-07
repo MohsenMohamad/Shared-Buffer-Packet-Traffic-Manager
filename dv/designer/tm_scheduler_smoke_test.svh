@@ -268,6 +268,114 @@ class scheduler_smoke_test extends uvm_test;
         drain();
     endtask
 
+    typedef enum {NO_PEER, WRAP_PARKED, CLOSED_NEIGHBOR, RETAIN_PEER, SHORT_PEER} peer_case_t;
+
+    task parking_peers(peer_case_t scenario);
+        int peer = scenario == CLOSED_NEIGHBOR ? 2 : 3;
+        reset_component(PURE_DRR);
+        controls.queue_config[0] = '{quantum_t'(MAX_QUANTUM),
+                                     '{1'b1, 20'h10000, 16'(MAX_FRAME_BYTES)}};
+        if (scenario == SHORT_PEER)
+            controls.queue_config[peer].quantum = 64;
+        start();
+        step(frame(0, MAX_FRAME_BYTES));
+        step(frame(0, MAX_FRAME_BYTES));
+        if (scenario != NO_PEER)
+            step(frame(peer, scenario == SHORT_PEER ? 65 : 60));
+        if (scenario == RETAIN_PEER)
+            step(frame(peer, 60));
+
+        repeat (MAX_FRAME_BYTES/8 - 16)
+            step('0, N_TX'(1));
+        step();
+        if (scenario == RETAIN_PEER) begin
+            // The old visit is parked while its examined peer is current.
+            reset_component();
+            return;
+        end
+        repeat (16)
+            step('0, N_TX'(1));
+        repeat (3)
+            step();
+        drain();
+    endtask
+
+    task crossing_visits(bit competing_publication);
+        // The second bucket is debited later. Shorten its second head by
+        // the same number of refill edges so both heads become eligible together.
+        int later_debit = MAX_FRAME_BYTES/8 - 13;
+        reset_component(PURE_DRR);
+        for (int q = 0; q < 2; q++)
+            controls.queue_config[q] = '{quantum_t'(MAX_QUANTUM),
+                                         '{1'b1, 20'h10000, 16'(MAX_FRAME_BYTES)}};
+        start();
+        step(frame(0, MAX_FRAME_BYTES));
+        step(frame(0, MAX_FRAME_BYTES));
+        step(frame(1, MAX_FRAME_BYTES));
+        step(frame(1, MAX_FRAME_BYTES - later_debit));
+        repeat (MAX_FRAME_BYTES/8 - 16)
+            step('0, N_TX'(1));
+        step();
+        repeat (MAX_FRAME_BYTES/8 + 16)
+            step('0, N_TX'(1));
+        for (int tick = 0; tick < MAX_FRAME_BYTES; tick++) begin
+            if (bus.state.queue_balance[0] >= (balance_t'(MAX_FRAME_BYTES-1) << 16))
+                break;
+            step();
+        end
+        if (competing_publication) begin
+            // Visible on the edge when both parked heads first fit.
+            step(frame(2, 60));
+        end else begin
+            step();
+            // The resumed singleton exchanges with this new frame.
+            step(frame(0, MAX_FRAME_BYTES));
+        end
+        drain();
+    endtask
+
+    task strict_interrupts_visit();
+        reset_component(STRICT_DRR);
+        controls.port_config[0].strict_class = 3;
+        controls.queue_config[0].quantum = quantum_t'(MAX_FRAME_BYTES + 60);
+        controls.queue_config[3].bucket = '{1'b1, 20'h04000, 16'(MAX_FRAME_BYTES)};
+        start();
+        step(frame(0, MAX_FRAME_BYTES));
+        step(frame(0, 60));
+        step(frame(3, MAX_FRAME_BYTES));
+        step(frame(3, 65));
+        drain();
+    endtask
+
+    task independent_visit_updates();
+        reset_component(PURE_DRR);
+        controls.queue_config[0].quantum = 272;
+        controls.queue_config[N_CLASS].quantum = 272;
+        start();
+        step(frame(3, 60));                         // Class 3 wraps onto closed class 0.
+        drain();
+        step(frame(0, 136));
+        step(frame(0, 136));
+        step(frame(N_CLASS, 136));
+        step(frame(N_CLASS, 136));
+        step('0, N_TX'(3));
+        step(frame(N_CLASS, 60));                    // Egress 0 closes, egress 1 retains.
+        step();                                      // Both egresses have full slots.
+        drain();
+    endtask
+
+    task visit_transitions();
+        parking_peers(NO_PEER);
+        parking_peers(WRAP_PARKED);
+        parking_peers(CLOSED_NEIGHBOR);
+        parking_peers(RETAIN_PEER);
+        parking_peers(SHORT_PEER);
+        crossing_visits(0);
+        crossing_visits(1);
+        strict_interrupts_visit();
+        independent_visit_updates();
+    endtask
+
     task service();
         int next_queue = 0;
         reset_component();
@@ -362,6 +470,7 @@ class scheduler_smoke_test extends uvm_test;
             maximum_credit();
             fractions();
             parked_visits();
+            visit_transitions();
             service();
             if (!directed_only)
                 random_work();

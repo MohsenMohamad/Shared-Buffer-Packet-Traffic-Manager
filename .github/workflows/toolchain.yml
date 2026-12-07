@@ -207,9 +207,13 @@ jobs:
         if: ${{ matrix.gate == 'multi-egress-declarations' }}
         run: |
           source .tools/activate.sh
+          python3 dv/designer/scheduler_park_witness.py --profile small --original
           for profile in primary small; do
+            python3 dv/designer/scheduler_park_witness.py --profile "$profile"
             python3 dv/designer/multi_egress_scheduler.py --profile "$profile" --jobs 2
             python3 dv/designer/multi_egress_scheduler_sta.py --profile "$profile" --measure-only
+            python3 dv/designer/multi_egress_scheduler_sta.py --profile "$profile" --original \
+              --fixture scheduler --fixture scheduler-queue --measure-only
           done
       - name: Retain manifests, separate logs, coverage, traces and mapped netlists
         if: always()
@@ -220,6 +224,7 @@ jobs:
             .build/runs/
             !.build/runs/multi-egress-scheduler-preparation-*/uvm-build/obj/**
             !.build/runs/scheduler-designer-*/uvm-build/obj/**
+            !.build/runs/scheduler-park-*/park-witness-build/obj/**
             .build/setup-cache/
           include-hidden-files: true
           retention-days: 14

@@ -3,13 +3,14 @@ class scheduler_model;
     queue_binding_t live[N_TX][$];
     int unaccepted[N_TX], rotation[N_TX], role[N_TX];
     int credit[N_Q];
-    bit open_visit[N_Q], parked[N_Q];
+    typedef enum {CLOSED, CURRENT, PARKED} visit_t;
+    visit_t visits[N_Q];
     longint unsigned queue_tokens[N_Q], port_tokens[N_TX];
     bit running;
 
     int inspected[N_TX], offered_credit[N_TX];
     bit [N_Q-1:0] queue_fits, port_fits, visit_resumed;
-    bit [N_TX-1:0] lower_waiting, eligible_work;
+    bit [N_TX-1:0] lower_waiting, eligible_work, parked_now;
 
     function void reset();
         foreach (pending[q])
@@ -20,8 +21,7 @@ class scheduler_model;
         rotation = '{default: 0};
         role = '{default: 0};
         credit = '{default: 0};
-        open_visit = '{default: 0};
-        parked = '{default: 0};
+        visits = '{default: CLOSED};
         queue_tokens = '{default: 0};
         port_tokens = '{default: 0};
         running = 0;
@@ -46,11 +46,12 @@ class scheduler_model;
             if (state.active[q])
                 state.heads[q] = '{1'b1, pending[q][0].desc, pending[q][0].metadata};
             state.deficit[q] = deficit_t'(credit[q]);
-            state.visit_open[q] = open_visit[q];
+            state.visit_open[q] = visits[q] != CLOSED;
             state.queue_balance[q] = balance_t'(queue_tokens[q]);
         end
         foreach (live[e]) begin
             state.cursor[e] = class_id_t'(rotation[e]);
+            state.current_valid[e] = visits[e*N_CLASS + rotation[e]] == CURRENT;
             state.active_index[e] = slot_index_t'(role[e]);
             state.port_balance[e] = balance_t'(port_tokens[e]);
             state.remaining[e] = beat_count_t'(unaccepted[e]);
@@ -109,6 +110,10 @@ class scheduler_model;
                 return high;
             end
         end
+        if (mode != PACKET_RR && visits[current] == CURRENT && !eligible[current]) begin
+            visits[current] = PARKED;
+            parked_now[e] = 1;
+        end
         for (int i = 0; i < N_CLASS; i++) begin
             int q = base + (rotation[e] + i) % N_CLASS;
             if (mode == STRICT_DRR && q == high)
@@ -118,11 +123,8 @@ class scheduler_model;
                 break;
             end
         end
-        if (mode != PACKET_RR && (mode != STRICT_DRR || current != high) &&
-            open_visit[current] && !eligible[current])
-            parked[current] = 1;
         if (selected == -1) begin
-            if (parked[current] && !eligible[current])
+            if (parked_now[e])
                 rotation[e] = (rotation[e] + 1) % N_CLASS;
             return -1;
         end
@@ -133,18 +135,17 @@ class scheduler_model;
         end
 
         inspected[e] = selected;
-        visit_resumed[selected] = parked[selected];
-        parked[selected] = 0;
-        if (!open_visit[selected])
+        visit_resumed[selected] = visits[selected] == PARKED;
+        if (visits[selected] == CLOSED)
             credit[selected] += int'(pins.queue_config[selected].quantum);
         offered_credit[e] = credit[selected];
         if (credit[selected] < int'(pending[selected][0].metadata.length)) begin
-            open_visit[selected] = 0;
+            visits[selected] = CLOSED;
             rotation[e] = (selected + 1) % N_CLASS;
             return -1;
         end
         credit[selected] -= int'(pending[selected][0].metadata.length);
-        open_visit[selected] = 1;
+        visits[selected] = CURRENT;
         rotation[e] = selected % N_CLASS;
         return selected;
     endfunction
@@ -171,6 +172,7 @@ class scheduler_model;
         visit_resumed = '0;
         lower_waiting = '0;
         eligible_work = '0;
+        parked_now = '0;
 
         if (!pins.rst_n)
             reset();
@@ -192,6 +194,7 @@ class scheduler_model;
             evaluate_tokens(pins, e);
             if (expected.window[e])
                 q = select_queue(pins, e);
+            expected.new_park[e] = parked_now[e];
             if (running && pins.accept[e].beat)
                 unaccepted[e]--;
             if (retire) begin
@@ -217,8 +220,7 @@ class scheduler_model;
 
             if (pending[q].size() == 0 && !(expected.published.present && expected.published.qid == qid_t'(q))) begin
                 credit[q] = 0;
-                open_visit[q] = 0;
-                parked[q] = 0;
+                visits[q] = CLOSED;
                 if (inspected[e] == q)
                     rotation[e] = (q + 1) % N_CLASS;
             end
