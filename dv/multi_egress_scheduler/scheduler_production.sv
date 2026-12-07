@@ -88,7 +88,7 @@ module scheduler_production #(
   end
 
   always_comb begin
-    record_t frame = bus.request.publication;
+    automatic record_t frame = bus.request.publication;
     publication = '{frame.present, qid_t'(frame.qid), desc_id_t'(frame.descriptor),
       '{rx_id_t'(frame.metadata.ingress), frame.metadata.tag, cell_id_t'(frame.metadata.first_cell),
         cell_count_t'(frame.metadata.cells), frame.metadata.bytes, frame.metadata.ecn,
