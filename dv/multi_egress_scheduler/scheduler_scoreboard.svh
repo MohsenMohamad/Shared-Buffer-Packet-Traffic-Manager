@@ -324,15 +324,22 @@ class scheduler_scoreboard extends uvm_subscriber #(scheduler_edge);
         $display("SCHED_PUBLIC lane=%0d mode=%s cursor_before=%0d expected_cursor=%0d observed_cursor=%0d bind_window=%0d",
                  lane, model.policy.mode[lane].name(), old.cursor[lane], expected.settled.cursor[lane],
                  txn.observed.settled.cursor[lane], txn.window[lane]);
+        if (expected.settled.port_balance[lane] != txn.observed.settled.port_balance[lane])
+          $display("SCHED_PUBLIC lane=%0d expected_port_q16=%0d observed_port_q16=%0d",
+                   lane, expected.settled.port_balance[lane], txn.observed.settled.port_balance[lane]);
         for (int cls = 0; cls < CLASSES; cls++) begin
           int qid = lane * CLASSES + cls;
           if (txn.old_heads[qid].present)
             $display("SCHED_PUBLIC qid=%0d head_bytes=%0d queue_balance_q16=%0d",
                      qid, txn.old_heads[qid].metadata.bytes, old.queue_balance[qid]);
+          if (expected.settled.queue_balance[qid] != txn.observed.settled.queue_balance[qid])
+            $display("SCHED_PUBLIC qid=%0d expected_queue_q16=%0d observed_queue_q16=%0d",
+                     qid, expected.settled.queue_balance[qid], txn.observed.settled.queue_balance[qid]);
         end
       end
-      $display("SCHED_PUBLIC slot_controls=%h captures=%h windows=%h",
-               txn.slot_ops, txn.physical_writes, txn.window);
+      $display("SCHED_PUBLIC expected_accept=%h observed_accept=%h expected_capture=%h observed_capture=%h slot_controls=%h",
+               expected.accepted, txn.observed.accepted, expected.slot_write,
+               txn.physical_writes, txn.slot_ops);
 `endif
       $display("EDGE_MISMATCH edge=%0d expected=%h observed=%h", txn.serial, expected, txn.observed);
       `uvm_fatal(alarm, $sformatf("edge %0d", txn.serial))

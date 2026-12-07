@@ -240,8 +240,8 @@ module scheduler_formal #(
       end
       if (COVER_WITNESS == 0)
         always @(posedge clk)
-          c_replace: cover (rst_n && charging && depth[Q] == 1 &&
-                            published.present && published.qid == qid_t'(Q) && !merged_empty);
+          c_replace: cover (rst_n && binding[lane].present && binding[lane].qid == qid_t'(Q) &&
+                            depth[Q] == 1 && published.present && published.qid == qid_t'(Q));
     end
 
     always_comb begin
@@ -322,7 +322,7 @@ module scheduler_formal #(
         assume (legal_bucket(port_config[lane].bucket));
         if (sampled && running && $past(rst_n)) assume ($stable(port_config[lane]));
         retain[lane] <= keep_after;
-        if (window_ok && found && !chosen_fits) begin
+        if (window_ok && found && !chosen_fits && !binding[lane].present) begin
           missed_last <= 1;
           missed_class <= chosen;
         end
@@ -366,6 +366,7 @@ module scheduler_formal #(
         c_buckets: cover (rst_n && binding[lane].present && queue_config[chosen_q].bucket.enabled &&
                           port_config[lane].bucket.enabled);
         c_fallback: cover (rst_n && binding[lane].present && port_config[lane].mode == STRICT_DRR &&
+                           class_id_t'(binding[lane].qid) != port_config[lane].strict_class &&
                            head[FIRST + int'(port_config[lane].strict_class)].present && !strict_wins);
         c_17_to_16: cover (sampled && rst_n && $past(rst_n) && $past(remaining[lane]) == 17 &&
                            remaining[lane] == 16 && bind_window[lane]);

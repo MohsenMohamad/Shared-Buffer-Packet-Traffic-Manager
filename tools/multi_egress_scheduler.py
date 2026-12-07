@@ -326,7 +326,7 @@ def code_coverage(run, stage, traces):
         fields = dict(part.split('\x02', 1) for part in point[1].split('\x01') if '\x02' in part)
         path = fields.get('f', '')
         kind = fields.get('t', '')
-        if not path.startswith('rtl/multi_egress/') or kind not in {'line', 'branch', 'expr', 'toggle'}:
+        if not path.startswith('rtl/') or kind not in {'line', 'branch', 'expr', 'toggle'}:
             continue
         item = counts.setdefault(path, {}).setdefault(kind, {'covered': 0, 'total': 0})
         hit = int(point[2]) > 0
