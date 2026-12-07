@@ -282,11 +282,21 @@ On true emptiness, clear the visit and advance past that class. If the head
 fails to fit,
 end the visit, keep its deficit, advance to the next class and try again at a
 later binding opportunity. In pure DRR with no shaping this is canonical byte
-DRR with merged-queue emptiness. A temporarily token-blocked open visit parks
-without adding credit; move to the next class and keep that visit's state.
-Resume a parked visit without a second quantum. If the merged queue is empty,
-close its visit and clear deficit. Close a visit only once at insufficient
-deficit or true emptiness. Initialize credits to zero; bound the deficit by
+DRR with merged-queue emptiness.
+
+Each egress has at most one current DRR visit. Other open visits are parked.
+At a binding opportunity, a winning strict class leaves the DRR cursor
+and visits unchanged. When DRR runs, park a token-blocked current visit
+once, preserve its deficit and start the scan at the following class.
+If the scan finds an eligible class, its visit outcome determines the
+cursor on that same edge. If none is eligible, advance past the current
+class only if its visit just parked. Otherwise hold the cursor.
+Returning to a still-blocked parked class does not park it again.
+Resume a selected parked visit without adding another quantum.
+
+If the merged queue is empty, close its visit and clear deficit. Close a
+visit only once at insufficient deficit or true emptiness. Initialize
+credits to zero and bound the deficit by
 `4096 + MAX_FRAME_BYTES - 1`. No visits or charges occur with both slots full.
 With sufficient tokens, a progressing sink and finite head length, positive
 quanta allow a backlogged class in the DRR set to earn service; strict traffic
