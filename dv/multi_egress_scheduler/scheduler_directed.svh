@@ -318,6 +318,26 @@ class scheduler_directed extends scheduler_sequence;
     drain();
   endtask
 
+  task automatic park_without_peer();
+    config_t policy = policy_for(DRR);
+    policy.quantum[0] = 4096;
+    policy.queue_bucket[0] = bucket();
+    boot(policy);
+    publish(0, max_bytes);
+    publish(0, max_bytes, 0, 1);
+    await_opportunity();
+    require(state().retained[0] && state().cursor[0] == 0 &&
+            state().queue_balance[0] < (32'(max_bytes) << 16),
+            "current visit reaches the first blocked opportunity with no peer");
+    cycle(1);
+    require(!binding().present && !state().retained[0] && state().visit_open[0] &&
+            state().cursor[0] == 1, "first blocked visit parks without a dispatch");
+    cycle(1);
+    require(!binding().present && state().cursor[0] == 1,
+            "an already parked visit leaves the cursor alone");
+    drain();
+  endtask
+
   task automatic parked_cursor(bit revisit_parked_class);
     config_t policy = policy_for(DRR);
     int peer = revisit_parked_class ? 3 : 2;
@@ -750,6 +770,9 @@ class scheduler_directed extends scheduler_sequence;
 `endif
     park(0);
     park(1, 1);
+`ifdef SCHEDULER_PRODUCTION
+    park_without_peer();
+`endif
     never_visited();
     strict_with_parked_peer();
     for (int high = 0; high < CLASSES; high++) strict_offset(high, -1);
