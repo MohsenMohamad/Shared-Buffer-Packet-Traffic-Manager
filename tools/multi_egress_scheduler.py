@@ -229,6 +229,9 @@ def run_stage(run, args, stage, declared, registered, selection):
 
 def simulate_stage(run, args, stage, declared, registered, selection, executable):
     prefix = '' if stage == 'fixture' else stage + '-'
+    if args.stress_only:
+        simulate(run, args, executable, prefix + 'stress', ['+SCHED_STRESS'])
+        return
     if args.mutations_only:
         mutations(run, args, stage, declared, registered, executable)
         return
@@ -257,6 +260,8 @@ def simulate_stage(run, args, stage, declared, registered, selection, executable
             simulate(run, args, executable, prefix + fault,
                      [*switches, f'+SCHED_OBSERVATION_FAULT={fault}'])
     traces = [directed]
+    if stage != 'fixture':
+        traces.append(simulate(run, args, executable, prefix + 'stress', ['+SCHED_STRESS']))
     for seed in selection['seeds']:
         trace = simulate(run, args, executable, f'{prefix}seed-{seed}', [f'+SCHED_SEED={seed}'], seed)
         traces.append(trace)
@@ -387,6 +392,7 @@ def main(argv):
     parser.add_argument('--build-timeout', type=float, default=1200)
     parser.add_argument('--output', type=Path, default=ROOT / '.build/runs')
     parser.add_argument('--formal-mode', choices=('prove', 'cover', 'bmc', 'parked-bmc', 'bucket-prove'))
+    parser.add_argument('--stress-only', action='store_true')
     parser.add_argument('--mutations', action='store_true')
     parser.add_argument('--mutations-only', action='store_true')
     parser.add_argument('--only-mutation')
@@ -409,6 +415,9 @@ def main(argv):
             parser.error('select a registered mutation with --mutations-only')
         if args.mutations_only:
             args.stage = 'real-queue'
+    if args.stress_only and (args.action != CANDIDATE or args.witness or
+                             args.mutations or args.mutations_only or args.smoke):
+        parser.error('stress-only is a scoped production simulation')
     if args.action == FORMAL and (args.profile == 'primary' or args.stage or args.witness or args.smoke):
         parser.error('FP-SCHED is scoped to the small production profile')
     if args.action != FORMAL and args.formal_mode:

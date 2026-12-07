@@ -9,6 +9,9 @@ package scheduler_bench_pkg;
   `include "scheduler_sequence.svh"
   `include "scheduler_directed.svh"
   `include "scheduler_random.svh"
+`ifdef SCHEDULER_PRODUCTION
+  `include "scheduler_stress.svh"
+`endif
 
   class scheduler_test extends uvm_test;
     `uvm_component_utils(scheduler_test)
@@ -58,7 +61,11 @@ package scheduler_bench_pkg;
       void'($value$plusargs("SCHED_REPLAY=%s", replay));
       scoreboard.trace_open(capture, replay);
 `ifdef SCHEDULER_PRODUCTION
-      if ($value$plusargs("SCHED_RTL_WITNESS=%s", mutation)) begin
+      if ($test$plusargs("SCHED_STRESS")) begin
+        scheduler_stress stress = new();
+        stress.setup(scoreboard);
+        stress.start(sequencer);
+      end else if ($value$plusargs("SCHED_RTL_WITNESS=%s", mutation)) begin
         scheduler_mutation_witness witness = new();
         witness.setup(scoreboard);
         witness.mutation = mutation;

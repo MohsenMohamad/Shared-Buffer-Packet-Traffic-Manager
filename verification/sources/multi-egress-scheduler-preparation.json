@@ -14,7 +14,8 @@
     "dv/multi_egress_scheduler/scheduler_sequence.svh",
     "dv/multi_egress_scheduler/scheduler_directed.svh",
     "dv/multi_egress_scheduler/scheduler_random.svh",
-    "dv/multi_egress_scheduler/scheduler_ruling_witnesses.svh"
+    "dv/multi_egress_scheduler/scheduler_ruling_witnesses.svh",
+    "dv/multi_egress_scheduler/scheduler_stress.svh"
   ],
   "include_dirs": [
     "dv/multi_egress_scheduler"
