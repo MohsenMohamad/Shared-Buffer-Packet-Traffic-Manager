@@ -254,7 +254,11 @@ class scheduler_coverage;
     for (int count = 0; count <= lanes; count++)
       if (!parallel_count[count]) return $sformatf("parallel count %0d", count);
     if (!lane_hole) return "lane hole";
+`ifdef SCHEDULER_PRODUCTION
+    if (!handoff_styles[0]) return "same-edge direct replacement";
+`else
     if (handoff_styles != 2'b11) return "same-edge capture placement styles";
+`endif
     foreach (mode_events[mode, event_id])
       if (!mode_events[mode][event_id])
         return $sformatf("mode %0d event %0d", mode, event_id);

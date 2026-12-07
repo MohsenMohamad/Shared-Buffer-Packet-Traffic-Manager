@@ -10,7 +10,8 @@ def read(name):
 def sources(name, seen=()):
     isolated = ('multi-egress-scheduler-preparation', 'multi-egress-declarations', 'multi-egress-queues-preparation',
                 'multi-egress-queues-compact-preparation')
-    if name in seen or name not in (*isolated, 'formal', 'multi-egress-queues-candidate'):
+    if name in seen or name not in (*isolated, 'formal', 'multi-egress-queues-candidate',
+                                       'multi-egress-scheduler-candidate'):
         raise ValueError('Unknown or cyclic source set: ' + name)
     data = read('sources/' + name + '.json')
     if name in isolated:

@@ -1,17 +1,27 @@
-"""Launch scheduler preparation and report the production binding status."""
+"""Run the independent scheduler fixture and exact-source production campaigns."""
 import argparse
 import json
 import os
+import re
 import resource
+import shutil
+import subprocess
 from pathlib import Path
 from uuid import uuid4
 
-from evidence import Case, IGNORED, ROOT, Run, completed, output, utc
+from evidence import Case, IGNORED, ROOT, Run, completed, output, sha, utc
 from registry import read, sources
 
 PREPARATION = 'multi-egress-scheduler-preparation'
 CANDIDATE = 'multi-egress-scheduler-candidate'
 SUITE = 'multi-egress-scheduler/suites.json'
+LOCKS = ('tools/dependencies.json', 'tools/packages.lock.json')
+PRODUCTION_TOPS = {
+    'rtl/multi_egress/tm_scheduler.sv',
+    'rtl/multi_egress/tm_scheduler_core.sv',
+    'rtl/multi_egress/tm_queues.sv',
+    'dv/multi_egress_scheduler/scheduler_production.sv',
+}
 CONTRACTS = tuple(
     f'docs/spec/{name}.md' for name in ('multi-egress-traffic-manager',
                                       'multi-egress-interfaces', 'verification',
@@ -33,11 +43,11 @@ def launch_run(args, profile, declared):
     return run
 
 
-def build(run, args, top, registered):
-    case = Case(run, 'uvm-build')
+def build(run, args, top, registered, stage):
+    case = Case(run, f'{stage}-uvm-build')
     case.data['source_capture_paths'] = run.provenance['source_identity_paths']
     uvm = Path(os.environ.get('UVM_HOME', '')) / 'src'
-    if uvm.resolve() != ROOT / '.deps/src/uvm/src':
+    if stage == 'fixture' and uvm.resolve() != ROOT / '.deps/src/uvm/src':
         case.finish('TOOL_ERROR', 'UVM_HOME must select the locked installation')
         return None
     version = case.execute(['verilator', '--version'], timeout=30, stem='version')
@@ -51,6 +61,10 @@ def build(run, args, top, registered):
             '+incdir+' + str(uvm), str(uvm / 'uvm_pkg.sv')]
     if run.profile == 'small':
         argv.append('+define+SCHEDULER_SMALL')
+    if stage != 'fixture':
+        argv.extend(('+define+SCHEDULER_PRODUCTION', '--coverage'))
+    if stage == 'modeled-queue':
+        argv.append('+define+SCHEDULER_MODELED_QUEUE')
     argv.extend('+incdir+' + path for path in registered['include_dirs'])
     argv.extend(registered['sources'])
     argv.extend(['--top-module', top, '--Mdir', str(case.path / 'obj')])
@@ -76,51 +90,125 @@ def simulate(run, args, executable, name, switches, seed=None, replay=None):
     if replay is not None:
         argv.append(f'+SCHED_REPLAY={replay}')
         case.data['artifacts']['replay_input'] = str(replay)
+    production = args.action == CANDIDATE
+    marker = 'SCHEDULER_PRODUCTION_PASS' if production else 'SCHEDULER_PREPARATION_PASS'
+    database = case.path / 'coverage.dat'
+    if production:
+        argv.append(f'+verilator+coverage+file+{database}')
     step = case.execute(argv, timeout=args.timeout, cwd=case.path, stem='simulate')
-    result, reason = completed(step, 'SCHEDULER_PREPARATION_PASS')
-    if result == 'PASS' and output(step).splitlines().count('SCHEDULER_PREPARATION_PASS') != 1:
+    result, reason = completed(step, marker)
+    if result == 'PASS' and output(step).splitlines().count(marker) != 1:
         result, reason = 'FAIL', 'Missing unique HDL completion marker'
+    if result == 'PASS' and production:
+        if not database.is_file() or database.stat().st_size == 0:
+            result, reason = 'TOOL_ERROR', 'Native coverage database is missing'
+        else:
+            case.data['artifacts']['native_coverage'] = str(database)
+    if production and result != 'PASS':
+        public = [line for line in output(step).splitlines() if line.startswith('SCHED_PUBLIC ')]
+        if public:
+            report = case.path / 'public-failure.txt'
+            identity = run.provenance
+            report.write_text(
+                f'command={args.command}\ncandidate={args.candidate_sha}\ndv={args.dv_sha}\n'
+                f'combined={identity["source_revision"]}\ntree={identity["effective_tree"]}\n'
+                f'profile={run.profile}\ncase={name}\nseed={seed}\n'
+                + '\n'.join(public) + '\n')
+            case.data['artifacts']['public_failure'] = str(report)
     return trace if case.finish(result, reason) else None
+
+
+def git(*args):
+    return subprocess.check_output(['git', *args], cwd=ROOT, text=True,
+                                   stderr=subprocess.DEVNULL, timeout=30).strip()
+
+
+def verify_sources(run, args, registered):
+    for name, revision in (('candidate', args.candidate_sha), ('DV', args.dv_sha)):
+        if not revision or not re.fullmatch(r'[0-9a-f]{40}', revision):
+            raise ValueError(f'{name} requires a full commit SHA')
+        if git('cat-file', '-t', revision) != 'commit':
+            raise ValueError(f'{name} SHA must name a commit')
+        git('merge-base', '--is-ancestor', revision, 'HEAD')
+    if git('status', '--porcelain'):
+        raise ValueError('Production qualification requires a clean combined worktree')
+    paths = registered['sources'] + registered['headers']
+    if not PRODUCTION_TOPS.issubset(paths) or any(p.startswith('dv/designer/') for p in paths):
+        raise ValueError('Production modules and the independent adapter are required')
+    include_paths = {Path(p).name: p for p in paths}
+    include_paths['uvm_macros.svh'] = 'locked UVM'
+    for path in paths:
+        includes = re.findall(r'(?m)^\s*`include\s+"([^"]+)"', (ROOT / path).read_text())
+        if any(include not in include_paths for include in includes):
+            raise ValueError(f'Unregistered HDL include in {path}')
+    for path in [*paths, *LOCKS]:
+        revision = args.candidate_sha if path.startswith('rtl/') or path in LOCKS else args.dv_sha
+        if git('hash-object', path) != git('rev-parse', f'{revision}:{path}'):
+            raise ValueError(f'Unexpected build input: {path}')
+
+    uvm = Path(os.environ.get('UVM_HOME', '')).resolve()
+    installation = uvm.parents[2]
+    stamp = json.loads((installation / '.tools/setup.json').read_text())
+    uvm_files = stamp['uvm_digests']
+    if (uvm != installation / '.deps/src/uvm' or not uvm_files or
+            stamp['sources'] != json.loads((ROOT / LOCKS[0]).read_text())):
+        raise ValueError('Use the validated toolchain installation')
+    for path, digest in uvm_files.items():
+        if not path.startswith('.deps/src/uvm/') or sha(installation / path) != digest:
+            raise ValueError(f'Locked UVM input mismatch: {path}')
+    tool_digests = {}
+    for name in ('verilator', 'verilator_bin', 'verilator_coverage'):
+        executable = shutil.which(name)
+        if not executable or not Path(executable).resolve().is_relative_to(installation / '.tools/install'):
+            raise ValueError(f'{name} must come from the locked installation')
+        tool_digests[name] = sha(executable)
+    run.provenance.update(candidate_revision=args.candidate_sha, dv_revision=args.dv_sha,
+                          effective_tree=git('rev-parse', 'HEAD^{tree}'),
+                          locked_uvm_digests=uvm_files, build_tool_digests=tool_digests,
+                          toolchain_setup_sha256=sha(installation / '.tools/setup.json'))
+
+
+def run_stage(run, args, stage, declared, registered, selection):
+    executable = build(run, args, declared['top'], registered, stage)
+    prefix = '' if stage == 'fixture' else stage + '-'
+    if args.smoke:
+        simulate(run, args, executable, prefix + 'transport-smoke', ['+SCHED_SMOKE'])
+        return
+    simulate(run, args, executable, prefix + 'directed', ['+SCHED_DIRECTED'])
+    replay_plan = selection['replay']
+    replay_seed = replay_plan['seed']
+    baseline = None
+    for seed in selection['seeds']:
+        trace = simulate(run, args, executable, f'{prefix}seed-{seed}', [f'+SCHED_SEED={seed}'], seed)
+        if seed == replay_seed:
+            baseline = trace
+    for repeat in range(1, replay_plan['repeats'] + 1):
+        name = f'{prefix}seed-{replay_seed}-replay-{repeat}'
+        if baseline is None:
+            Case(run, name, replay_seed).finish('NOT_RUN', 'The replay baseline did not complete')
+        else:
+            simulate(run, args, executable, name, [f'+SCHED_SEED={replay_seed}'], replay_seed, baseline)
 
 
 def campaign(args, profile):
     declared = read(f'sources/{args.action}.json')
     run = launch_run(args, profile, declared)
-    if args.action == CANDIDATE:
-        run.scope = 'Production scheduler candidate'
-        binding = Case(run, 'production-binding')
-        if declared.get('binding_status') == 'pending':
-            binding.finish('NOT_RUN', 'Production scheduler source and passive observation binding are pending')
-        else:
-            binding.finish('TOOL_ERROR', 'The runner has no registered scheduler production binding')
-        return run.finish()
-
+    production = args.action == CANDIDATE
     try:
         registered = sources(args.action)
-    except (OSError, ValueError, KeyError) as error:
+        if production:
+            run.scope = 'Independent production scheduler simulation'
+            verify_sources(run, args, registered)
+    except (OSError, ValueError, KeyError, IndexError, subprocess.SubprocessError) as error:
         Case(run, 'source-validation').finish('TOOL_ERROR', str(error))
         return run.finish()
-    executable = build(run, args, declared['top'], registered)
-    if args.smoke:
-        simulate(run, args, executable, 'transport-smoke', ['+SCHED_SMOKE'])
-        return run.finish()
-    simulate(run, args, executable, 'directed', ['+SCHED_DIRECTED'])
-    selection = read(SUITE)['preparation']
-    replay_plan = selection['replay']
-    replay_seed = replay_plan['seed']
-    baseline = None
-    for seed in selection['seeds']:
-        trace = simulate(run, args, executable, f'seed-{seed}', [f'+SCHED_SEED={seed}'], seed)
-        if seed == replay_seed:
-            baseline = trace
-    for repeat in range(1, replay_plan['repeats'] + 1):
-        name = f'seed-{replay_seed}-replay-{repeat}'
-        if baseline is None:
-            Case(run, name, replay_seed).finish('NOT_RUN', 'The replay baseline did not complete')
-        else:
-            simulate(run, args, executable, name, [f'+SCHED_SEED={replay_seed}'], replay_seed, baseline)
+    selection = read(SUITE)['candidate' if production else 'preparation']
+    stages = (args.stage,) if args.stage else selection.get('stages', ['fixture'])
+    if not stages or not selection['seeds']:
+        Case(run, 'selection').finish('NOT_RUN', 'Empty stage or seed selection')
+    for stage in stages:
+        run_stage(run, args, stage, declared, registered, selection)
     return run.finish()
-
 
 def main(argv):
     parser = argparse.ArgumentParser(description=__doc__)
@@ -130,12 +218,18 @@ def main(argv):
     parser.add_argument('--timeout', type=float, default=120)
     parser.add_argument('--build-timeout', type=float, default=1200)
     parser.add_argument('--output', type=Path, default=ROOT / '.build/runs')
+    parser.add_argument('--candidate-sha')
+    parser.add_argument('--dv-sha')
+    parser.add_argument('--stage', choices=('modeled-queue', 'real-queue'))
     parser.add_argument('--smoke', action='store_true', help='Check only the signal and monitor transport')
     args = parser.parse_args(argv)
     if not 1 <= args.jobs <= 8 or not 0 < args.timeout <= 3600 or not 0 < args.build_timeout <= 3600:
         parser.error('jobs must be 1..8 and timeouts must be >0 and <=3600 seconds')
-    if args.action == CANDIDATE and args.smoke:
-        parser.error('smoke is available only for preparation')
+    args.command = 'python3 tools/run.py ' + ' '.join(argv)
+    if args.action == PREPARATION and (args.candidate_sha or args.dv_sha or args.stage):
+        parser.error('production options require the candidate action')
+    if args.action == CANDIDATE and args.smoke and not args.stage:
+        parser.error('candidate smoke requires an explicit scoped stage')
     resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
     activation = ROOT / '.tools/environment.json'
     if args.action == PREPARATION and activation.is_file():

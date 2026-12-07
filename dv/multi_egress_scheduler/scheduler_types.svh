@@ -145,12 +145,29 @@ typedef enum bit [4:0] {
 typedef record_t [LANES-1:0][1:0] slot_writes_t;
 
 typedef struct packed {
+  bit present;
+  bit [3:0] qid;
+} selection_t;
+
+typedef struct packed {
+  bit clear;
+  bit write;
+  bit destination;
+} slot_op_t;
+
+typedef struct packed {
   int unsigned serial;
   request_t request;
   sampled_t observed;
   slot_writes_t physical_writes;
   bit [LANES-1:0] active_bank_before;
   bit [LANES-1:0] active_bank_after;
+  record_t [QUEUES-1:0] old_heads;
+  selection_t [LANES-1:0] selected;
+  bit [LANES-1:0] window;
+  slot_op_t [LANES-1:0][1:0] slot_ops;
+  slot_writes_t banks_before;
+  slot_writes_t banks_after;
   bit async_quiet;
   fault_t fault;
   bit triggered;

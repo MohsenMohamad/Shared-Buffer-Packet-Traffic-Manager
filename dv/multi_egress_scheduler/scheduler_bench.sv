@@ -69,7 +69,11 @@ package scheduler_bench_pkg;
         smoke.start(sequencer);
       end else `uvm_fatal("CONFIG", "No nonempty scheduler test selected")
       scoreboard.finish(run_directed);
+`ifdef SCHEDULER_PRODUCTION
+      $display("SCHEDULER_PRODUCTION_PASS");
+`else
       $display("SCHEDULER_PREPARATION_PASS");
+`endif
       phase.drop_objection(this);
     endtask
   endclass
@@ -86,7 +90,11 @@ module scheduler_bench;
   bit clk;
   always #5 clk = !clk;
   scheduler_bus bus(clk);
+`ifdef SCHEDULER_PRODUCTION
+  scheduler_production #(.PROFILE(PROFILE)) device(bus);
+`else
   scheduler_fixture #(.PROFILE(PROFILE)) device(bus);
+`endif
 
   initial begin
     uvm_config_db#(virtual scheduler_bus)::set(null, "*", "bus", bus);

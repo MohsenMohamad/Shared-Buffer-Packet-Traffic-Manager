@@ -62,7 +62,9 @@ class scheduler_directed extends scheduler_sequence;
     for (int lane = 0; lane < lanes; lane++)
       for (int cursor = 0; cursor < CLASSES; cursor++)
         for (int mask = 0; mask < (1 << CLASSES); mask++) rr_point(lane, cursor, mask);
+`ifndef SCHEDULER_PRODUCTION
     rr_point(0, 3, 3, WRONG_RR);
+`endif
   endtask
 
   task automatic parallel_edge(int count, int stalled = -1);
@@ -637,11 +639,15 @@ class scheduler_directed extends scheduler_sequence;
     descriptor_order(2, 0);
     drr_threshold();
     drr_replace();
+`ifndef SCHEDULER_PRODUCTION
     drr_replace(BEAT_CREDIT);
     drr_replace(CLEAR_REPLACEMENT);
+`endif
     drr_bound();
     park(1);
+`ifndef SCHEDULER_PRODUCTION
     park(1, 0, EXTRA_QUANTUM);
+`endif
     park(0);
     park(1, 1);
     never_visited();
@@ -650,9 +656,11 @@ class scheduler_directed extends scheduler_sequence;
     strict_offset(0, 0);
     strict_offset(0, 1);
     strict_offset(0, 2);
+`ifndef SCHEDULER_PRODUCTION
     strict_offset(0, 1, REPLACE_SUCCESSOR);
     strict_offset(0, 0, EARLY_BIND);
     strict_offset(0, 0, TENTATIVE_DEBIT);
+`endif
     strict_load(0);
     strict_load(1);
     token_threshold(UNIT / 4, 1, 1);
@@ -660,25 +668,35 @@ class scheduler_directed extends scheduler_sequence;
     token_threshold(UNIT / 4, 3, 3);
     token_threshold(UNIT / 4, 3, 1);
     token_threshold(UNIT / 4, 3, 2);
+`ifndef SCHEDULER_PRODUCTION
     token_threshold(UNIT / 4, 3, 3, POST_REFILL);
+`endif
     token_threshold(UNIT / 4, 1, 1, CLEAN, 1);
     one_lsb();
     debit_witness();
+`ifndef SCHEDULER_PRODUCTION
     debit_witness(OMIT_DEBIT);
     debit_witness(LATE_DEBIT);
     debit_witness(DOUBLE_DEBIT);
     debit_witness(LOSE_CARRY);
     debit_witness(CROSS_LANE);
     debit_witness(OMIT_LAST_BIND);
+`endif
     sustained_drr();
     reset_and_shutdown();
+`ifndef SCHEDULER_PRODUCTION
     reset_and_shutdown(STALE_RESET);
+`endif
     for (int prior_mode = 0; prior_mode < 3; prior_mode++)
       for (int next_mode = 0; next_mode < 3; next_mode++)
         cursor_restart(mode_t'(prior_mode), mode_t'(next_mode));
+`ifndef SCHEDULER_PRODUCTION
     cursor_restart(RR, STRICT_DRR, CLEAR_IDLE_CURSOR);
+`endif
     for (int lane = 0; lane < lanes; lane++) retire_and_bind(lane);
+`ifndef SCHEDULER_PRODUCTION
     retire_and_bind(0, DUPLICATE_SLOT_WRITE);
+`endif
     control(STOP);
   endtask
 endclass

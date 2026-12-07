@@ -78,6 +78,13 @@ class scheduler_monitor extends uvm_monitor;
       quiet = 0;
       if (bus.valid && bus.request.control == LOCAL_RESET)
         quiet = normalize(bus.actions) == '0 && normalize_writes(bus.physical_writes) == '0;
+`ifdef SCHEDULER_PRODUCTION
+      if (bus.valid && bus.request.control == LOCAL_RESET) begin
+        quiet &= bus.selected == '0 && bus.settled.head == '0 && bus.window == '0;
+        foreach (bus.slot_ops[lane, bank])
+          quiet &= !bus.slot_ops[lane][bank].write && !bus.slot_ops[lane][bank].clear;
+      end
+`endif
       @(posedge bus.clk);
       if (bus.valid) begin
         item = new();
@@ -86,6 +93,13 @@ class scheduler_monitor extends uvm_monitor;
         item.sample.observed = bus.actions;
         item.sample.physical_writes = normalize_writes(bus.physical_writes);
         item.sample.active_bank_before = bus.active_bank;
+`ifdef SCHEDULER_PRODUCTION
+        item.sample.old_heads = bus.settled.head;
+        item.sample.selected = bus.selected;
+        item.sample.window = bus.window;
+        item.sample.slot_ops = bus.slot_ops;
+        item.sample.banks_before = bus.banks;
+`endif
         for (int lane = 0; lane < LANES; lane++) begin
           // Preserve raw writes even when the architectural capture has one record.
           item.sample.observed.slot_write[lane] = item.sample.physical_writes[lane][0].present ?
@@ -98,6 +112,12 @@ class scheduler_monitor extends uvm_monitor;
         #1;
         item.sample.observed.settled = bus.settled;
         item.sample.active_bank_after = bus.active_bank;
+`ifdef SCHEDULER_PRODUCTION
+        item.sample.banks_after = bus.banks;
+        for (int lane = 0; lane < LANES; lane++)
+          if (item.sample.observed.accepted[lane].final_beat)
+            item.sample.observed.promoted[lane] = bus.banks[lane][bus.active_bank[lane]];
+`endif
         item.sample.observed = normalize(item.sample.observed);
         sampled.write(item);
       end

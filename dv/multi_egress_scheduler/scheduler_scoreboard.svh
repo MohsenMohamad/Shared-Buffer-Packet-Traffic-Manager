@@ -22,6 +22,11 @@ class scheduler_scoreboard extends uvm_subscriber #(scheduler_edge);
   int unsigned run_edges;
   int unsigned bind_count;
   int unsigned final_count;
+  int unsigned publication_count;
+  int unsigned dispatch_count;
+  int unsigned epoch_publications;
+  int unsigned epoch_dispatches;
+  int unsigned epoch_finals;
   int profile;
   int lanes;
   int qualified[fault_t];
@@ -50,6 +55,58 @@ class scheduler_scoreboard extends uvm_subscriber #(scheduler_edge);
       if (replay_in == 0) `uvm_fatal("REPLAY", "Cannot open baseline")
     end
   endfunction
+
+`ifdef SCHEDULER_PRODUCTION
+  function automatic string compare_pins(sampled_t expected, trace_t txn, state_t old);
+    bit reset_edge = txn.request.control == LOCAL_RESET;
+    if (txn.old_heads !== (reset_edge ? '0 : old.head)) return "OLD_HEAD";
+
+    for (int lane = 0; lane < lanes; lane++) begin
+      record_t wanted = expected.binding[lane];
+      selection_t selection = wanted.present ? {1'b1, wanted.qid} : '0;
+      bit allowed = !reset_edge && old.run && !old.successor[lane].present &&
+                    old.current[lane].remaining <= 16;
+      if (txn.window[lane] !== allowed) return "BIND_WINDOW";
+      if (txn.selected[lane] !== selection) return "SELECT";
+    end
+    return "";
+  endfunction
+
+  function automatic string compare_slot_ops(sampled_t expected, trace_t txn);
+    for (int lane = 0; lane < lanes; lane++) begin
+      int write_count = 0;
+      bit written_destination;
+      for (int bank = 0; bank < 2; bank++) begin
+        slot_op_t op = txn.slot_ops[lane][bank];
+        bit retired_bank = expected.accepted[lane].final_beat &&
+                           txn.active_bank_before[lane] == 1'(bank);
+        if (op.clear !== retired_bank) return "SLOT_RETIRE";
+        if (op.write) begin
+          write_count++;
+          written_destination = op.destination;
+        end
+      end
+      if (write_count > 1) return "SLOT_WRITE_COUNT";
+      if (write_count != int'(expected.binding[lane].present)) return "SLOT_CAPTURE";
+      if (write_count == 1) begin
+        bit expected_destination = txn.active_bank_after[lane];
+        if (expected.settled.current[lane].record != expected.binding[lane])
+          expected_destination = !expected_destination;
+        if (expected_destination != written_destination) return "SLOT_WRITE_OWNER";
+      end
+      for (int bank = 0; bank < 2; bank++) begin
+        slot_op_t op = txn.slot_ops[lane][bank];
+        record_t settled = txn.banks_before[lane][bank];
+        if (op.write) begin
+          if (op.destination != 1'(bank)) return "SLOT_WRITE_OWNER";
+          settled = txn.physical_writes[lane][bank];
+        end else if (op.clear) settled = '0;
+        if (txn.banks_after[lane][bank] !== settled) return "SLOT_PHYSICAL_STATE";
+      end
+    end
+    return "";
+  endfunction
+`endif
 
   function automatic string compare(sampled_t expected, trace_t txn);
     sampled_t actual = txn.observed;
@@ -110,6 +167,9 @@ class scheduler_scoreboard extends uvm_subscriber #(scheduler_edge);
     longint unsigned pending[QUEUES];
     int qid;
     if (txn.request.control inside {LOCAL_RESET, START}) begin
+      epoch_publications = 0;
+      epoch_dispatches = 0;
+      epoch_finals = 0;
       foreach (bound_bytes[q]) begin
         bound_bytes[q] = 0;
         delivered_bytes[q] = 0;
@@ -117,14 +177,25 @@ class scheduler_scoreboard extends uvm_subscriber #(scheduler_edge);
       end
       foreach (port_debt[lane]) port_debt[lane] = 0;
     end
+    if (txn.request.control == STOP &&
+        (epoch_publications != epoch_dispatches || epoch_dispatches != epoch_finals))
+      `uvm_fatal("EPOCH_COUNTS", "Publication, dispatch and final counts differ at idle STOP")
     if (!old.run || txn.request.control != HOLD) return;
     run_edges++;
+    if (actual.appended.present) begin
+      publication_count++;
+      epoch_publications++;
+    end
     foreach (pending[q]) pending[q] = 0;
     for (int lane = 0; lane < lanes; lane++) begin
       record_t binding = actual.binding[lane];
       record_t successor = actual.settled.successor[lane];
       slot_t current_slot = actual.settled.current[lane];
       longint unsigned bytes = binding.present ? longint'(binding.metadata.bytes) : 0;
+      if (actual.popped[lane].present) begin
+        dispatch_count++;
+        epoch_dispatches++;
+      end
       if (binding.present) begin
         bind_count++;
         bound_bytes[binding.qid] += bytes;
@@ -133,6 +204,7 @@ class scheduler_scoreboard extends uvm_subscriber #(scheduler_edge);
         qid = int'(old.current[lane].record.qid);
         if (actual.accepted[lane].final_beat) begin
           final_count++;
+          epoch_finals++;
           delivered_bytes[qid] += longint'(bytes_pending(old.current[lane]));
         end else delivered_bytes[qid] += 8;
       end
@@ -171,7 +243,12 @@ class scheduler_scoreboard extends uvm_subscriber #(scheduler_edge);
     alarm = model.step(txn.request, expected);
     if (alarm != "")
       `uvm_fatal(alarm, $sformatf("illegal caller or model state at edge %0d", txn.serial))
-    alarm = compare(expected, txn);
+`ifdef SCHEDULER_PRODUCTION
+    alarm = compare_pins(expected, txn, old);
+    if (alarm == "") alarm = compare_slot_ops(expected, txn);
+    if (alarm == "")
+`endif
+      alarm = compare(expected, txn);
     if (txn.fault != CLEAN) begin
       if (!txn.triggered || alarm != expected_alarm(txn.fault))
         `uvm_fatal("DETECTOR", $sformatf("%s edge %0d trigger=%0d expected=%s got=%s",
@@ -185,6 +262,16 @@ class scheduler_scoreboard extends uvm_subscriber #(scheduler_edge);
       return;
     end
     if (alarm != "") begin
+`ifdef SCHEDULER_PRODUCTION
+      $display("SCHED_PUBLIC edge=%0d check=%s control=%s publication=%h ready=%h offer=%h",
+               txn.serial, alarm, txn.request.control.name(), txn.request.publication,
+               txn.request.ready, txn.request.offer);
+      $display("SCHED_PUBLIC expected_pop=%h observed_pop=%h expected_bind=%h observed_bind=%h",
+               expected.popped, txn.observed.popped, expected.binding, txn.observed.binding);
+      $display("SCHED_PUBLIC expected_cursor=%h observed_cursor=%h expected_visit=%h observed_visit=%h",
+               expected.settled.cursor, txn.observed.settled.cursor,
+               expected.settled.visit_open, txn.observed.settled.visit_open);
+`endif
       $display("EDGE_MISMATCH edge=%0d expected=%h observed=%h", txn.serial, expected, txn.observed);
       `uvm_fatal(alarm, $sformatf("edge %0d", txn.serial))
     end
@@ -203,15 +290,20 @@ class scheduler_scoreboard extends uvm_subscriber #(scheduler_edge);
   function void finish(bit directed);
     string hole;
     if (shutdown_alarm() != "") `uvm_fatal("NONEMPTY_SHUTDOWN", "Ownership remained at shutdown")
+    if (edge_count == 0 || run_edges == 0 || bind_count == 0 || dispatch_count != bind_count)
+      `uvm_fatal("COUNTS", "No meaningful checked work or dispatch/bind count mismatch")
     if (directed) begin
+`ifndef SCHEDULER_PRODUCTION
       for (int fault_id = 1; fault_id <= int'(DUPLICATE_SLOT_WRITE); fault_id++)
         if (!qualified.exists(fault_t'(fault_id)) || qualified[fault_t'(fault_id)] != 1)
           `uvm_fatal("DETECTOR", $sformatf("fault qualification count for %0d", fault_id))
+`endif
       coverage_state.report_crosses();
       hole = coverage_state.missing();
       if (hole != "") `uvm_fatal("MANDATORY_BIN", hole)
-      $display("MANDATORY_BINS_PASS profile=%0d rr_cursor_mask=%0d mode_event=21 visit_result=6 parallel_bins=%0d concurrency_stall_cross=%0d cursor_restart_cross=%0d retire_bind_emit_lanes=%0d placement_styles=2",
-               profile, 64 * lanes, lanes + 1, lanes * lanes, 9 * lanes, lanes);
+      $display("MANDATORY_BINS_PASS profile=%0d rr_cursor_mask=%0d mode_event=21 visit_result=6 parallel_bins=%0d concurrency_stall_cross=%0d cursor_restart_cross=%0d retire_bind_emit_lanes=%0d placement_styles=%0d",
+               profile, 64 * lanes, lanes + 1, lanes * lanes, 9 * lanes, lanes,
+               $countones(coverage_state.handoff_styles));
     end
     if (replay_in != 0) begin
       int tail_byte = $fgetc(replay_in);
@@ -221,7 +313,7 @@ class scheduler_scoreboard extends uvm_subscriber #(scheduler_edge);
       $display("REPLAY_PASS profile=%0d edges=%0d", profile, edge_count);
     end
     $fclose(trace_out);
-    $display("SCHEDULER_COUNTS profile=%0d sampled=%0d run=%0d bound=%0d finals=%0d",
-             profile, edge_count, run_edges, bind_count, final_count);
+    $display("SCHEDULER_COUNTS profile=%0d sampled=%0d run=%0d publications=%0d dispatches=%0d bound=%0d finals=%0d",
+             profile, edge_count, run_edges, publication_count, dispatch_count, bind_count, final_count);
   endfunction
 endclass
