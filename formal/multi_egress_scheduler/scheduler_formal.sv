@@ -256,6 +256,16 @@ module scheduler_formal #(
         port_after = port_config[lane].bucket.enabled ? {port_config[lane].bucket.capacity, 16'b0} : '0;
     end
 
+    for (genvar bank = 0; bank < FRAME_SLOTS; bank++) begin : g_bank
+      always @(posedge clk) if (rst_n) begin
+        if (slot_control[lane][bank].write)
+          a_slot_data: assert (slot_capture[lane][bank] == expected_bind &&
+                               slot_control[lane][bank].destination == slot_index_t'(bank));
+        a_slot_clear: assert (slot_control[lane][bank].clear ==
+                              (retired[lane] && active_index[lane] == slot_index_t'(bank)));
+      end
+    end
+
     always @(posedge clk) begin
       if (!rst_n) begin
         retain[lane] <= 0;
@@ -287,13 +297,6 @@ module scheduler_formal #(
                            (!expected_bind.present || binding[lane] == expected_bind));
         a_slot_count: assert ((int'(slot_control[lane][0].write) +
                                int'(slot_control[lane][1].write)) == int'(expected_bind.present));
-        for (int bank = 0; bank < FRAME_SLOTS; bank++) begin
-          if (slot_control[lane][bank].write)
-            a_slot_data: assert (slot_capture[lane][bank] == expected_bind &&
-                                 slot_control[lane][bank].destination == slot_index_t'(bank));
-          a_slot_clear: assert (slot_control[lane][bank].clear ==
-                                (retired[lane] && active_index[lane] == slot_index_t'(bank)));
-        end
         a_active_owner: assert (!active_present[lane] || owned[active_owner[lane].desc]);
         a_next_owner: assert (!next_owner[lane].present ||
                              (active_present[lane] && owned[next_owner[lane].desc] &&
