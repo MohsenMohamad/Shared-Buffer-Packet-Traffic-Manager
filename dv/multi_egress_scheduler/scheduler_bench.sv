@@ -54,6 +54,17 @@ package scheduler_bench_pkg;
         `uvm_fatal("CONFIG", "No trace destination")
       void'($value$plusargs("SCHED_REPLAY=%s", replay));
       scoreboard.trace_open(capture, replay);
+`ifdef SCHEDULER_PRODUCTION
+      if ($test$plusargs("SCHED_PARKED_CURSOR")) begin
+        scheduler_parked_cursor_witness witness = new();
+        witness.setup(scoreboard);
+        witness.start(sequencer);
+      end else if ($test$plusargs("SCHED_ADAPTER_WITNESS")) begin
+        scheduler_adapter_witness witness = new();
+        witness.setup(scoreboard);
+        witness.start(sequencer);
+      end else
+`endif
       if (run_directed) begin
         directed = new();
         directed.setup(scoreboard);

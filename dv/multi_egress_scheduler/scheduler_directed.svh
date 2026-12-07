@@ -318,6 +318,32 @@ class scheduler_directed extends scheduler_sequence;
     drain();
   endtask
 
+  task automatic parked_cursor(bit revisit_parked_class);
+    config_t policy = policy_for(DRR);
+    int peer = revisit_parked_class ? 3 : 2;
+    policy.quantum[0] = 4096;
+    policy.queue_bucket[0] = bucket();
+    boot(policy);
+    publish(0, max_bytes);
+    publish(0, max_bytes, 0, 1);
+    publish(peer, 60);
+    await_opportunity();
+    cycle(1);
+    require(binding().present && binding().qid == 4'(peer) &&
+            state().visit_open[0] && !state().retained[0],
+            "a fitting peer binds as the blocked visit parks");
+    await_opportunity();
+    require(state().head[0].present && state().depth[peer] == 0 &&
+            state().queue_balance[0] < (32'(max_bytes) << 16) &&
+            state().cursor[0] == 2'(peer + 1),
+            "only the parked, token-blocked head remains");
+    cycle(1);
+    require(!binding().present && state().cursor[0] == 2'(peer + 1),
+            "no eligible head and no new parking event preserve cursor");
+    drain();
+    control(STOP);
+  endtask
+
   task automatic never_visited();
     config_t policy = policy_for(DRR);
     policy.port_bucket[0] = bucket();
@@ -539,9 +565,61 @@ class scheduler_directed extends scheduler_sequence;
     drain();
   endtask
 
+  task automatic balanced_rr();
+    int eligible[LANES];
+    int contested[LANES];
+    int dispatches[LANES];
+    int missed[LANES];
+    record_t offered;
+    int next_queue;
+    int qid;
+    boot(policy_for(RR));
+    for (int lane = 0; lane < lanes; lane++) publish(CLASSES * lane, 136);
+    cycle();
+    for (int lane = 0; lane < lanes; lane++) begin
+      publish(CLASSES * lane, 60);
+      publish(CLASSES * lane + 1, 60, 0, 1);
+    end
+    repeat (640) begin
+      offered = '0;
+      for (int offset = 0; offset < 2 * lanes; offset++) begin
+        int pair = (next_queue + offset) % (2 * lanes);
+        qid = (pair / 2) * CLASSES + pair % 2;
+        if (state().depth[qid] == 0) begin
+          offered = publication(qid, 60, 1'(pair));
+          if (offered.present) begin
+            next_queue = (pair + 1) % (2 * lanes);
+            break;
+          end
+        end
+      end
+      cycle(all_ports, offered);
+      for (int lane = 0; lane < lanes; lane++) begin
+        int candidates = $countones(checks.model.decision.eligible[lane]);
+        if (checks.model.decision.opportunity[lane] && candidates != 0) begin
+          eligible[lane]++;
+          if (candidates > 1) contested[lane]++;
+          if (!binding(lane).present) missed[lane]++;
+        end
+        if (binding(lane).present) dispatches[lane]++;
+      end
+    end
+    for (int lane = 0; lane < lanes; lane++) begin
+      require(contested[lane] > 0 && missed[lane] == 0 && dispatches[lane] == eligible[lane],
+              "balanced RR services every eligible slot opportunity");
+      $display("RR_WINDOW profile=%0d lane=%0d edges=640 eligible=%0d contested=%0d dispatches=%0d missed=%0d",
+               profile, lane, eligible[lane], contested[lane], dispatches[lane], missed[lane]);
+    end
+    drain();
+    control(STOP);
+  endtask
+
   task automatic sustained_drr();
     config_t policy = policy_for(DRR);
     int visits[2];
+    longint signed service[2];
+    longint signed scaled_difference;
+    longint signed scaled_bound;
     longint unsigned bound_at_start[2];
     longint unsigned delivered_at_start[2];
     int length_index = 0;
@@ -560,11 +638,13 @@ class scheduler_directed extends scheduler_sequence;
       publish(qid, 60);
       publish(qid, 65, 0, 1);
       visits[qid] = 0;
-      bound_at_start[qid] = checks.bound_bytes[qid];
-      delivered_at_start[qid] = checks.delivered_bytes[qid];
     end
     cycle(1);
     window_start = state();
+    for (int qid = 0; qid < 2; qid++) begin
+      bound_at_start[qid] = checks.bound_bytes[qid];
+      delivered_at_start[qid] = checks.delivered_bytes[qid];
+    end
     repeat (640) begin
       old_state = state();
       require(old_state.depth[0] != 0 && old_state.depth[1] != 0, "sustained DRR backlog");
@@ -584,14 +664,34 @@ class scheduler_directed extends scheduler_sequence;
     for (int qid = 0; qid < 2; qid++) begin
       longint unsigned bound = checks.bound_bytes[qid] - bound_at_start[qid];
       longint unsigned delivered = checks.delivered_bytes[qid] - delivered_at_start[qid];
+      longint unsigned initial_pending = bound_at_start[qid] - delivered_at_start[qid];
+      longint unsigned ending_pending = checks.bound_bytes[qid] - checks.delivered_bytes[qid];
+      int complete_visits = visits[qid] + int'(window_start.visit_open[qid]) -
+                            int'(window_end.visit_open[qid]);
+      service[qid] = longint'(bound);
+      require(bound + initial_pending == delivered + ending_pending,
+              "DRR interval binding and delivery reconcile with outstanding bytes");
       require(visits[qid] > 2 && bound > 0 &&
               bound + longint'(window_end.deficit[qid]) ==
               longint'(visits[qid] * int'(policy.quantum[qid])) + longint'(window_start.deficit[qid]),
               "finite-window added credit equals bound bytes plus residual");
-      $display("DRR_WINDOW profile=%0d q=%0d edges=640 quantum=%0d visits=%0d bound=%0d delivered=%0d residual_start=%0d residual_end=%0d in_flight_end=%0d",
-               profile, qid, policy.quantum[qid], visits[qid], bound, delivered,
-               window_start.deficit[qid], window_end.deficit[qid], bound - delivered);
+      $display("DRR_WINDOW profile=%0d q=%0d edges=640 quantum=%0d new_visits=%0d complete_visits=%0d initially_open=%0d finally_open=%0d bound=%0d delivered=%0d residual_start=%0d residual_end=%0d in_flight_start=%0d in_flight_end=%0d",
+               profile, qid, policy.quantum[qid], visits[qid], complete_visits,
+               window_start.visit_open[qid], window_end.visit_open[qid], bound, delivered,
+               window_start.deficit[qid], window_end.deficit[qid], initial_pending, ending_pending);
     end
+    // Under persistent two-class backlog, no shaping and a progressing
+    // sink, new visits alternate. Endpoints can cut through a visit.
+    // With 0 <= deficit <= quantum + max_frame - 1 the normalized byte
+    // difference is bounded by one visit plus both residual ranges.
+    require(visits[0] - visits[1] inside {[-1:1]}, "alternating DRR visits");
+    scaled_difference = service[0] * 128 - service[1] * 64;
+    scaled_bound = 64 * 128 + longint'(64 + max_bytes - 1) * 128 +
+                             longint'(128 + max_bytes - 1) * 64;
+    require(scaled_difference >= -scaled_bound && scaled_difference <= scaled_bound,
+            "finite-window weighted DRR binding bound");
+    $display("DRR_SERVICE profile=%0d scaled_difference=%0d scaled_bound=%0d",
+             profile, scaled_difference, scaled_bound);
     drain();
   endtask
 
@@ -682,6 +782,7 @@ class scheduler_directed extends scheduler_sequence;
     debit_witness(CROSS_LANE);
     debit_witness(OMIT_LAST_BIND);
 `endif
+    balanced_rr();
     sustained_drr();
     reset_and_shutdown();
 `ifndef SCHEDULER_PRODUCTION
@@ -700,3 +801,21 @@ class scheduler_directed extends scheduler_sequence;
     control(STOP);
   endtask
 endclass
+
+`ifdef SCHEDULER_PRODUCTION
+class scheduler_adapter_witness extends scheduler_directed;
+  virtual task body();
+    descriptor_order(1, 1);
+    retire_and_bind(lanes - 1);
+    control(STOP);
+  endtask
+endclass
+`endif
+
+`ifdef SCHEDULER_PRODUCTION
+class scheduler_parked_cursor_witness extends scheduler_directed;
+  virtual task body();
+    parked_cursor(!$test$plusargs("SCHED_PARKED_CURSOR_NEIGHBOR"));
+  endtask
+endclass
+`endif

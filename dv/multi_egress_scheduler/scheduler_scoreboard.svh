@@ -30,6 +30,10 @@ class scheduler_scoreboard extends uvm_subscriber #(scheduler_edge);
   int profile;
   int lanes;
   int qualified[fault_t];
+`ifdef SCHEDULER_PRODUCTION
+  string required_observation_fault;
+  int observed_faults;
+`endif
 
   longint unsigned bound_bytes[QUEUES];
   longint unsigned delivered_bytes[QUEUES];
@@ -50,6 +54,9 @@ class scheduler_scoreboard extends uvm_subscriber #(scheduler_edge);
   function void trace_open(string capture, string replay);
     trace_out = $fopen(capture, "w");
     if (trace_out == 0) `uvm_fatal("TRACE", "Cannot open capture")
+`ifdef SCHEDULER_PRODUCTION
+    void'($value$plusargs("SCHED_OBSERVATION_FAULT=%s", required_observation_fault));
+`endif
     if (replay != "") begin
       replay_in = $fopen(replay, "r");
       if (replay_in == 0) `uvm_fatal("REPLAY", "Cannot open baseline")
@@ -57,6 +64,17 @@ class scheduler_scoreboard extends uvm_subscriber #(scheduler_edge);
   endfunction
 
 `ifdef SCHEDULER_PRODUCTION
+  function automatic string observation_alarm(string fault);
+    case (fault)
+      "old-head-bypass", "shifted-edge": return "OLD_HEAD";
+      "lost-lane": return "SELECT";
+      "missing-slot-write": return "SLOT_CAPTURE";
+      "duplicate-slot-write": return "SLOT_WRITE_COUNT";
+      "wrong-slot-destination": return "SLOT_WRITE_OWNER";
+      default: return "";
+    endcase
+  endfunction
+
   function automatic string compare_pins(sampled_t expected, trace_t txn, state_t old);
     bit reset_edge = txn.request.control == LOCAL_RESET;
     if (txn.old_heads !== (reset_edge ? '0 : old.head)) return "OLD_HEAD";
@@ -268,13 +286,37 @@ class scheduler_scoreboard extends uvm_subscriber #(scheduler_edge);
                txn.request.ready, txn.request.offer);
       $display("SCHED_PUBLIC expected_pop=%h observed_pop=%h expected_bind=%h observed_bind=%h",
                expected.popped, txn.observed.popped, expected.binding, txn.observed.binding);
-      $display("SCHED_PUBLIC expected_cursor=%h observed_cursor=%h expected_visit=%h observed_visit=%h",
-               expected.settled.cursor, txn.observed.settled.cursor,
-               expected.settled.visit_open, txn.observed.settled.visit_open);
+      for (int lane = 0; lane < lanes; lane++) begin
+        $display("SCHED_PUBLIC lane=%0d mode=%s cursor_before=%0d expected_cursor=%0d observed_cursor=%0d bind_window=%0d",
+                 lane, model.policy.mode[lane].name(), old.cursor[lane], expected.settled.cursor[lane],
+                 txn.observed.settled.cursor[lane], txn.window[lane]);
+        for (int cls = 0; cls < CLASSES; cls++) begin
+          int qid = lane * CLASSES + cls;
+          if (txn.old_heads[qid].present)
+            $display("SCHED_PUBLIC qid=%0d head_bytes=%0d queue_balance_q16=%0d",
+                     qid, txn.old_heads[qid].metadata.bytes, old.queue_balance[qid]);
+        end
+      end
+      $display("SCHED_PUBLIC slot_controls=%h captures=%h windows=%h",
+               txn.slot_ops, txn.physical_writes, txn.window);
 `endif
       $display("EDGE_MISMATCH edge=%0d expected=%h observed=%h", txn.serial, expected, txn.observed);
       `uvm_fatal(alarm, $sformatf("edge %0d", txn.serial))
     end
+`ifdef SCHEDULER_PRODUCTION
+    if (item.observation_fault != "") begin
+      string wanted = observation_alarm(required_observation_fault);
+      alarm = compare_pins(expected, item.altered, old);
+      if (alarm == "") alarm = compare_slot_ops(expected, item.altered);
+      if (wanted == "" || item.observation_fault != required_observation_fault || alarm != wanted)
+        `uvm_fatal("OBSERVATION_DETECTOR",
+                   $sformatf("fault=%s edge=%0d expected=%s got=%s",
+                             item.observation_fault, txn.serial, wanted, alarm))
+      observed_faults++;
+      $display("OBSERVATION_DETECTOR_PASS fault=%s edge=%0d alarm=%s",
+               item.observation_fault, txn.serial, alarm);
+    end
+`endif
     latest = txn;
     account(txn, old);
     coverage_state.sample(txn, old, model.policy, model.decision);
@@ -292,6 +334,10 @@ class scheduler_scoreboard extends uvm_subscriber #(scheduler_edge);
     if (shutdown_alarm() != "") `uvm_fatal("NONEMPTY_SHUTDOWN", "Ownership remained at shutdown")
     if (edge_count == 0 || run_edges == 0 || bind_count == 0 || dispatch_count != bind_count)
       `uvm_fatal("COUNTS", "No meaningful checked work or dispatch/bind count mismatch")
+`ifdef SCHEDULER_PRODUCTION
+    if (required_observation_fault != "" && observed_faults != 1)
+      `uvm_fatal("OBSERVATION_DETECTOR", "Expected one live negative at its trigger")
+`endif
     if (directed) begin
 `ifndef SCHEDULER_PRODUCTION
       for (int fault_id = 1; fault_id <= int'(DUPLICATE_SLOT_WRITE); fault_id++)

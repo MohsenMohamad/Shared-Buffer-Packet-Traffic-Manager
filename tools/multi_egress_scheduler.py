@@ -171,15 +171,31 @@ def verify_sources(run, args, registered):
 def run_stage(run, args, stage, declared, registered, selection):
     executable = build(run, args, declared['top'], registered, stage)
     prefix = '' if stage == 'fixture' else stage + '-'
+    if args.witness:
+        switches = {
+            'parked-cursor': ['+SCHED_PARKED_CURSOR'],
+            'parked-cursor-neighbor': ['+SCHED_PARKED_CURSOR', '+SCHED_PARKED_CURSOR_NEIGHBOR'],
+        }[args.witness]
+        simulate(run, args, executable, prefix + args.witness, switches)
+        return
     if args.smoke:
         simulate(run, args, executable, prefix + 'transport-smoke', ['+SCHED_SMOKE'])
         return
-    simulate(run, args, executable, prefix + 'directed', ['+SCHED_DIRECTED'])
+    directed = simulate(run, args, executable, prefix + 'directed', ['+SCHED_DIRECTED'])
     replay_plan = selection['replay']
     replay_seed = replay_plan['seed']
     baseline = None
+    if stage != 'fixture':
+        switches = ['+SCHED_ADAPTER_WITNESS']
+        simulate(run, args, executable, prefix + 'adapter-legal', switches)
+        for fault in ('old-head-bypass', 'lost-lane', 'shifted-edge', 'missing-slot-write',
+                      'duplicate-slot-write', 'wrong-slot-destination'):
+            simulate(run, args, executable, prefix + fault,
+                     [*switches, f'+SCHED_OBSERVATION_FAULT={fault}'])
+    traces = [directed]
     for seed in selection['seeds']:
         trace = simulate(run, args, executable, f'{prefix}seed-{seed}', [f'+SCHED_SEED={seed}'], seed)
+        traces.append(trace)
         if seed == replay_seed:
             baseline = trace
     for repeat in range(1, replay_plan['repeats'] + 1):
@@ -188,6 +204,48 @@ def run_stage(run, args, stage, declared, registered, selection):
             Case(run, name, replay_seed).finish('NOT_RUN', 'The replay baseline did not complete')
         else:
             simulate(run, args, executable, name, [f'+SCHED_SEED={replay_seed}'], replay_seed, baseline)
+    if stage != 'fixture':
+        code_coverage(run, stage, traces)
+
+
+def code_coverage(run, stage, traces):
+    case = Case(run, f'{stage}-code-coverage')
+    if not traces or any(trace is None for trace in traces):
+        case.finish('NOT_RUN', 'Missing coverage from a required passing case')
+        return
+    database = case.path / 'production.dat'
+    step = case.execute(['verilator_coverage', '--write', database,
+                         *(trace.with_name('coverage.dat') for trace in traces)],
+                        timeout=120, stem='merge')
+    if step['result'] != 'PASS':
+        case.finish(step['result'], step['first_failure'])
+        return
+    counts = {}
+    uncovered = []
+    for line in database.read_text().splitlines():
+        point = re.fullmatch(r"C '(.*)' (\d+)", line)
+        if not point:
+            continue
+        fields = dict(part.split('\x02', 1) for part in point[1].split('\x01') if '\x02' in part)
+        path = fields.get('f', '')
+        kind = fields.get('t', '')
+        if not path.startswith('rtl/multi_egress/') or kind not in {'line', 'branch', 'expr', 'toggle'}:
+            continue
+        item = counts.setdefault(path, {}).setdefault(kind, {'covered': 0, 'total': 0})
+        hit = int(point[2]) > 0
+        item['total'] += 1
+        item['covered'] += hit
+        if not hit:
+            uncovered.append(dict(path=path, kind=kind, line=fields.get('l'),
+                                  column=fields.get('n'), point=fields.get('o'),
+                                  hierarchy=fields.get('h')))
+    if not counts:
+        case.finish('TOOL_ERROR', 'No production RTL coverage points')
+        return
+    report = case.path / 'code-coverage.json'
+    report.write_text(json.dumps(dict(counts=counts, uncovered=uncovered), indent=2) + '\n')
+    case.data['artifacts'].update(native_coverage=str(database), code_coverage=str(report))
+    case.finish('PASS')
 
 
 def campaign(args, profile):
@@ -220,16 +278,19 @@ def main(argv):
     parser.add_argument('--output', type=Path, default=ROOT / '.build/runs')
     parser.add_argument('--candidate-sha')
     parser.add_argument('--dv-sha')
+    parser.add_argument('--witness', choices=('parked-cursor', 'parked-cursor-neighbor'))
     parser.add_argument('--stage', choices=('modeled-queue', 'real-queue'))
     parser.add_argument('--smoke', action='store_true', help='Check only the signal and monitor transport')
     args = parser.parse_args(argv)
     if not 1 <= args.jobs <= 8 or not 0 < args.timeout <= 3600 or not 0 < args.build_timeout <= 3600:
         parser.error('jobs must be 1..8 and timeouts must be >0 and <=3600 seconds')
     args.command = 'python3 tools/run.py ' + ' '.join(argv)
-    if args.action == PREPARATION and (args.candidate_sha or args.dv_sha or args.stage):
+    if args.action == PREPARATION and (args.candidate_sha or args.dv_sha or args.stage or args.witness):
         parser.error('production options require the candidate action')
-    if args.action == CANDIDATE and args.smoke and not args.stage:
-        parser.error('candidate smoke requires an explicit scoped stage')
+    if args.action == CANDIDATE and args.smoke:
+        parser.error('candidate requires a checked production selection')
+    if args.witness and args.smoke:
+        parser.error('witness and smoke selections are mutually exclusive')
     resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
     activation = ROOT / '.tools/environment.json'
     if args.action == PREPARATION and activation.is_file():
