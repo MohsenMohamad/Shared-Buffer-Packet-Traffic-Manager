@@ -686,8 +686,8 @@ class scheduler_directed extends scheduler_sequence;
     // difference is bounded by one visit plus both residual ranges.
     require(visits[0] - visits[1] inside {[-1:1]}, "alternating DRR visits");
     scaled_difference = service[0] * 128 - service[1] * 64;
-    scaled_bound = 64 * 128 + longint'(64 + max_bytes - 1) * 128 +
-                             longint'(128 + max_bytes - 1) * 64;
+    scaled_bound = 64 * 128 + (longint'(max_bytes) + 63) * 128 +
+                             (longint'(max_bytes) + 127) * 64;
     require(scaled_difference >= -scaled_bound && scaled_difference <= scaled_bound,
             "finite-window weighted DRR binding bound");
     $display("DRR_SERVICE profile=%0d scaled_difference=%0d scaled_bound=%0d",
