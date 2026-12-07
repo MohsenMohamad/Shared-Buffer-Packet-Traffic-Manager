@@ -11,7 +11,7 @@ def sources(name, seen=()):
     isolated = ('multi-egress-scheduler-preparation', 'multi-egress-declarations', 'multi-egress-queues-preparation',
                 'multi-egress-queues-compact-preparation')
     if name in seen or name not in (*isolated, 'formal', 'multi-egress-queues-candidate',
-                                       'multi-egress-scheduler-candidate'):
+                                       'multi-egress-scheduler-candidate', 'multi-egress-scheduler-formal'):
         raise ValueError('Unknown or cyclic source set: ' + name)
     data = read('sources/' + name + '.json')
     if name in isolated:
@@ -37,9 +37,9 @@ def sources(name, seen=()):
             target = (ROOT / path).resolve()
             if not target.is_relative_to(ROOT) or not target.exists():
                 raise ValueError('Missing or external registered path: ' + path)
-            if key != 'include_dirs' and name == 'formal' and not path.startswith(('rtl/', 'formal/')):
+            if key != 'include_dirs' and name in ('formal', 'multi-egress-scheduler-formal') and not path.startswith(('rtl/', 'formal/')):
                 raise ValueError('Non-production source in formal: ' + path)
-    if name == 'formal':
+    if name in ('formal', 'multi-egress-scheduler-formal'):
         from formal_symbols import check_sources
         # No registry-provided exception list: diagnostic fixtures cannot opt in.
         check_sources([ROOT / p for p in result['sources'] + result['headers']],

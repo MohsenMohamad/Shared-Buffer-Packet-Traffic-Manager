@@ -17,6 +17,6 @@ multi-egress-pools-preparation multi-egress-pools-candidate multi-egress-pools-f
 multi-egress-queues-preparation multi-egress-queues-compact-preparation multi-egress-queues-candidate multi-egress-queues-formal:
 	$(PYTHON) tools/run.py $@ --jobs $(JOBS) $(RUN_ARGS)
 
-.PHONY: multi-egress-scheduler-preparation multi-egress-scheduler-candidate
-multi-egress-scheduler-preparation multi-egress-scheduler-candidate:
+.PHONY: multi-egress-scheduler-preparation multi-egress-scheduler-candidate multi-egress-scheduler-formal
+multi-egress-scheduler-preparation multi-egress-scheduler-candidate multi-egress-scheduler-formal:
 	$(PYTHON) tools/run.py $@ --jobs $(JOBS) $(RUN_ARGS)

@@ -14,6 +14,7 @@ from registry import read, sources
 
 PREPARATION = 'multi-egress-scheduler-preparation'
 CANDIDATE = 'multi-egress-scheduler-candidate'
+FORMAL = 'multi-egress-scheduler-formal'
 SUITE = 'multi-egress-scheduler/suites.json'
 LOCKS = ('tools/dependencies.json', 'tools/packages.lock.json')
 PRODUCTION_TOPS = {
@@ -38,6 +39,8 @@ def launch_run(args, profile, declared):
     registry = f'verification/sources/{args.action}.json'
     identity = [*RUNNER_FILES, *CONTRACTS, registry, f'verification/{SUITE}',
                 *declared['sources'], *declared['headers']]
+    if args.action == FORMAL:
+        identity.extend(('tools/formal_symbols.py', 'formal/multi_egress_scheduler/fp-sched.md'))
     run = Run(directory, profile, source_paths=identity)
     run.scope = 'Independent scheduler signal-fixture campaign'
     return run
@@ -133,7 +136,12 @@ def verify_sources(run, args, registered):
     if git('status', '--porcelain'):
         raise ValueError('Production qualification requires a clean combined worktree')
     paths = registered['sources'] + registered['headers']
-    if not PRODUCTION_TOPS.issubset(paths) or any(p.startswith('dv/designer/') for p in paths):
+    tops = PRODUCTION_TOPS
+    if args.action == FORMAL:
+        tops = {path for path in tops if path.startswith('rtl/')} | {
+            'formal/multi_egress_scheduler/scheduler_formal.sv',
+        }
+    if not tops.issubset(paths) or any(p.startswith('dv/designer/') for p in paths):
         raise ValueError('Production modules and the independent adapter are required')
     include_paths = {Path(p).name: p for p in paths}
     include_paths['uvm_macros.svh'] = 'locked UVM'
@@ -141,7 +149,8 @@ def verify_sources(run, args, registered):
         includes = re.findall(r'(?m)^\s*`include\s+"([^"]+)"', (ROOT / path).read_text())
         if any(include not in include_paths for include in includes):
             raise ValueError(f'Unregistered HDL include in {path}')
-    for path in [*paths, *LOCKS]:
+    for path in [*paths, *RUNNER_FILES, f'verification/sources/{args.action}.json',
+                 f'verification/{SUITE}']:
         revision = args.candidate_sha if path.startswith('rtl/') or path in LOCKS else args.dv_sha
         if git('hash-object', path) != git('rev-parse', f'{revision}:{path}'):
             raise ValueError(f'Unexpected build input: {path}')
@@ -157,7 +166,9 @@ def verify_sources(run, args, registered):
         if not path.startswith('.deps/src/uvm/') or sha(installation / path) != digest:
             raise ValueError(f'Locked UVM input mismatch: {path}')
     tool_digests = {}
-    for name in ('verilator', 'verilator_bin', 'verilator_coverage'):
+    tools = (('yosys', 'yosys-smtbmc', 'sby', 'z3') if args.action == FORMAL else
+             ('verilator', 'verilator_bin', 'verilator_coverage'))
+    for name in tools:
         executable = shutil.which(name)
         if not executable or not Path(executable).resolve().is_relative_to(installation / '.tools/install'):
             raise ValueError(f'{name} must come from the locked installation')
@@ -251,18 +262,49 @@ def code_coverage(run, stage, traces):
     case.finish('PASS')
 
 
+def run_formal(run, args, declared, registered):
+    top = declared['top']
+    paths = [ROOT / path for path in registered['sources']]
+    includes = ['-I' + str(ROOT / directory) for directory in registered['include_dirs']]
+    source_argv = ' '.join([*includes, *map(str, paths)])
+    task_names = (args.formal_mode,) if args.formal_mode else ('prove', 'cover', 'bmc')
+    for task in task_names:
+        case = Case(run, 'fp-sched-' + task)
+        depth = {'prove': 8, 'cover': 52, 'bmc': 24}[task]
+        config = case.path / 'fp-sched.sby'
+        config.write_text(
+            f'[options]\nmode {task}\ndepth {depth}\n\n[engines]\nsmtbmc z3\n'
+            f'\n[script]\nread_slang --top {top} -GPROFILE=1 {source_argv}\n'
+            f'select -assert-none t:$anyseq t:$anyconst\nprep -top {top}\n'
+        )
+        case.data['artifacts'].update(formal_config=str(config), proof_output=str(case.path / 'work'))
+        step = case.execute(['sby', '-f', '-d', case.path / 'work', config],
+                            timeout=args.timeout, stem='sby')
+        result, reason = completed(step, 'DONE (PASS,')
+        stdout = output(step)
+        if 'DONE (FAIL,' in stdout:
+            result, reason = 'FAIL', 'Counterexample or unreached cover'
+        elif 'DONE (UNKNOWN,' in stdout:
+            result, reason = 'INCONCLUSIVE', 'Engine returned UNKNOWN'
+        case.finish(result, reason, mode=task, depth=depth)
+    return run.finish()
+
+
 def campaign(args, profile):
     declared = read(f'sources/{args.action}.json')
     run = launch_run(args, profile, declared)
-    production = args.action == CANDIDATE
+    production = args.action in (CANDIDATE, FORMAL)
     try:
         registered = sources(args.action)
         if production:
-            run.scope = 'Independent production scheduler simulation'
+            run.scope = ('FP-SCHED production small-profile formal' if args.action == FORMAL else
+                         'Independent production scheduler simulation')
             verify_sources(run, args, registered)
     except (OSError, ValueError, KeyError, IndexError, subprocess.SubprocessError) as error:
         Case(run, 'source-validation').finish('TOOL_ERROR', str(error))
         return run.finish()
+    if args.action == FORMAL:
+        return run_formal(run, args, declared, registered)
     selection = read(SUITE)['candidate' if production else 'preparation']
     stages = (args.stage,) if args.stage else selection.get('stages', ['fixture'])
     if not stages or not selection['seeds']:
@@ -273,12 +315,13 @@ def campaign(args, profile):
 
 def main(argv):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('action', choices=(PREPARATION, CANDIDATE))
+    parser.add_argument('action', choices=(PREPARATION, CANDIDATE, FORMAL))
     parser.add_argument('--profile', choices=('primary', 'small'))
     parser.add_argument('--jobs', type=int, default=2)
     parser.add_argument('--timeout', type=float, default=120)
     parser.add_argument('--build-timeout', type=float, default=1200)
     parser.add_argument('--output', type=Path, default=ROOT / '.build/runs')
+    parser.add_argument('--formal-mode', choices=('prove', 'cover', 'bmc'))
     parser.add_argument('--candidate-sha')
     parser.add_argument('--dv-sha')
     parser.add_argument('--witness', choices=('parked-cursor', 'parked-cursor-neighbor'))
@@ -288,6 +331,10 @@ def main(argv):
     if not 1 <= args.jobs <= 8 or not 0 < args.timeout <= 3600 or not 0 < args.build_timeout <= 3600:
         parser.error('jobs must be 1..8 and timeouts must be >0 and <=3600 seconds')
     args.command = 'python3 tools/run.py ' + ' '.join(argv)
+    if args.action == FORMAL and (args.profile == 'primary' or args.stage or args.witness or args.smoke):
+        parser.error('FP-SCHED is scoped to the small production profile')
+    if args.action != FORMAL and args.formal_mode:
+        parser.error('formal mode requires the FP-SCHED command')
     if args.action == PREPARATION and (args.candidate_sha or args.dv_sha or args.stage or args.witness):
         parser.error('production options require the candidate action')
     if args.action == CANDIDATE and args.smoke:
@@ -299,4 +346,6 @@ def main(argv):
     if args.action == PREPARATION and activation.is_file():
         os.environ.update(json.loads(activation.read_text()))
     profiles = (args.profile,) if args.profile else ('primary', 'small')
+    if args.action == FORMAL:
+        profiles = ('small',)
     return max([campaign(args, profile) for profile in profiles])
