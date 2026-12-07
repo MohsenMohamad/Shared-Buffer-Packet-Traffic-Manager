@@ -33,6 +33,8 @@ class scheduler_scoreboard extends uvm_subscriber #(scheduler_edge);
 `ifdef SCHEDULER_PRODUCTION
   string required_observation_fault;
   int observed_faults;
+  bit expect_rtl_failure;
+  bit saw_rtl_trigger;
 `endif
 
   longint unsigned bound_bytes[QUEUES];
@@ -56,6 +58,7 @@ class scheduler_scoreboard extends uvm_subscriber #(scheduler_edge);
     if (trace_out == 0) `uvm_fatal("TRACE", "Cannot open capture")
 `ifdef SCHEDULER_PRODUCTION
     void'($value$plusargs("SCHED_OBSERVATION_FAULT=%s", required_observation_fault));
+    expect_rtl_failure = $test$plusargs("SCHED_EXPECT_RTL_FAILURE");
 `endif
     if (replay != "") begin
       replay_in = $fopen(replay, "r");
@@ -64,6 +67,20 @@ class scheduler_scoreboard extends uvm_subscriber #(scheduler_edge);
   endfunction
 
 `ifdef SCHEDULER_PRODUCTION
+  function automatic string rtl_alarm(fault_t fault);
+    case (fault)
+      WRONG_RR, POST_REFILL, STALE_STRICT: return "SELECT";
+      EXTRA_QUANTUM, CLEAR_REPLACEMENT: return "DEFICIT";
+      WRONG_QUEUE_DEBIT: return "QUEUE_BALANCE";
+      WRONG_PORT_DEBIT, LOSE_CARRY: return "PORT_BALANCE";
+      EARLY_BIND: return "BIND_WINDOW";
+      RESET_RUN_CURSOR: return "CURSOR";
+      DUPLICATE_SLOT_WRITE: return "SLOT_WRITE_COUNT";
+      WRONG_SLOT_RTL: return "SLOT_WRITE_OWNER";
+      default: return "";
+    endcase
+  endfunction
+
   function automatic string observation_alarm(string fault);
     case (fault)
       "old-head-bypass", "shifted-edge": return "OLD_HEAD";
@@ -267,6 +284,22 @@ class scheduler_scoreboard extends uvm_subscriber #(scheduler_edge);
     if (alarm == "")
 `endif
       alarm = compare(expected, txn);
+`ifdef SCHEDULER_PRODUCTION
+    if (txn.fault != CLEAN && rtl_alarm(txn.fault) != "") begin
+      saw_rtl_trigger = 1;
+      if (expect_rtl_failure) begin
+        if (alarm != rtl_alarm(txn.fault))
+          `uvm_fatal("RTL_MUTATION", $sformatf("edge=%0d target=%s expected=%s got=%s",
+                      txn.serial, txn.fault.name(), rtl_alarm(txn.fault), alarm))
+        $display("RTL_MUTATION_DETECTED target=%s edge=%0d violation=%s",
+                 txn.fault.name(), txn.serial, alarm);
+        $fclose(trace_out);
+        $display("SCHEDULER_MUTATION_PASS");
+        $finish;
+        return;
+      end
+    end
+`else
     if (txn.fault != CLEAN) begin
       if (!txn.triggered || alarm != expected_alarm(txn.fault))
         `uvm_fatal("DETECTOR", $sformatf("%s edge %0d trigger=%0d expected=%s got=%s",
@@ -279,6 +312,7 @@ class scheduler_scoreboard extends uvm_subscriber #(scheduler_edge);
       account(txn, old);
       return;
     end
+`endif
     if (alarm != "") begin
 `ifdef SCHEDULER_PRODUCTION
       $display("SCHED_PUBLIC edge=%0d check=%s control=%s publication=%h ready=%h offer=%h",
@@ -335,6 +369,10 @@ class scheduler_scoreboard extends uvm_subscriber #(scheduler_edge);
     if (edge_count == 0 || run_edges == 0 || bind_count == 0 || dispatch_count != bind_count)
       `uvm_fatal("COUNTS", "No meaningful checked work or dispatch/bind count mismatch")
 `ifdef SCHEDULER_PRODUCTION
+    if (expect_rtl_failure)
+      `uvm_fatal("RTL_MUTATION", "Mutated run ended without its named live detector")
+    if ($test$plusargs("SCHED_RTL_WITNESS") && !saw_rtl_trigger)
+      `uvm_fatal("RTL_WITNESS", "The unmodified candidate never reached the mutation trigger")
     if (required_observation_fault != "" && observed_faults != 1)
       `uvm_fatal("OBSERVATION_DETECTOR", "Expected one live negative at its trigger")
 `endif

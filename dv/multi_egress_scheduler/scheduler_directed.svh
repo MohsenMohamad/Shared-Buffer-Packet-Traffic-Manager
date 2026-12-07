@@ -377,7 +377,7 @@ class scheduler_directed extends scheduler_sequence;
     old_state = state();
     case (offset)
       -1: begin
-        cycle(1);
+        cycle(1, '0, fault == STALE_STRICT ? fault : CLEAN);
         require(binding().present && binding().qid == 4'(high), "strict visible before opportunity wins");
         require(state().deficit == old_state.deficit && state().visit_open == old_state.visit_open &&
                 state().cursor == old_state.cursor && state().retained == old_state.retained,
@@ -816,6 +816,42 @@ endclass
 class scheduler_parked_cursor_witness extends scheduler_directed;
   virtual task body();
     parked_cursor(!$test$plusargs("SCHED_PARKED_CURSOR_NEIGHBOR"));
+  endtask
+endclass
+`endif
+
+`ifdef SCHEDULER_PRODUCTION
+class scheduler_mutation_witness extends scheduler_directed;
+  string mutation;
+
+  task automatic debit_target(bit queue_only, fault_t fault);
+    config_t policy = policy_for(RR);
+    if (queue_only) policy.queue_bucket[0] = bucket();
+    else policy.port_bucket[0] = bucket();
+    boot(policy);
+    publish(0, 65);
+    cycle(0, '0, fault);
+    drain();
+  endtask
+
+  virtual task body();
+    case (mutation)
+      "rr-wrap": rr_point(0, 3, 3, WRONG_RR);
+      "resume-quantum": park(1, 0, EXTRA_QUANTUM);
+      "singleton-empty": drr_replace(CLEAR_REPLACEMENT);
+      "post-refill": token_threshold(UNIT / 4, 3, 3, POST_REFILL);
+      "queue-debit": debit_target(1, WRONG_QUEUE_DEBIT);
+      "port-debit": debit_target(0, WRONG_PORT_DEBIT);
+      "saturation-carry": debit_witness(LOSE_CARRY);
+      "post-edge-window": strict_offset(0, 0, EARLY_BIND);
+      "stale-strict": strict_offset(0, -1, STALE_STRICT);
+      "run-cursor": cursor_restart(RR, RR, RESET_RUN_CURSOR);
+      "duplicate-slot": retire_and_bind(0, DUPLICATE_SLOT_WRITE);
+      "wrong-slot": retire_and_bind(0, WRONG_SLOT_RTL);
+      default: `uvm_fatal("CONFIG", "No mutation witness selected")
+    endcase
+    drain();
+    control(STOP);
   endtask
 endclass
 `endif

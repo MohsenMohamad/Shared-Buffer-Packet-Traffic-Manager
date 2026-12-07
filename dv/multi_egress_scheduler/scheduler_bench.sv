@@ -49,13 +49,21 @@ package scheduler_bench_pkg;
       bit run_directed = $test$plusargs("SCHED_DIRECTED");
       string capture;
       string replay = "";
+`ifdef SCHEDULER_PRODUCTION
+      string mutation;
+`endif
       phase.raise_objection(this);
       if (!$value$plusargs("SCHED_CAPTURE=%s", capture))
         `uvm_fatal("CONFIG", "No trace destination")
       void'($value$plusargs("SCHED_REPLAY=%s", replay));
       scoreboard.trace_open(capture, replay);
 `ifdef SCHEDULER_PRODUCTION
-      if ($test$plusargs("SCHED_PARKED_CURSOR")) begin
+      if ($value$plusargs("SCHED_RTL_WITNESS=%s", mutation)) begin
+        scheduler_mutation_witness witness = new();
+        witness.setup(scoreboard);
+        witness.mutation = mutation;
+        witness.start(sequencer);
+      end else if ($test$plusargs("SCHED_PARKED_CURSOR")) begin
         scheduler_parked_cursor_witness witness = new();
         witness.setup(scoreboard);
         witness.start(sequencer);

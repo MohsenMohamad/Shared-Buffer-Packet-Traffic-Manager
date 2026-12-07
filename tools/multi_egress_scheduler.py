@@ -39,6 +39,8 @@ def launch_run(args, profile, declared):
     registry = f'verification/sources/{args.action}.json'
     identity = [*RUNNER_FILES, *CONTRACTS, registry, f'verification/{SUITE}',
                 *declared['sources'], *declared['headers']]
+    if args.action == CANDIDATE:
+        identity.append('tools/scheduler_mutations.py')
     if args.action == FORMAL:
         identity.extend(('tools/formal_symbols.py', 'formal/multi_egress_scheduler/fp-sched.md'))
     run = Run(directory, profile, source_paths=identity)
@@ -46,8 +48,11 @@ def launch_run(args, profile, declared):
     return run
 
 
-def build(run, args, top, registered, stage):
-    case = Case(run, f'{stage}-uvm-build')
+def build(run, args, top, registered, stage, mutation=None):
+    name = 'uvm-build' if stage == 'fixture' else f'{stage}-uvm-build'
+    if mutation:
+        name = f'{stage}-{mutation}-build'
+    case = Case(run, name)
     case.data['source_capture_paths'] = run.provenance['source_identity_paths']
     uvm = Path(os.environ.get('UVM_HOME', '')) / 'src'
     if stage == 'fixture' and uvm.resolve() != ROOT / '.deps/src/uvm/src':
@@ -65,11 +70,24 @@ def build(run, args, top, registered, stage):
     if run.profile == 'small':
         argv.append('+define+SCHEDULER_SMALL')
     if stage != 'fixture':
-        argv.extend(('+define+SCHEDULER_PRODUCTION', '--coverage'))
+        argv.append('+define+SCHEDULER_PRODUCTION')
+        if mutation is None:
+            argv.append('--coverage')
     if stage == 'modeled-queue':
         argv.append('+define+SCHEDULER_MODELED_QUEUE')
     argv.extend('+incdir+' + path for path in registered['include_dirs'])
-    argv.extend(registered['sources'])
+    source_files = registered['sources']
+    if mutation is not None:
+        from scheduler_mutations import create
+        try:
+            original, modified = create(ROOT, case.path, mutation)
+        except (OSError, ValueError) as error:
+            case.finish('NOT_RUN', str(error))
+            return None
+        case.data['artifacts']['disposable_source'] = str(modified)
+        case.data.update(mutation_source=str(original), mutation_sha256=sha(modified))
+        source_files = [str(modified) if path == original else path for path in source_files]
+    argv.extend(source_files)
     argv.extend(['--top-module', top, '--Mdir', str(case.path / 'obj')])
     step = case.execute(argv, timeout=args.build_timeout, stem='compile')
     result, reason = step['result'], step['first_failure']
@@ -78,7 +96,11 @@ def build(run, args, top, registered, stage):
         result, reason = 'UNSUPPORTED', 'A required SystemVerilog construct was ignored'
     elif result == 'PASS' and not executable.is_file():
         result, reason = 'TOOL_ERROR', 'Compiler did not create the simulation executable'
-    return executable if case.finish(result, reason) else None
+    if case.finish(result, reason):
+        return executable
+    if args.prune_builds and (case.path / 'obj').is_dir():
+        shutil.rmtree(case.path / 'obj')
+    return None
 
 
 def simulate(run, args, executable, name, switches, seed=None, replay=None):
@@ -94,15 +116,17 @@ def simulate(run, args, executable, name, switches, seed=None, replay=None):
         argv.append(f'+SCHED_REPLAY={replay}')
         case.data['artifacts']['replay_input'] = str(replay)
     production = args.action == CANDIDATE
-    marker = 'SCHEDULER_PRODUCTION_PASS' if production else 'SCHEDULER_PREPARATION_PASS'
+    mutation = '+SCHED_EXPECT_RTL_FAILURE' in switches
+    marker = ('SCHEDULER_MUTATION_PASS' if mutation else
+              'SCHEDULER_PRODUCTION_PASS' if production else 'SCHEDULER_PREPARATION_PASS')
     database = case.path / 'coverage.dat'
-    if production:
+    if production and not mutation:
         argv.append(f'+verilator+coverage+file+{database}')
     step = case.execute(argv, timeout=args.timeout, cwd=case.path, stem='simulate')
     result, reason = completed(step, marker)
     if result == 'PASS' and output(step).splitlines().count(marker) != 1:
         result, reason = 'FAIL', 'Missing unique HDL completion marker'
-    if result == 'PASS' and production:
+    if result == 'PASS' and production and not mutation:
         if not database.is_file() or database.stat().st_size == 0:
             result, reason = 'TOOL_ERROR', 'Native coverage database is missing'
         else:
@@ -179,9 +203,34 @@ def verify_sources(run, args, registered):
                           toolchain_setup_sha256=sha(installation / '.tools/setup.json'))
 
 
+def mutations(run, args, stage, declared, registered, executable):
+    from scheduler_mutations import MUTATIONS
+
+    chosen = (args.only_mutation,) if args.only_mutation else tuple(MUTATIONS)
+    for mutation in chosen:
+        switches = [f'+SCHED_RTL_WITNESS={mutation}']
+        prefix = f'{stage}-{mutation}'
+        simulate(run, args, executable, prefix + '-neighbor', switches)
+        modified = build(run, args, declared['top'], registered, stage, mutation)
+        simulate(run, args, modified, prefix + '-detect', [*switches, '+SCHED_EXPECT_RTL_FAILURE'])
+        if args.prune_builds and modified is not None:
+            shutil.rmtree(modified.parent)
+
+
 def run_stage(run, args, stage, declared, registered, selection):
     executable = build(run, args, declared['top'], registered, stage)
+    try:
+        simulate_stage(run, args, stage, declared, registered, selection, executable)
+    finally:
+        if args.prune_builds and executable is not None:
+            shutil.rmtree(executable.parent)
+
+
+def simulate_stage(run, args, stage, declared, registered, selection, executable):
     prefix = '' if stage == 'fixture' else stage + '-'
+    if args.mutations_only:
+        mutations(run, args, stage, declared, registered, executable)
+        return
     if args.witness:
         switches = {
             'parked-cursor': ['+SCHED_PARKED_CURSOR'],
@@ -220,16 +269,19 @@ def run_stage(run, args, stage, declared, registered, selection):
             simulate(run, args, executable, name, [f'+SCHED_SEED={replay_seed}'], replay_seed, baseline)
     if stage != 'fixture':
         code_coverage(run, stage, traces)
+    if args.mutations and stage == 'real-queue':
+        mutations(run, args, stage, declared, registered, executable)
 
 
 def code_coverage(run, stage, traces):
     case = Case(run, f'{stage}-code-coverage')
-    if not traces or any(trace is None for trace in traces):
-        case.finish('NOT_RUN', 'Missing coverage from a required passing case')
+    completed_traces = [trace for trace in traces if trace is not None]
+    if not completed_traces:
+        case.finish('NOT_RUN', 'No native coverage from passing cases')
         return
     database = case.path / 'production.dat'
     step = case.execute(['verilator_coverage', '--write', database,
-                         *(trace.with_name('coverage.dat') for trace in traces)],
+                         *(trace.with_name('coverage.dat') for trace in completed_traces)],
                         timeout=120, stem='merge')
     if step['result'] != 'PASS':
         case.finish(step['result'], step['first_failure'])
@@ -257,9 +309,14 @@ def code_coverage(run, stage, traces):
         case.finish('TOOL_ERROR', 'No production RTL coverage points')
         return
     report = case.path / 'code-coverage.json'
-    report.write_text(json.dumps(dict(counts=counts, uncovered=uncovered), indent=2) + '\n')
+    complete = len(traces) == len(completed_traces)
+    report.write_text(json.dumps(dict(complete=complete, counts=counts, uncovered=uncovered),
+                                 indent=2) + '\n')
     case.data['artifacts'].update(native_coverage=str(database), code_coverage=str(report))
-    case.finish('PASS')
+    if complete:
+        case.finish('PASS')
+    else:
+        case.finish('NOT_RUN', 'Partial denominator from passing cases; required runs failed')
 
 
 def run_formal(run, args, declared, registered):
@@ -322,6 +379,10 @@ def main(argv):
     parser.add_argument('--build-timeout', type=float, default=1200)
     parser.add_argument('--output', type=Path, default=ROOT / '.build/runs')
     parser.add_argument('--formal-mode', choices=('prove', 'cover', 'bmc'))
+    parser.add_argument('--mutations', action='store_true')
+    parser.add_argument('--mutations-only', action='store_true')
+    parser.add_argument('--only-mutation')
+    parser.add_argument('--prune-builds', action='store_true')
     parser.add_argument('--candidate-sha')
     parser.add_argument('--dv-sha')
     parser.add_argument('--witness', choices=('parked-cursor', 'parked-cursor-neighbor'))
@@ -331,6 +392,15 @@ def main(argv):
     if not 1 <= args.jobs <= 8 or not 0 < args.timeout <= 3600 or not 0 < args.build_timeout <= 3600:
         parser.error('jobs must be 1..8 and timeouts must be >0 and <=3600 seconds')
     args.command = 'python3 tools/run.py ' + ' '.join(argv)
+    if args.mutations or args.mutations_only or args.only_mutation:
+        from scheduler_mutations import MUTATIONS
+        if (args.action != CANDIDATE or args.profile != 'small' or
+                args.stage == 'modeled-queue' or args.witness):
+            parser.error('RTL mutations use the real-queue small profile')
+        if args.only_mutation and (not args.mutations_only or args.only_mutation not in MUTATIONS):
+            parser.error('select a registered mutation with --mutations-only')
+        if args.mutations_only:
+            args.stage = 'real-queue'
     if args.action == FORMAL and (args.profile == 'primary' or args.stage or args.witness or args.smoke):
         parser.error('FP-SCHED is scoped to the small production profile')
     if args.action != FORMAL and args.formal_mode:
