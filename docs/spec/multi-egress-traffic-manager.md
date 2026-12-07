@@ -238,8 +238,11 @@ on the next edge.
 
 ## Scheduling, lookahead and shaping
 
-Each egress keeps its own active-queue bitmap and rotating class cursor,
-initialized to zero. Packet RR is the next eligible class in rotation with
+Each egress keeps its own active-queue bitmap and rotating class cursor.
+Hardware reset initializes each cursor to zero. Legal idle RUN disable,
+policy reconfiguration including scheduling-mode changes, and RUN enable
+preserve each egress's cursor independently. Packet RR is the next eligible
+class in rotation with
 advance after each dispatch. Pure DRR uses byte quantum `64..4096` per queue
 (default maximum frame length) and byte deficit. Strict-priority plus DRR
 selects the configured high class ahead of the other classes whenever that
@@ -257,8 +260,18 @@ with current pre-edge heads and token eligibility at binding. A newly visible
 high head can supersede tentative low work. Dispatch is binding: pop the head,
 place it in the active or next slot, and then permit its payload read on a
 subsequent edge. A bound successor remains binding through stalls and later
-high arrivals. When the active frame retires, the bound successor is first
-eligible to emit on the following edge.
+high arrivals. When the active frame retires, the bound successor becomes
+the logical active owner and may emit starting on the following edge, subject
+to payload readiness.
+
+If only the active frame is bound and its final beat is accepted on an edge
+that also legally binds a successor, retire the old active frame and capture
+the complete successor binding exactly once. The successor is the settled
+logical active owner and the logical next slot is empty. The same following-edge
+emit rule applies. Binding eligibility, ownership, charging and ordering use
+the existing pre-edge rules. The physical frame-slot destination is
+implementation-defined. Direct replacement of the retiring active register
+and physical-slot rotation are both legal.
 
 In DRR, inspect one token-eligible active queue at each binding opportunity,
 starting with the current visit if still eligible, then in cursor order.

@@ -113,13 +113,20 @@ payloads and the [payload-memory interface](payload-memory.md).
 | --- | --- |
 | Publication | One unbackpressured record on the edge after a good final write. The producer presents it before the edge and the queue accepts it on that edge. |
 | Head | Present for a nonempty queue. Select from the settled pre-edge view. The post-edge view reflects merged append and pop and is selectable on the next edge. |
-| Binding | Present only for a committed old-head pop with a destination frame slot available under the binding rule. Capture the complete record in that slot on the binding edge. |
+| Binding | Present only for a committed old-head pop with a destination frame slot available under the binding rule. Capture the complete record exactly once on the binding edge, with a physical destination selected by the implementation. |
 | Dispatch | Present on the same committed edge as its binding. Sample the actual popped qid and descriptor. The matching binding carries length and the other attributes. |
 
 A tentative scheduling choice has no binding or dispatch presence. A
 publication cannot supply its own same-edge binding. Suppress presence
 during local reset. The [observer](verification.md#observer-owned-identity)
 joins these records to ingress captures.
+
+A binding that coincides with acceptance of the only bound frame's final beat
+settles as the logical active owner with an empty logical next slot. The new
+owner may emit starting on the following edge, subject to payload readiness.
+Expose the actual destination writes, captured records and ownership controls
+to the [raw edge observer](verification.md#raw-edge-observations). Physical slot
+indices can be normalized to logical roles using observed controls and state.
 
 ## AXI4-Lite register map
 
@@ -155,7 +162,10 @@ constraints fail.
 Policy writes require `RUN=0` and idle. RUN 0→1 requires initialization
 and idle and fills enabled balances. RUN 1→0 requires idle, including
 empty captured data, queued capture heads, contexts, dispositions and internal
-work. A write preserving RUN has no state transition. The same AXI error precedence applies during RUN transitions. STATUS idle
+work. Legal RUN transitions and idle policy writes, including mode changes,
+preserve each egress's rotating class cursor independently. Hardware reset
+initializes those cursors to zero. A write preserving RUN has no state
+transition. The same AXI error precedence applies during RUN transitions. STATUS idle
 is asserted when initialized and all owned work and ingress/disposition
 state are empty, regardless of RUN. Committing a trigger with bit zero
 set captures all counters and listed snapshot occupancies from the

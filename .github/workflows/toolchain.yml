@@ -131,11 +131,44 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        gate: [uvm, uvm-dpi, formal, synth, frontends, formal-symbols, multi-egress-declarations]
+        gate: [uvm, uvm-dpi, formal, synth, frontends, formal-symbols, multi-egress-declarations,
+               scheduler-primary, scheduler-small]
     env:
       CXX: g++-14
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: ${{ !startsWith(matrix.gate, 'scheduler-') }}
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: ${{ startsWith(matrix.gate, 'scheduler-') }}
+        with:
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /.gitignore
+            /.github/actions/native-prerequisites/action.yml
+            /Makefile
+            /docs/spec/multi-egress-traffic-manager.md
+            /docs/spec/multi-egress-interfaces.md
+            /docs/spec/verification.md
+            /docs/spec/formal.md
+            /docs/spec/reset-timing.md
+            /dv/multi_egress_scheduler/
+            /tools/dependencies.json
+            /tools/doctor.py
+            /tools/evidence.py
+            /tools/failure_capture.py
+            /tools/frontend.py
+            /tools/frontend_qualification.py
+            /tools/multi_egress_declarations.py
+            /tools/multi_egress_scheduler.py
+            /tools/packages.lock.json
+            /tools/registry.py
+            /tools/run.py
+            /tools/setup.sh
+            /tools/setup_toolchain.py
+            /tools/symbolic_qualification.py
+            /tools/toolchain_cache.py
+            /verification/multi-egress-scheduler/suites.json
+            /verification/sources/multi-egress-scheduler-preparation.json
       - name: Ensure native build prerequisites
         uses: ./.github/actions/native-prerequisites
       - name: Receive prepared installation
@@ -148,7 +181,13 @@ jobs:
           tar --zstd -xpf .build/toolchain-transfer/toolchain.tar.zst
           python3 tools/toolchain_cache.py validate
       - name: Qualify installed versions and selected capability
+        if: ${{ !startsWith(matrix.gate, 'scheduler-') }}
         run: make ci JOBS=2 RUN_ARGS='--test doctor --test repo --test unit --test lint --test ${{ matrix.gate }}'
+      - name: Run independent scheduler preparation
+        if: ${{ startsWith(matrix.gate, 'scheduler-') }}
+        env:
+          SCHEDULER_GATE: ${{ matrix.gate }}
+        run: make multi-egress-scheduler-preparation JOBS=2 RUN_ARGS="--profile ${SCHEDULER_GATE#scheduler-}"
       - name: Smoke and map the production resource pools
         if: ${{ matrix.gate == 'multi-egress-declarations' }}
         run: |
@@ -171,6 +210,7 @@ jobs:
           name: toolchain-${{ matrix.gate }}-${{ github.sha }}
           path: |
             .build/runs/
+            !.build/runs/multi-egress-scheduler-preparation-*/uvm-build/obj/**
             .build/setup-cache/
           include-hidden-files: true
           retention-days: 14

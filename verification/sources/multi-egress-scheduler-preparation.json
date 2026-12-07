@@ -1,0 +1,22 @@
+{
+  "top": "scheduler_bench",
+  "sources": [
+    "dv/multi_egress_scheduler/scheduler_bus.sv",
+    "dv/multi_egress_scheduler/scheduler_fixture.sv",
+    "dv/multi_egress_scheduler/scheduler_bench.sv"
+  ],
+  "headers": [
+    "dv/multi_egress_scheduler/scheduler_types.svh",
+    "dv/multi_egress_scheduler/scheduler_model.svh",
+    "dv/multi_egress_scheduler/scheduler_transport.svh",
+    "dv/multi_egress_scheduler/scheduler_coverage.svh",
+    "dv/multi_egress_scheduler/scheduler_scoreboard.svh",
+    "dv/multi_egress_scheduler/scheduler_sequence.svh",
+    "dv/multi_egress_scheduler/scheduler_directed.svh",
+    "dv/multi_egress_scheduler/scheduler_random.svh",
+    "dv/multi_egress_scheduler/scheduler_ruling_witnesses.svh"
+  ],
+  "include_dirs": [
+    "dv/multi_egress_scheduler"
+  ]
+}

@@ -8,7 +8,7 @@ def read(name):
 
 
 def sources(name, seen=()):
-    isolated = ('multi-egress-declarations', 'multi-egress-queues-preparation',
+    isolated = ('multi-egress-scheduler-preparation', 'multi-egress-declarations', 'multi-egress-queues-preparation',
                 'multi-egress-queues-compact-preparation')
     if name in seen or name not in (*isolated, 'formal', 'multi-egress-queues-candidate'):
         raise ValueError('Unknown or cyclic source set: ' + name)
@@ -16,11 +16,15 @@ def sources(name, seen=()):
     if name in isolated:
         if 'extends' in data:
             raise ValueError(name + ' must have an isolated source list')
-        fixture_dir = ('tests/multi_egress' if name == 'multi-egress-declarations'
-                       else 'dv/multi_egress_queues')
+        fixture_dir = {
+            'multi-egress-declarations': 'tests/multi_egress',
+            'multi-egress-scheduler-preparation': 'dv/multi_egress_scheduler',
+        }.get(name, 'dv/multi_egress_queues')
         for filename in data['sources'] + data['headers'] + data['include_dirs']:
             target = (ROOT / filename).resolve()
-            allowed = (ROOT / 'rtl/include/multi_egress', ROOT / fixture_dir)
+            allowed = (ROOT / fixture_dir,)
+            if name != 'multi-egress-scheduler-preparation':
+                allowed += (ROOT / 'rtl/include/multi_egress',)
             if not any(target.is_relative_to(directory) for directory in allowed):
                 raise ValueError(f'Unexpected {name} input: {filename}')
     inherited = sources(data['extends'], (*seen, name)) if 'extends' in data else dict(

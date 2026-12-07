@@ -29,7 +29,7 @@
     {
       "id": "IF-06",
       "name": "Raw edge observation",
-      "requirement": "Sample actual handshakes, actions and IDs at their commit boundaries, including RAM read address, destination reservation and actual due-slot write. Reconstruct enriched events in the observer."
+      "requirement": "Sample actual handshakes, actions and IDs at their commit boundaries, including RAM read address, destination reservation, actual due-slot write, and all physical frame-slot writes and ownership controls. Reconstruct enriched events from raw observations."
     },
     {
       "id": "LEN-01",
@@ -159,7 +159,7 @@
     {
       "id": "SCH-05",
       "name": "Successor binding",
-      "requirement": "Open the successor window at the specified active-frame remainder. A tentative choice has no dispatch, debit or read effects."
+      "requirement": "Open the successor window at the specified active-frame remainder. A tentative choice has no dispatch, debit or read effects. When the only active frame retires on a binding edge, capture the full successor once, settle it as active with the next slot empty, and allow emission from the following edge subject to payload readiness."
     },
     {
       "id": "SCH-06",
@@ -219,7 +219,7 @@
     {
       "id": "CSR-03",
       "name": "Configuration lifecycle",
-      "requirement": "Apply policy writes only in allowed states and validate merged fields against their bounds."
+      "requirement": "Apply policy writes only in allowed states and validate merged fields against their bounds. Preserve each egress cursor through idle RUN disable, legal policy changes and RUN enable. Hardware reset initializes each cursor to zero."
     },
     {
       "id": "CSR-04",
