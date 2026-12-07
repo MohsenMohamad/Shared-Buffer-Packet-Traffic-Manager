@@ -321,18 +321,25 @@ def code_coverage(run, stage, traces):
 
 
 def run_formal(run, args, declared, registered):
-    top = declared['top']
     paths = [ROOT / path for path in registered['sources']]
     includes = ['-I' + str(ROOT / directory) for directory in registered['include_dirs']]
     source_argv = ' '.join([*includes, *map(str, paths)])
-    task_names = (args.formal_mode,) if args.formal_mode else ('prove', 'cover', 'bmc')
+    tasks = {
+        'prove': ('prove', 32, declared['top'], '-GPROFILE=1'),
+        'cover': ('cover', 52, declared['top'], '-GPROFILE=1'),
+        'bmc': ('bmc', 24, declared['top'], '-GPROFILE=1'),
+        'parked-bmc': ('bmc', 36, declared['top'], '-GPROFILE=1 -GPARKED_WITNESS=1'),
+        'bucket-prove': ('prove', 3, 'scheduler_bucket_formal', ''),
+    }
+    task_names = (args.formal_mode,) if args.formal_mode else (
+        'parked-bmc', 'bucket-prove', 'prove', 'cover', 'bmc')
     for task in task_names:
         case = Case(run, 'fp-sched-' + task)
-        depth = {'prove': 32, 'cover': 52, 'bmc': 24}[task]
+        mode, depth, top, parameters = tasks[task]
         config = case.path / 'fp-sched.sby'
         config.write_text(
-            f'[options]\nmode {task}\ndepth {depth}\n\n[engines]\nsmtbmc z3\n'
-            f'\n[script]\nread_slang --top {top} -GPROFILE=1 {source_argv}\n'
+            f'[options]\nmode {mode}\ndepth {depth}\n\n[engines]\nsmtbmc z3\n'
+            f'\n[script]\nread_slang --top {top} {parameters} {source_argv}\n'
             f'select -assert-none t:$anyseq t:$anyconst\nprep -top {top}\n'
         )
         case.data['artifacts'].update(formal_config=str(config), proof_output=str(case.path / 'work'))
@@ -344,7 +351,7 @@ def run_formal(run, args, declared, registered):
             result, reason = 'FAIL', 'Counterexample or unreached cover'
         elif 'DONE (UNKNOWN,' in stdout:
             result, reason = 'INCONCLUSIVE', 'Engine returned UNKNOWN'
-        case.finish(result, reason, mode=task, depth=depth)
+        case.finish(result, reason, mode=mode, task=task, depth=depth)
     return run.finish()
 
 
@@ -379,7 +386,7 @@ def main(argv):
     parser.add_argument('--timeout', type=float, default=120)
     parser.add_argument('--build-timeout', type=float, default=1200)
     parser.add_argument('--output', type=Path, default=ROOT / '.build/runs')
-    parser.add_argument('--formal-mode', choices=('prove', 'cover', 'bmc'))
+    parser.add_argument('--formal-mode', choices=('prove', 'cover', 'bmc', 'parked-bmc', 'bucket-prove'))
     parser.add_argument('--mutations', action='store_true')
     parser.add_argument('--mutations-only', action='store_true')
     parser.add_argument('--only-mutation')

@@ -8,6 +8,7 @@ module scheduler_formal #(
 `undef TM_MULTI_ANSI_TYPES
     ,
 `include "tm_scheduler_types.svh"
+    , parameter bit PARKED_WITNESS = 0
 ) (
   input logic clk, rst_n, run_enable,
   input queue_publication_t publication,
@@ -77,6 +78,40 @@ module scheduler_formal #(
     live_cells = '0;
     for (int desc = 0; desc < N_DESC; desc++)
       if (owned[desc]) live_cells |= owner_cells[desc];
+  end
+
+  // Scoped bounded reproduction. The normal proof and covers leave these
+  // legal caller inputs symbolic.
+  if (PARKED_WITNESS) begin : g_parked_witness
+    int unsigned edge_number = 0;
+    always @(posedge clk) begin
+      edge_number <= edge_number + 1;
+      assume (rst_n == (edge_number >= 2));
+      assume (run_enable == (edge_number >= 3));
+      assume (sink == N_TX'(edge_number >= 7));
+      assume (publication.present == (edge_number inside {[4:6]}));
+      for (int qid = 0; qid < N_Q; qid++) begin
+        assume (queue_config[qid].quantum == (qid == 0 ? 13'd4096 : 13'd192));
+        assume (queue_config[qid].bucket.enabled == (qid == 0));
+        assume (queue_config[qid].bucket.rate == 20'h10000);
+        assume (queue_config[qid].bucket.capacity == 16'd192);
+      end
+      for (int lane = 0; lane < N_TX; lane++) begin
+        assume (port_config[lane].mode == PURE_DRR);
+        assume (port_config[lane].strict_class == 0);
+        assume (port_config[lane].bucket == '0);
+      end
+      if (publication.present) begin
+        assume (publication.qid == (edge_number == 6 ? qid_t'(3) : qid_t'(0)));
+        assume (publication.desc == desc_id_t'(edge_number - 4));
+        assume (publication.metadata.source == 0 && publication.metadata.tag_value == 0 &&
+                publication.metadata.original_ecn == 0 && !publication.metadata.mark_request);
+        assume (publication.metadata.length == (edge_number == 6 ? 16'd60 : 16'd192));
+        assume (publication.metadata.first_cell == cell_id_t'(3 * (edge_number - 4)));
+        assume (assigned_cells == (edge_number == 6 ? N_CELL'(64) :
+                                   N_CELL'(7) << (3 * (edge_number - 4))));
+      end
+    end
   end
 
   always @(posedge clk) begin
@@ -324,6 +359,47 @@ module scheduler_formal #(
       c_retire_bind: cover (rst_n && retired[lane] && binding[lane].present);
       c_full_refill: cover (sampled && rst_n && active_present[lane] && next_owner[lane].present &&
                             port_balance[lane] > $past(port_balance[lane]));
+    end
+  end
+endmodule
+
+module scheduler_bucket_formal (
+  input logic clk, rst_n, running, start, charge,
+  input tm_scheduler_pkg::bucket_config_t config_value,
+  input tm_scheduler_pkg::frame_length_t length
+);
+  import tm_scheduler_pkg::*;
+  balance_t balance;
+  logic sampled = 0;
+  logic [32:0] credited;
+  logic [32:0] spent;
+  logic [32:0] cap;
+  balance_t settled;
+
+  tm_token_bucket dut (.clk, .rst_n, .running, .start, .config_value, .charge, .length, .balance);
+  assign cap = {1'b0, config_value.capacity, 16'b0};
+  assign spent = charge ? {1'b0, length, 16'b0} : '0;
+  assign credited = {1'b0, balance} + 33'(config_value.rate);
+  always_comb begin
+    settled = balance;
+    if (start) settled = config_value.enabled ? cap[31:0] : '0;
+    else if (running && config_value.enabled)
+      settled = credited - spent > cap ? cap[31:0] : 32'(credited - spent);
+  end
+  always @(posedge clk) begin
+    sampled <= 1;
+    if (!sampled) assume (!rst_n);
+    if (rst_n) begin
+      assume (!(start && running));
+      assume (config_value.rate <= 20'h80000);
+      if (config_value.enabled)
+        assume (config_value.rate != 0 && config_value.capacity >= 16'd192);
+      if (charge) begin
+        assume (running && length inside {[16'd60:16'd192]});
+        if (config_value.enabled) assume ({1'b0, balance} >= spent);
+      end
+      if (sampled && $past(rst_n)) a_bucket_step: assert (balance == $past(settled));
+      if (sampled && !$past(rst_n)) a_bucket_reset: assert (balance == 0);
     end
   end
 endmodule
