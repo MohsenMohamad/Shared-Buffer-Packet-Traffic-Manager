@@ -211,9 +211,9 @@ jobs:
             git fetch origin "$SCHEDULER_CANDIDATE"
             rtl=$SCHEDULER_CANDIDATE
           elif ! git cat-file -e "$rtl:rtl/multi_egress/tm_scheduler.sv" 2>/dev/null; then
-            mkdir -p .build/scheduler-evidence
+            mkdir -p .build/runs/scheduler-evidence
             printf '%s\n' 'NOT_RUN: dispatch this workflow with the exact scheduler candidate SHA.' \
-              | tee .build/scheduler-evidence/production-status.txt
+              | tee .build/runs/scheduler-evidence/production-status.txt
             if [[ "$PR_HEAD_BRANCH" == dv/multi-egress-scheduler-qualification ]]; then exit 1; fi
             exit 0
           fi
@@ -241,8 +241,6 @@ jobs:
           path: |
             .build/runs/
             !.build/runs/multi-egress-scheduler-preparation-*/uvm-build/obj/**
-            .build/scheduler-evidence/
-            !.build/scheduler-evidence/**/obj/**
             .build/setup-cache/
           include-hidden-files: true
           retention-days: 14

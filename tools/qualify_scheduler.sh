@@ -19,8 +19,8 @@ test -z "$(git status --porcelain)"
 source .tools/activate.sh
 make doctor
 
-mkdir -p .build/scheduler-evidence
-evidence=$(mktemp -d "$root/.build/scheduler-evidence/$profile.XXXXXXXX")
+mkdir -p .build/runs/scheduler-evidence
+evidence=$(mktemp -d "$root/.build/runs/scheduler-evidence/$profile.XXXXXXXX")
 checkout=$(mktemp -d "$root/.build/scheduler-source.XXXXXXXX")
 
 cleanup() {
