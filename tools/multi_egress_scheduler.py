@@ -186,6 +186,9 @@ def run_stage(run, args, stage, declared, registered, selection):
     replay_seed = replay_plan['seed']
     baseline = None
     if stage != 'fixture':
+        simulate(run, args, executable, prefix + 'parked-cursor-neighbor',
+                 ['+SCHED_PARKED_CURSOR', '+SCHED_PARKED_CURSOR_NEIGHBOR'])
+        simulate(run, args, executable, prefix + 'parked-cursor', ['+SCHED_PARKED_CURSOR'])
         switches = ['+SCHED_ADAPTER_WITNESS']
         simulate(run, args, executable, prefix + 'adapter-legal', switches)
         for fault in ('old-head-bypass', 'lost-lane', 'shifted-edge', 'missing-slot-write',
