@@ -6,7 +6,9 @@ class scheduler_stress extends scheduler_sequence;
 
   task automatic full_descriptors();
     record_t offered;
-    boot(policy_for(RR));
+    config_t policy = policy_for(RR);
+    for (int qid = 0; qid < lanes * CLASSES; qid++) policy.quantum[qid] = 4096;
+    boot(policy);
     for (int lane = 0; lane < lanes; lane++) publish(CLASSES * lane + 3, 136);
     cycle();
     for (int index = lanes; index < descriptor_count(profile); index++) begin
@@ -39,8 +41,10 @@ class scheduler_stress extends scheduler_sequence;
     generator = 32'h639d15f7;
     for (int lane = 0; lane < lanes; lane++) begin
       policy.port_bucket[lane] = bucket(lane[0] ? 5 * UNIT / 2 : 8 * UNIT, 65535);
-      for (int cls = 0; cls < CLASSES; cls++)
-        policy.queue_bucket[CLASSES * lane + cls] = bucket(7 * UNIT / 2 + cls, 65535 - cls);
+      for (int cls = 0; cls < CLASSES; cls++) begin
+        policy.quantum[CLASSES * lane + cls] = 4095;
+        policy.queue_bucket[CLASSES * lane + cls] = bucket(4 * UNIT - 1, 65535 - cls);
+      end
     end
     boot(policy);
     for (int tick = 0; tick < 4096; tick++) begin

@@ -279,6 +279,20 @@ def simulate_stage(run, args, stage, declared, registered, selection, executable
         mutations(run, args, stage, declared, registered, executable)
 
 
+def uncovered_reason(fields, profile):
+    point = fields.get('o', '')
+    toggle = re.fullmatch(r'(.+)\[(\d+)\]:[01]->[01]', point)
+    if fields.get('t') != 'toggle' or not toggle:
+        return None
+    signal, bit = toggle[1], int(toggle[2])
+    max_length = 192 if profile == 'small' else 1536
+    if re.fullmatch(r'head_length(?:\[\d+\])?', signal) and bit >= max_length.bit_length():
+        return f'Frame-length encoding above the legal {max_length}-byte maximum'
+    if re.fullmatch(r'deficit(?:\[\d+\])?', signal) and bit == 12:
+        return 'Completed debit leaves less than one quantum; a missed visit leaves less than one frame'
+    return None
+
+
 def code_coverage(run, stage, traces):
     case = Case(run, f'{stage}-code-coverage')
     completed_traces = [trace for trace in traces if trace is not None]
@@ -308,9 +322,11 @@ def code_coverage(run, stage, traces):
         item['total'] += 1
         item['covered'] += hit
         if not hit:
+            reason = uncovered_reason(fields, run.profile)
             uncovered.append(dict(path=path, kind=kind, line=fields.get('l'),
                                   column=fields.get('n'), point=fields.get('o'),
-                                  hierarchy=fields.get('h')))
+                                  hierarchy=fields.get('h'),
+                                  reason=reason or 'Requires stimulus or source review'))
     if not counts:
         case.finish('TOOL_ERROR', 'No production RTL coverage points')
         return
@@ -319,10 +335,12 @@ def code_coverage(run, stage, traces):
     report.write_text(json.dumps(dict(complete=complete, counts=counts, uncovered=uncovered),
                                  indent=2) + '\n')
     case.data['artifacts'].update(native_coverage=str(database), code_coverage=str(report))
-    if complete:
-        case.finish('PASS')
-    else:
+    if not complete:
         case.finish('NOT_RUN', 'Partial denominator from passing cases; required runs failed')
+    elif any(point['reason'] == 'Requires stimulus or source review' for point in uncovered):
+        case.finish('FAIL', 'Uncovered production code points remain unclassified')
+    else:
+        case.finish('PASS')
 
 
 def run_formal(run, args, declared, registered):
