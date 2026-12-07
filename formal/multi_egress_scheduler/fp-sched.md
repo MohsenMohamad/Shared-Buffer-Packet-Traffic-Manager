@@ -26,6 +26,29 @@ availability, finite sink stalls and recurring lower-group opportunities
 under strict arbitration. Count those opportunities, not wall-clock cycles.
 Report bounded and unbounded results separately.
 
-Qualify properties with wrong visit, early successor and incorrect debit
-mutations, plus legal cover witnesses. Bind to actual control and settled
-observations when candidate RTL exists. Production proof status is NOT_RUN.
+## Production scope
+
+The small profile has two physical egresses and four classes per egress. The
+harness instantiates the composed scheduler and cached queues with all length,
+rate, capacity and quantum fields. It tracks disjoint caller cell allocations
+until acceptance of frame-final and forbids pre-edge reuse. Configuration is
+stable through each RUN epoch. The sink is unconstrained for safety, with no
+assumption that any lane advances. Both lanes' selections, credits and owners
+are checked against their own candidate-eligible heads and old state.
+
+| Task | Scope and result |
+| --- | --- |
+| `prove`, `bmc` | Symbolic configured callers. SMT base and induction timed out. |
+| `parked-bmc` | Concrete legal small-profile inputs. Lane 0 cursor assertion fails at step 33. |
+| `bucket-prove` | Unbounded recurrence under legal configuration and eligible charge. The composed caller proof remains open. |
+| `cover` | Symbolic covers reached concurrent dispatch, singleton replacement, miss then dispatch, dual charge, strict fallback and 17→16 before timeout. |
+| `cover-park` | Bounded legal input sequence reaches park/resume at step 25. |
+| `cover-slots` | Bounded legal input sequence reaches retire/bind, refill while full and reset/restart at steps 14, 18 and 24. |
+
+Use `make multi-egress-scheduler-formal` in the isolated combined tree with
+`--candidate-sha` and `--dv-sha` in `RUN_ARGS`. Select the reduced tasks explicitly
+with `--formal-mode`. The composed base stalled while solving reachable states
+containing symbolic FIFO metadata, visit state and fixed-point balances.
+No fairness or progress property is asserted. A progress task would require
+eligible credit, an advancing sink and recurring opportunities outside strict
+service.

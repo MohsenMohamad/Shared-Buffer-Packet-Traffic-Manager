@@ -286,10 +286,21 @@ def uncovered_reason(fields, profile):
         return None
     signal, bit = toggle[1], int(toggle[2])
     max_length = 192 if profile == 'small' else 1536
-    if re.fullmatch(r'head_length(?:\[\d+\])?', signal) and bit >= max_length.bit_length():
+    length_signal = (signal == 'length' or signal.endswith('.metadata.length') or
+                     re.fullmatch(r'head_length(?:\[\d+\])?', signal))
+    if length_signal and bit >= max_length.bit_length():
         return f'Frame-length encoding above the legal {max_length}-byte maximum'
+    max_cells = (max_length + 63) // 64
+    if signal.endswith('.metadata.cells') and bit >= max_cells.bit_length():
+        return f'Published cell count is limited to {max_cells}'
     if re.fullmatch(r'deficit(?:\[\d+\])?', signal) and bit == 12:
-        return 'Completed debit leaves less than one quantum; a missed visit leaves less than one frame'
+        return 'After a debit the deficit is below one quantum; after a miss it is below one frame'
+    if re.fullmatch(r'g_class\[\d+\]\.credit', signal) and bit == 13:
+        return 'Headroom above the maximum quantum plus residual credit'
+    if re.fullmatch(r'slot_control(?:\[\d+\])+\.destination', signal):
+        return 'The destination field in each physical bank reports its fixed index'
+    if re.fullmatch(r'(?:binding|dispatched)\[\d+\]\.qid', signal) and bit >= 2:
+        return 'The upper QID bits identify the fixed physical egress lane'
     return None
 
 
