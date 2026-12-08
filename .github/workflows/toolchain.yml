@@ -131,7 +131,7 @@ jobs:
     needs: prepare
     name: capability-${{ matrix.gate }}
     runs-on: ubuntu-24.04
-    timeout-minutes: ${{ matrix.gate == 'scheduler-small' && 90 || 45 }}
+    timeout-minutes: ${{ matrix.gate == 'scheduler-small' && 360 || 45 }}
     strategy:
       fail-fast: false
       matrix:

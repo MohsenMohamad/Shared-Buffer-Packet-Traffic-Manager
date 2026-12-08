@@ -54,6 +54,7 @@ module scheduler_formal #(
   logic [N_CELL-1:0] live_cells;
   logic [N_TX-1:0] active_present;
   logic [N_TX-1:0] retain = '0;
+  class_id_t [N_TX-1:0] cursor_history = '0;
   logic [N_TX-1:0] retired;
   logic [N_TX-1:0] commits;
 
@@ -163,6 +164,11 @@ module scheduler_formal #(
 
   for (genvar lane = 0; lane < N_TX; lane++) begin : g_lane
     localparam int FIRST = lane * N_CLASS;
+    wire actual_current = dut.scheduler.g_egress[lane].visits.current_valid;
+    wire actual_park = dut.scheduler.g_egress[lane].visits.new_park;
+    wire port_charge = dut.scheduler.g_egress[lane].port_bucket.charge;
+    wire [15:0] port_length = dut.scheduler.g_egress[lane].port_bucket.length;
+    logic expected_park;
     logic [N_CLASS-1:0] eligible;
     logic [N_CLASS-1:0] lower;
     class_id_t chosen, start_at, cursor_after;
@@ -198,6 +204,8 @@ module scheduler_formal #(
       logic visit_after;
       balance_t queue_after;
       logic visiting, charging;
+      wire actual_charge = dut.scheduler.g_egress[lane].g_class[cls].queue_bucket.charge;
+      wire [15:0] actual_length = dut.scheduler.g_egress[lane].g_class[cls].queue_bucket.length;
       assign visiting = window_ok && found && !strict_wins &&
                         port_config[lane].mode != PACKET_RR && chosen == class_id_t'(cls);
       assign charging = expected_bind.present && chosen == class_id_t'(cls);
@@ -227,8 +235,10 @@ module scheduler_formal #(
           if (sampled && running && $past(rst_n)) assume ($stable(queue_config[Q]));
           a_queue_shape: assert (active[Q] == head[Q].present && active[Q] == (depth[Q] != 0));
           if (head[Q].present) a_head_owned: assert (owned[head[Q].desc]);
-          if (charging && queue_config[Q].bucket.enabled)
-            a_queue_no_underflow: assert (queue_balance[Q] >= {head[Q].metadata.length, 16'b0});
+          a_queue_charge: assert (actual_charge == charging &&
+                                 (!actual_charge || actual_length == head[Q].metadata.length));
+          if (actual_charge && queue_config[Q].bucket.enabled)
+            a_queue_no_underflow: assert (queue_balance[Q] >= {actual_length, 16'b0});
           if (sampled && $past(rst_n)) begin
             a_queue_refill: assert (queue_balance[Q] == $past(queue_after));
             a_visit: assert (visit_open[Q] == $past(visit_after));
@@ -248,11 +258,12 @@ module scheduler_formal #(
       lower = eligible;
       if (port_config[lane].mode == STRICT_DRR) lower[port_config[lane].strict_class] = 0;
       strict_wins = port_config[lane].mode == STRICT_DRR && eligible[port_config[lane].strict_class];
-      start_at = cursor[lane];
+      start_at = cursor_history[lane];
       keep_after = retain[lane];
-      if (window_ok && !strict_wins && port_config[lane].mode != PACKET_RR &&
-          retain[lane] && !eligible[cursor[lane]]) begin
-        start_at = cursor[lane] + class_id_t'(1);
+      expected_park = window_ok && !strict_wins && port_config[lane].mode != PACKET_RR &&
+                      retain[lane] && !eligible[cursor_history[lane]];
+      if (expected_park) begin
+        start_at = cursor_history[lane] + class_id_t'(1);
         keep_after = 0;
       end
       cursor_after = start_at;
@@ -315,6 +326,8 @@ module scheduler_formal #(
     always @(posedge clk) begin
       if (!rst_n) begin
         retain[lane] <= 0;
+        cursor_history[lane] <= '0;
+        a_reset_visit: assert (!actual_current && !actual_park);
         missed_last <= 0;
         saw_park <= 0;
       end else begin
@@ -322,16 +335,21 @@ module scheduler_formal #(
         assume (legal_bucket(port_config[lane].bucket));
         if (sampled && running && $past(rst_n)) assume ($stable(port_config[lane]));
         retain[lane] <= keep_after;
+        cursor_history[lane] <= cursor_after;
+        a_current_valid: assert (actual_current == retain[lane]);
+        a_new_park: assert (actual_park == expected_park);
         if (window_ok && found && !chosen_fits && !binding[lane].present) begin
           missed_last <= 1;
           missed_class <= chosen;
         end
-        if (window_ok && retain[lane] && !eligible[cursor[lane]] && !strict_wins) begin
+        if (actual_park) begin
           saw_park <= 1;
-          parked_class <= cursor[lane];
+          parked_class <= cursor_history[lane];
         end
-        if (expected_bind.present && port_config[lane].bucket.enabled)
-          a_port_no_underflow: assert (port_balance[lane] >= {expected_bind.metadata.length, 16'b0});
+        a_port_charge: assert (port_charge == expected_bind.present &&
+                              (!port_charge || port_length == expected_bind.metadata.length));
+        if (port_charge && port_config[lane].bucket.enabled)
+          a_port_no_underflow: assert (port_balance[lane] >= {port_length, 16'b0});
         a_window: assert (bind_window[lane] == window_ok);
         a_select: assert (select_head[lane].present == expected_bind.present &&
                           (!expected_bind.present || select_head[lane].traffic_class == chosen));

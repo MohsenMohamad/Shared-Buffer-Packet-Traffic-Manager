@@ -191,7 +191,7 @@ def verify_sources(run, args, registered):
         if not path.startswith('.deps/src/uvm/') or sha(installation / path) != digest:
             raise ValueError(f'Locked UVM input mismatch: {path}')
     tool_digests = {}
-    tools = (('yosys', 'yosys-smtbmc', 'sby', 'z3') if args.action == FORMAL else
+    tools = (('yosys', 'yosys-abc', 'yosys-smtbmc', 'sby', 'z3') if args.action == FORMAL else
              ('verilator', 'verilator_bin', 'verilator_coverage'))
     for name in tools:
         executable = shutil.which(name)
@@ -376,13 +376,15 @@ def run_formal(run, args, declared, registered):
         'cover-slots': ('cover', 30, declared['top'], '-GPROFILE=1 -GCOVER_WITNESS=2'),
     }
     task_names = (args.formal_mode,) if args.formal_mode else (
-        'parked-bmc', 'bucket-prove', 'cover-park', 'cover-slots', 'prove', 'cover', 'bmc')
+        'parked-bmc', 'bucket-prove', 'cover-park', 'cover-slots', 'prove-pdr', 'prove', 'cover', 'bmc')
+    tasks['prove-pdr'] = tasks['prove']
     for task in task_names:
         case = Case(run, 'fp-sched-' + task)
         mode, depth, top, parameters = tasks[task]
+        engine = 'abc pdr' if task == 'prove-pdr' else 'smtbmc z3'
         config = case.path / 'fp-sched.sby'
         config.write_text(
-            f'[options]\nmode {mode}\ndepth {depth}\n\n[engines]\nsmtbmc z3\n'
+            f'[options]\nmode {mode}\ndepth {depth}\n\n[engines]\n{engine}\n'
             f'\n[script]\nread_slang --top {top} {parameters} {source_argv}\n'
             f'select -assert-none t:$anyseq t:$anyconst\nprep -top {top}\n'
         )
@@ -395,7 +397,8 @@ def run_formal(run, args, declared, registered):
             result, reason = 'FAIL', 'Counterexample or unreached cover'
         elif 'DONE (UNKNOWN,' in stdout:
             result, reason = 'INCONCLUSIVE', 'Engine returned UNKNOWN'
-        case.finish(result, reason, mode=mode, task=task, depth=depth)
+        case.finish(result, reason, mode=mode, task=task, depth=depth,
+                    engine=engine, timeout_seconds=args.timeout)
     return run.finish()
 
 
@@ -430,7 +433,7 @@ def main(argv):
     parser.add_argument('--timeout', type=float, default=120)
     parser.add_argument('--build-timeout', type=float, default=1200)
     parser.add_argument('--output', type=Path, default=ROOT / '.build/runs')
-    parser.add_argument('--formal-mode', choices=('prove', 'cover', 'bmc', 'parked-bmc', 'bucket-prove',
+    parser.add_argument('--formal-mode', choices=('prove-pdr', 'prove', 'cover', 'bmc', 'parked-bmc', 'bucket-prove',
                                                       'cover-park', 'cover-slots'))
     parser.add_argument('--stress-only', action='store_true')
     parser.add_argument('--mutations', action='store_true')

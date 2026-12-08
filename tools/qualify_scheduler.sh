@@ -70,6 +70,6 @@ if [[ "$profile" == small ]]; then
 fi
 python3 tools/run.py multi-egress-scheduler-candidate "${options[@]}" "${simulation[@]}" || status=1
 if [[ "$profile" == small ]]; then
-    python3 tools/run.py multi-egress-scheduler-formal "${options[@]}" --timeout 360 || status=1
+    python3 tools/run.py multi-egress-scheduler-formal "${options[@]}" --timeout 3600 || status=1
 fi
 exit "$status"
