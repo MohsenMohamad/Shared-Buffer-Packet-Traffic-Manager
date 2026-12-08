@@ -34,13 +34,24 @@ trap cleanup EXIT
 git worktree add --quiet --no-checkout --detach "$checkout" HEAD
 git -C "$checkout" sparse-checkout set --no-cone '/*' '!/dv/designer/'
 git -C "$checkout" restore --source=HEAD --staged --worktree .
+git -C "$checkout" sparse-checkout reapply
+resolution=none
 if ! git -C "$checkout" merge-base --is-ancestor "$candidate" HEAD; then
-    git -C "$checkout" -c user.name='Scheduler qualification' \
-        -c user.email='actions@users.noreply.github.com' merge --no-stat --no-ff --no-edit "$candidate"
+    if ! git -C "$checkout" -c user.name='Scheduler qualification' \
+        -c user.email='actions@users.noreply.github.com' merge --no-stat --no-ff --no-edit "$candidate"; then
+        test "$(git -C "$checkout" diff --name-only --diff-filter=U)" = docs/bugs.md
+        test -z "$(git -C "$checkout" ls-files -u -- docs/bugs.md | awk '$3 == 1')"
+        git -C "$checkout" diff --cc -- docs/bugs.md > "$evidence/docs-bugs-conflict.diff"
+        git -C "$checkout" checkout --ours -- docs/bugs.md
+        git -C "$checkout" add docs/bugs.md
+        git -C "$checkout" -c user.name='Scheduler qualification' \
+            -c user.email='actions@users.noreply.github.com' commit --no-edit --no-stat
+        resolution=docs/bugs.md:independent-defect-record
+    fi
 fi
 test ! -e "$checkout/dv/designer"
 {
-    printf 'rtl=%s\ndv=%s\nprofile=%s\n' "$candidate" "$dv" "$profile"
+    printf 'rtl=%s\ndv=%s\nprofile=%s\nresolution=%s\n' "$candidate" "$dv" "$profile" "$resolution"
     git -C "$checkout" show -s --format='effective_commit=%H%neffective_tree=%T%nparents=%P' HEAD
     git -C "$checkout" status --porcelain
 } | tee "$evidence/source-identity.txt"

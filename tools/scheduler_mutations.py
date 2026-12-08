@@ -11,9 +11,20 @@ MUTATIONS = {
     )),
     'resume-quantum': ('tm_drr_state', (
         ('visit_events[cls] && !visit_open[cls]',
-         'visit_events[cls] && (!visit_open[cls] || cursor != CLASS)'),
+         'visit_events[cls] && (!visit_open[cls] || !current_valid || cursor != CLASS)'),
         ("(visit_open[cls] ? credit_t'(0) : credit_t'(quantum[cls]))",
-         "((visit_open[cls] && cursor == CLASS) ? credit_t'(0) : credit_t'(quantum[cls]))"),
+         "((visit_open[cls] && current_valid && cursor == CLASS) ? credit_t'(0) : credit_t'(quantum[cls]))"),
+    )),
+    'repeated-park': ('tm_drr_state', (
+        ('current_valid && !eligible[cursor]', 'visit_open[cursor] && !eligible[cursor]'),
+    )),
+    'lost-current': ('tm_drr_state', (
+        ("retain_examined ? examined : examined + class_id_t'(1), retain_examined",
+         "retain_examined ? examined : examined + class_id_t'(1), 1'b0"),
+    )),
+    'spurious-current': ('tm_drr_state', (
+        ("retain_examined ? examined : examined + class_id_t'(1), retain_examined",
+         "retain_examined ? examined : examined + class_id_t'(1), dispatch"),
     )),
     'singleton-empty': ('tm_scheduler_core', (
         ("""depth[FIRST + int'(dispatched_class)] == desc_count_t'(1) &&

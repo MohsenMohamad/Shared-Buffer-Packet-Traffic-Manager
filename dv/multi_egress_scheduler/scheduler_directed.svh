@@ -338,7 +338,7 @@ class scheduler_directed extends scheduler_sequence;
     drain();
   endtask
 
-  task automatic parked_cursor(bit revisit_parked_class);
+  task automatic parked_cursor(bit revisit_parked_class, fault_t fault = CLEAN);
     config_t policy = policy_for(DRR);
     int peer = revisit_parked_class ? 3 : 2;
     policy.quantum[0] = 4096;
@@ -361,7 +361,7 @@ class scheduler_directed extends scheduler_sequence;
             "known blocked balance at the original observation edge");
     for (int remaining_refills = max_bytes - (max_bytes / 8 + 2);
          remaining_refills > 1; remaining_refills--) begin
-      cycle(1);
+      cycle(1, '0, remaining_refills == max_bytes - (max_bytes / 8 + 2) ? fault : CLEAN);
       require(!binding().present && !state().retained[0] &&
               state().cursor[0] == 2'(peer + 1),
               "no eligible head and no new parking event preserve cursor");
@@ -887,6 +887,16 @@ class scheduler_mutation_witness extends scheduler_directed;
       "run-cursor": cursor_restart(RR, RR, RESET_RUN_CURSOR);
       "duplicate-slot": retire_and_bind(0, DUPLICATE_SLOT_WRITE);
       "wrong-slot": retire_and_bind(0, WRONG_SLOT_RTL);
+      "repeated-park": begin
+        parked_cursor(1, REPEATED_PARK);
+        return;
+      end
+      "lost-current": drr_replace(LOST_CURRENT);
+      "spurious-current": begin
+        boot(policy_for(DRR));
+        publish(0, 60);
+        cycle(0, '0, SPURIOUS_CURRENT);
+      end
       default: `uvm_fatal("CONFIG", "No mutation witness selected")
     endcase
     drain();

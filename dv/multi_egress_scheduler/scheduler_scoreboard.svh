@@ -77,6 +77,8 @@ class scheduler_scoreboard extends uvm_subscriber #(scheduler_edge);
       RESET_RUN_CURSOR: return "CURSOR";
       DUPLICATE_SLOT_WRITE: return "SLOT_WRITE_COUNT";
       WRONG_SLOT_RTL: return "SLOT_WRITE_OWNER";
+      REPEATED_PARK: return "NEW_PARK";
+      LOST_CURRENT, SPURIOUS_CURRENT: return "CURRENT_VISIT";
       default: return "";
     endcase
   endfunction

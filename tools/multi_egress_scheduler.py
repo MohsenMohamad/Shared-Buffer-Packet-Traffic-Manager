@@ -245,21 +245,24 @@ def simulate_stage(run, args, stage, declared, registered, selection, executable
     if args.smoke:
         simulate(run, args, executable, prefix + 'transport-smoke', ['+SCHED_SMOKE'])
         return
-    directed = simulate(run, args, executable, prefix + 'directed', ['+SCHED_DIRECTED'])
+    traces = []
+    if stage != 'fixture':
+        for name, options in (
+            ('parked-cursor', ['+SCHED_PARKED_CURSOR']),
+            ('parked-cursor-neighbor', ['+SCHED_PARKED_CURSOR', '+SCHED_PARKED_CURSOR_NEIGHBOR']),
+        ):
+            traces.append(simulate(run, args, executable, prefix + name, options))
+    traces.append(simulate(run, args, executable, prefix + 'directed', ['+SCHED_DIRECTED']))
     replay_plan = selection['replay']
     replay_seed = replay_plan['seed']
     baseline = None
     if stage != 'fixture':
-        simulate(run, args, executable, prefix + 'parked-cursor-neighbor',
-                 ['+SCHED_PARKED_CURSOR', '+SCHED_PARKED_CURSOR_NEIGHBOR'])
-        simulate(run, args, executable, prefix + 'parked-cursor', ['+SCHED_PARKED_CURSOR'])
         switches = ['+SCHED_ADAPTER_WITNESS']
-        simulate(run, args, executable, prefix + 'adapter-legal', switches)
+        traces.append(simulate(run, args, executable, prefix + 'adapter-legal', switches))
         for fault in ('old-head-bypass', 'lost-lane', 'shifted-edge', 'missing-slot-write',
                       'duplicate-slot-write', 'wrong-slot-destination'):
             simulate(run, args, executable, prefix + fault,
                      [*switches, f'+SCHED_OBSERVATION_FAULT={fault}'])
-    traces = [directed]
     if stage != 'fixture':
         traces.append(simulate(run, args, executable, prefix + 'stress', ['+SCHED_STRESS']))
     for seed in selection['seeds']:
@@ -343,13 +346,20 @@ def code_coverage(run, stage, traces):
         return
     report = case.path / 'code-coverage.json'
     complete = len(traces) == len(completed_traces)
-    report.write_text(json.dumps(dict(complete=complete, counts=counts, uncovered=uncovered),
+    unresolved = sum(point['reason'] == 'Requires stimulus or source review' for point in uncovered)
+    report.write_text(json.dumps(dict(complete=complete, review_complete=complete and not unresolved,
+                                     unresolved=unresolved, counts=counts, uncovered=uncovered),
                                  indent=2) + '\n')
     case.data['artifacts'].update(native_coverage=str(database), code_coverage=str(report))
+    case.finish('PASS', collection_complete=complete, unresolved=unresolved)
+    audit = Case(run, f'{stage}-code-coverage-review')
+    audit.data['artifacts']['code_coverage'] = str(report)
     if not complete:
-        case.finish('NOT_RUN', 'Partial denominator from passing cases; required runs failed')
+        audit.finish('NOT_RUN', 'Required passing simulation coverage is missing')
+    elif unresolved:
+        audit.finish('INCONCLUSIVE', f'{unresolved} native points require stimulus or source review')
     else:
-        case.finish('PASS')
+        audit.finish('PASS')
 
 
 def run_formal(run, args, declared, registered):
