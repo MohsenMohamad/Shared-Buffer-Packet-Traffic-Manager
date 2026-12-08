@@ -357,9 +357,25 @@ class scheduler_directed extends scheduler_sequence;
             state().queue_balance[0] < (32'(max_bytes) << 16) &&
             state().cursor[0] == 2'(peer + 1),
             "only the parked, token-blocked head remains");
+    require(state().queue_balance[0] == (32'(max_bytes / 8 + 2) << 16),
+            "known blocked balance at the original observation edge");
+    for (int remaining_refills = max_bytes - (max_bytes / 8 + 2);
+         remaining_refills > 1; remaining_refills--) begin
+      cycle(1);
+      require(!binding().present && !state().retained[0] &&
+              state().cursor[0] == 2'(peer + 1),
+              "no eligible head and no new parking event preserve cursor");
+    end
+    publish(1, 60, 1);
+    require(!binding().present && state().head[1].present &&
+            state().queue_balance[0] == (32'(max_bytes) << 16),
+            "the competitor becomes visible as the parked head reaches eligibility");
     cycle(1);
-    require(!binding().present && state().cursor[0] == 2'(peer + 1),
-            "no eligible head and no new parking event preserve cursor");
+    require(binding().present && binding().qid == 0,
+            "the saved cursor serves the formerly parked class before class one");
+    await_opportunity();
+    cycle(1);
+    require(binding().present && binding().qid == 1, "class one follows class zero");
     drain();
     control(STOP);
   endtask

@@ -95,6 +95,9 @@ class scheduler_scoreboard extends uvm_subscriber #(scheduler_edge);
   function automatic string compare_pins(sampled_t expected, trace_t txn, state_t old);
     bit reset_edge = txn.request.control == LOCAL_RESET;
     if (txn.old_heads !== (reset_edge ? '0 : old.head)) return "OLD_HEAD";
+    if (txn.current_before !== (reset_edge ? '0 : old.retained) ||
+        txn.observed.settled.retained !== expected.settled.retained) return "CURRENT_VISIT";
+    if (txn.new_park !== model.decision.parked) return "NEW_PARK";
 
     for (int lane = 0; lane < lanes; lane++) begin
       record_t wanted = expected.binding[lane];
@@ -337,6 +340,9 @@ class scheduler_scoreboard extends uvm_subscriber #(scheduler_edge);
                      qid, expected.settled.queue_balance[qid], txn.observed.settled.queue_balance[qid]);
         end
       end
+      $display("SCHED_PUBLIC current_before=%h expected_current=%h observed_current=%h expected_new_park=%h observed_new_park=%h",
+               txn.current_before, expected.settled.retained, txn.observed.settled.retained,
+               model.decision.parked, txn.new_park);
       $display("SCHED_PUBLIC expected_accept=%h observed_accept=%h expected_capture=%h observed_capture=%h slot_controls=%h",
                expected.accepted, txn.observed.accepted, expected.slot_write,
                txn.physical_writes, txn.slot_ops);

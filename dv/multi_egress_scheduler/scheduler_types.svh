@@ -166,6 +166,8 @@ typedef struct packed {
   record_t [QUEUES-1:0] old_heads;
   selection_t [LANES-1:0] selected;
   bit [LANES-1:0] window;
+  bit [LANES-1:0] current_before;
+  bit [LANES-1:0] new_park;
   slot_op_t [LANES-1:0][1:0] slot_ops;
   slot_writes_t banks_before;
   slot_writes_t banks_after;

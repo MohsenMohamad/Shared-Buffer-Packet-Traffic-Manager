@@ -32,7 +32,7 @@ module scheduler_production #(
   queue_binding_t [N_TX-1:0] binding, active_owner, next_owner;
   tm_queue_pkg::selection_t [N_TX-1:0] select_head;
   logic running;
-  logic [N_TX-1:0] bind_window, take_beat, attempt, drained, park_only;
+  logic [N_TX-1:0] bind_window, take_beat, current_valid, new_park;
   class_id_t [N_TX-1:0] cursor;
   deficit_t [N_Q-1:0] deficit;
   balance_t [N_Q-1:0] queue_balance;
@@ -41,7 +41,6 @@ module scheduler_production #(
   queue_binding_t [N_TX-1:0][BANKS-1:0] slot_capture, slots;
   slot_index_t [N_TX-1:0] active_index;
   beat_count_t [N_TX-1:0] remaining;
-  bit [N_TX-1:0] continuing_visit;
 
   function automatic record_t expand(queue_binding_t frame);
     if (!frame.present) return '0;
@@ -161,16 +160,8 @@ module scheduler_production #(
 
   for (genvar lane = 0; lane < N_TX; lane++) begin : g_probe
     assign take_beat[lane] = `SCHEDULER_CORE.g_egress[lane].frames.take_beat;
-    assign attempt[lane] = `SCHEDULER_CORE.g_egress[lane].drr_attempt;
-    assign drained[lane] = `SCHEDULER_CORE.g_egress[lane].drained;
-    assign park_only[lane] = `SCHEDULER_CORE.g_egress[lane].visits.park_only;
-    // A continuation is architectural history, sampled from the actual
-    // controls that established it. The DUT stores open visits and cursor.
-    always_ff @(posedge clk or negedge rst_n) begin
-      if (!rst_n) continuing_visit[lane] <= 0;
-      else if (attempt[lane]) continuing_visit[lane] <= binding[lane].present && !drained[lane];
-      else if (park_only[lane]) continuing_visit[lane] <= 0;
-    end
+    assign current_valid[lane] = `SCHEDULER_CORE.g_egress[lane].visits.current_valid;
+    assign new_park[lane] = `SCHEDULER_CORE.g_egress[lane].visits.new_park;
   end
 `undef SCHEDULER_CORE
 
@@ -185,7 +176,8 @@ module scheduler_production #(
     bus.window = LANES'(bind_window);
     bus.settled.initialized = initialized;
     bus.settled.run = running;
-    bus.settled.retained = LANES'(continuing_visit);
+    bus.settled.retained = LANES'(current_valid);
+    bus.new_park = LANES'(new_park);
     bus.actions.appended = expand(published);
     for (int qid = 0; qid < N_Q; qid++) begin
       bus.settled.head[qid] = expand('{head[qid].present, qid_t'(qid), head[qid].desc,

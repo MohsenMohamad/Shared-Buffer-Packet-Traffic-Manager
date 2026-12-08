@@ -15,6 +15,7 @@ interface scheduler_bus(input logic clk);
   state_t settled;
   selection_t [LANES-1:0] selected;
   bit [LANES-1:0] window;
+  bit [LANES-1:0] new_park;
   slot_op_t [LANES-1:0][1:0] slot_ops;
   slot_writes_t banks;
 endinterface

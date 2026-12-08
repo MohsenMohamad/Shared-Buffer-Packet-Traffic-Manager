@@ -137,7 +137,8 @@ class scheduler_monitor extends uvm_monitor;
         quiet = normalize(bus.actions) == '0 && normalize_writes(bus.physical_writes) == '0;
 `ifdef SCHEDULER_PRODUCTION
       if (bus.valid && bus.request.control == LOCAL_RESET) begin
-        quiet &= bus.selected == '0 && bus.settled.head == '0 && bus.window == '0;
+        quiet &= bus.selected == '0 && bus.settled.head == '0 && bus.window == '0 &&
+                 bus.settled.retained == '0 && bus.new_park == '0;
         foreach (bus.slot_ops[lane, bank])
           quiet &= !bus.slot_ops[lane][bank].write && !bus.slot_ops[lane][bank].clear;
       end
@@ -154,6 +155,8 @@ class scheduler_monitor extends uvm_monitor;
         item.sample.old_heads = bus.settled.head;
         item.sample.selected = bus.selected;
         item.sample.window = bus.window;
+        item.sample.current_before = bus.settled.retained;
+        item.sample.new_park = bus.new_park;
         item.sample.slot_ops = bus.slot_ops;
         item.sample.banks_before = bus.banks;
 `endif
