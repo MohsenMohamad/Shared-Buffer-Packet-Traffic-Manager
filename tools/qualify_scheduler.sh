@@ -65,7 +65,7 @@ fi
 
 formal_mode=${SCHEDULER_FORMAL_MODE:-}
 if [[ -n "$formal_mode" && "$formal_mode" != focused ]]; then
-    [[ "$profile" == small ]]
+    [[ "$profile" == small || "$formal_mode" == integration-prove ]]
     python3 tools/run.py multi-egress-scheduler-formal "${options[@]}" --formal-mode "$formal_mode" --timeout 3600
     exit
 fi
@@ -82,5 +82,8 @@ if [[ "$profile" == small ]]; then
         formal=(--formal-mode focused --timeout 600)
     fi
     python3 tools/run.py multi-egress-scheduler-formal "${options[@]}" "${formal[@]}" || status=1
+elif [[ "$formal_mode" == focused ]]; then
+    python3 tools/run.py multi-egress-scheduler-formal "${options[@]}" \
+        --formal-mode integration-prove --timeout 600 || status=1
 fi
 exit "$status"

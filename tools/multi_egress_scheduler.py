@@ -414,6 +414,7 @@ def run_formal(run, args, declared, registered):
     from scheduler_mutations import create
 
     includes = ['-I' + str(ROOT / directory) for directory in registered['include_dirs']]
+    profile_parameter = '-GPROFILE=0' if run.profile == 'primary' else '-GPROFILE=1'
     tasks = {
         'prove': ('prove', 32, declared['top'], '-GPROFILE=1'),
         'cover': ('cover', 52, declared['top'], '-GPROFILE=1'),
@@ -426,17 +427,22 @@ def run_formal(run, args, declared, registered):
         'lane0-prove': ('prove', 4, 'scheduler_lane_formal', '-GPROFILE=1 -GFOCUS_LANE=0'),
         'lane1-prove': ('prove', 4, 'scheduler_lane_formal', '-GPROFILE=1 -GFOCUS_LANE=1'),
         'ownership-prove': ('prove', 3, 'scheduler_ownership_formal', '-GPROFILE=1'),
+        'integration-prove': ('prove', 3, 'scheduler_integration_formal', profile_parameter),
         'cover-park': ('cover', 32, declared['top'], '-GPROFILE=1 -GCOVER_WITNESS=1'),
         'cover-slots': ('cover', 30, declared['top'], '-GPROFILE=1 -GCOVER_WITNESS=2'),
     }
     focused = ('parked-bmc', 'bucket-prove', 'cover-park', 'cover-slots',
                'legal-bmc-park', 'legal-bmc-slots', *FORMAL_MUTATIONS)
+    partitions = ('bucket-prove', 'slot-prove', 'visit-prove', 'charge-prove',
+                  'lane0-prove', 'lane1-prove', 'ownership-prove', 'integration-prove')
     if args.formal_mode == 'focused':
         task_names = focused
+    elif args.formal_mode == 'partitioned':
+        task_names = partitions
     elif args.formal_mode:
         task_names = (args.formal_mode,)
     else:
-        task_names = (*focused, 'prove-pdr', 'prove', 'cover', 'bmc')
+        task_names = (*focused, *partitions[1:], 'prove-pdr', 'prove', 'cover', 'bmc')
     tasks['prove-pdr'] = tasks['prove']
     for family in ('park', 'slots'):
         _, depth, top, parameters = tasks['cover-' + family]
@@ -497,7 +503,7 @@ def campaign(args, profile):
     try:
         registered = sources(args.action)
         if production:
-            run.scope = ('FP-SCHED production small-profile formal' if args.action == FORMAL else
+            run.scope = (f'FP-SCHED production {profile}-profile formal' if args.action == FORMAL else
                          'Independent production scheduler simulation')
             verify_sources(run, args, registered)
     except (OSError, ValueError, KeyError, IndexError, subprocess.SubprocessError) as error:
@@ -524,6 +530,7 @@ def main(argv):
     parser.add_argument('--formal-mode', choices=('prove-pdr', 'prove', 'cover', 'bmc', 'focused', 'parked-bmc', 'bucket-prove',
                                                       'slot-prove', 'visit-prove', 'charge-prove',
                                                       'lane0-prove', 'lane1-prove', 'ownership-prove',
+                                                      'integration-prove', 'partitioned',
                                                       'cover-park', 'cover-slots', 'legal-bmc-park',
                                                       'legal-bmc-slots', *FORMAL_MUTATIONS))
     parser.add_argument('--stress-only', action='store_true')
@@ -552,8 +559,10 @@ def main(argv):
     if args.stress_only and (args.action != CANDIDATE or args.witness or
                              args.mutations or args.mutations_only or args.smoke):
         parser.error('stress-only is a scoped production simulation')
-    if args.action == FORMAL and (args.profile == 'primary' or args.stage or args.witness or args.smoke):
+    if args.action == FORMAL and (args.stage or args.witness or args.smoke):
         parser.error('FP-SCHED is scoped to the small production profile')
+    if args.action == FORMAL and args.profile == 'primary' and args.formal_mode != 'integration-prove':
+        parser.error('The primary formal job checks integration and physical lane mapping')
     if args.action != FORMAL and args.formal_mode:
         parser.error('formal mode requires the FP-SCHED command')
     if args.action == PREPARATION and (args.candidate_sha or args.dv_sha or args.stage or args.witness):
@@ -568,5 +577,5 @@ def main(argv):
         os.environ.update(json.loads(activation.read_text()))
     profiles = (args.profile,) if args.profile else ('primary', 'small')
     if args.action == FORMAL:
-        profiles = ('small',)
+        profiles = (args.profile or 'small',)
     return max([campaign(args, profile) for profile in profiles])

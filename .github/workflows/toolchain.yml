@@ -137,7 +137,7 @@ jobs:
       matrix:
         gate: [uvm, uvm-dpi, formal, synth, frontends, formal-symbols, multi-egress-declarations,
                scheduler-primary, scheduler-small, scheduler-formal-prove-pdr, scheduler-formal-prove,
-               scheduler-formal-bmc, scheduler-formal-cover]
+               scheduler-formal-bmc, scheduler-formal-cover, scheduler-formal-partitioned]
     env:
       CXX: g++-14
     steps:
