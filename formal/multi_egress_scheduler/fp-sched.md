@@ -38,12 +38,18 @@ are checked against their own candidate-eligible heads and old state.
 
 | Task | Scope and result |
 | --- | --- |
-| `prove`, `bmc` | Symbolic configured callers. SMT base and induction timed out. |
-| `parked-bmc` | Concrete legal small-profile inputs. Lane 0 cursor assertion fails at step 33. |
+| `prove-pdr`, `prove`, `bmc` | Repaired composed scheduler. ABC PDR and smtbmc Z3 each get 3,600 seconds. The original 360-second hosted SMT attempts timed out. |
+| `parked-bmc` | Concrete legal small-profile inputs. Original lane 0 cursor assertion failed at step 33. The repaired 36-step BMC passed. |
 | `bucket-prove` | Unbounded recurrence under legal configuration and eligible charge. The composed caller proof remains open. |
 | `cover` | Symbolic covers reached concurrent dispatch, singleton replacement, miss then dispatch, dual charge, strict fallback and 17→16 before timeout. |
 | `cover-park` | Bounded legal input sequence reaches park/resume at step 25. |
 | `cover-slots` | Bounded legal input sequence reaches retire/bind, refill while full and reset/restart at steps 14, 18 and 24. |
+| `mutation-*` | Named bounded counterexamples on disposable wrong-visit, early-successor, bad-debit and repeated-park copies. |
+
+The repaired harness samples actual `current_valid`, `new_park`, quantum,
+deficit debit and bucket charge controls. Its expected cursor and current
+qualification are maintained from independent history. The normal cover and
+proof tasks keep both production lanes and four classes per lane.
 
 Use `make multi-egress-scheduler-formal` in the isolated combined tree with
 `--candidate-sha` and `--dv-sha` in `RUN_ARGS`. Select the reduced tasks explicitly

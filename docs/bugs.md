@@ -1,4 +1,4 @@
-# Open RTL defects
+# RTL defects
 
 ## Scheduler advances an already parked visit
 
@@ -17,10 +17,15 @@ scheduler advances lane 0's cursor from 0 to 1, where the contract requires 0.
 A class-2 peer leaves the cursor on class 3, and that legal neighbor passes.
 Seed 17 first detects CURSOR at edge 152 in the small profile.
 
-The scheduler encodes parked and current open visits in the same bitmap.
-Its empty-opportunity transition rotates when the cursor points to that
-open bit, including after a peer dispatch placed the cursor there.
+The original scheduler treated any open bit at the cursor as a current visit.
+The repair records `current_valid` through the cursor and emits `new_park`
+only for a blocked current visit. A peer visit can determine the cursor
+and become current on the parking edge.
+
+Independent small-profile retests held cursor 0 through repeated blocked
+opportunities, then bound classes 0 and 1 in that order. The class-2 neighbor
+held cursor 3 and bound classes 0 and 1. Both passed with modeled queues and
+production `tm_queues`. The focused 36-step BMC passed on the repaired RTL.
+The original observation adapter and failing proofs retain their own identities.
 
 Reproduce from the DV branch using the [qualification commands](results/multi-egress-scheduler-qualification.md#commands).
-Run the neighbor, the focused bounded witness, and both production
-campaigns on the repaired scheduler before closing the defect.
