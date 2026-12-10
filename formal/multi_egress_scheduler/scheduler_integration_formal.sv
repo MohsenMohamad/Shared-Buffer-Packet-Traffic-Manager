@@ -43,16 +43,20 @@ module scheduler_integration_formal #(
     for (genvar lane = 0; lane < N_TX; lane++) begin : g_lane
         qid_t chosen;
         logic pop_old;
+        queue_binding_t expected_binding;
+        queue_dispatch_t expected_dispatch;
         assign chosen = {tx_id_t'(lane), selection[lane].traffic_class};
         assign pop_old = rst_n && selection[lane].present && head[chosen].present;
+        assign expected_binding = '{1'b1, chosen, head[chosen].desc, head[chosen].metadata};
+        assign expected_dispatch = '{1'b1, chosen, head[chosen].desc};
 
         always @(posedge clk) begin
             a_old_head_pop: assert (dispatched[lane].present == pop_old && binding[lane].present == pop_old);
             a_slot_route: assert (dut.scheduler.binding[lane] == binding[lane]);
             a_accept_route: assert (dut.scheduler.tx_accept[lane] == tx_accept[lane]);
             if (pop_old) begin
-                a_binding_route: assert (binding[lane] == '{1'b1, chosen, head[chosen].desc, head[chosen].metadata});
-                a_dispatch_route: assert (dispatched[lane] == '{1'b1, chosen, head[chosen].desc});
+                a_binding_route: assert (binding[lane] == expected_binding);
+                a_dispatch_route: assert (dispatched[lane] == expected_dispatch);
             end
             if (!running || !rst_n)
                 a_idle: assert (!dispatched[lane].present && !controls[lane][0].write && !controls[lane][1].write);
