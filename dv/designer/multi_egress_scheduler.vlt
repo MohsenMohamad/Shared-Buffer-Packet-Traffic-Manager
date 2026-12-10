@@ -1,0 +1,11 @@
+`verilator_config
+// Standalone scheduling has no RX, prefetch or admission state.
+lint_off -rule UNUSEDPARAM -file "*/tm_multi_fixed.sv" -match "*'RX_CAPTURE_DEPTH'*"
+lint_off -rule UNUSEDPARAM -file "*/tm_multi_fixed.sv" -match "*'RX_STAGING_CELLS'*"
+lint_off -rule UNUSEDPARAM -file "*/tm_multi_fixed.sv" -match "*'RX_DISPOSITION_DEPTH'*"
+lint_off -rule UNUSEDPARAM -file "*/tm_multi_fixed.sv" -match "*'TX_PREFETCH_CELLS'*"
+lint_off -rule UNUSEDPARAM -file "*/tm_multi_fixed.sv" -match "*'MAX_ALPHA'*"
+lint_off -rule UNUSEDPARAM -file "*/tm_multi_fixed.sv" -match "*'ALPHA_FRACTION_BITS'*"
+// Reset also disables the edge-sampled contract assertions.
+lint_off -rule SYNCASYNCNET -file "*/tm_scheduler.sv" -match "*'rst_n'*"
+lint_off -rule SYNCASYNCNET -file "*/tm_queues.sv" -match "*'rst_n'*"

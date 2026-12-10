@@ -14,6 +14,7 @@ class-3 peer. Class 0 uses quantum 4,096, capacity 192 and refill 1 byte per
 cycle. On directed edge 33 the only old head needs 192 bytes and has 26
 tokens. Both implementations of the queue caller see no pop or bind. The
 scheduler advances lane 0's cursor from 0 to 1, where the contract requires 0.
+That extra advance can serve class 1 first when both heads become eligible.
 A class-2 peer leaves the cursor on class 3, and that legal neighbor passes.
 Seed 17 first detects CURSOR at edge 152 in the small profile.
 
