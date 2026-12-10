@@ -281,6 +281,8 @@ def simulate_stage(run, args, stage, declared, registered, selection, executable
         traces.append(simulate(run, args, executable, prefix + 'stress', ['+SCHED_STRESS']))
         traces.append(simulate(run, args, executable, prefix + 'full-queue-depths',
                                ['+SCHED_STRESS', '+SCHED_DEPTH_SWEEP']))
+        traces.append(simulate(run, args, executable, prefix + 'numeric-endpoints',
+                               ['+SCHED_STRESS', '+SCHED_NUMERIC_SWEEP']))
     for seed in selection['seeds']:
         trace = simulate(run, args, executable, f'{prefix}seed-{seed}', [f'+SCHED_SEED={seed}'], seed)
         traces.append(trace)
@@ -305,12 +307,13 @@ def uncovered_reason(fields, profile):
         return None
     signal, bit = toggle[1], int(toggle[2])
     max_length = 192 if profile == 'small' else 1536
-    length_signal = (signal == 'length' or signal.endswith('.metadata.length') or
-                     re.fullmatch(r'head_length(?:\[\d+\])?', signal))
+    length_signal = (signal == 'length' or re.search(r'(?:\.metadata|_metadata(?:\[\d+\])?)\.length$', signal) or
+                     re.search(r'(?:^|\.)head_length(?:\[\d+\])?$', signal))
     if length_signal and bit >= max_length.bit_length():
         return f'Frame-length encoding above the legal {max_length}-byte maximum'
     max_cells = (max_length + 63) // 64
-    if signal.endswith('.metadata.cells') and bit >= max_cells.bit_length():
+    if (re.search(r'(?:\.metadata|_metadata(?:\[\d+\])?)\.cells$', signal) and
+            bit >= max_cells.bit_length()):
         return f'Published cell count is limited to {max_cells}'
     if fields.get('f') == 'rtl/multi_egress/tm_token_bucket.sv' and signal == 'capacity' and bit < 16:
         return 'Integer byte capacity has zero Q16.16 fractional bits'

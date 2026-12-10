@@ -4,6 +4,10 @@ class scheduler_stress extends scheduler_sequence;
       full_queue_depths();
       return;
     end
+    if ($test$plusargs("SCHED_NUMERIC_SWEEP")) begin
+      numeric_endpoints();
+      return;
+    end
     full_descriptors();
     shaped_stalls();
   endtask
@@ -38,6 +42,51 @@ class scheduler_stress extends scheduler_sequence;
     publish(0, 65, 0, 1);
     drain();
     control(STOP);
+  endtask
+
+  task automatic numeric_endpoints();
+    config_t policy = policy_for(RR);
+    int rates[3] = '{8 * UNIT, 8 * UNIT - 1, 8 * UNIT};
+    int capacities[3] = '{65535, 32768, max_bytes};
+    int quanta[3] = '{4096, 4095, 4096};
+    int upper_length = profile == 0 ? 1024 : 128;
+    boot(policy);
+    control(STOP);
+    foreach (rates[image]) begin
+      for (int lane = 0; lane < lanes; lane++)
+        policy.port_bucket[lane] = bucket(rates[image], capacities[image]);
+      for (int qid = 0; qid < lanes * CLASSES; qid++) begin
+        policy.quantum[qid] = 13'(quanta[image]);
+        policy.queue_bucket[qid] = bucket(rates[image], capacities[image]);
+      end
+      control(CONFIGURE, policy);
+      control(START);
+      for (int qid = 0; qid < lanes * CLASSES; qid++) begin
+        publish(qid, 60);
+        drain();
+      end
+      control(STOP);
+    end
+
+    policy = policy_for(DRR);
+    for (int qid = 0; qid < lanes * CLASSES; qid++) policy.quantum[qid] = 4096;
+    boot(policy);
+    for (int qid = 0; qid < lanes * CLASSES; qid++) begin
+      for (int length = 64; length <= 65; length++) begin
+        publish(qid, length);
+        publish(qid, 60, 0, 1);
+        require(binding(qid / CLASSES).present &&
+                int'(state().deficit[qid]) == 4096 - length,
+                "full-size quantum leaves the precise residual after a replacement");
+        drain();
+      end
+      publish(qid, upper_length - 1);
+      publish(qid, upper_length, 0, 1);
+      drain();
+    end
+    control(STOP);
+    $display("SCHED_STRESS_NUMERIC profile=%0d queues=%0d configs=3",
+             profile, lanes * CLASSES);
   endtask
 
   task automatic full_descriptors();
