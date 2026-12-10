@@ -72,9 +72,13 @@ module scheduler_slot_formal #(
                 assert (remaining == left);
                 assert (first.present == (left != 0));
                 assert (!second.present || first.present);
-                if (second.present)
+                if (second.present) begin
                     assert (second.metadata.length >= 16'd60 &&
                             second.metadata.length <= 16'(MAX_FRAME_BYTES));
+                    assert (dut.beats[~active_index] == beats(second));
+                end else begin
+                    assert (dut.beats[~active_index] == 0);
+                end
                 assert ((int'(controls[0].write) + int'(controls[1].write)) ==
                         int'(binding[lane].present));
                 for (int bank = 0; bank < FRAME_SLOTS; bank++) begin

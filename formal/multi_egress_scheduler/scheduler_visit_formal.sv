@@ -85,8 +85,6 @@ module scheduler_visit_formal (
             if (!rst_n) begin
                 start_class <= '0;
                 current <= 1'b0;
-                open_visits <= '0;
-                saved <= '0;
             end else begin
                 assume (mode[lane] inside {PACKET_RR, PURE_DRR, STRICT_DRR});
                 if (sampled && $past(rst_n) && running && $past(running)) begin
@@ -113,7 +111,10 @@ module scheduler_visit_formal (
             assign popped[cls] = selection.present && selection.traffic_class == class_t'(cls);
             wire visit = expected_attempt && chosen == class_t'(cls);
             always @(posedge clk) begin
-                if (rst_n) begin
+                if (!rst_n) begin
+                    open_visits[cls] <= 1'b0;
+                    saved[cls] <= '0;
+                end else begin
                     assume (quantum[lane][cls] inside {[13'd64:13'd4096]});
                     assume (!eligible[lane][cls] || present[lane][cls]);
                     if (present[lane][cls]) assume (length[lane][cls] inside {[16'd60:16'd192]});
