@@ -2,16 +2,17 @@
 
 | Repaired candidate check | Primary | Small |
 | --- | --- | --- |
+| Pre-merge verdict | PASS | PASS |
 | Frozen preparation and both physical layouts | PASS | PASS |
 | Parked cursor and class-2 neighbor, both queue stages | PASS, blocked at 194 tokens | PASS, blocked at 26 tokens |
 | Production directed bins, eight seeds, both seed-17 replays per stage | PASS | PASS |
 | Full descriptor pool, per-queue maximum depth and 4,096 shaped stall edges | PASS, 256 descriptors | PASS, 8 descriptors |
 | Shutdown detector and six observation faults per stage | PASS | PASS |
-| 15 RTL faults, each with its original trigger and passing mutated neighbor | Small mutation scope | PASS |
+| 15 RTL faults, each with its original trigger and a passing neighbor on the mutated build | Small mutation scope | PASS |
 | Focused 36-step cursor BMC and four named formal fault detections | Small formal scope | PASS |
-| Symbolic cover, both physical egresses, and focused legal cover and BMC | Small formal scope | PASS |
-| Composed ABC PDR safety, Z3 safety and depth-24 BMC | Small formal scope | Local TIMEOUT for each at 3,600 s |
-| Compositional unbounded safety and integration | Primary integration PASS locally | All eight partition jobs PASS locally |
+| 24 symbolic covers, focused legal covers and bounded checks | Small formal scope | PASS |
+| Composed ABC PDR safety, Z3 safety and depth-24 Z3 BMC | Small formal scope | TIMEOUT for each at 3,600 s in local and hosted runs |
+| Compositional unbounded safety and integration | Hosted routing PASS, all four egresses | All eight hosted partition jobs PASS |
 | Composed trial area (µm²), setup slack (ns) | 333,072.698, +4.56975 | 23,891.322, +4.89015 |
 | Scheduler-only trial area (µm²), setup slack (ns) | 33,927.236, +4.77308 | 15,657.824, +4.79741 |
 | Trial-map capacitance / transition / fanout | 10.73116 fF / 0.12826 ns / 10 | 13.49835 fF / 0.15453 ns / 10 |
@@ -22,6 +23,13 @@ Both profiles hold cursor 0 with the class-3 peer and cursor 3 with the
 class-2 neighbor. Both bind classes 0 then 1 at the competition boundary.
 The original failure and repair are recorded in [the defect log](../bugs.md).
 
+Full hosted confirmation passed 53 primary and 122 small cases alongside the
+unbounded partitions and symbolic cover. [Full CI and manifests](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/48533710309) · [Proof obligations and producer premises](../../formal/multi_egress_scheduler/fp-sched.md)
+
+The composed engines used the 3,600-second runner ceiling on each repaired
+attempt. The original Z3 runs used 360 seconds. Bitwuzla and Yices were
+unavailable in the locked installation. [Extended composed attempts](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/48522914978)
+
 | Native production coverage | Lines | Branches | Expressions | Directional toggles | Unresolved |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Primary, modeled queue | 20/20 | 32/32 | 269/270 | 4,267/4,736 | 0 |
@@ -29,8 +37,7 @@ The original failure and repair are recorded in [the defect log](../bugs.md).
 | Small, modeled queue | 20/20 | 32/32 | 217/218 | 4,255/5,022 | 0 |
 | Small, real queue | 33/33 | 44/44 | 280/281 | 8,222/9,566 | 0 |
 
-The small counts come from the stored native databases with the current
-point dispositions applied. The archive lists width padding, fixed lane
+All four hosted coverage reviews passed. The archives list width padding, fixed lane
 bits, capacity fraction bits and credit headroom by signal and direction.
 Locked Verilator 5.054 samples the selector expression after the taken
 branch sets its found flag. A 24,576-case selector sweep confirmed the branch
@@ -63,8 +70,6 @@ python3 tools/check_light.py
 
 ## Open items
 
-- Confirm both production stages and the scoped FP-SCHED jobs in full hosted
-  CI. See [proof scope and premise mapping](../../formal/multi_egress_scheduler/fp-sched.md).
 - Setup and area are the timing gates at Nangate45 typical and a 10 ns
   reference clock. Final synthesis handles electrical repair. Physical
   design handles hold. [RTL trial maps](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/pull/44)
