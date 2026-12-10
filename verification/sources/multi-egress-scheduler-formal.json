@@ -16,7 +16,8 @@
     "formal/multi_egress_scheduler/scheduler_formal.sv",
     "formal/multi_egress_scheduler/scheduler_slot_formal.sv",
     "formal/multi_egress_scheduler/scheduler_visit_formal.sv",
-    "formal/multi_egress_scheduler/scheduler_charge_formal.sv"
+    "formal/multi_egress_scheduler/scheduler_charge_formal.sv",
+    "formal/multi_egress_scheduler/scheduler_lane_formal.sv"
   ],
   "headers": [
     "rtl/include/multi_egress/tm_multi_parameters.svh",
