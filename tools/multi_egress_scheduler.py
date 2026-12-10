@@ -29,6 +29,12 @@ CONTRACTS = tuple(
                                       'multi-egress-interfaces', 'verification',
                                       'formal', 'reset-timing')
 )
+FORMAL_MUTATIONS = {
+    'mutation-wrong-visit': ('resume-quantum', 'cover-park', 'a_quantum_event'),
+    'mutation-early-successor': ('post-edge-window', 'cover-slots', 'a_window'),
+    'mutation-bad-debit': ('port-debit', 'cover-slots', 'a_port_charge'),
+    'mutation-repeated-park': ('repeated-park', 'parked-bmc', 'a_new_park'),
+}
 RUNNER_FILES = ('Makefile', 'tools/run.py', 'tools/multi_egress_scheduler.py',
                 'tools/evidence.py', 'tools/failure_capture.py', 'tools/registry.py',
                 'tools/dependencies.json', 'tools/packages.lock.json')
@@ -43,7 +49,8 @@ def launch_run(args, profile, declared):
     if args.action == CANDIDATE:
         identity.extend(('tools/scheduler_mutations.py', 'tools/qualify_scheduler.sh'))
     if args.action == FORMAL:
-        identity.extend(('tools/formal_symbols.py', 'formal/multi_egress_scheduler/fp-sched.md'))
+        identity.extend(('tools/formal_symbols.py', 'tools/scheduler_mutations.py',
+                         'formal/multi_egress_scheduler/fp-sched.md'))
     run = Run(directory, profile, source_paths=identity)
     run.scope = 'Independent scheduler signal-fixture campaign'
     return run
@@ -174,8 +181,11 @@ def verify_sources(run, args, registered):
         includes = re.findall(r'(?m)^\s*`include\s+"([^"]+)"', (ROOT / path).read_text())
         if any(include not in include_paths for include in includes):
             raise ValueError(f'Unregistered HDL include in {path}')
-    for path in [*paths, *RUNNER_FILES, f'verification/sources/{args.action}.json',
-                 f'verification/{SUITE}']:
+    checked_dv_inputs = ['tools/scheduler_mutations.py']
+    if args.action == FORMAL:
+        checked_dv_inputs.append('tools/formal_symbols.py')
+    for path in [*paths, *RUNNER_FILES, *CONTRACTS, *checked_dv_inputs,
+                 f'verification/sources/{args.action}.json', f'verification/{SUITE}']:
         revision = args.candidate_sha if path.startswith('rtl/') or path in LOCKS else args.dv_sha
         if git('hash-object', path) != git('rev-parse', f'{revision}:{path}'):
             raise ValueError(f'Unexpected build input: {path}')
@@ -363,9 +373,9 @@ def code_coverage(run, stage, traces):
 
 
 def run_formal(run, args, declared, registered):
-    paths = [ROOT / path for path in registered['sources']]
+    from scheduler_mutations import create
+
     includes = ['-I' + str(ROOT / directory) for directory in registered['include_dirs']]
-    source_argv = ' '.join([*includes, *map(str, paths)])
     tasks = {
         'prove': ('prove', 32, declared['top'], '-GPROFILE=1'),
         'cover': ('cover', 52, declared['top'], '-GPROFILE=1'),
@@ -376,11 +386,28 @@ def run_formal(run, args, declared, registered):
         'cover-slots': ('cover', 30, declared['top'], '-GPROFILE=1 -GCOVER_WITNESS=2'),
     }
     task_names = (args.formal_mode,) if args.formal_mode else (
-        'parked-bmc', 'bucket-prove', 'cover-park', 'cover-slots', 'prove-pdr', 'prove', 'cover', 'bmc')
+        'parked-bmc', 'bucket-prove', 'cover-park', 'cover-slots',
+        *FORMAL_MUTATIONS, 'prove-pdr', 'prove', 'cover', 'bmc')
     tasks['prove-pdr'] = tasks['prove']
     for task in task_names:
         case = Case(run, 'fp-sched-' + task)
-        mode, depth, top, parameters = tasks[task]
+        paths = [ROOT / path for path in registered['sources']]
+        expected_failure = None
+        settings = task
+        if task in FORMAL_MUTATIONS:
+            mutation, settings, expected_failure = FORMAL_MUTATIONS[task]
+            try:
+                original, modified = create(ROOT, case.path, mutation)
+            except (OSError, ValueError) as error:
+                case.finish('NOT_RUN', str(error))
+                continue
+            paths = [modified if path == ROOT / original else path for path in paths]
+            case.data.update(mutation_source=str(original), mutation_sha256=sha(modified))
+            case.data['artifacts']['disposable_source'] = str(modified)
+        mode, depth, top, parameters = tasks[settings]
+        if expected_failure:
+            mode = 'bmc'
+        source_argv = ' '.join([*includes, *map(str, paths)])
         engine = 'abc pdr' if task == 'prove-pdr' else 'smtbmc z3'
         config = case.path / 'fp-sched.sby'
         config.write_text(
@@ -397,7 +424,16 @@ def run_formal(run, args, declared, registered):
             result, reason = 'FAIL', 'Counterexample or unreached cover'
         elif 'DONE (UNKNOWN,' in stdout:
             result, reason = 'INCONCLUSIVE', 'Engine returned UNKNOWN'
-        case.finish(result, reason, mode=mode, task=task, depth=depth,
+        if expected_failure and result != 'TIMEOUT':
+            counterexample = case.path / 'work' / 'engine_0' / 'trace.vcd'
+            names = re.findall(r'Assert failed in [^:\n]+: ([^\n]+)', stdout)
+            named = any(name.split('.')[-1].strip() == expected_failure for name in names)
+            if step['returncode'] == 2 and result == 'FAIL' and named and counterexample.is_file():
+                case.data['artifacts']['counterexample'] = str(counterexample)
+                result, reason = 'PASS', None
+            else:
+                result, reason = 'FAIL', f'Expected an SBY counterexample for {expected_failure}'
+        case.finish(result, reason, mode=mode, task=task, depth=depth, expected_failure=expected_failure,
                     engine=engine, timeout_seconds=args.timeout)
     return run.finish()
 
@@ -434,7 +470,7 @@ def main(argv):
     parser.add_argument('--build-timeout', type=float, default=1200)
     parser.add_argument('--output', type=Path, default=ROOT / '.build/runs')
     parser.add_argument('--formal-mode', choices=('prove-pdr', 'prove', 'cover', 'bmc', 'parked-bmc', 'bucket-prove',
-                                                      'cover-park', 'cover-slots'))
+                                                      'cover-park', 'cover-slots', *FORMAL_MUTATIONS))
     parser.add_argument('--stress-only', action='store_true')
     parser.add_argument('--mutations', action='store_true')
     parser.add_argument('--mutations-only', action='store_true')
