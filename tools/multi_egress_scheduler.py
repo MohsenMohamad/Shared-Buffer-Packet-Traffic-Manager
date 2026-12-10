@@ -421,7 +421,7 @@ def run_formal(run, args, declared, registered):
         'parked-bmc': ('bmc', 36, declared['top'], '-GPROFILE=1 -GPARKED_WITNESS=1'),
         'bucket-prove': ('prove', 3, 'scheduler_bucket_formal', ''),
         'slot-prove': ('prove', 5, 'scheduler_slot_formal', '-GPROFILE=1'),
-        'visit-prove': ('prove', 6, 'scheduler_visit_formal', ''),
+        'visit-prove': ('prove', 3, 'scheduler_visit_formal', ''),
         'charge-prove': ('prove', 4, 'scheduler_charge_formal', '-GPROFILE=1'),
         'lane0-prove': ('prove', 4, 'scheduler_lane_formal', '-GPROFILE=1 -GFOCUS_LANE=0'),
         'lane1-prove': ('prove', 4, 'scheduler_lane_formal', '-GPROFILE=1 -GFOCUS_LANE=1'),

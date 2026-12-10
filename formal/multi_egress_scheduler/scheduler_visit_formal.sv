@@ -95,6 +95,13 @@ module scheduler_visit_formal (
                 assert (cursor == start_class && visits.current_valid == current);
                 assert (visits.new_park == park);
                 assert (!current || open_visits[start_class]);
+                if (mode[lane] == STRICT_DRR) begin
+                    assert (!open_visits[strict_class[lane]]);
+                    assert (saved[strict_class[lane]] == 0);
+                end
+                if (mode[lane] == PACKET_RR) begin
+                    assert (!current && open_visits == 0 && saved == 0);
+                end
                 assert (selection.present == bind_frame);
                 if (bind_frame) assert (selection.traffic_class == chosen);
                 assert (attempt == expected_attempt);
