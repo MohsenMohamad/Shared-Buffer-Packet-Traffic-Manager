@@ -151,6 +151,30 @@ when Tcl prints a completion marker. These are pre-layout/reference-library
 checks; one typical Liberty without parasitics/variation data cannot establish
 physical, multi-corner, variation or noise closure.
 
+## Optional Bitwuzla trial
+
+From a base installation in an evaluation checkout, run:
+
+```sh
+make setup-bitwuzla JOBS=2
+make setup-bitwuzla JOBS=2
+source .tools/activate.sh
+bitwuzla --version
+make formal-smoke-bitwuzla
+```
+
+The installer verifies the upstream Linux x86-64 archive against
+`tools/bitwuzla.lock.json` and retains its MIT license, authors and installation
+identity in `.tools/bitwuzla`. It uses the installed binary path already exposed
+by activation. The evaluation workflow validates the base cache before
+installing the optional binary. Use the base-only payload for cache preparation
+and transfer.
+
+The smoke target checks a completed bit-vector proof and a named failing
+neighbor. Both cases log the actual Bitwuzla command. The scheduler runner
+accepts `--formal-solver z3` or `--formal-solver bitwuzla` for `bucket-prove`
+and `bmc`. Use the existing FP-SCHED commands for the qualification suite.
+
 ## One CI preparation producer
 
 [CI](../../.github/workflows/toolchain.yml) owns PR, integrated-main push and manual triggers. It calls the existing repository and component workflows through `workflow_call`; those files no longer launch independent preparations. The repository check can run immediately. The capability matrix and every heavy component workflow have a real `needs: prepare` edge in the caller. A dependency orders jobs but does not share their files: each consumer downloads the producer's same-run installation archive, extracts it with preserved permissions (`tar --zstd -xpf`) in its checkout, and runs strict validation. Consumers never build on a missing or rejected payload.

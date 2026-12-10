@@ -1,0 +1,104 @@
+name: Bitwuzla evaluation
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: bitwuzla-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+jobs:
+  scheduler:
+    if: >-
+      ${{ github.event_name == 'workflow_dispatch' ||
+          (github.event.pull_request.head.repo.full_name == github.repository &&
+           github.head_ref == 'tooling/bitwuzla-evaluation') }}
+    name: FP-SCHED (${{ matrix.solver }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      matrix:
+        solver: [z3, bitwuzla]
+    env:
+      CXX: g++-14
+      SOLVER: ${{ matrix.solver }}
+      RTL_REVISION: ${{ github.event.pull_request.base.sha || github.sha }}
+      TOOLING_REVISION: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.TOOLING_REVISION }}
+          fetch-depth: 0
+      - uses: ./.github/actions/native-prerequisites
+      - name: Compute base installation compatibility
+        id: identity
+        run: python3 tools/toolchain_cache.py key --github-output "$GITHUB_OUTPUT"
+      - name: Restore exact base toolchain cache
+        id: cache
+        continue-on-error: true
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          key: ${{ steps.identity.outputs.key }}
+          path: |
+            .tools/
+            .deps/downloads/
+            .deps/src/uvm/
+            .deps/liberty.lib
+      - name: Validate or prepare the locked base installation
+        env:
+          RESTORED_KEY: ${{ steps.cache.outputs.cache-matched-key }}
+        run: python3 tools/toolchain_cache.py prepare --jobs 2 --restored-key "$RESTORED_KEY"
+      - name: Install and repeat setup with the verified release
+        run: |
+          make setup-bitwuzla JOBS=2
+          mkdir -p .build/bitwuzla
+          cp .tools/bitwuzla/installation.json .build/bitwuzla/first-install.json
+          make setup-bitwuzla JOBS=2
+          cp .tools/bitwuzla/installation.json .build/bitwuzla/repeat-install.json
+          jq -e '.reused == false' .build/bitwuzla/first-install.json
+          jq -e '.reused == true' .build/bitwuzla/repeat-install.json
+          source .tools/activate.sh
+          test "$(command -v bitwuzla)" = "$PWD/.tools/install/bin/bitwuzla"
+          bitwuzla --version
+      - name: Verify installed solver paths and existing formal smoke
+        run: |
+          make formal-smoke-bitwuzla
+          make formal-smoke
+      - name: Benchmark production FP-SCHED
+        run: |
+          test "$(git rev-parse HEAD)" = "$TOOLING_REVISION"
+          source .tools/activate.sh
+          { uname -a; lscpu; free -m; } > .build/bitwuzla/runner.txt
+          status=0
+          for repeat in 1 2 3; do
+            python3 tools/run.py multi-egress-scheduler-formal --profile small --jobs 2 \
+              --candidate-sha "$RTL_REVISION" --dv-sha "$TOOLING_REVISION" \
+              --formal-mode bucket-prove --formal-solver "$SOLVER" --timeout 120 \
+              --output ".build/bitwuzla/bucket-$repeat" || status=1
+          done
+          python3 tools/run.py multi-egress-scheduler-formal --profile small --jobs 2 \
+            --candidate-sha "$RTL_REVISION" --dv-sha "$TOOLING_REVISION" \
+            --formal-mode bmc --formal-solver "$SOLVER" --timeout 3600 \
+            --output .build/bitwuzla/composed || status=1
+          exit "$status"
+      - name: Record benchmark results
+        if: always()
+        run: |
+          shopt -s nullglob
+          for file in .build/bitwuzla/{bucket-*,composed}/*/fp-sched-*/manifest.json; do
+            jq -r '[.test, .engine, .result, .wall_seconds, .peak_child_rss_kib] | @tsv' "$file"
+          done | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Upload solver logs, manifests and traces
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bitwuzla-evaluation-${{ matrix.solver }}-${{ github.run_attempt }}
+          path: |
+            .build/bitwuzla/
+            .build/runs/
+            .build/setup-cache/
+          include-hidden-files: true
+          retention-days: 14
+          if-no-files-found: error

@@ -6,6 +6,13 @@ RUN_ARGS ?=
 setup:
 	bash tools/setup.sh --jobs $(JOBS)
 
+.PHONY: setup-bitwuzla formal-smoke-bitwuzla
+setup-bitwuzla:
+	$(PYTHON) tools/setup_bitwuzla.py --jobs $(JOBS)
+
+formal-smoke-bitwuzla:
+	$(PYTHON) tools/formal_smoke_bitwuzla.py
+
 doctor repo-check lint test-unit test-uvm-smoke uvm-dpi formal-smoke formal-rtl synth-smoke frontends formal-symbols multi-egress-declarations ci regression coverage benchmark synthesis sta:
 	$(PYTHON) tools/run.py $@ --jobs $(JOBS) $(RUN_ARGS)
 

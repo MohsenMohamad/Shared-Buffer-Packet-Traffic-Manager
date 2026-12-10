@@ -7,6 +7,7 @@ import resource
 import shlex
 import shutil
 import subprocess
+import time
 from pathlib import Path
 from uuid import uuid4
 
@@ -204,11 +205,20 @@ def verify_sources(run, args, registered):
     tool_digests = {}
     tools = (('yosys', 'yosys-abc', 'yosys-smtbmc', 'sby', 'z3') if args.action == FORMAL else
              ('verilator', 'verilator_bin', 'verilator_coverage'))
+    if args.formal_solver == 'bitwuzla':
+        from formal_smoke_bitwuzla import bitwuzla_installation
+        run.provenance['bitwuzla_installation'] = bitwuzla_installation(installation)
+        tools += ('bitwuzla',)
     for name in tools:
         executable = shutil.which(name)
         if not executable or not Path(executable).resolve().is_relative_to(installation / '.tools/install'):
             raise ValueError(f'{name} must come from the locked installation')
         tool_digests[name] = sha(executable)
+    if args.formal_solver:
+        executable = shutil.which(args.formal_solver)
+        run.versions[args.formal_solver] = subprocess.check_output(
+            [executable, '--version'], text=True, timeout=30).strip()
+        run.provenance['solver_executable'] = executable
     run.provenance.update(candidate_revision=args.candidate_sha, dv_revision=args.dv_sha,
                           effective_tree=git('rev-parse', 'HEAD^{tree}'),
                           locked_uvm_digests=uvm_files, build_tool_digests=tool_digests,
@@ -466,7 +476,8 @@ def run_formal(run, args, declared, registered):
         if expected_failure:
             mode = 'bmc'
         source_argv = ' '.join([*includes, *map(str, paths)])
-        engine = 'abc pdr' if task == 'prove-pdr' else 'smtbmc z3'
+        solver = args.formal_solver or 'z3'
+        engine = 'abc pdr' if task == 'prove-pdr' else f'smtbmc {solver}'
         config = case.path / 'fp-sched.sby'
         config.write_text(
             f'[options]\nmode {mode}\ndepth {depth}\n\n[engines]\n{engine}\n'
@@ -474,13 +485,26 @@ def run_formal(run, args, declared, registered):
             f'select -assert-none t:$anyseq t:$anyconst\nprep -top {top}\n'
         )
         case.data['artifacts'].update(formal_config=str(config), proof_output=str(case.path / 'work'))
+        start = time.monotonic()
         step = case.execute(['sby', '-f', '-d', case.path / 'work', config],
                             timeout=args.timeout, stem='sby')
+        elapsed = round(time.monotonic() - start, 3)
         result, reason = completed(step, 'DONE (PASS,')
         stdout = output(step)
-        if 'DONE (FAIL,' in stdout:
+        if args.formal_solver:
+            commands = [line.split('starting process ', 1)[1] for line in stdout.splitlines()
+                        if 'starting process ' in line and 'yosys-smtbmc' in line]
+            model = case.path / 'work/model/design_smt2.smt2'
+            case.data.update(wall_seconds=elapsed,
+                             smt_model_sha256=sha(model) if model.is_file() else None,
+                             peak_child_rss_kib=resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss,
+                             smtbmc_commands=commands)
+            if result == 'PASS' and (not commands or
+                    any(f' -s {solver} ' not in command for command in commands)):
+                result, reason = 'TOOL_ERROR', f'Missing executed smtbmc {solver} command'
+        if result != 'TIMEOUT' and 'DONE (FAIL,' in stdout:
             result, reason = 'FAIL', 'Counterexample or unreached cover'
-        elif 'DONE (UNKNOWN,' in stdout:
+        elif result != 'TIMEOUT' and 'DONE (UNKNOWN,' in stdout:
             result, reason = 'INCONCLUSIVE', 'Engine returned UNKNOWN'
         if expected_failure and result != 'TIMEOUT':
             counterexample = case.path / 'work' / 'engine_0' / 'trace.vcd'
@@ -533,6 +557,8 @@ def main(argv):
                                                       'integration-prove', 'partitioned',
                                                       'cover-park', 'cover-slots', 'legal-bmc-park',
                                                       'legal-bmc-slots', *FORMAL_MUTATIONS))
+    parser.add_argument('--formal-solver', choices=('z3', 'bitwuzla'),
+                        help='Evaluate an explicit SMT solver on a single benchmark obligation')
     parser.add_argument('--stress-only', action='store_true')
     parser.add_argument('--mutations', action='store_true')
     parser.add_argument('--mutations-only', action='store_true')
@@ -563,6 +589,8 @@ def main(argv):
         parser.error('FP-SCHED is scoped to the small production profile')
     if args.action == FORMAL and args.profile == 'primary' and args.formal_mode != 'integration-prove':
         parser.error('The primary formal job checks integration and physical lane mapping')
+    if args.formal_solver and (args.action != FORMAL or args.formal_mode not in ('bucket-prove', 'bmc')):
+        parser.error('--formal-solver requires FP-SCHED bucket-prove or bmc')
     if args.action != FORMAL and args.formal_mode:
         parser.error('formal mode requires the FP-SCHED command')
     if args.action == PREPARATION and (args.candidate_sha or args.dv_sha or args.stage or args.witness):
