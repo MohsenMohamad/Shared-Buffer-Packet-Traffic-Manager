@@ -63,13 +63,24 @@ if [[ -n "${SCHEDULER_WITNESS:-}" ]]; then
     exit
 fi
 
+formal_mode=${SCHEDULER_FORMAL_MODE:-}
+if [[ -n "$formal_mode" && "$formal_mode" != focused ]]; then
+    [[ "$profile" == small ]]
+    python3 tools/run.py multi-egress-scheduler-formal "${options[@]}" --formal-mode "$formal_mode" --timeout 3600
+    exit
+fi
+
 status=0
-simulation=(--jobs 2 --prune-builds)
+simulation=(--jobs 2 --timeout 600 --prune-builds)
 if [[ "$profile" == small ]]; then
     simulation+=(--mutations)
 fi
 python3 tools/run.py multi-egress-scheduler-candidate "${options[@]}" "${simulation[@]}" || status=1
 if [[ "$profile" == small ]]; then
-    python3 tools/run.py multi-egress-scheduler-formal "${options[@]}" --timeout 3600 || status=1
+    formal=(--timeout 3600)
+    if [[ "$formal_mode" == focused ]]; then
+        formal=(--formal-mode focused --timeout 600)
+    fi
+    python3 tools/run.py multi-egress-scheduler-formal "${options[@]}" "${formal[@]}" || status=1
 fi
 exit "$status"

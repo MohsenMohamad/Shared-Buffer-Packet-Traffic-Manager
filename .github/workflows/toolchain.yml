@@ -131,12 +131,13 @@ jobs:
     needs: prepare
     name: capability-${{ matrix.gate }}
     runs-on: ubuntu-24.04
-    timeout-minutes: ${{ matrix.gate == 'scheduler-small' && 360 || 45 }}
+    timeout-minutes: ${{ matrix.gate == 'scheduler-small' && 180 || startsWith(matrix.gate, 'scheduler-formal-') && 90 || 45 }}
     strategy:
       fail-fast: false
       matrix:
         gate: [uvm, uvm-dpi, formal, synth, frontends, formal-symbols, multi-egress-declarations,
-               scheduler-primary, scheduler-small]
+               scheduler-primary, scheduler-small, scheduler-formal-prove-pdr, scheduler-formal-prove,
+               scheduler-formal-bmc, scheduler-formal-cover]
     env:
       CXX: g++-14
     steps:
@@ -191,7 +192,7 @@ jobs:
         if: ${{ !startsWith(matrix.gate, 'scheduler-') }}
         run: make ci JOBS=2 RUN_ARGS='--test doctor --test repo --test unit --test lint --test ${{ matrix.gate }}'
       - name: Run independent scheduler preparation
-        if: ${{ startsWith(matrix.gate, 'scheduler-') }}
+        if: ${{ matrix.gate == 'scheduler-primary' || matrix.gate == 'scheduler-small' }}
         env:
           SCHEDULER_GATE: ${{ matrix.gate }}
         run: make multi-egress-scheduler-preparation JOBS=2 RUN_ARGS="--profile ${SCHEDULER_GATE#scheduler-}"
@@ -217,7 +218,11 @@ jobs:
             if [[ "$PR_HEAD_BRANCH" == dv/multi-egress-scheduler-qualification ]]; then exit 1; fi
             exit 0
           fi
-          tools/qualify_scheduler.sh "$rtl" "${SCHEDULER_GATE#scheduler-}" "$dv"
+          if [[ "$SCHEDULER_GATE" == scheduler-formal-* ]]; then
+            SCHEDULER_FORMAL_MODE=${SCHEDULER_GATE#scheduler-formal-} tools/qualify_scheduler.sh "$rtl" small "$dv"
+          else
+            SCHEDULER_FORMAL_MODE=focused tools/qualify_scheduler.sh "$rtl" "${SCHEDULER_GATE#scheduler-}" "$dv"
+          fi
       - name: Smoke and map the production resource pools
         if: ${{ matrix.gate == 'multi-egress-declarations' }}
         run: |

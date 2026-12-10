@@ -389,10 +389,14 @@ def run_formal(run, args, declared, registered):
         'cover-park': ('cover', 32, declared['top'], '-GPROFILE=1 -GCOVER_WITNESS=1'),
         'cover-slots': ('cover', 30, declared['top'], '-GPROFILE=1 -GCOVER_WITNESS=2'),
     }
-    task_names = (args.formal_mode,) if args.formal_mode else (
-        'parked-bmc', 'bucket-prove', 'cover-park', 'cover-slots',
-        'legal-bmc-park', 'legal-bmc-slots', *FORMAL_MUTATIONS,
-        'prove-pdr', 'prove', 'cover', 'bmc')
+    focused = ('parked-bmc', 'bucket-prove', 'cover-park', 'cover-slots',
+               'legal-bmc-park', 'legal-bmc-slots', *FORMAL_MUTATIONS)
+    if args.formal_mode == 'focused':
+        task_names = focused
+    elif args.formal_mode:
+        task_names = (args.formal_mode,)
+    else:
+        task_names = (*focused, 'prove-pdr', 'prove', 'cover', 'bmc')
     tasks['prove-pdr'] = tasks['prove']
     for family in ('park', 'slots'):
         _, depth, top, parameters = tasks['cover-' + family]
@@ -477,7 +481,7 @@ def main(argv):
     parser.add_argument('--timeout', type=float, default=120)
     parser.add_argument('--build-timeout', type=float, default=1200)
     parser.add_argument('--output', type=Path, default=ROOT / '.build/runs')
-    parser.add_argument('--formal-mode', choices=('prove-pdr', 'prove', 'cover', 'bmc', 'parked-bmc', 'bucket-prove',
+    parser.add_argument('--formal-mode', choices=('prove-pdr', 'prove', 'cover', 'bmc', 'focused', 'parked-bmc', 'bucket-prove',
                                                       'cover-park', 'cover-slots', 'legal-bmc-park',
                                                       'legal-bmc-slots', *FORMAL_MUTATIONS))
     parser.add_argument('--stress-only', action='store_true')
