@@ -425,6 +425,7 @@ def run_formal(run, args, declared, registered):
         'charge-prove': ('prove', 4, 'scheduler_charge_formal', '-GPROFILE=1'),
         'lane0-prove': ('prove', 4, 'scheduler_lane_formal', '-GPROFILE=1 -GFOCUS_LANE=0'),
         'lane1-prove': ('prove', 4, 'scheduler_lane_formal', '-GPROFILE=1 -GFOCUS_LANE=1'),
+        'ownership-prove': ('prove', 3, 'scheduler_ownership_formal', '-GPROFILE=1'),
         'cover-park': ('cover', 32, declared['top'], '-GPROFILE=1 -GCOVER_WITNESS=1'),
         'cover-slots': ('cover', 30, declared['top'], '-GPROFILE=1 -GCOVER_WITNESS=2'),
     }
@@ -522,7 +523,7 @@ def main(argv):
     parser.add_argument('--output', type=Path, default=ROOT / '.build/runs')
     parser.add_argument('--formal-mode', choices=('prove-pdr', 'prove', 'cover', 'bmc', 'focused', 'parked-bmc', 'bucket-prove',
                                                       'slot-prove', 'visit-prove', 'charge-prove',
-                                                      'lane0-prove', 'lane1-prove',
+                                                      'lane0-prove', 'lane1-prove', 'ownership-prove',
                                                       'cover-park', 'cover-slots', 'legal-bmc-park',
                                                       'legal-bmc-slots', *FORMAL_MUTATIONS))
     parser.add_argument('--stress-only', action='store_true')
