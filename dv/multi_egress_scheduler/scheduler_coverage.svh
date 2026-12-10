@@ -28,6 +28,13 @@ class scheduler_coverage;
   bit quantum_min;
   bit quantum_max;
   bit credit_bound;
+`ifdef SCHEDULER_PRODUCTION
+  typedef enum int {NO_PEER, RETAIN_PEER, DRAIN_PEER, MISS_PEER} park_peer_t;
+  bit [3:0] park_peers;
+  bit [LANES-1:0] current_from_resume;
+  bit reparking;
+  bit parked_cursor_hold;
+`endif
   int profile;
   int lanes;
   int previous_high[LANES];
@@ -76,6 +83,31 @@ class scheduler_coverage;
       end
     end
   endfunction
+
+`ifdef SCHEDULER_PRODUCTION
+  function automatic void observe_park(trace_t txn, state_t old, decisions_t decisions, int lane);
+    bit bound = txn.observed.binding[lane].present;
+    bit keep_current = txn.observed.settled.retained[lane];
+    visit_t visit_result = decisions.visit[lane];
+    int cursor_qid = lane * CLASSES + int'(old.cursor[lane]);
+
+    if (txn.new_park[lane]) begin
+      if (bound) park_peers[keep_current ? RETAIN_PEER : DRAIN_PEER] = 1;
+      else park_peers[visit_result == NO_VISIT ? NO_PEER : MISS_PEER] = 1;
+      reparking |= current_from_resume[lane];
+    end
+    if (txn.window[lane] && !txn.new_park[lane] && !bound &&
+        !old.retained[lane] && old.visit_open[cursor_qid] &&
+        decisions.eligible[lane] == 0 &&
+        txn.observed.settled.cursor[lane] == old.cursor[lane])
+      parked_cursor_hold = 1;
+
+    current_from_resume[lane] = keep_current &&
+        (visit_result == RESUME_BIND ||
+         (current_from_resume[lane] && !txn.new_park[lane] &&
+          txn.observed.settled.cursor[lane] == old.cursor[lane]));
+  endfunction
+`endif
 
   function automatic void observe_lane(trace_t txn, state_t old, config_t policy,
                                        decisions_t decisions, int lane);
@@ -179,6 +211,9 @@ class scheduler_coverage;
     observe_control(txn, policy);
     if (txn.request.control == LOCAL_RESET) observe_reset(old);
     if (txn.request.control != HOLD || !old.run) begin
+`ifdef SCHEDULER_PRODUCTION
+      current_from_resume = '0;
+`endif
       foreach (handoff_owner[lane]) handoff_owner[lane] = '0;
       return;
     end
@@ -187,6 +222,9 @@ class scheduler_coverage;
       binds[lane] = txn.observed.binding[lane].present;
       observe_lane(txn, old, policy, decisions, lane);
       observe_handoff(txn, old, lane);
+`ifdef SCHEDULER_PRODUCTION
+      observe_park(txn, old, decisions, lane);
+`endif
     end
     count = $countones(binds);
     parallel_count[count] = 1;
@@ -211,6 +249,14 @@ class scheduler_coverage;
   endfunction
 
   function automatic void report_crosses();
+`ifdef SCHEDULER_PRODUCTION
+    for (int result = int'(NO_PEER); result <= int'(MISS_PEER); result++) begin
+      park_peer_t peer = park_peer_t'(result);
+      if (park_peers[peer]) $display("BIN profile=%0d new_park_peer=%s", profile, peer.name());
+    end
+    $display("BIN profile=%0d parked_cursor_hold=%0b resume_then_repark=%0b",
+             profile, parked_cursor_hold, reparking);
+`endif
     foreach (cursor_restart[old_mode, new_mode, lane])
       if (cursor_restart[old_mode][new_mode][lane])
         $display("BIN profile=%0d stop_mode=%0d restart_mode=%0d cursor_lane=%0d",
@@ -256,6 +302,11 @@ class scheduler_coverage;
     if (!lane_hole) return "lane hole";
 `ifdef SCHEDULER_PRODUCTION
     if (!handoff_styles[0]) return "same-edge direct replacement";
+    for (int result = int'(NO_PEER); result <= int'(MISS_PEER); result++) begin
+      park_peer_t peer = park_peer_t'(result);
+      if (!park_peers[peer]) return $sformatf("new park with %s", peer.name());
+    end
+    if (!parked_cursor_hold || !reparking) return "parked cursor hold and resume then re-park";
 `else
     if (handoff_styles != 2'b11) return "same-edge capture placement styles";
 `endif

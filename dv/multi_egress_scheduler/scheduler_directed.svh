@@ -843,6 +843,7 @@ class scheduler_directed extends scheduler_sequence;
     park_with_peer(1);
     park_with_peer(0);
     resume_and_repark();
+    parked_cursor(1);
 `endif
     never_visited();
     strict_with_parked_peer();
