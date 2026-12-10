@@ -30,4 +30,8 @@ in small and 194 in primary. Both witnesses passed with modeled queues and
 production `tm_queues`. The focused 36-step BMC passed on the repaired RTL.
 The original observation adapter and failing proofs retain their own identities.
 
+The cursor witness and its class-2 neighbor passed again on merged main in
+both production stages and profiles. The focused 36-step BMC passed on the
+merged source. [Merged-source CI](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/48588834640)
+
 Reproduce from the DV branch using the [qualification commands](results/multi-egress-scheduler-qualification.md#commands).

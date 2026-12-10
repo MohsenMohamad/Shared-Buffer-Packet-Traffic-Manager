@@ -1,8 +1,8 @@
 # Independent scheduler qualification
 
-| Repaired candidate check | Primary | Small |
+| Merged-source check | Primary | Small |
 | --- | --- | --- |
-| Pre-merge verdict | PASS | PASS |
+| Merged-source verdict | PASS | PASS |
 | Frozen preparation and both physical layouts | PASS | PASS |
 | Parked cursor and class-2 neighbor, both queue stages | PASS, blocked at 194 tokens | PASS, blocked at 26 tokens |
 | Production directed bins, eight seeds, both seed-17 replays per stage | PASS | PASS |
@@ -23,12 +23,16 @@ Both profiles hold cursor 0 with the class-3 peer and cursor 3 with the
 class-2 neighbor. Both bind classes 0 then 1 at the competition boundary.
 The original failure and repair are recorded in [the defect log](../bugs.md).
 
-Full hosted confirmation passed 53 primary and 122 small cases alongside the
-unbounded partitions and symbolic cover. [Full CI and manifests](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/48533710309) · [Proof obligations and producer premises](../../formal/multi_egress_scheduler/fp-sched.md)
+Full merged-source CI passed 53 primary and 122 small cases, the unbounded
+partitions and symbolic covers. [Merged-source CI](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/48588834640) · [Proof obligations](../../formal/multi_egress_scheduler/fp-sched.md)
 
-The composed engines used the 3,600-second runner ceiling on each repaired
-attempt. The original Z3 runs used 360 seconds. Bitwuzla and Yices were
-unavailable in the locked installation. [Extended composed attempts](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/48522914978)
+The #44 merge has the qualified RTL tree. All 61 archived project input
+hashes match, as do locked UVM and tool digests and normalized build and
+solver commands. The sole merge conflict was the defect log. CI now derives
+the RTL revision from merged main. [Main-push CI](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/48581146406) · [Pre-merge evidence](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/48533710309)
+
+Pre-merge composed attempts reached the 3,600-second runner ceiling.
+The original Z3 runs used 360 seconds. [Extended attempts](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/48522914978)
 
 | Native production coverage | Lines | Branches | Expressions | Directional toggles | Unresolved |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -56,12 +60,13 @@ the high class became token-blocked. Queue and port envelope checks passed.
 ```sh
 export CXX=g++-14
 source .tools/activate.sh
+RTL_SHA=$(git rev-parse origin/main)
 make doctor
 make multi-egress-scheduler-preparation JOBS=2
 SCHEDULER_WITNESS=parked-cursor tools/qualify_scheduler.sh "$RTL_SHA" small
 SCHEDULER_WITNESS=parked-cursor-neighbor tools/qualify_scheduler.sh "$RTL_SHA" small
-tools/qualify_scheduler.sh "$RTL_SHA" primary
-tools/qualify_scheduler.sh "$RTL_SHA" small
+SCHEDULER_FORMAL_MODE=focused tools/qualify_scheduler.sh "$RTL_SHA" primary
+SCHEDULER_FORMAL_MODE=focused tools/qualify_scheduler.sh "$RTL_SHA" small
 SCHEDULER_FORMAL_MODE=partitioned tools/qualify_scheduler.sh "$RTL_SHA" small
 SCHEDULER_FORMAL_MODE=integration-prove tools/qualify_scheduler.sh "$RTL_SHA" primary
 make repo-check
@@ -70,8 +75,6 @@ python3 tools/check_light.py
 
 ## Open items
 
-- Setup and area are the timing gates at Nangate45 typical and a 10 ns
-  reference clock. Final synthesis handles electrical repair. Physical
-  design handles hold. [RTL trial maps](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/pull/44)
-- Reset release and stream throughput at both memory latencies remain
-  integration checks.
+- Setup and area are the timing gates at Nangate45 typical and 10 ns. Final
+  synthesis handles electrical repair. Physical design handles hold. [RTL trial maps](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/pull/44)
+- Reset release and end-to-end throughput at both memory latencies are open.
