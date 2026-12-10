@@ -279,6 +279,8 @@ def simulate_stage(run, args, stage, declared, registered, selection, executable
                      [*switches, f'+SCHED_OBSERVATION_FAULT={fault}'])
     if stage != 'fixture':
         traces.append(simulate(run, args, executable, prefix + 'stress', ['+SCHED_STRESS']))
+        traces.append(simulate(run, args, executable, prefix + 'full-queue-depths',
+                               ['+SCHED_STRESS', '+SCHED_DEPTH_SWEEP']))
     for seed in selection['seeds']:
         trace = simulate(run, args, executable, f'{prefix}seed-{seed}', [f'+SCHED_SEED={seed}'], seed)
         traces.append(trace)
@@ -310,6 +312,8 @@ def uncovered_reason(fields, profile):
     max_cells = (max_length + 63) // 64
     if signal.endswith('.metadata.cells') and bit >= max_cells.bit_length():
         return f'Published cell count is limited to {max_cells}'
+    if fields.get('f') == 'rtl/multi_egress/tm_token_bucket.sv' and signal == 'capacity' and bit < 16:
+        return 'Integer byte capacity has zero Q16.16 fractional bits'
     if re.fullmatch(r'deficit(?:\[\d+\])?', signal) and bit == 12:
         return 'After a debit the deficit is below one quantum; after a miss it is below one frame'
     if re.fullmatch(r'g_class\[\d+\]\.credit', signal) and bit == 13:

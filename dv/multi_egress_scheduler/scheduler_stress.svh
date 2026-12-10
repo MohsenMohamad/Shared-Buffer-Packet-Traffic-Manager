@@ -1,7 +1,43 @@
 class scheduler_stress extends scheduler_sequence;
   virtual task body();
+    if ($test$plusargs("SCHED_DEPTH_SWEEP")) begin
+      full_queue_depths();
+      return;
+    end
     full_descriptors();
     shaped_stalls();
+  endtask
+
+  task automatic full_queue_depths();
+    config_t policy;
+    record_t offered;
+    for (int qid = 0; qid < lanes * CLASSES; qid++) begin
+      policy = policy_for(RR);
+      policy.queue_bucket[qid] = bucket(UNIT / 2);
+      boot(policy);
+      publish(qid, max_bytes);
+      cycle();
+      drain();
+      // The large next head needs a full bucket. Retiring the priming
+      // frame returns its descriptor before the entire pool fills this FIFO.
+      publish(qid, max_bytes);
+      for (int index = 1; index < descriptor_count(profile); index++) begin
+        offered = publication(qid, 60, index[0]);
+        require(offered.present, "descriptor available until the FIFO reaches its maximum");
+        offered.metadata.tag = 16'(index * 257);
+        cycle(0, offered);
+      end
+      require(int'(state().depth[qid]) == descriptor_count(profile) &&
+              $countones(descriptors) == descriptor_count(profile) &&
+              state().current == '0 && state().successor == '0,
+              "the token-blocked queue can hold the entire physical descriptor pool");
+      $display("SCHED_STRESS_DEPTH profile=%0d qid=%0d depth=%0d reset_at_capacity=1",
+               profile, qid, descriptor_count(profile));
+    end
+    boot(policy_for(RR));
+    publish(0, 65, 0, 1);
+    drain();
+    control(STOP);
   endtask
 
   task automatic full_descriptors();
