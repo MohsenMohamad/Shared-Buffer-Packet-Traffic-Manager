@@ -85,6 +85,8 @@ module scheduler_visit_formal (
             if (!rst_n) begin
                 start_class <= '0;
                 current <= 1'b0;
+                a_reset_visit: assert (!visits.current_valid && !visits.new_park &&
+                                      cursor == 0 && visit_open == 0 && deficit == 0);
             end else begin
                 assume (mode[lane] inside {PACKET_RR, PURE_DRR, STRICT_DRR});
                 if (sampled && $past(rst_n) && running && $past(running)) begin

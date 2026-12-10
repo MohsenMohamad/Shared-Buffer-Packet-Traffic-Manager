@@ -80,6 +80,25 @@ module scheduler_charge_formal #(
             a_port_running: assert (dut.g_egress[lane].port_bucket.running == running);
             a_port_config: assert (dut.g_egress[lane].port_bucket.config_value == port_config[lane].bucket);
             a_slot_window: assert (bind_window[lane] == window_ok);
+            a_slot_input: assert (dut.g_egress[lane].frames.binding == binding[lane] &&
+                                  dut.g_egress[lane].frames.accept == tx_accept[lane] &&
+                                  dut.g_egress[lane].frames.running == running);
+            a_visit_input: assert (
+                dut.g_egress[lane].visits.window == window_ok &&
+                dut.g_egress[lane].visits.mode == port_config[lane].mode &&
+                dut.g_egress[lane].visits.strict_class == port_config[lane].strict_class &&
+                dut.g_egress[lane].visits.eligible == eligible &&
+                dut.g_egress[lane].visits.attempt == dut.g_egress[lane].selection.drr_attempt &&
+                dut.g_egress[lane].visits.examined == dut.g_egress[lane].selection.examined &&
+                dut.g_egress[lane].visits.dispatch == binding[lane].present &&
+                dut.g_egress[lane].visits.dispatched_class == select_head[lane].traffic_class);
+            a_selection_input: assert (
+                dut.g_egress[lane].selection.window == window_ok &&
+                dut.g_egress[lane].selection.mode == port_config[lane].mode &&
+                dut.g_egress[lane].selection.strict_class == port_config[lane].strict_class &&
+                dut.g_egress[lane].selection.cursor == dut.g_egress[lane].visits.cursor &&
+                dut.g_egress[lane].selection.eligible == eligible &&
+                dut.g_egress[lane].selection.fits_deficit == dut.g_egress[lane].visits.fits_deficit);
             if (select_head[lane].present) begin
                 assert (window_ok && eligible[select_head[lane].traffic_class]);
                 assert (binding[lane].present);
@@ -106,6 +125,9 @@ module scheduler_charge_formal #(
                 a_queue_running: assert (dut.g_egress[lane].g_class[cls].queue_bucket.running == running);
                 a_queue_config: assert (dut.g_egress[lane].g_class[cls].queue_bucket.config_value ==
                                          queue_config[Q].bucket);
+                a_visit_credit_input: assert (
+                    dut.g_egress[lane].visits.quantum[cls] == queue_config[Q].quantum &&
+                    dut.g_egress[lane].visits.head_length[cls] == head[Q].metadata.length);
                 a_queue_charge: assert (charge == (binding[lane].present && chosen == qid_t'(Q)));
                 if (charge) begin
                     assert (running && length == head[Q].metadata.length);

@@ -60,6 +60,7 @@ module scheduler_slot_formal #(
                 second <= '0;
                 left <= '0;
                 assert (!window && !controls[0].write && !controls[1].write);
+                a_reset_slots: assert (!active_owner.present && !next_owner.present && remaining == 0);
             end else begin
                 if (binding[lane].present) begin
                     assume (opportunity);
