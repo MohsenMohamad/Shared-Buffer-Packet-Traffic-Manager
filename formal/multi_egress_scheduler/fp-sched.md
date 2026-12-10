@@ -28,33 +28,50 @@ Report bounded and unbounded results separately.
 
 ## Production scope
 
-The small profile has two physical egresses and four classes per egress. The
-harness instantiates the composed scheduler and cached queues with all length,
-rate, capacity and quantum fields. It tracks disjoint caller cell allocations
-until acceptance of frame-final and forbids pre-edge reuse. Configuration is
-stable through each RUN epoch. The sink is unconstrained for safety, with no
-assumption that any lane advances. Both lanes' selections, credits and owners
-are checked against their own candidate-eligible heads and old state.
+The small profile uses two physical egresses and four classes per egress.
+The composed harness instantiates the scheduler and cached queues with full
+length, rate, capacity and quantum fields. Its independent history tracks
+cursor and current visits. The harness samples actual park, quantum, debit,
+charge, selection and frame-slot controls. Safety admits arbitrary sink
+stalls and concurrent egresses.
 
-| Task | Scope and result |
+| Unbounded job | Obligation and producer premises |
 | --- | --- |
-| `prove-pdr`, `prove`, `bmc` | Repaired composed scheduler. ABC PDR and smtbmc Z3 each get 3,600 seconds. The original 360-second hosted SMT attempts timed out. |
-| `parked-bmc` | Concrete legal small-profile inputs. Original lane 0 cursor assertion failed at step 33. The repaired 36-step BMC passed. |
-| `bucket-prove` | Unbounded recurrence under legal configuration and eligible charge. The composed caller proof remains open. |
-| `cover` | Symbolic covers reached concurrent dispatch, singleton replacement, miss then dispatch, dual charge, strict fallback and 17→16 before timeout. |
-| `cover-park` | Bounded legal input sequence reaches park/resume at step 25. |
-| `cover-slots` | Bounded legal input sequence reaches retire/bind, refill while full and reset/restart at steps 14, 18 and 24. |
-| `mutation-*` | Named bounded counterexamples on disposable wrong-visit, early-successor, bad-debit and repeated-park copies. |
+| `visit-prove` | Strict and RR selection, current/parked DRR history, stable cursor, one quantum per new visit, debit, merged-empty reset and widened credit limits. The compact queue proof provides old-head persistence, legal binding and post-pop visibility. The charge and integration jobs check the actual window, selection, visit and merged-empty wiring. |
+| `bucket-prove` and `charge-prove` | Widened saturating recurrence, fill at RUN start, conditional subtraction and eligible queue and port charges. The actual core proves that the selected head fits both enabled pre-edge balances and supplies the debit length and RUN controls. |
+| `slot-prove` | Both banks' ownership, complete capture, lookahead window, early-bind exclusion, retirement and promotion. The charge and integration jobs prove actual binding reaches the slot only in its old-state window. Publication bounds and the queue metadata proof supply legal lengths. |
+| `ownership-prove` | For any descriptor, each publication creates one live owner, binding moves ownership from queue to slot, and final acceptance retires it. The producer's old-head and route guarantees give at most one committed pop for that descriptor. A legal publication uses a pre-edge-free descriptor. |
+| `lane0-prove`, `lane1-prove` | Two copies of the real scheduler core drive independent peer inputs with equal focused-lane inputs. The focused lane receives identical local publications while the peer publication can differ. The checks include visit and bucket state, owners, both physical banks and committed bindings. |
+| `integration-prove` | Actual queue and core wiring, RUN-gated scalar publication, old-head binding and dispatch, fixed range and class routing, reset and RUN-low presence. The same job elaborates all four egresses on primary. |
 
-The repaired harness samples actual `current_valid`, `new_park`, quantum,
-deficit debit and bucket charge controls. Its expected cursor and current
-qualification are maintained from independent history. The normal cover and
-proof tasks keep both production lanes and four classes per lane.
+The compact `FP-QUEUE` and `FP-ORDER` preservation proofs cover the same
+two-egress, eight-queue and eight-descriptor production implementation.
+Their producer guarantees cover queued membership, head and link ordering,
+depth, routing and every bit of compact metadata. They assume a publication
+uses a pre-edge-free descriptor. The scheduler ownership proof carries that
+caller premise through TX retirement. These queue proofs are archived in the
+[hosted compact queue run](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/48522914978/artifacts/16397861127).
 
-Use `make multi-egress-scheduler-formal` in the isolated combined tree with
-`--candidate-sha` and `--dv-sha` in `RUN_ARGS`. Select the reduced tasks explicitly
-with `--formal-mode`. The composed base stalled while solving reachable states
-containing symbolic FIFO metadata, visit state and fixed-point balances.
-No fairness or progress property is asserted. A progress task would require
-eligible credit, an advancing sink and recurring opportunities outside strict
-service.
+Slot assumptions apply at the committing edge. Induction from local reset
+equates the abstract and physical old slot views before the charge and
+integration guarantees apply to the new commit. Queue and slot ownership
+likewise transfer only on an old-head binding. Legal RUN disable is idle
+and permits reconfiguration after both queued and bound ownership drain.
+
+| Other jobs | Scope |
+| --- | --- |
+| `prove-pdr`, `prove`, `bmc` | Composed ABC PDR safety, Z3 safety and Z3 depth-24 BMC. Each uses the CLI ceiling of 3,600 seconds. The original 360-second attempts and the extended attempts retain their outcomes and logs. |
+| `parked-bmc` | Concrete legal inputs for the small cursor regression. Original lane-0 cursor failed at step 33. The repaired 36-step run passes. |
+| `cover` | Symbolic witnesses for concurrent dispatch, singleton replacement, miss then dispatch, park/resume, dual charge, strict fallback, 17→16, retire/bind, full-slot refill and reset/restart. |
+| `cover-park`, `cover-slots` | Bounded legal callers drive the park and slot boundaries. Separate legal BMC jobs check the same scopes. |
+| `mutation-*` | The named assertions detect wrong visit, early successor, bad debit and repeated park. |
+
+`SCHEDULER_FORMAL_MODE=partitioned tools/qualify_scheduler.sh "$RTL_SHA" small`
+runs the unbounded partitions. `SCHEDULER_FORMAL_MODE=integration-prove`
+also accepts the primary profile. The full hosted workflow accepts
+`scheduler_safety=partitioned` for confirmation with the unbounded
+partitions and symbolic covers. Its composed route preserves the three
+extended-budget attempts. Conditional service requires persistent
+backlog, eligible credit, sink progress and recurring non-strict
+opportunities. The live simulations check finite-window service under those
+conditions. Stream throughput remains an integration task.

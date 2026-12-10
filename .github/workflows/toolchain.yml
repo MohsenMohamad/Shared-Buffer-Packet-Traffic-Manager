@@ -18,6 +18,11 @@ on:
         description: Full scheduler RTL commit SHA for independent qualification
         required: false
         type: string
+      scheduler_safety:
+        description: Scheduler safety proof route for this run
+        type: choice
+        default: composed
+        options: [composed, partitioned]
 permissions:
   contents: read
 concurrency:
@@ -138,6 +143,9 @@ jobs:
         gate: [uvm, uvm-dpi, formal, synth, frontends, formal-symbols, multi-egress-declarations,
                scheduler-primary, scheduler-small, scheduler-formal-prove-pdr, scheduler-formal-prove,
                scheduler-formal-bmc, scheduler-formal-cover, scheduler-formal-partitioned]
+        exclude: ${{ fromJSON(inputs.scheduler_safety == 'partitioned' &&
+                    '[{"gate":"scheduler-formal-prove-pdr"},{"gate":"scheduler-formal-prove"},{"gate":"scheduler-formal-bmc"}]' ||
+                    '[]') }}
     env:
       CXX: g++-14
     steps:

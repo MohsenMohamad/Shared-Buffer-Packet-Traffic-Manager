@@ -22,9 +22,10 @@ The repair records `current_valid` through the cursor and emits `new_park`
 only for a blocked current visit. A peer visit can determine the cursor
 and become current on the parking edge.
 
-Independent small-profile retests held cursor 0 through repeated blocked
+Independent retests on both profiles held cursor 0 through repeated blocked
 opportunities, then bound classes 0 and 1 in that order. The class-2 neighbor
-held cursor 3 and bound classes 0 and 1. Both passed with modeled queues and
+held cursor 3 and bound classes 0 and 1. The blocked credit was 26 tokens
+in small and 194 in primary. Both witnesses passed with modeled queues and
 production `tm_queues`. The focused 36-step BMC passed on the repaired RTL.
 The original observation adapter and failing proofs retain their own identities.
 
