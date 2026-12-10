@@ -97,8 +97,7 @@ class scheduler_scoreboard extends uvm_subscriber #(scheduler_edge);
   function automatic string compare_pins(sampled_t expected, trace_t txn, state_t old);
     bit reset_edge = txn.request.control == LOCAL_RESET;
     if (txn.old_heads !== (reset_edge ? '0 : old.head)) return "OLD_HEAD";
-    if (txn.current_before !== (reset_edge ? '0 : old.retained) ||
-        txn.observed.settled.retained !== expected.settled.retained) return "CURRENT_VISIT";
+    if (txn.current_before !== (reset_edge ? '0 : old.retained)) return "CURRENT_VISIT";
     if (txn.new_park !== model.decision.parked) return "NEW_PARK";
 
     for (int lane = 0; lane < lanes; lane++) begin
@@ -167,6 +166,9 @@ class scheduler_scoreboard extends uvm_subscriber #(scheduler_edge);
     if (actual.settled.active !== expected.settled.active) return "ACTIVE";
     if (actual.settled.deficit !== expected.settled.deficit) return "DEFICIT";
     if (actual.settled.cursor !== expected.settled.cursor) return "CURSOR";
+`ifdef SCHEDULER_PRODUCTION
+    if (actual.settled.retained !== expected.settled.retained) return "CURRENT_VISIT";
+`endif
     if (actual.settled.visit_open !== expected.settled.visit_open ||
         actual.settled.retained !== expected.settled.retained) return "VISIT";
     if (expected.settled.run) begin

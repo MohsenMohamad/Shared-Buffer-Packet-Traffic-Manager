@@ -338,6 +338,58 @@ class scheduler_directed extends scheduler_sequence;
     drain();
   endtask
 
+  task automatic park_with_peer(bit retains);
+    config_t policy = policy_for(DRR);
+    int saved = 4096 - max_bytes;
+    policy.quantum[0] = 4096;
+    policy.queue_bucket[0] = bucket();
+    policy.quantum[1] = retains ? 128 : 64;
+    boot(policy);
+    publish(0, max_bytes);
+    publish(0, max_bytes, 0, 1);
+    publish(1, retains ? 60 : 65);
+    if (retains) publish(1, 60, 0, 1);
+    await_opportunity();
+    cycle(1);
+    require(checks.latest.new_park[0] && state().visit_open[0] &&
+            int'(state().deficit[0]) == saved, "park preserves credit on the peer's attempt edge");
+    if (retains)
+      require(binding().present && binding().qid == 1 && state().retained[0] &&
+              state().cursor[0] == 1 && state().deficit[1] == 68,
+              "peer debit keeps the peer current on the park edge");
+    else
+      require(!binding().present && !state().retained[0] && state().cursor[0] == 2 &&
+              state().deficit[1] == 64 && !state().visit_open[1],
+              "peer credit miss closes the peer and advances its cursor");
+    drain();
+  endtask
+
+  task automatic resume_and_repark();
+    config_t policy = policy_for(DRR);
+    policy.quantum[0] = 4096;
+    policy.queue_bucket[0] = bucket();
+    boot(policy);
+    publish(0, max_bytes);
+    publish(0, max_bytes, 0, 1);
+    await_opportunity();
+    cycle(1);
+    require(checks.latest.new_park[0] && !state().retained[0],
+            "initial blocked opportunity parks the current visit");
+    while (state().queue_balance[0] < (32'(max_bytes) << 16)) cycle(1);
+    publish(0, max_bytes, 1);
+    require(binding().present && binding().qid == 0 && state().retained[0] &&
+            int'(state().deficit[0]) == 4096 - 2 * max_bytes,
+            "resume and replacement retain the visit without a second quantum");
+    publish(1, 60, 1);
+    await_opportunity();
+    cycle(1);
+    require(checks.latest.new_park[0] && binding().present && binding().qid == 1 &&
+            !state().retained[0] && state().visit_open[0] &&
+            int'(state().deficit[0]) == 4096 - 2 * max_bytes,
+            "a resumed current visit can genuinely park again");
+    drain();
+  endtask
+
   task automatic parked_cursor(bit revisit_parked_class, fault_t fault = CLEAN);
     config_t policy = policy_for(DRR);
     int peer = revisit_parked_class ? 3 : 2;
@@ -788,6 +840,9 @@ class scheduler_directed extends scheduler_sequence;
     park(1, 1);
 `ifdef SCHEDULER_PRODUCTION
     park_without_peer();
+    park_with_peer(1);
+    park_with_peer(0);
+    resume_and_repark();
 `endif
     never_visited();
     strict_with_parked_peer();

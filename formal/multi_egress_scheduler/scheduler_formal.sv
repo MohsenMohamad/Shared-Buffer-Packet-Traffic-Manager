@@ -206,6 +206,8 @@ module scheduler_formal #(
       logic visiting, charging;
       wire actual_charge = dut.scheduler.g_egress[lane].g_class[cls].queue_bucket.charge;
       wire [15:0] actual_length = dut.scheduler.g_egress[lane].g_class[cls].queue_bucket.length;
+      wire actual_quantum = dut.scheduler.g_egress[lane].visits.quantum_events[cls];
+      wire actual_debit = dut.scheduler.g_egress[lane].visits.debit_events[cls];
       assign visiting = window_ok && found && !strict_wins &&
                         port_config[lane].mode != PACKET_RR && chosen == class_id_t'(cls);
       assign charging = expected_bind.present && chosen == class_id_t'(cls);
@@ -235,6 +237,8 @@ module scheduler_formal #(
           if (sampled && running && $past(rst_n)) assume ($stable(queue_config[Q]));
           a_queue_shape: assert (active[Q] == head[Q].present && active[Q] == (depth[Q] != 0));
           if (head[Q].present) a_head_owned: assert (owned[head[Q].desc]);
+          a_quantum_event: assert (actual_quantum == (visiting && !visit_open[Q]));
+          a_deficit_debit: assert (actual_debit == (visiting && charging));
           a_queue_charge: assert (actual_charge == charging &&
                                  (!actual_charge || actual_length == head[Q].metadata.length));
           if (actual_charge && queue_config[Q].bucket.enabled)
