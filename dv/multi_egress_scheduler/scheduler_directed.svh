@@ -62,7 +62,9 @@ class scheduler_directed extends scheduler_sequence;
     for (int lane = 0; lane < lanes; lane++)
       for (int cursor = 0; cursor < CLASSES; cursor++)
         for (int mask = 0; mask < (1 << CLASSES); mask++) rr_point(lane, cursor, mask);
+`ifndef SCHEDULER_PRODUCTION
     rr_point(0, 3, 3, WRONG_RR);
+`endif
   endtask
 
   task automatic parallel_edge(int count, int stalled = -1);
@@ -316,6 +318,120 @@ class scheduler_directed extends scheduler_sequence;
     drain();
   endtask
 
+  task automatic park_without_peer();
+    config_t policy = policy_for(DRR);
+    policy.quantum[0] = 4096;
+    policy.queue_bucket[0] = bucket();
+    boot(policy);
+    publish(0, max_bytes);
+    publish(0, max_bytes, 0, 1);
+    await_opportunity();
+    require(state().retained[0] && state().cursor[0] == 0 &&
+            state().queue_balance[0] < (32'(max_bytes) << 16),
+            "current visit reaches the first blocked opportunity with no peer");
+    cycle(1);
+    require(!binding().present && !state().retained[0] && state().visit_open[0] &&
+            state().cursor[0] == 1, "first blocked visit parks without a dispatch");
+    cycle(1);
+    require(!binding().present && state().cursor[0] == 1,
+            "an already parked visit leaves the cursor alone");
+    drain();
+  endtask
+
+  task automatic park_with_peer(bit retains);
+    config_t policy = policy_for(DRR);
+    int saved = 4096 - max_bytes;
+    policy.quantum[0] = 4096;
+    policy.queue_bucket[0] = bucket();
+    policy.quantum[1] = retains ? 128 : 64;
+    boot(policy);
+    publish(0, max_bytes);
+    publish(0, max_bytes, 0, 1);
+    publish(1, retains ? 60 : 65);
+    if (retains) publish(1, 60, 0, 1);
+    await_opportunity();
+    cycle(1);
+    require(checks.latest.new_park[0] && state().visit_open[0] &&
+            int'(state().deficit[0]) == saved, "park preserves credit on the peer's attempt edge");
+    if (retains)
+      require(binding().present && binding().qid == 1 && state().retained[0] &&
+              state().cursor[0] == 1 && state().deficit[1] == 68,
+              "peer debit keeps the peer current on the park edge");
+    else
+      require(!binding().present && !state().retained[0] && state().cursor[0] == 2 &&
+              state().deficit[1] == 64 && !state().visit_open[1],
+              "peer credit miss closes the peer and advances its cursor");
+    drain();
+  endtask
+
+  task automatic resume_and_repark();
+    config_t policy = policy_for(DRR);
+    policy.quantum[0] = 4096;
+    policy.queue_bucket[0] = bucket();
+    boot(policy);
+    publish(0, max_bytes);
+    publish(0, max_bytes, 0, 1);
+    await_opportunity();
+    cycle(1);
+    require(checks.latest.new_park[0] && !state().retained[0],
+            "initial blocked opportunity parks the current visit");
+    while (state().queue_balance[0] < (32'(max_bytes) << 16)) cycle(1);
+    publish(0, max_bytes, 1);
+    require(binding().present && binding().qid == 0 && state().retained[0] &&
+            int'(state().deficit[0]) == 4096 - 2 * max_bytes,
+            "resume and replacement retain the visit without a second quantum");
+    publish(1, 60, 1);
+    await_opportunity();
+    cycle(1);
+    require(checks.latest.new_park[0] && binding().present && binding().qid == 1 &&
+            !state().retained[0] && state().visit_open[0] &&
+            int'(state().deficit[0]) == 4096 - 2 * max_bytes,
+            "a resumed current visit can genuinely park again");
+    drain();
+  endtask
+
+  task automatic parked_cursor(bit revisit_parked_class, fault_t fault = CLEAN);
+    config_t policy = policy_for(DRR);
+    int peer = revisit_parked_class ? 3 : 2;
+    policy.quantum[0] = 4096;
+    policy.queue_bucket[0] = bucket();
+    boot(policy);
+    publish(0, max_bytes);
+    publish(0, max_bytes, 0, 1);
+    publish(peer, 60);
+    await_opportunity();
+    cycle(1);
+    require(binding().present && binding().qid == 4'(peer) &&
+            state().visit_open[0] && !state().retained[0],
+            "a fitting peer binds as the blocked visit parks");
+    await_opportunity();
+    require(state().head[0].present && state().depth[peer] == 0 &&
+            state().queue_balance[0] < (32'(max_bytes) << 16) &&
+            state().cursor[0] == 2'(peer + 1),
+            "only the parked, token-blocked head remains");
+    require(state().queue_balance[0] == (32'(max_bytes / 8 + 2) << 16),
+            "known blocked balance at the original observation edge");
+    for (int remaining_refills = max_bytes - (max_bytes / 8 + 2);
+         remaining_refills > 1; remaining_refills--) begin
+      cycle(1, '0, remaining_refills == max_bytes - (max_bytes / 8 + 2) ? fault : CLEAN);
+      require(!binding().present && !state().retained[0] &&
+              state().cursor[0] == 2'(peer + 1),
+              "no eligible head and no new parking event preserve cursor");
+    end
+    publish(1, 60, 1);
+    require(!binding().present && state().head[1].present &&
+            state().queue_balance[0] == (32'(max_bytes) << 16),
+            "the competitor becomes visible as the parked head reaches eligibility");
+    cycle(1);
+    require(binding().present && binding().qid == 0,
+            "the saved cursor serves the formerly parked class before class one");
+    await_opportunity();
+    cycle(1);
+    require(binding().present && binding().qid == 1, "class one follows class zero");
+    drain();
+    control(STOP);
+  endtask
+
   task automatic never_visited();
     config_t policy = policy_for(DRR);
     policy.port_bucket[0] = bucket();
@@ -349,7 +465,7 @@ class scheduler_directed extends scheduler_sequence;
     old_state = state();
     case (offset)
       -1: begin
-        cycle(1);
+        cycle(1, '0, fault == STALE_STRICT ? fault : CLEAN);
         require(binding().present && binding().qid == 4'(high), "strict visible before opportunity wins");
         require(state().deficit == old_state.deficit && state().visit_open == old_state.visit_open &&
                 state().cursor == old_state.cursor && state().retained == old_state.retained,
@@ -537,9 +653,61 @@ class scheduler_directed extends scheduler_sequence;
     drain();
   endtask
 
+  task automatic balanced_rr();
+    int eligible[LANES];
+    int contested[LANES];
+    int dispatches[LANES];
+    int missed[LANES];
+    record_t offered;
+    int next_queue;
+    int qid;
+    boot(policy_for(RR));
+    for (int lane = 0; lane < lanes; lane++) publish(CLASSES * lane, 136);
+    cycle();
+    for (int lane = 0; lane < lanes; lane++) begin
+      publish(CLASSES * lane, 60);
+      publish(CLASSES * lane + 1, 60, 0, 1);
+    end
+    repeat (640) begin
+      offered = '0;
+      for (int offset = 0; offset < 2 * lanes; offset++) begin
+        int pair = (next_queue + offset) % (2 * lanes);
+        qid = (pair / 2) * CLASSES + pair % 2;
+        if (state().depth[qid] == 0) begin
+          offered = publication(qid, 60, 1'(pair));
+          if (offered.present) begin
+            next_queue = (pair + 1) % (2 * lanes);
+            break;
+          end
+        end
+      end
+      cycle(all_ports, offered);
+      for (int lane = 0; lane < lanes; lane++) begin
+        int candidates = $countones(checks.model.decision.eligible[lane]);
+        if (checks.model.decision.opportunity[lane] && candidates != 0) begin
+          eligible[lane]++;
+          if (candidates > 1) contested[lane]++;
+          if (!binding(lane).present) missed[lane]++;
+        end
+        if (binding(lane).present) dispatches[lane]++;
+      end
+    end
+    for (int lane = 0; lane < lanes; lane++) begin
+      require(contested[lane] > 0 && missed[lane] == 0 && dispatches[lane] == eligible[lane],
+              "balanced RR services every eligible slot opportunity");
+      $display("RR_WINDOW profile=%0d lane=%0d edges=640 eligible=%0d contested=%0d dispatches=%0d missed=%0d",
+               profile, lane, eligible[lane], contested[lane], dispatches[lane], missed[lane]);
+    end
+    drain();
+    control(STOP);
+  endtask
+
   task automatic sustained_drr();
     config_t policy = policy_for(DRR);
     int visits[2];
+    longint signed service[2];
+    longint signed scaled_difference;
+    longint signed scaled_bound;
     longint unsigned bound_at_start[2];
     longint unsigned delivered_at_start[2];
     int length_index = 0;
@@ -558,11 +726,13 @@ class scheduler_directed extends scheduler_sequence;
       publish(qid, 60);
       publish(qid, 65, 0, 1);
       visits[qid] = 0;
-      bound_at_start[qid] = checks.bound_bytes[qid];
-      delivered_at_start[qid] = checks.delivered_bytes[qid];
     end
     cycle(1);
     window_start = state();
+    for (int qid = 0; qid < 2; qid++) begin
+      bound_at_start[qid] = checks.bound_bytes[qid];
+      delivered_at_start[qid] = checks.delivered_bytes[qid];
+    end
     repeat (640) begin
       old_state = state();
       require(old_state.depth[0] != 0 && old_state.depth[1] != 0, "sustained DRR backlog");
@@ -582,14 +752,34 @@ class scheduler_directed extends scheduler_sequence;
     for (int qid = 0; qid < 2; qid++) begin
       longint unsigned bound = checks.bound_bytes[qid] - bound_at_start[qid];
       longint unsigned delivered = checks.delivered_bytes[qid] - delivered_at_start[qid];
+      longint unsigned initial_pending = bound_at_start[qid] - delivered_at_start[qid];
+      longint unsigned ending_pending = checks.bound_bytes[qid] - checks.delivered_bytes[qid];
+      int complete_visits = visits[qid] + int'(window_start.visit_open[qid]) -
+                            int'(window_end.visit_open[qid]);
+      service[qid] = longint'(bound);
+      require(bound + initial_pending == delivered + ending_pending,
+              "DRR interval binding and delivery reconcile with outstanding bytes");
       require(visits[qid] > 2 && bound > 0 &&
               bound + longint'(window_end.deficit[qid]) ==
               longint'(visits[qid] * int'(policy.quantum[qid])) + longint'(window_start.deficit[qid]),
               "finite-window added credit equals bound bytes plus residual");
-      $display("DRR_WINDOW profile=%0d q=%0d edges=640 quantum=%0d visits=%0d bound=%0d delivered=%0d residual_start=%0d residual_end=%0d in_flight_end=%0d",
-               profile, qid, policy.quantum[qid], visits[qid], bound, delivered,
-               window_start.deficit[qid], window_end.deficit[qid], bound - delivered);
+      $display("DRR_WINDOW profile=%0d q=%0d edges=640 quantum=%0d new_visits=%0d complete_visits=%0d initially_open=%0d finally_open=%0d bound=%0d delivered=%0d residual_start=%0d residual_end=%0d in_flight_start=%0d in_flight_end=%0d",
+               profile, qid, policy.quantum[qid], visits[qid], complete_visits,
+               window_start.visit_open[qid], window_end.visit_open[qid], bound, delivered,
+               window_start.deficit[qid], window_end.deficit[qid], initial_pending, ending_pending);
     end
+    // Under persistent two-class backlog, no shaping and a progressing
+    // sink, new visits alternate. Endpoints can cut through a visit.
+    // With 0 <= deficit <= quantum + max_frame - 1 the normalized byte
+    // difference is bounded by one visit plus both residual ranges.
+    require(visits[0] - visits[1] inside {[-1:1]}, "alternating DRR visits");
+    scaled_difference = service[0] * 128 - service[1] * 64;
+    scaled_bound = 64 * 128 + (longint'(max_bytes) + 63) * 128 +
+                             (longint'(max_bytes) + 127) * 64;
+    require(scaled_difference >= -scaled_bound && scaled_difference <= scaled_bound,
+            "finite-window weighted DRR binding bound");
+    $display("DRR_SERVICE profile=%0d scaled_difference=%0d scaled_bound=%0d",
+             profile, scaled_difference, scaled_bound);
     drain();
   endtask
 
@@ -637,22 +827,35 @@ class scheduler_directed extends scheduler_sequence;
     descriptor_order(2, 0);
     drr_threshold();
     drr_replace();
+`ifndef SCHEDULER_PRODUCTION
     drr_replace(BEAT_CREDIT);
     drr_replace(CLEAR_REPLACEMENT);
+`endif
     drr_bound();
     park(1);
+`ifndef SCHEDULER_PRODUCTION
     park(1, 0, EXTRA_QUANTUM);
+`endif
     park(0);
     park(1, 1);
+`ifdef SCHEDULER_PRODUCTION
+    park_without_peer();
+    park_with_peer(1);
+    park_with_peer(0);
+    resume_and_repark();
+    parked_cursor(1);
+`endif
     never_visited();
     strict_with_parked_peer();
     for (int high = 0; high < CLASSES; high++) strict_offset(high, -1);
     strict_offset(0, 0);
     strict_offset(0, 1);
     strict_offset(0, 2);
+`ifndef SCHEDULER_PRODUCTION
     strict_offset(0, 1, REPLACE_SUCCESSOR);
     strict_offset(0, 0, EARLY_BIND);
     strict_offset(0, 0, TENTATIVE_DEBIT);
+`endif
     strict_load(0);
     strict_load(1);
     token_threshold(UNIT / 4, 1, 1);
@@ -660,25 +863,143 @@ class scheduler_directed extends scheduler_sequence;
     token_threshold(UNIT / 4, 3, 3);
     token_threshold(UNIT / 4, 3, 1);
     token_threshold(UNIT / 4, 3, 2);
+`ifndef SCHEDULER_PRODUCTION
     token_threshold(UNIT / 4, 3, 3, POST_REFILL);
+`endif
     token_threshold(UNIT / 4, 1, 1, CLEAN, 1);
     one_lsb();
     debit_witness();
+`ifndef SCHEDULER_PRODUCTION
     debit_witness(OMIT_DEBIT);
     debit_witness(LATE_DEBIT);
     debit_witness(DOUBLE_DEBIT);
     debit_witness(LOSE_CARRY);
     debit_witness(CROSS_LANE);
     debit_witness(OMIT_LAST_BIND);
+`endif
+    balanced_rr();
     sustained_drr();
     reset_and_shutdown();
+`ifndef SCHEDULER_PRODUCTION
     reset_and_shutdown(STALE_RESET);
+`endif
     for (int prior_mode = 0; prior_mode < 3; prior_mode++)
       for (int next_mode = 0; next_mode < 3; next_mode++)
         cursor_restart(mode_t'(prior_mode), mode_t'(next_mode));
+`ifndef SCHEDULER_PRODUCTION
     cursor_restart(RR, STRICT_DRR, CLEAR_IDLE_CURSOR);
+`endif
     for (int lane = 0; lane < lanes; lane++) retire_and_bind(lane);
+`ifndef SCHEDULER_PRODUCTION
     retire_and_bind(0, DUPLICATE_SLOT_WRITE);
+`endif
     control(STOP);
   endtask
 endclass
+
+`ifdef SCHEDULER_PRODUCTION
+class scheduler_adapter_witness extends scheduler_directed;
+  virtual task body();
+    descriptor_order(1, 1);
+    retire_and_bind(lanes - 1);
+    control(STOP);
+  endtask
+endclass
+`endif
+
+`ifdef SCHEDULER_PRODUCTION
+class scheduler_parked_cursor_witness extends scheduler_directed;
+  virtual task body();
+    parked_cursor(!$test$plusargs("SCHED_PARKED_CURSOR_NEIGHBOR"));
+  endtask
+endclass
+`endif
+
+`ifdef SCHEDULER_PRODUCTION
+class scheduler_mutation_witness extends scheduler_directed;
+  string mutation;
+
+  task automatic debit_target(bit queue_only, fault_t fault);
+    config_t policy = policy_for(RR);
+    if (queue_only) policy.queue_bucket[0] = bucket();
+    else policy.port_bucket[0] = bucket();
+    boot(policy);
+    publish(0, 65);
+    cycle(0, '0, fault);
+    drain();
+  endtask
+
+  task automatic singleton(mode_t mode, int qid = 0);
+    boot(policy_for(mode));
+    publish(qid, 60);
+    cycle();
+    require(binding().present, "singleton neighbor binds and drains the queue");
+  endtask
+
+  task automatic ordinary_successor();
+    boot(policy_for(RR));
+    publish(0, 128);
+    cycle();
+    publish(1, 60);
+    cycle();
+    require(binding().present && binding().qid == 1 &&
+            state().current[0].remaining == 16 && state().successor[0].present,
+            "sole successor writes at sixteen beats without a concurrent retirement");
+  endtask
+
+  task automatic legal_neighbor();
+    case (mutation)
+      "rr-wrap": rr_point(0, 3, 1);
+      "resume-quantum": drr_replace();
+      "singleton-empty", "lost-current": singleton(DRR);
+      "post-refill", "port-debit": debit_target(1, CLEAN);
+      "queue-debit", "saturation-carry": debit_target(0, CLEAN);
+      "post-edge-window", "duplicate-slot", "wrong-slot": ordinary_successor();
+      "stale-strict": strict_offset(0, 0);
+      "run-cursor": singleton(RR, 3);
+      "repeated-park": begin
+        parked_cursor(0);
+        return;
+      end
+      "spurious-current": singleton(RR);
+      default: `uvm_fatal("CONFIG", "No legal mutation neighbor selected")
+    endcase
+    drain();
+    control(STOP);
+  endtask
+
+  virtual task body();
+    if ($test$plusargs("SCHED_RTL_NEIGHBOR")) begin
+      legal_neighbor();
+      return;
+    end
+    case (mutation)
+      "rr-wrap": rr_point(0, 3, 3, WRONG_RR);
+      "resume-quantum": park(1, 0, EXTRA_QUANTUM);
+      "singleton-empty": drr_replace(CLEAR_REPLACEMENT);
+      "post-refill": token_threshold(UNIT / 4, 3, 3, POST_REFILL);
+      "queue-debit": debit_target(1, WRONG_QUEUE_DEBIT);
+      "port-debit": debit_target(0, WRONG_PORT_DEBIT);
+      "saturation-carry": debit_witness(LOSE_CARRY);
+      "post-edge-window": strict_offset(0, 0, EARLY_BIND);
+      "stale-strict": strict_offset(0, -1, STALE_STRICT);
+      "run-cursor": cursor_restart(RR, RR, RESET_RUN_CURSOR);
+      "duplicate-slot": retire_and_bind(0, DUPLICATE_SLOT_WRITE);
+      "wrong-slot": retire_and_bind(0, WRONG_SLOT_RTL);
+      "repeated-park": begin
+        parked_cursor(1, REPEATED_PARK);
+        return;
+      end
+      "lost-current": drr_replace(LOST_CURRENT);
+      "spurious-current": begin
+        boot(policy_for(DRR));
+        publish(0, 60);
+        cycle(0, '0, SPURIOUS_CURRENT);
+      end
+      default: `uvm_fatal("CONFIG", "No mutation witness selected")
+    endcase
+    drain();
+    control(STOP);
+  endtask
+endclass
+`endif

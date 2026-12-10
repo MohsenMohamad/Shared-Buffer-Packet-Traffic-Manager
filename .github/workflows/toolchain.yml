@@ -14,6 +14,11 @@ on:
         description: Full unmerged queue RTL commit SHA for independent qualification
         required: false
         type: string
+      scheduler_safety:
+        description: Scheduler safety proof route for this run
+        type: choice
+        default: partitioned
+        options: [partitioned, composed]
 permissions:
   contents: read
 concurrency:
@@ -127,12 +132,16 @@ jobs:
     needs: prepare
     name: capability-${{ matrix.gate }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: ${{ matrix.gate == 'scheduler-small' && 180 || startsWith(matrix.gate, 'scheduler-formal-') && 90 || 45 }}
     strategy:
       fail-fast: false
       matrix:
         gate: [uvm, uvm-dpi, formal, synth, frontends, formal-symbols, multi-egress-declarations,
-               scheduler-primary, scheduler-small]
+               scheduler-primary, scheduler-small, scheduler-formal-prove-pdr, scheduler-formal-prove,
+               scheduler-formal-bmc, scheduler-formal-cover, scheduler-formal-partitioned]
+        exclude: ${{ fromJSON(inputs.scheduler_safety != 'composed' &&
+                    '[{"gate":"scheduler-formal-prove-pdr"},{"gate":"scheduler-formal-prove"},{"gate":"scheduler-formal-bmc"}]' ||
+                    '[]') }}
     env:
       CXX: g++-14
     steps:
@@ -141,6 +150,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: ${{ startsWith(matrix.gate, 'scheduler-') }}
         with:
+          fetch-depth: 0
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /.gitignore
@@ -162,6 +172,7 @@ jobs:
             /tools/multi_egress_scheduler.py
             /tools/packages.lock.json
             /tools/registry.py
+            /tools/qualify_scheduler.sh
             /tools/run.py
             /tools/setup.sh
             /tools/setup_toolchain.py
@@ -177,6 +188,7 @@ jobs:
           name: ${{ needs.prepare.outputs.artifact }}
           path: .build/toolchain-transfer
       - name: Unpack and validate; consumers never build
+        id: validation
         run: |
           tar --zstd -xpf .build/toolchain-transfer/toolchain.tar.zst
           python3 tools/toolchain_cache.py validate
@@ -184,10 +196,44 @@ jobs:
         if: ${{ !startsWith(matrix.gate, 'scheduler-') }}
         run: make ci JOBS=2 RUN_ARGS='--test doctor --test repo --test unit --test lint --test ${{ matrix.gate }}'
       - name: Run independent scheduler preparation
-        if: ${{ startsWith(matrix.gate, 'scheduler-') }}
+        if: ${{ matrix.gate == 'scheduler-primary' || matrix.gate == 'scheduler-small' }}
         env:
           SCHEDULER_GATE: ${{ matrix.gate }}
         run: make multi-egress-scheduler-preparation JOBS=2 RUN_ARGS="--profile ${SCHEDULER_GATE#scheduler-}"
+      - name: Qualify the exact production scheduler revision
+        if: ${{ !cancelled() && steps.validation.outcome == 'success' && startsWith(matrix.gate, 'scheduler-') }}
+        env:
+          SCHEDULER_GATE: ${{ matrix.gate }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          case "$GITHUB_EVENT_NAME" in
+            pull_request)
+              rtl=$PR_BASE_SHA
+              dv=$PR_HEAD_SHA
+              test "$(git rev-parse HEAD^1)" = "$rtl"
+              test "$(git rev-parse HEAD^2)" = "$dv"
+              ;;
+            push)
+              rtl=$GITHUB_SHA
+              dv=$GITHUB_SHA
+              test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+              ;;
+            workflow_dispatch)
+              git fetch --no-tags origin refs/heads/main:refs/remotes/origin/main
+              rtl=$(git rev-parse refs/remotes/origin/main)
+              dv=$GITHUB_SHA
+              test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+              git merge-base --is-ancestor "$rtl" "$dv"
+              ;;
+            *) exit 2 ;;
+          esac
+          git cat-file -e "$rtl:rtl/multi_egress/tm_scheduler.sv"
+          if [[ "$SCHEDULER_GATE" == scheduler-formal-* ]]; then
+            SCHEDULER_FORMAL_MODE=${SCHEDULER_GATE#scheduler-formal-} tools/qualify_scheduler.sh "$rtl" small "$dv"
+          else
+            SCHEDULER_FORMAL_MODE=focused tools/qualify_scheduler.sh "$rtl" "${SCHEDULER_GATE#scheduler-}" "$dv"
+          fi
       - name: Smoke and map the production resource pools
         if: ${{ matrix.gate == 'multi-egress-declarations' }}
         run: |

@@ -75,7 +75,7 @@
     require(state().cursor == idle_state.cursor && state().deficit == '0 &&
             state().visit_open == '0, "idle cursors are nonzero after mapped singleton dispatches");
 
-    control(STOP);
+    control(STOP, '0, fault == RESET_RUN_CURSOR ? fault : CLEAN);
     require(!state().run && state().cursor == idle_state.cursor, "idle STOP preserves cursors");
     if (old_mode != new_mode) begin
       for (int lane = 0; lane < lanes; lane++) begin

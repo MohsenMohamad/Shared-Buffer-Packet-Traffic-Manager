@@ -1,6 +1,42 @@
 {
-  "binding_status": "pending",
-  "sources": [],
-  "headers": [],
-  "include_dirs": []
+  "top": "scheduler_bench",
+  "sources": [
+    "rtl/include/multi_egress/tm_multi_fixed.sv",
+    "rtl/multi_egress/tm_queue_pkg.sv",
+    "rtl/multi_egress/tm_scheduler_pkg.sv",
+    "rtl/multi_egress/tm_queue_merge.sv",
+    "rtl/multi_egress/tm_queue_links.sv",
+    "rtl/multi_egress/tm_queue_head_cache.sv",
+    "rtl/multi_egress/tm_queues.sv",
+    "rtl/multi_egress/tm_class_select.sv",
+    "rtl/multi_egress/tm_drr_state.sv",
+    "rtl/multi_egress/tm_frame_slots.sv",
+    "rtl/multi_egress/tm_token_bucket.sv",
+    "rtl/multi_egress/tm_scheduler_core.sv",
+    "rtl/multi_egress/tm_scheduler.sv",
+    "dv/multi_egress_scheduler/scheduler_bus.sv",
+    "dv/multi_egress_scheduler/scheduler_production.sv",
+    "dv/multi_egress_scheduler/scheduler_bench.sv"
+  ],
+  "headers": [
+    "rtl/include/multi_egress/tm_multi_parameters.svh",
+    "rtl/include/multi_egress/tm_multi_types.svh",
+    "rtl/include/multi_egress/tm_multi_queue_types.svh",
+    "rtl/include/multi_egress/tm_multi_validate.svh",
+    "rtl/include/multi_egress/tm_scheduler_types.svh",
+    "dv/multi_egress_scheduler/scheduler_types.svh",
+    "dv/multi_egress_scheduler/scheduler_model.svh",
+    "dv/multi_egress_scheduler/scheduler_transport.svh",
+    "dv/multi_egress_scheduler/scheduler_coverage.svh",
+    "dv/multi_egress_scheduler/scheduler_scoreboard.svh",
+    "dv/multi_egress_scheduler/scheduler_sequence.svh",
+    "dv/multi_egress_scheduler/scheduler_directed.svh",
+    "dv/multi_egress_scheduler/scheduler_random.svh",
+    "dv/multi_egress_scheduler/scheduler_ruling_witnesses.svh",
+    "dv/multi_egress_scheduler/scheduler_stress.svh"
+  ],
+  "include_dirs": [
+    "rtl/include/multi_egress",
+    "dv/multi_egress_scheduler"
+  ]
 }

@@ -1,18 +1,37 @@
 # RTL defects
 
-## Parked DRR visit moves the cursor twice
+## Scheduler advances an already parked visit
 
-In small pure DRR, offer two 192-byte frames to class 0 with quantum 4096,
-capacity 192 and refill 1 byte per edge. A 60-byte class-3 dispatch wraps the
-cursor back to class 0. At 26 tokens the visit is still parked. The original
-cursor advances from 0 to 1 without a pop and binds class 1 first when both
-heads become eligible. The class-2 neighbor holds and binds in order 0, 1.
+In byte DRR, a low-credit current visit parks while a fitting peer binds.
+After the peer retires, the lane can have an open slot and a single
+remaining head belonging to the already parked class. The
+[scheduling contract](spec/multi-egress-traffic-manager.md#scheduling-lookahead-and-shaping)
+parks a temporarily blocked current visit once and preserves parked credit
+until resume. With no eligible head and no new park, the cursor should hold.
 
-The open bitmap records saved visits. A separate registered current-valid bit
-marks whether the cursor names the current visit. Clearing the bit when a
-visit parks prevents a later cursor wrap from parking that saved visit again.
+The small profile takes two 192-byte class-0 publications, then a 60-byte
+class-3 peer. Class 0 uses quantum 4,096, capacity 192 and refill 1 byte per
+cycle. On directed edge 33 the only old head needs 192 bytes and has 26
+tokens. Both implementations of the queue caller see no pop or bind. The
+scheduler advances lane 0's cursor from 0 to 1, where the contract requires 0.
+That extra advance can serve class 1 first when both heads become eligible.
+A class-2 peer leaves the cursor on class 3, and that legal neighbor passes.
+Seed 17 first detects CURSOR at edge 152 in the small profile.
 
-Replay with `python3 dv/designer/scheduler_park_witness.py --profile small`
-after activating the prepared toolchain. Use `--original` for the before
-case. The repaired case holds the cursor through the blocked interval and
-binds class 0 before class 1.
+The original scheduler treated any open bit at the cursor as a current visit.
+The repair records `current_valid` through the cursor and emits `new_park`
+only for a blocked current visit. A peer visit can determine the cursor
+and become current on the parking edge.
+
+Independent retests on both profiles held cursor 0 through repeated blocked
+opportunities, then bound classes 0 and 1 in that order. The class-2 neighbor
+held cursor 3 and bound classes 0 and 1. The blocked credit was 26 tokens
+in small and 194 in primary. Both witnesses passed with modeled queues and
+production `tm_queues`. The focused 36-step BMC passed on the repaired RTL.
+The original observation adapter and failing proofs retain their own identities.
+
+The cursor witness and its class-2 neighbor passed again on merged main in
+both production stages and profiles. The focused 36-step BMC passed on the
+merged source. [Merged-source CI](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/48588834640)
+
+Reproduce from the DV branch using the [qualification commands](results/multi-egress-scheduler-qualification.md#commands).

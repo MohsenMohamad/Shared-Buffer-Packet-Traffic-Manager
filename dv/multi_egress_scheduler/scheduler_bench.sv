@@ -9,6 +9,9 @@ package scheduler_bench_pkg;
   `include "scheduler_sequence.svh"
   `include "scheduler_directed.svh"
   `include "scheduler_random.svh"
+`ifdef SCHEDULER_PRODUCTION
+  `include "scheduler_stress.svh"
+`endif
 
   class scheduler_test extends uvm_test;
     `uvm_component_utils(scheduler_test)
@@ -49,11 +52,34 @@ package scheduler_bench_pkg;
       bit run_directed = $test$plusargs("SCHED_DIRECTED");
       string capture;
       string replay = "";
+`ifdef SCHEDULER_PRODUCTION
+      string mutation;
+`endif
       phase.raise_objection(this);
       if (!$value$plusargs("SCHED_CAPTURE=%s", capture))
         `uvm_fatal("CONFIG", "No trace destination")
       void'($value$plusargs("SCHED_REPLAY=%s", replay));
       scoreboard.trace_open(capture, replay);
+`ifdef SCHEDULER_PRODUCTION
+      if ($test$plusargs("SCHED_STRESS")) begin
+        scheduler_stress stress = new();
+        stress.setup(scoreboard);
+        stress.start(sequencer);
+      end else if ($value$plusargs("SCHED_RTL_WITNESS=%s", mutation)) begin
+        scheduler_mutation_witness witness = new();
+        witness.setup(scoreboard);
+        witness.mutation = mutation;
+        witness.start(sequencer);
+      end else if ($test$plusargs("SCHED_PARKED_CURSOR")) begin
+        scheduler_parked_cursor_witness witness = new();
+        witness.setup(scoreboard);
+        witness.start(sequencer);
+      end else if ($test$plusargs("SCHED_ADAPTER_WITNESS")) begin
+        scheduler_adapter_witness witness = new();
+        witness.setup(scoreboard);
+        witness.start(sequencer);
+      end else
+`endif
       if (run_directed) begin
         directed = new();
         directed.setup(scoreboard);
@@ -69,7 +95,11 @@ package scheduler_bench_pkg;
         smoke.start(sequencer);
       end else `uvm_fatal("CONFIG", "No nonempty scheduler test selected")
       scoreboard.finish(run_directed);
+`ifdef SCHEDULER_PRODUCTION
+      $display("SCHEDULER_PRODUCTION_PASS");
+`else
       $display("SCHEDULER_PREPARATION_PASS");
+`endif
       phase.drop_objection(this);
     endtask
   endclass
@@ -86,7 +116,11 @@ module scheduler_bench;
   bit clk;
   always #5 clk = !clk;
   scheduler_bus bus(clk);
+`ifdef SCHEDULER_PRODUCTION
+  scheduler_production #(.PROFILE(PROFILE)) device(bus);
+`else
   scheduler_fixture #(.PROFILE(PROFILE)) device(bus);
+`endif
 
   initial begin
     uvm_config_db#(virtual scheduler_bus)::set(null, "*", "bus", bus);

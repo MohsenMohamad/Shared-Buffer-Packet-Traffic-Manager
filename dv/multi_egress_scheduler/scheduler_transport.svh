@@ -8,6 +8,10 @@ endclass
 
 class scheduler_edge extends uvm_sequence_item;
   trace_t sample;
+`ifdef SCHEDULER_PRODUCTION
+  trace_t altered;
+  string observation_fault;
+`endif
   function new(string name = "scheduler_edge");
     super.new(name);
   endfunction
@@ -69,15 +73,76 @@ class scheduler_monitor extends uvm_monitor;
     return writes;
   endfunction
 
+`ifdef SCHEDULER_PRODUCTION
+  string inject;
+  bit injected;
+  trace_t previous;
+
+  function automatic bit alter_observation(ref trace_t altered);
+    for (int lane = 0; lane < LANES; lane++) begin
+      record_t bound = altered.observed.binding[lane];
+      if (inject == "old-head-bypass" && bound.present && altered.observed.appended.present &&
+          altered.observed.appended.qid == bound.qid) begin
+        altered.old_heads[bound.qid] = altered.observed.appended;
+        return 1;
+      end
+      if (inject == "lost-lane" && lane != 0 && bound.present) begin
+        altered.selected[lane] = '0;
+        altered.observed.binding[lane] = '0;
+        altered.observed.popped[lane] = '0;
+        return 1;
+      end
+      if (inject == "shifted-edge" && bound.present && altered.old_heads != previous.old_heads) begin
+        altered.old_heads = previous.old_heads;
+        altered.selected = previous.selected;
+        return 1;
+      end
+      if (!bound.present || !altered.observed.accepted[lane].final_beat) continue;
+      for (int bank = 0; bank < 2; bank++) begin
+        if (!altered.slot_ops[lane][bank].write) continue;
+        case (inject)
+          "missing-slot-write": begin
+            altered.slot_ops[lane][bank].write = 0;
+            altered.physical_writes[lane][bank] = '0;
+            return 1;
+          end
+          "duplicate-slot-write": begin
+            altered.slot_ops[lane][1-bank].write = 1;
+            altered.physical_writes[lane][1-bank] = altered.physical_writes[lane][bank];
+            return 1;
+          end
+          "wrong-slot-destination": begin
+            altered.slot_ops[lane][bank].destination = !altered.slot_ops[lane][bank].destination;
+            return 1;
+          end
+          default: ;
+        endcase
+      end
+    end
+    return 0;
+  endfunction
+`endif
+
   virtual task run_phase(uvm_phase phase);
     scheduler_edge item;
     bit quiet;
+`ifdef SCHEDULER_PRODUCTION
+    void'($value$plusargs("SCHED_OBSERVATION_FAULT=%s", inject));
+`endif
     forever begin
       @(negedge bus.clk);
       #2;
       quiet = 0;
       if (bus.valid && bus.request.control == LOCAL_RESET)
         quiet = normalize(bus.actions) == '0 && normalize_writes(bus.physical_writes) == '0;
+`ifdef SCHEDULER_PRODUCTION
+      if (bus.valid && bus.request.control == LOCAL_RESET) begin
+        quiet &= bus.selected == '0 && bus.settled.head == '0 && bus.window == '0 &&
+                 bus.settled.retained == '0 && bus.new_park == '0;
+        foreach (bus.slot_ops[lane, bank])
+          quiet &= !bus.slot_ops[lane][bank].write && !bus.slot_ops[lane][bank].clear;
+      end
+`endif
       @(posedge bus.clk);
       if (bus.valid) begin
         item = new();
@@ -86,6 +151,15 @@ class scheduler_monitor extends uvm_monitor;
         item.sample.observed = bus.actions;
         item.sample.physical_writes = normalize_writes(bus.physical_writes);
         item.sample.active_bank_before = bus.active_bank;
+`ifdef SCHEDULER_PRODUCTION
+        item.sample.old_heads = bus.settled.head;
+        item.sample.selected = bus.selected;
+        item.sample.window = bus.window;
+        item.sample.current_before = bus.settled.retained;
+        item.sample.new_park = bus.new_park;
+        item.sample.slot_ops = bus.slot_ops;
+        item.sample.banks_before = bus.banks;
+`endif
         for (int lane = 0; lane < LANES; lane++) begin
           // Preserve raw writes even when the architectural capture has one record.
           item.sample.observed.slot_write[lane] = item.sample.physical_writes[lane][0].present ?
@@ -98,7 +172,23 @@ class scheduler_monitor extends uvm_monitor;
         #1;
         item.sample.observed.settled = bus.settled;
         item.sample.active_bank_after = bus.active_bank;
+`ifdef SCHEDULER_PRODUCTION
+        item.sample.banks_after = bus.banks;
+        for (int lane = 0; lane < LANES; lane++)
+          if (item.sample.observed.accepted[lane].final_beat)
+            item.sample.observed.promoted[lane] = bus.banks[lane][bus.active_bank[lane]];
+`endif
         item.sample.observed = normalize(item.sample.observed);
+`ifdef SCHEDULER_PRODUCTION
+        if (inject != "" && !injected) begin
+          item.altered = item.sample;
+          if (alter_observation(item.altered)) begin
+            item.observation_fault = inject;
+            injected = 1;
+          end
+        end
+        previous = item.sample;
+`endif
         sampled.write(item);
       end
     end

@@ -1,18 +1,93 @@
 {
   "preparation": {
     "action": "multi-egress-scheduler-preparation",
-    "requirements": ["IF-04", "IF-06", "LEN-01", "LEN-03", "Q-01", "Q-02", "Q-03", "Q-04",
-                     "SCH-01", "SCH-02", "SCH-03", "SCH-04", "SCH-05", "SCH-06",
-                     "FMT-05", "RST-01", "RST-02", "CSR-03"],
-    "profiles": ["primary", "small"],
-    "seeds": [17, 31, 53, 67, 89, 113, 149, 197],
-    "replay": {"seed": 17, "repeats": 2},
+    "requirements": [
+      "IF-04",
+      "IF-06",
+      "LEN-01",
+      "LEN-03",
+      "Q-01",
+      "Q-02",
+      "Q-03",
+      "Q-04",
+      "SCH-01",
+      "SCH-02",
+      "SCH-03",
+      "SCH-04",
+      "SCH-05",
+      "SCH-06",
+      "FMT-05",
+      "RST-01",
+      "RST-02",
+      "CSR-03"
+    ],
+    "profiles": [
+      "primary",
+      "small"
+    ],
+    "seeds": [
+      17,
+      31,
+      53,
+      67,
+      89,
+      113,
+      149,
+      197
+    ],
+    "replay": {
+      "seed": 17,
+      "repeats": 2
+    },
     "run_active_edges_per_seed_minimum": 2048,
     "coverage_plan": "dv/multi_egress_scheduler/verification-plan.md"
   },
   "candidate": {
     "action": "multi-egress-scheduler-candidate",
+    "requirements": [
+      "IF-04",
+      "IF-06",
+      "LEN-01",
+      "LEN-03",
+      "Q-01",
+      "Q-02",
+      "Q-03",
+      "Q-04",
+      "SCH-01",
+      "SCH-02",
+      "SCH-03",
+      "SCH-04",
+      "SCH-05",
+      "SCH-06",
+      "FMT-05",
+      "RST-01",
+      "RST-02",
+      "CSR-03"
+    ],
+    "profiles": [
+      "primary",
+      "small"
+    ],
+    "seeds": [
+      17,
+      31,
+      53,
+      67,
+      89,
+      113,
+      149,
+      197
+    ],
+    "replay": {
+      "seed": 17,
+      "repeats": 2
+    },
+    "run_active_edges_per_seed_minimum": 2048,
+    "coverage_plan": "dv/multi_egress_scheduler/verification-plan.md",
     "proof_family": "FP-SCHED",
-    "status": "NOT_RUN"
+    "stages": [
+      "modeled-queue",
+      "real-queue"
+    ]
   }
 }

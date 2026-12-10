@@ -139,10 +139,23 @@ typedef enum bit [4:0] {
   CLEAN, WRONG_RR, BEAT_CREDIT, EXTRA_QUANTUM, CLEAR_REPLACEMENT,
   POST_REFILL, OMIT_DEBIT, LATE_DEBIT, DOUBLE_DEBIT, LOSE_CARRY,
   EARLY_BIND, TENTATIVE_DEBIT, REPLACE_SUCCESSOR, CROSS_LANE,
-  OMIT_LAST_BIND, STALE_RESET, CLEAR_IDLE_CURSOR, DUPLICATE_SLOT_WRITE
+  OMIT_LAST_BIND, STALE_RESET, CLEAR_IDLE_CURSOR, DUPLICATE_SLOT_WRITE,
+  WRONG_QUEUE_DEBIT, WRONG_PORT_DEBIT, STALE_STRICT, RESET_RUN_CURSOR, WRONG_SLOT_RTL,
+  REPEATED_PARK, LOST_CURRENT, SPURIOUS_CURRENT
 } fault_t;
 
 typedef record_t [LANES-1:0][1:0] slot_writes_t;
+
+typedef struct packed {
+  bit present;
+  bit [3:0] qid;
+} selection_t;
+
+typedef struct packed {
+  bit clear;
+  bit write;
+  bit destination;
+} slot_op_t;
 
 typedef struct packed {
   int unsigned serial;
@@ -151,6 +164,14 @@ typedef struct packed {
   slot_writes_t physical_writes;
   bit [LANES-1:0] active_bank_before;
   bit [LANES-1:0] active_bank_after;
+  record_t [QUEUES-1:0] old_heads;
+  selection_t [LANES-1:0] selected;
+  bit [LANES-1:0] window;
+  bit [LANES-1:0] current_before;
+  bit [LANES-1:0] new_park;
+  slot_op_t [LANES-1:0][1:0] slot_ops;
+  slot_writes_t banks_before;
+  slot_writes_t banks_after;
   bit async_quiet;
   fault_t fault;
   bit triggered;
