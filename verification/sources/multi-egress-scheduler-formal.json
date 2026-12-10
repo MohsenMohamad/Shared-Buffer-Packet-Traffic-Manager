@@ -13,7 +13,8 @@
     "rtl/multi_egress/tm_token_bucket.sv",
     "rtl/multi_egress/tm_scheduler_core.sv",
     "rtl/multi_egress/tm_scheduler.sv",
-    "formal/multi_egress_scheduler/scheduler_formal.sv"
+    "formal/multi_egress_scheduler/scheduler_formal.sv",
+    "formal/multi_egress_scheduler/scheduler_slot_formal.sv"
   ],
   "headers": [
     "rtl/include/multi_egress/tm_multi_parameters.svh",
