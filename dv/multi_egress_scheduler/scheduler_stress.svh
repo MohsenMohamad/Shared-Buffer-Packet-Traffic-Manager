@@ -6,6 +6,7 @@ class scheduler_stress extends scheduler_sequence;
     end
     if ($test$plusargs("SCHED_NUMERIC_SWEEP")) begin
       numeric_endpoints();
+      metadata_endpoints();
       return;
     end
     full_descriptors();
@@ -87,6 +88,24 @@ class scheduler_stress extends scheduler_sequence;
     control(STOP);
     $display("SCHED_STRESS_NUMERIC profile=%0d queues=%0d configs=3",
              profile, lanes * CLASSES);
+  endtask
+
+  task automatic metadata_endpoints();
+    record_t offered;
+    boot(policy_for(RR));
+    for (int lane = 0; lane < lanes; lane++) begin
+      for (int index = 0; index < 6; index++) begin
+        offered = publication(lane * CLASSES, 60, index[0]);
+        require(offered.present, "metadata sweep uses an available descriptor");
+        offered.metadata.tag = (index < 2 || index >= 4) ? 16'hffff : 16'h0000;
+        cycle(0, offered);
+      end
+      require(state().current[lane].record.present && state().successor[lane].present &&
+              int'(state().depth[lane * CLASSES]) == 4,
+              "both physical slots and the queued cache will receive both tag endpoints");
+      drain();
+    end
+    control(STOP);
   endtask
 
   task automatic full_descriptors();

@@ -300,8 +300,13 @@ def simulate_stage(run, args, stage, declared, registered, selection, executable
         code_coverage(run, stage, traces)
 
 
-def uncovered_reason(fields, profile):
+def uncovered_reason(fields, profile, covered_branches):
     point = fields.get('o', '')
+    path = fields.get('f', '')
+    if (path == 'rtl/multi_egress/tm_class_select.sv' and fields.get('t') == 'expr' and
+            point == '(found==0 && group_eligible[candidate+:1]==1) => 1' and
+            (path, fields['l'], fields['h'], 'if') in covered_branches):
+        return 'The locked Verilator samples this expression after the taken branch sets found; the branch counter is hit'
     toggle = re.fullmatch(r'(.+)\[(\d+)\]:[01]->[01]', point)
     if fields.get('t') != 'toggle' or not toggle:
         return None
@@ -315,15 +320,25 @@ def uncovered_reason(fields, profile):
     if (re.search(r'(?:\.metadata|_metadata(?:\[\d+\])?)\.cells$', signal) and
             bit >= max_cells.bit_length()):
         return f'Published cell count is limited to {max_cells}'
-    if fields.get('f') == 'rtl/multi_egress/tm_token_bucket.sv' and signal == 'capacity' and bit < 16:
+    if path == 'rtl/multi_egress/tm_token_bucket.sv' and signal == 'capacity' and bit < 16:
         return 'Integer byte capacity has zero Q16.16 fractional bits'
-    if re.fullmatch(r'deficit(?:\[\d+\])?', signal) and bit == 12:
-        return 'After a debit the deficit is below one quantum; after a miss it is below one frame'
-    if re.fullmatch(r'g_class\[\d+\]\.credit', signal) and bit == 13:
+    visit_sources = {'rtl/multi_egress/tm_drr_state.sv', 'rtl/multi_egress/tm_scheduler_core.sv',
+                     'rtl/multi_egress/tm_scheduler.sv'}
+    if (path in visit_sources and bit == 12 and
+            re.fullmatch(r'deficit(?:\[\d+\])?|g_class\[\d+\]\.next_deficit', signal)):
+        return 'Retained credit is below one quantum and credit after a miss is below one frame'
+    if (path == 'rtl/multi_egress/tm_drr_state.sv' and bit == 13 and
+            re.fullmatch(r'g_class\[\d+\]\.credit', signal)):
         return 'Headroom above the maximum quantum plus residual credit'
-    if re.fullmatch(r'slot_control(?:\[\d+\])+\.destination', signal):
+    if path in {*visit_sources, 'rtl/multi_egress/tm_frame_slots.sv'} and re.fullmatch(
+            r'slot_control(?:\[\d+\])+\.destination', signal):
         return 'The destination field in each physical bank reports its fixed index'
-    if re.fullmatch(r'(?:binding|dispatched)\[\d+\]\.qid', signal) and bit >= 2:
+    if bit >= 2 and re.fullmatch(r'(?:binding|dispatched)\[\d+\]\.qid', signal):
+        return 'The upper QID bits identify the fixed physical egress lane'
+    if (bit >= 2 and path == 'rtl/multi_egress/tm_queues.sv' and
+            re.fullmatch(r'selected_qid\[\d+\]', signal)):
+        return 'The upper QID bits are assigned the elaborated egress index'
+    if (bit >= 2 and path == 'rtl/multi_egress/tm_frame_slots.sv' and signal == 'binding.qid'):
         return 'The upper QID bits identify the fixed physical egress lane'
     return None
 
@@ -343,6 +358,7 @@ def code_coverage(run, stage, traces):
         return
     counts = {}
     uncovered = []
+    points = []
     for line in database.read_text().splitlines():
         point = re.fullmatch(r"C '(.*)' (\d+)", line)
         if not point:
@@ -352,12 +368,16 @@ def code_coverage(run, stage, traces):
         kind = fields.get('t', '')
         if not path.startswith('rtl/') or kind not in {'line', 'branch', 'expr', 'toggle'}:
             continue
+        points.append((fields, int(point[2]) > 0))
+    covered_branches = {(fields['f'], fields['l'], fields['h'], fields['o'])
+                        for fields, hit in points if hit and fields['t'] == 'branch'}
+    for fields, hit in points:
+        path, kind = fields['f'], fields['t']
         item = counts.setdefault(path, {}).setdefault(kind, {'covered': 0, 'total': 0})
-        hit = int(point[2]) > 0
         item['total'] += 1
         item['covered'] += hit
         if not hit:
-            reason = uncovered_reason(fields, run.profile)
+            reason = uncovered_reason(fields, run.profile, covered_branches)
             uncovered.append(dict(path=path, kind=kind, line=fields.get('l'),
                                   column=fields.get('n'), point=fields.get('o'),
                                   hierarchy=fields.get('h'),
