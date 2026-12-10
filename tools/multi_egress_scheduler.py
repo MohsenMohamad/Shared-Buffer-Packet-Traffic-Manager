@@ -340,6 +340,13 @@ def uncovered_reason(fields, profile, covered_branches):
         return 'The upper QID bits are assigned the elaborated egress index'
     if (bit >= 2 and path == 'rtl/multi_egress/tm_frame_slots.sv' and signal == 'binding.qid'):
         return 'The upper QID bits identify the fixed physical egress lane'
+    if bit >= 2 and path in {'rtl/multi_egress/tm_scheduler_core.sv', 'rtl/multi_egress/tm_scheduler.sv'}:
+        stored_qid = re.fullmatch(r'(?:slot_capture|slots)\[(\d+)\]\[\d+\]\.qid|'
+                                  r'(?:active_owner|next_owner)\[(\d+)\]\.qid', signal)
+        if stored_qid:
+            lane = int(stored_qid[1] or stored_qid[2])
+            if not (lane & (1 << (bit - 2))):
+                return 'This QID bit is zero for both the fixed physical egress and an empty slot'
     return None
 
 
