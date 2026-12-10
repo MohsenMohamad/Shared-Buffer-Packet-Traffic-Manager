@@ -12,7 +12,7 @@
 | Hold | Pre-CTS, not evaluated | Pre-CTS, not evaluated |
 
 Setup and area are the timing gates. The Nangate45 typical trial map used the
-10 ns reference clock. See the [RTL measurement report](multi-egress-scheduler.md).
+10 ns reference clock. See the [RTL measurement report](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/pull/44).
 
 ## Commands
 
