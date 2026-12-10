@@ -421,6 +421,7 @@ def run_formal(run, args, declared, registered):
         'parked-bmc': ('bmc', 36, declared['top'], '-GPROFILE=1 -GPARKED_WITNESS=1'),
         'bucket-prove': ('prove', 3, 'scheduler_bucket_formal', ''),
         'slot-prove': ('prove', 5, 'scheduler_slot_formal', '-GPROFILE=1'),
+        'visit-prove': ('prove', 6, 'scheduler_visit_formal', ''),
         'cover-park': ('cover', 32, declared['top'], '-GPROFILE=1 -GCOVER_WITNESS=1'),
         'cover-slots': ('cover', 30, declared['top'], '-GPROFILE=1 -GCOVER_WITNESS=2'),
     }
@@ -517,7 +518,7 @@ def main(argv):
     parser.add_argument('--build-timeout', type=float, default=1200)
     parser.add_argument('--output', type=Path, default=ROOT / '.build/runs')
     parser.add_argument('--formal-mode', choices=('prove-pdr', 'prove', 'cover', 'bmc', 'focused', 'parked-bmc', 'bucket-prove',
-                                                 'slot-prove',
+                                                 'slot-prove', 'visit-prove',
                                                       'cover-park', 'cover-slots', 'legal-bmc-park',
                                                       'legal-bmc-slots', *FORMAL_MUTATIONS))
     parser.add_argument('--stress-only', action='store_true')
