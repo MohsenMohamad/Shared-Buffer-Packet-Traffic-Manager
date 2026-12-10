@@ -125,16 +125,17 @@ def simulate(run, args, executable, name, switches, seed=None, replay=None):
         case.data['artifacts']['replay_input'] = str(replay)
     production = args.action == CANDIDATE
     mutation = '+SCHED_EXPECT_RTL_FAILURE' in switches
+    native = production and not mutation and '+SCHED_RTL_NEIGHBOR' not in switches
     marker = ('SCHEDULER_MUTATION_PASS' if mutation else
               'SCHEDULER_PRODUCTION_PASS' if production else 'SCHEDULER_PREPARATION_PASS')
     database = case.path / 'coverage.dat'
-    if production and not mutation:
+    if native:
         argv.append(f'+verilator+coverage+file+{database}')
     step = case.execute(argv, timeout=args.timeout, cwd=case.path, stem='simulate')
     result, reason = completed(step, marker)
     if result == 'PASS' and output(step).splitlines().count(marker) != 1:
         result, reason = 'FAIL', 'Missing unique HDL completion marker'
-    if result == 'PASS' and production and not mutation:
+    if result == 'PASS' and native:
         if not database.is_file() or database.stat().st_size == 0:
             result, reason = 'TOOL_ERROR', 'Native coverage database is missing'
         else:
@@ -218,14 +219,17 @@ def mutations(run, args, stage, declared, registered, executable):
     from scheduler_mutations import MUTATIONS
 
     chosen = (args.only_mutation,) if args.only_mutation else tuple(MUTATIONS)
+    originals = []
     for mutation in chosen:
         switches = [f'+SCHED_RTL_WITNESS={mutation}']
         prefix = f'{stage}-{mutation}'
-        simulate(run, args, executable, prefix + '-neighbor', switches)
+        originals.append(simulate(run, args, executable, prefix + '-original', switches))
         modified = build(run, args, declared['top'], registered, stage, mutation)
+        simulate(run, args, modified, prefix + '-legal-neighbor', [*switches, '+SCHED_RTL_NEIGHBOR'])
         simulate(run, args, modified, prefix + '-detect', [*switches, '+SCHED_EXPECT_RTL_FAILURE'])
         if args.prune_builds and modified is not None:
             shutil.rmtree(modified.parent)
+    return originals
 
 
 def run_stage(run, args, stage, declared, registered, selection):
@@ -286,10 +290,10 @@ def simulate_stage(run, args, stage, declared, registered, selection, executable
             Case(run, name, replay_seed).finish('NOT_RUN', 'The replay baseline did not complete')
         else:
             simulate(run, args, executable, name, [f'+SCHED_SEED={replay_seed}'], replay_seed, baseline)
+    if args.mutations and stage == 'real-queue':
+        traces.extend(mutations(run, args, stage, declared, registered, executable))
     if stage != 'fixture':
         code_coverage(run, stage, traces)
-    if args.mutations and stage == 'real-queue':
-        mutations(run, args, stage, declared, registered, executable)
 
 
 def uncovered_reason(fields, profile):
@@ -387,8 +391,12 @@ def run_formal(run, args, declared, registered):
     }
     task_names = (args.formal_mode,) if args.formal_mode else (
         'parked-bmc', 'bucket-prove', 'cover-park', 'cover-slots',
-        *FORMAL_MUTATIONS, 'prove-pdr', 'prove', 'cover', 'bmc')
+        'legal-bmc-park', 'legal-bmc-slots', *FORMAL_MUTATIONS,
+        'prove-pdr', 'prove', 'cover', 'bmc')
     tasks['prove-pdr'] = tasks['prove']
+    for family in ('park', 'slots'):
+        _, depth, top, parameters = tasks['cover-' + family]
+        tasks['legal-bmc-' + family] = ('bmc', depth, top, parameters)
     for task in task_names:
         case = Case(run, 'fp-sched-' + task)
         paths = [ROOT / path for path in registered['sources']]
@@ -470,7 +478,8 @@ def main(argv):
     parser.add_argument('--build-timeout', type=float, default=1200)
     parser.add_argument('--output', type=Path, default=ROOT / '.build/runs')
     parser.add_argument('--formal-mode', choices=('prove-pdr', 'prove', 'cover', 'bmc', 'parked-bmc', 'bucket-prove',
-                                                      'cover-park', 'cover-slots', *FORMAL_MUTATIONS))
+                                                      'cover-park', 'cover-slots', 'legal-bmc-park',
+                                                      'legal-bmc-slots', *FORMAL_MUTATIONS))
     parser.add_argument('--stress-only', action='store_true')
     parser.add_argument('--mutations', action='store_true')
     parser.add_argument('--mutations-only', action='store_true')

@@ -388,7 +388,8 @@ class scheduler_scoreboard extends uvm_subscriber #(scheduler_edge);
 `ifdef SCHEDULER_PRODUCTION
     if (expect_rtl_failure)
       `uvm_fatal("RTL_MUTATION", "Mutated run ended without its named live detector")
-    if ($test$plusargs("SCHED_RTL_WITNESS") && !saw_rtl_trigger)
+    if ($test$plusargs("SCHED_RTL_WITNESS") && !$test$plusargs("SCHED_RTL_NEIGHBOR") &&
+        !saw_rtl_trigger)
       `uvm_fatal("RTL_WITNESS", "The unmodified candidate never reached the mutation trigger")
     if (required_observation_fault != "" && observed_faults != 1)
       `uvm_fatal("OBSERVATION_DETECTOR", "Expected one live negative at its trigger")

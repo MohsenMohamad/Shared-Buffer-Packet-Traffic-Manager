@@ -929,7 +929,50 @@ class scheduler_mutation_witness extends scheduler_directed;
     drain();
   endtask
 
+  task automatic singleton(mode_t mode, int qid = 0);
+    boot(policy_for(mode));
+    publish(qid, 60);
+    cycle();
+    require(binding().present, "singleton neighbor binds and drains the queue");
+  endtask
+
+  task automatic ordinary_successor();
+    boot(policy_for(RR));
+    publish(0, 128);
+    cycle();
+    publish(1, 60);
+    cycle();
+    require(binding().present && binding().qid == 1 &&
+            state().current[0].remaining == 16 && state().successor[0].present,
+            "sole successor writes at sixteen beats without a concurrent retirement");
+  endtask
+
+  task automatic legal_neighbor();
+    case (mutation)
+      "rr-wrap": rr_point(0, 3, 1);
+      "resume-quantum": drr_replace();
+      "singleton-empty", "lost-current": singleton(DRR);
+      "post-refill", "port-debit": debit_target(1, CLEAN);
+      "queue-debit", "saturation-carry": debit_target(0, CLEAN);
+      "post-edge-window", "duplicate-slot", "wrong-slot": ordinary_successor();
+      "stale-strict": strict_offset(0, 0);
+      "run-cursor": singleton(RR, 3);
+      "repeated-park": begin
+        parked_cursor(0);
+        return;
+      end
+      "spurious-current": singleton(RR);
+      default: `uvm_fatal("CONFIG", "No legal mutation neighbor selected")
+    endcase
+    drain();
+    control(STOP);
+  endtask
+
   virtual task body();
+    if ($test$plusargs("SCHED_RTL_NEIGHBOR")) begin
+      legal_neighbor();
+      return;
+    end
     case (mutation)
       "rr-wrap": rr_point(0, 3, 3, WRONG_RR);
       "resume-quantum": park(1, 0, EXTRA_QUANTUM);
