@@ -5,6 +5,7 @@ import re
 import sys
 
 from evidence import Case, ROOT, output, sha
+from formal_solver import smtbmc_engine, verify_solver
 from frontend import read_sources
 from registry import sources
 
@@ -41,6 +42,7 @@ def qualify(run, args):
         raise ValueError('formal-symbols qualifies the registered Slang recipe with explicit arbitrary inputs')
     registered = sources('formal')  # Executes the source/header policy first.
     spec = json.loads((ROOT/'verification/formal.json').read_text())['symbolic_qualification']
+    engine = smtbmc_engine(args.formal_solver)
     if spec['handler'] != 'formal-symbols' or spec['source'] not in registered['sources'] or spec['header'] not in registered['headers']:
         raise ValueError('Unregistered symbolic qualification source/handler')
     case = Case(run, 'symbolic-source-guards')
@@ -71,14 +73,14 @@ def qualify(run, args):
                     labels = ['c_witness_zero', 'c_witness_ones', 'c_stimulus_change', 'c_later_reset']
                 case = Case(run, f'symbolic-{variant}-w{width}-{task}')
                 header = ROOT/spec['header']
-                case.data.update(configuration=dict(spec, width=width), frontend=frontend,
+                case.data.update(configuration=dict(spec, width=width, engine=engine), frontend=frontend,
                                  input_digests={str(p.relative_to(ROOT)): sha(p) for p in (source, header)},
                                  expected=expected, property_identities=labels,
                                  capability='QUALIFICATION',
                                  assumptions='Two low startup samples; later reset and stimulus arbitrary; witness held after first sample only in recipe',
                                  method='unbounded k-induction' if task == 'prove' else f'bounded reachability depth {spec["depth"]}')
                 config = case.path/'symbolic.sby'
-                config.write_text(f'[options]\nmode {mode}\ndepth {spec["depth"]}\n[engines]\n{spec["engine"]}\n[script]\n' +
+                config.write_text(f'[options]\nmode {mode}\ndepth {spec["depth"]}\n[engines]\n{engine}\n[script]\n' +
                                   read_sources([source.name], top, defines=defines, params={'W':width},
                                                frontend=frontend, formal=True) +
                                   f'prep -top {top}\nasync2sync\ndffunmap\nchformal -lower\nwrite_json ../model/symbolic_inventory.json\n[files]\n{source}\n{header}\n')
@@ -86,7 +88,10 @@ def qualify(run, args):
                 sf = case.path/'engine/status'
                 status = sf.read_text().split()[0] if sf.is_file() else None
                 waves = [str(p) for p in (case.path/'engine').rglob('*.vcd') if p.stat().st_size]
-                result, reason = outcome(step, status, output(step), waves, expected, labels)
+                transcript = output(step)
+                result, reason = outcome(step, status, transcript, waves, expected, labels)
+                result, reason = verify_solver(case, engine, transcript, result, reason)
+                case.data['artifacts']['formal_config'] = str(config)
                 inventory_file = case.path/'engine/model/symbolic_inventory.json'
                 inventory = {}
                 if inventory_file.is_file():

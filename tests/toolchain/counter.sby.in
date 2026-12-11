@@ -10,7 +10,7 @@ mutation: mode prove
 depth 20
 
 [engines]
-smtbmc z3
+{engine}
 
 [script]
 prove: read -formal -sv counter.sv

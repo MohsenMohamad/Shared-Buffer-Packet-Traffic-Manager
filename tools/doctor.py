@@ -7,9 +7,10 @@ from pathlib import Path
 import re
 import sys
 import shutil
+import zipfile
 
 from evidence import Case, ROOT, Run, completed, output, sha
-from setup_toolchain import archive_name, recipe_digest
+from setup_toolchain import BITWUZLA_FILES, archive_name, recipe_digest
 
 PROBES = {
     'verilator': (['verilator', '--version'], r'Verilator 5\.054\b'),
@@ -17,6 +18,7 @@ PROBES = {
     'yosys': (['yosys', '-V'], r'Yosys 0\.70(?:\+post)? .*28ba3cb926fe376fa05ebfc1b921747d011d4557'),
     'abc': (['yosys-abc', '-c', 'version'], r'UC Berkeley, ABC'),
     'sby': (['sby', '--version'], r'SBY v0\.71\b'),
+    'bitwuzla': (['bitwuzla', '--version'], r'^0\.11\.1$'),
     'z3': (['z3', '--version'], r'Z3 version 5\.4\.1\b.*145c0c51570a357cc558ce898ce77573ba9d4fbf'),
     'opensta': (['sta', '-version'], r'3\.2\.0\b'),
     'compiler': ([os.environ.get('CXX', 'g++'), '--version'], r'(?:g\+\+|GCC|gcc|clang)'),
@@ -38,7 +40,8 @@ def qualify(run):
         text = output(step).strip()
         executable = shutil.which(argv[0])
         run.versions[name] = (str(executable) + ': ' + text) if text else 'unavailable'
-        if name in ('verilator','verilator_coverage','yosys','abc','sby','z3','opensta','slang','slang_revision','cmake','swig'):
+        if name in ('verilator','verilator_coverage','yosys','abc','sby','bitwuzla','z3','opensta',
+                    'slang','slang_revision','cmake','swig'):
             if not executable or not Path(executable).resolve().is_relative_to(ROOT / '.tools/install'):
                 failures.append(name + ': executable outside selected installation')
         if step['result'] != 'PASS' or not re.search(expected, text):
@@ -59,6 +62,12 @@ def qualify(run):
             path = ROOT / '.deps/downloads' / archive_name(name, pin)
             if sha(path) != deps[name]['sha256']:
                 failures.append('Archive checksum mismatch: ' + name)
+        pin = deps['bitwuzla']
+        with zipfile.ZipFile(ROOT / '.deps/downloads' / archive_name('bitwuzla', pin)) as archive:
+            for member, installed in BITWUZLA_FILES.items():
+                expected = hashlib.sha256(archive.read(pin['archive_root'] + '/' + member)).hexdigest()
+                if sha(ROOT / '.tools/install' / installed) != expected:
+                    failures.append('Bitwuzla release file modified: ' + installed)
         if not stamp['uvm_digests']:
             failures.append('Missing UVM source provenance')
         for path, expected in stamp['uvm_digests'].items():
@@ -68,7 +77,7 @@ def qualify(run):
             failures.append('Liberty checksum mismatch')
         if Path(os.environ.get('UVM_HOME', '')).resolve() != ROOT / '.deps/src/uvm':
             failures.append('UVM_HOME must select the repository installation')
-    except (OSError, KeyError, ValueError) as error:
+    except (OSError, KeyError, ValueError, zipfile.BadZipFile) as error:
         failures.append('Missing or malformed locked setup: ' + str(error))
     case.finish('TOOL_ERROR' if failures else 'PASS', '; '.join(failures) or None)
     identity = Case(run, 'opensta-source')
@@ -96,6 +105,14 @@ def qualify(run):
     ok = step['result'] == 'PASS' and output(step).split() == ['sat', 'unsat']
     z3.finish('PASS' if ok else step['result'] if step['result'] != 'PASS' else 'FAIL',
               None if ok else 'Expected SAT followed by UNSAT')
+    bitwuzla = Case(run, 'bitwuzla-sat-unsat')
+    smt = bitwuzla.path / 'probe.smt2'
+    smt.write_text('(set-logic QF_BV)\n(declare-const x (_ BitVec 8))\n(assert (= x #x03))\n'
+                   '(check-sat)\n(assert (= x #x04))\n(check-sat)\n')
+    step = bitwuzla.execute(['bitwuzla', '--lang', 'smt2', str(smt)])
+    ok = step['result'] == 'PASS' and output(step).split() == ['sat', 'unsat']
+    bitwuzla.finish('PASS' if ok else step['result'] if step['result'] != 'PASS' else 'FAIL',
+                    None if ok else 'Expected SAT followed by UNSAT')
 
 
 if __name__ == '__main__':

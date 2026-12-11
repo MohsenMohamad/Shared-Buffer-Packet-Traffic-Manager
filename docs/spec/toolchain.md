@@ -7,7 +7,7 @@ All required build and verification workflows use command-line open-source tools
 | SV/UVM simulation and RTL lint | Verilator 5.054 qualified source baseline, pinned source; use timing, assertions and coverage explicitly |
 | UVM library | Accellera UVM 2020.3.2 checksum-locked official distribution |
 | Constrained randomization | Z3; qualify successful and unsatisfiable randomization and seed replay |
-| Functional formal | SymbiYosys + Yosys + Z3, mutually qualified pinned versions |
+| Functional formal | Pinned SymbiYosys and Yosys with Bitwuzla as the SMTBMC default, explicit Z3 selection, and ABC where registered |
 | Standard-cell mapping | Yosys + ABC, explicit Liberty library and mapping constraints |
 | Static timing | OpenSTA, Liberty/netlist/SDC inputs, max/min reports |
 | Orchestration | Python 3.11+, Bash, Make; C++20-capable compiler for generated simulation code |

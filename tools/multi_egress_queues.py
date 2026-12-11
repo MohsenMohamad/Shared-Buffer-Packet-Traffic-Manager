@@ -9,6 +9,7 @@ from pathlib import Path
 from uuid import uuid4
 
 from evidence import Case, IGNORED, ROOT, Run, completed, output, sha, utc
+from formal_solver import DEFAULT_SOLVER, SMT_SOLVERS, smtbmc_engine, verify_solver
 from registry import read, sources
 
 PREPARATION = 'multi-egress-queues-preparation'
@@ -156,7 +157,7 @@ def verify_sources(run, args, registered):
         includes = re.findall(r'(?m)^\s*`include\s+"([^"]+)"', (ROOT / path).read_text())
         if set(includes) - names:
             raise ValueError(f'Unregistered HDL includes in {path}: {includes}')
-    for path in [p for p in paths if p.startswith('rtl/')] + list(LOCKS):
+    for path in (path for path in paths if path.startswith('rtl/')):
         if git('hash-object', path) != git('rev-parse', f'{args.candidate_revision}:{path}'):
             raise ValueError(f'Build input differs from the validated revision: {path}')
 
@@ -165,12 +166,14 @@ def verify_sources(run, args, registered):
     stamp = json.loads((installation / '.tools/setup.json').read_text())
     uvm_paths = stamp['uvm_digests']
     if (uvm != installation / '.deps/src/uvm' or not uvm_paths or
-            stamp['sources'] != json.loads((ROOT / LOCKS[0]).read_text())):
+            stamp['sources'] != json.loads((ROOT / LOCKS[0]).read_text()) or
+            stamp['packages'] != json.loads((ROOT / LOCKS[1]).read_text())['packages']):
         raise ValueError('Select the validated, locked toolchain before running the candidate')
     for path, digest in uvm_paths.items():
         if not path.startswith('.deps/src/uvm/') or sha(installation / path) != digest:
             raise ValueError(f'Locked UVM input mismatch: {path}')
-    tools = (('yosys', 'yosys-smtbmc', 'yosys-abc', 'sby', 'z3') if args.action == FORMAL
+    tools = (('yosys', 'yosys-smtbmc', 'yosys-abc', 'sby', args.formal_solver or DEFAULT_SOLVER)
+             if args.action == FORMAL
              else ('verilator', 'verilator_bin', 'verilator_coverage'))
     tool_digests = {}
     for name in tools:
@@ -280,7 +283,7 @@ def formal_campaign(run, args, registered, paths):
         group = {'invariant-views': 0, 'invariant-links': 1,
                  'invariant-ports': 2, 'invariant-metadata': 3}.get(test, -1)
         depth = {'cover': 22, 'capacity-cover': 130, 'bmc': 8}.get(test, 3)
-        engine = 'smtbmc z3' if mode in ('prove', 'cover') else 'abc bmc3'
+        engine = smtbmc_engine(args.formal_solver) if mode in ('prove', 'cover') else 'abc bmc3'
         metadata = int(test in ('metadata', 'bmc', 'invariant-base', 'invariant-metadata'))
         top = 'queue_production_formal'
         flags = ' '.join('-I' + str(ROOT / path) for path in include_dirs)
@@ -304,6 +307,7 @@ def formal_campaign(run, args, registered, paths):
         interpretation = ('inductive preservation from an arbitrary invariant state' if group >= 0
                           else 'reset base of inductive invariant' if test == 'invariant-base'
                           else mode)
+        result, reason = verify_solver(case, engine, text, result, reason)
         case.finish(result, reason, mode=mode, engine=engine, depth=depth, interpretation=interpretation)
     return run.finish()
 
@@ -313,6 +317,8 @@ def execute_profile(args, profile):
     registry_path = 'verification/sources/' + source_set + '.json'
     declared = read('sources/' + source_set + '.json')
     identity = [*MAIN_FILES, registry_path, *declared['sources'], *declared['headers']]
+    if args.action == FORMAL:
+        identity.append('tools/formal_solver.py')
     if source_set == COMPACT_PREPARATION:
         identity.extend(('docs/spec/multi-egress-interfaces.md',
                          'docs/spec/multi-egress-traffic-manager.md',
@@ -370,6 +376,7 @@ def main(argv):
     parser.add_argument('--mutations', action='store_true')
     parser.add_argument('--prune-builds', action='store_true', help='Remove successful disposable build objects')
     parser.add_argument('--formal-mode', choices=('order', 'metadata', 'invariant', 'cover', 'capacity-cover', 'bmc'))
+    parser.add_argument('--formal-solver', choices=SMT_SOLVERS, help='Select an explicit SMTBMC solver')
     parser.add_argument('--jobs', type=int, default=2)
     parser.add_argument('--timeout', type=float, default=120)
     parser.add_argument('--build-timeout', type=float, default=1200)
@@ -387,6 +394,8 @@ def main(argv):
         parser.error('queue formal uses the small geometry and separate proof modes')
     if args.formal_mode and args.action != FORMAL:
         parser.error('formal mode requires the formal command')
+    if args.formal_solver and (args.action != FORMAL or args.formal_mode in ('invariant', 'bmc')):
+        parser.error('--formal-solver requires an SMTBMC queue mode')
     profiles = ('small',) if args.action == FORMAL else (
         (args.profile,) if args.profile else ('primary', 'small'))
     results = [execute_profile(args, profile) for profile in profiles]

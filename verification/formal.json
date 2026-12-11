@@ -10,7 +10,6 @@
       4
     ],
     "depth": 12,
-    "engine": "smtbmc z3",
     "scope": "Frontend recipe qualification only; no production DUT proof"
   }
 }

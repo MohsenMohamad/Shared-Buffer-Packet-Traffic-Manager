@@ -11,7 +11,7 @@ must not fetch mutable upstream branches.
 | Simulation and lint | Verilator 5.054 |
 | Verification library | Accellera UVM 2020.3.2 |
 | Synthesis and formal elaboration | Yosys 0.70+post with integrated Slang and its pinned ABC |
-| Formal orchestration and solver | SymbiYosys 0.71 and Z3 5.4.1 |
+| Formal orchestration and solvers | SymbiYosys 0.71, Bitwuzla 0.11.1 by default for SMTBMC, Z3 5.4.1 for explicit SMTBMC selection and integer checks |
 | Static timing | OpenSTA 3.2.0 |
 | Source-build dependencies | CMake 4.4.5, SWIG 4.5.1, Eigen 5.0.1, CUDD 3.0.0, Click 8.5.1 |
 | Reference cell library | Checksum-locked Nangate45 typical Liberty |
