@@ -117,6 +117,12 @@ stable valid and record through stalls. Advance only on `valid && ready`.
 An inserted bubble on an eligible edge fails even if the frame later drains.
 Use separate sink-progress assumptions for eventual acceptance or drain.
 
+Model buffered-cell visibility at the serializer boundary for the 65-byte
+late-capture neighbors. In the full TX stage, if cell two has yet to issue
+at the first accepted beat `a`, it has free credit and is eligible. With
+functioning storage and RUN enabled, it captures by `a+N_TX-1+L` (at most
+`a+5`). Cell one can retire no earlier than `a+7`.
+
 ## Stimulus, checking and coverage
 
 Use SystemVerilog/UVM drivers and independent passive packet, control, memory

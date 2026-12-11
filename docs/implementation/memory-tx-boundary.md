@@ -19,7 +19,7 @@ and results links from the projection, including transitive reads.
 
 | File | Allowed lines before freeze | Reviewed Git blob ID |
 | --- | --- | --- |
-| `docs/implementation/plan.md` | 19–20 and 24 (Memory and TX gate), 144–151 and 157–163 and 165 (directed obligations for credits, rotation, offers, binding, links, reset and full rate), 192–197 (Independent DV preparation) | `05bf837dfc0710a0c7ebde9398a71eb194fcf786` |
+| `docs/implementation/plan.md` | 19–20 and 24 (Memory and TX gate), 144–151 and 157–163 and 165 (directed obligations for credits, rotation, offers, binding, links, reset and full rate), 192–197 (Independent DV preparation) | `76da356160c31cc17c16afcaf22d3f761b27db25` |
 | `rtl/include/multi_egress/tm_multi_fixed.sv` | 1–17, 25–28, 35–41, 65 (constants and types) | `4cee07b3c7d87b81e667ee4d79e61ebdaabde611` |
 | `rtl/include/multi_egress/tm_multi_parameters.svh` | All (profile parameters) | `c4ab5a5fcdf9ea71a346f0d4b103a7d597dcac5a` |
 | `rtl/include/multi_egress/tm_multi_types.svh` | 1–27, 29–41, 183–184 (geometry and egress type) | `13ebb8c819090ecc7d9d42577fe458e735ba080d` |
@@ -41,5 +41,6 @@ observed slots and IDs as correlation facts. Check legality and lifetime.
 | Scope | Checks |
 | --- | --- |
 | TX with legal callers | Read selection, real RAM commands and due-slot writes, six-slot accounting, binding order, valid on the first eligible edge, TX bytes and metadata, stalls, feedback, returns and local reset. Supply legal owners and links, distinguish RAM bytes by address, and exercise both profiles and latencies. |
+| Serializer with modeled cell visibility | Check the late-capture legal neighbors for `MEM-09`, including capture on the cell-retirement edge. |
 | Memory/TX storage composition | Substitute each actual store for the RAM caller. Check commands and latency at the same ABI and check concurrent append, TX lookup and abort lookup against the actual link store. |
 | Wider integration | Check actual RX writes, chain construction, publication, scheduler ownership transitions, cleanup traversal and pool credit merges. Run the balanced throughput gate and production raw reset release checks on the composition. |
