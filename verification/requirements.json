@@ -119,12 +119,12 @@
     {
       "id": "MEM-08",
       "name": "Global read arbitration",
-      "requirement": "Issue for the first pre-edge eligible egress in cyclic order. Advance past the winner, hold with no grant and preserve the cursor through legal idle RUN transitions. Local reset starts at port zero. Serve a continuously eligible egress within N_TX arbitration edges while RUN is enabled and storage functions."
+      "requirement": "On every arbitration edge with a pre-edge eligible egress, issue for the first eligible physical egress in cyclic order. Advance past the winner. Hold with no grant and through legal idle RUN transitions. Local reset sets priority to physical egress zero. With RUN enabled and functioning storage, serve a continuously eligible egress within N_TX arbitration edges, counting its first eligible edge."
     },
     {
       "id": "MEM-09",
       "name": "TX presentation",
-      "requirement": "Offer only registered eligible beats in binding order. While RUN stays enabled, eventually offer a continuously eligible beat independently of sink ready. Hold the full offer stable until acceptance or local reset. Before an offer, permit bubbles outside the specified balanced measurement window."
+      "requirement": "For each egress with local reset inactive, initialization complete and RUN enabled, present the next in-order beat of the pre-edge logical active frame on every edge when its cell was buffered before the edge. Assert valid exactly on eligible edges, independently of ready or an internal presentation enable. Capture at t+L first permits presentation at t+L+1. Acceptance, cell handoff and successor promotion make an eligible successor presentable on the following edge. Advance serialization only on valid and ready. Hold valid and the entire offered record stable until acceptance or local reset. This rule applies on every workload."
     },
     {
       "id": "Q-01",

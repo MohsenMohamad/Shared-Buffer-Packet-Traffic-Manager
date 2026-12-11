@@ -102,6 +102,21 @@ Integrated checking must establish those actions at their actual boundaries.
 For composed storage, observe actual append and lookup addresses and data.
 Check the TX and abort lookups independently when they coincide.
 
+### TX presentation and arbitration
+
+Check `MEM-08` from pre-edge read eligibility and actual read grants.
+For `MEM-09`, derive per-egress eligibility from reset, initialization, RUN,
+pre-edge logical ownership, accepted-beat order and buffered cell data.
+Check due captures independently against live issues. Use the observed
+capture for next-edge visibility. Ready and DUT presentation enables are
+outside the eligibility predicate.
+
+Assert `eligible |-> valid` on the same edge with arbitrary sink ready.
+Compare the full offered beat and metadata on each eligible edge. Check
+stable valid and record through stalls. Advance only on `valid && ready`.
+An inserted bubble on an eligible edge fails even if the frame later drains.
+Use separate sink-progress assumptions for eventual acceptance or drain.
+
 ## Stimulus, checking and coverage
 
 Use SystemVerilog/UVM drivers and independent passive packet, control, memory

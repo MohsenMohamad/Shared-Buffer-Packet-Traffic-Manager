@@ -19,7 +19,7 @@ Retain separate proof statuses per property family. Passing the cell allocator d
 | FP-DESC | Descriptor pool | Unique descriptor ownership, distinct simultaneous grants and returns up to the profile limits, no count under/overflow, no stale reuse while RX/TX/abort still references it. | Compose local pool proof with ownership controller checks. |
 | FP-CREDIT | Admission/reservation | U+sum(H)=N; physical F=U+R; reservations are not overbooked; abort unused/reclaimed credit is released exactly once. | Finite full control configuration, payload abstracted only where data do not affect control. |
 | FP-QUEUE | Queue control | Counts and head/tail match an independent abstract FIFO; no loss on last-pop+enqueue; per-queue order for arbitrary operation duration. | Enqueued descriptor is owned and not already queued. Prove the caller enforces that contract separately. |
-| FP-TX | Read/output control | Bounded buffered+outstanding reads; no response loss/overwrite; stable stalled output; exactly-once cell retirement; no read after reuse. | Fixed 1/2-cycle RAM response contract. Do not assume sink readiness for safety properties. |
+| FP-TX | Read/output control | Bound buffered and outstanding reads. Check response routing, same-edge eligible implies valid, stable offers, exactly-once cell retirement and no read after reuse. | Fixed 1/2-cycle RAM response contract. Allow arbitrary sink ready in safety checks. |
 | FP-SCHED | DRR control | Grant eligibility, byte-credit add/subtract discipline, deficit bounds and empty handling. | Arbitrary legal queue events. Progress tasks add separate explicit fairness assumptions. |
 | FP-ORDER | Selected per-queue order | An unbounded independent FIFO-order proof on the production queue controller is mandatory. Symbolic packet tracking through a larger integrated commit-to-output path is a stretch task. | Reduced configuration; report exact dimensions and any payload abstraction. Do not imply that a local FIFO proof proves the complete payload path. |
 | FP-CSR | Register slave | Independent AW/W capture, stable responses, one response per accepted request, rejected writes do not mutate state. | Legal AXI input stability, arbitrary response backpressure. |
@@ -36,9 +36,12 @@ Assume only legitimate environment behavior: clock/reset contract, stable ready/
 For liveness, a progressing sink or a bounded-stall assumption may be necessary. Keep such assumptions out of unrelated safety tasks. If a source never finishes a frame, the spec permits that input to remain draining; it does not permit corruption of other queues.
 
 For FP-TX, check the [read service bound](payload-memory.md#read-selection)
-while a request remains eligible. Check eventual
-[presentation](payload-memory.md#tx-presentation) with a continuously eligible
-beat and RUN enabled. Accepted-beat progress also needs sink progress.
+while a request remains eligible. Assert `eligible |-> valid` on each rising
+edge for [presentation](payload-memory.md#tx-presentation). Use pre-edge
+ownership, beat order and buffered cell state with reset, initialization and
+RUN. The antecedent is independent of ready and internal presentation enables.
+Cover eligible beats with ready low at first capture visibility and at cell
+handoff. Keep any sink-progress assumption in acceptance or drain properties.
 
 For every major assumption, document what behavior it excludes and why that exclusion is legitimate. Never constrain away the queue-update collision, empty transition, full buffer or output stall being verified.
 

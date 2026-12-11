@@ -33,7 +33,8 @@ is unspecified. Each live issue reserves one exact prefetch slot at `t`.
 TX delays a valid bit and that reservation's route by `L` edges. The route
 identifies the egress and one of its six slots (3 slot bits, values 0–5).
 The slot state associates the reservation with its bound descriptor and cell
-position through retirement. A bubble delays an invalid entry. Consecutive
+position through retirement. Choose any free slot on the issue edge using
+pre-edge state. A bubble delays an invalid entry. Consecutive
 issues preserve distinct routes and capture on consecutive edges. On a due
 edge, the live route enables the actual prefetch write to that reserved
 slot. TX can use its bytes from the next edge, subject to binding order
@@ -55,9 +56,9 @@ It is separate from each scheduler's class cursor.
 | Pre-edge condition or action | Rule |
 | --- | --- |
 | Read eligibility | RUN is enabled and local initialization is complete. The egress has a free data slot and a next unread cell in a previously bound frame. Issue from the oldest bound frame with an unread cell. |
-| One or more eligible egresses | Issue for the first eligible egress in cyclic order from the cursor. Advance the cursor to the port after the winner. |
+| Arbitration edge with one or more pre-edge eligible egresses | Issue for the first eligible egress in cyclic order from the cursor. Advance the cursor to the port after the winner. |
 | No grant | Hold the cursor. Legal idle RUN disable, policy changes and RUN enable preserve the cursor. |
-| Local reset | Set the cursor to port 0. |
+| Local reset | Set the cursor to physical egress 0. |
 
 With functioning storage and RUN enabled, serve a continuously eligible
 egress within `N_TX` arbitration edges, counting its first eligible edge.
@@ -66,21 +67,24 @@ Neither a tentative choice nor a slot freed on the issue edge supplies eligibili
 
 ### TX presentation
 
+When local reset is inactive, initialization is complete and RUN is enabled,
+the next in-order beat of each pre-edge logical active frame is eligible if
+its cell was buffered before the edge. Derive eligibility from ownership,
+order and buffered data. An internal presentation-enable bit cannot delay it.
+
 | Transition | Earliest eligible edge |
 | --- | --- |
-| First beat of a returned cell | The edge after due capture at `t+L`, once earlier beats have been accepted and earlier frames have retired. |
+| First beat of a returned cell | `t+L+1` after capture at `t+L`, once earlier beats and frames have completed. |
 | Another beat of the same cell | The edge after acceptance of the preceding beat. |
-| Handoff to the next cell | The edge after acceptance of the previous cell's final beat, if the next cell is buffered before that edge. |
+| Handoff to the next cell | The edge after the later of the previous cell's final acceptance and the next cell's capture. |
 | Promotion to logical active | The edge after the old frame's final acceptance, subject to payload readiness. |
 | Restart | Apply the same binding, issue, capture and eligibility rules to new work. |
 
-An eligible beat belongs to the pre-edge logical active frame. Its data is
-buffered before the edge. A continuously eligible beat must eventually be
-offered while RUN stays enabled, independently of sink ready. Before a new
-offer, bubbles are allowed outside the balanced throughput measurement window.
-Hold valid and the full offered record until acceptance or local reset.
-The [balanced throughput requirement](multi-egress-traffic-manager.md#profiles-and-target)
-applies to every measured edge of that workload.
+Assert valid exactly when the beat is eligible, independently of ready. Apply
+this rule on every workload. Advance serialization only on `valid && ready`.
+Hold valid and the entire offered record until acceptance or local reset.
+The [balanced throughput benchmark](multi-egress-traffic-manager.md#profiles-and-target)
+is a separate integrated acceptance test.
 
 ## Cell links
 
