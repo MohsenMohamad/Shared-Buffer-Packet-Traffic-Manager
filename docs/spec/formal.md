@@ -35,6 +35,11 @@ Assume only legitimate environment behavior: clock/reset contract, stable ready/
 
 For liveness, a progressing sink or a bounded-stall assumption may be necessary. Keep such assumptions out of unrelated safety tasks. If a source never finishes a frame, the spec permits that input to remain draining; it does not permit corruption of other queues.
 
+For FP-TX, check the [read service bound](payload-memory.md#read-selection)
+while a request remains eligible. Check eventual
+[presentation](payload-memory.md#tx-presentation) with a continuously eligible
+beat and RUN enabled. Accepted-beat progress also needs sink progress.
+
 For every major assumption, document what behavior it excludes and why that exclusion is legitimate. Never constrain away the queue-update collision, empty transition, full buffer or output stall being verified.
 
 Required covers include allocation-to-full, invalid return rejection, simultaneous allocate/free, nonempty queues on two qids, same-queue last-pop+push, admission at an exact credit boundary, output stalls with pending responses, an abort followed by full resource recovery and reset during active work.

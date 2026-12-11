@@ -29,7 +29,7 @@
     {
       "id": "IF-06",
       "name": "Raw edge observation",
-      "requirement": "Sample actual handshakes, actions and IDs at their commit boundaries, including RAM read address, destination reservation, actual due-slot write, and all physical frame-slot writes and ownership controls. Reconstruct enriched events from raw observations."
+      "requirement": "Sample actual handshakes, actions and IDs at their commit boundaries, including RAM read address, destination reservation, actual due-slot write, scheduler acceptance feedback, actual return lanes, and all physical frame-slot writes and ownership controls. Reconstruct enriched events from raw observations."
     },
     {
       "id": "LEN-01",
@@ -104,7 +104,7 @@
     {
       "id": "MEM-05",
       "name": "Links",
-      "requirement": "Append a link on allocated write. Capture the next link at issue except on the last cell. Reuse IDs after legal return."
+      "requirement": "Memory and TX commit the RX-supplied link append on the allocated write edge and provide independent TX and abort lookups. Capture the TX next link at issue except on the last cell. Reuse IDs after legal return."
     },
     {
       "id": "MEM-06",
@@ -115,6 +115,16 @@
       "id": "MEM-07",
       "name": "Read credit",
       "requirement": "Each egress has six slots, partitioned into free, outstanding and buffered including the cell being serialized. Use pre-edge slot credit. Capture moves existing credit and accepted cell-final releases it."
+    },
+    {
+      "id": "MEM-08",
+      "name": "Global read arbitration",
+      "requirement": "Issue for the first pre-edge eligible egress in cyclic order. Advance past the winner, hold with no grant and preserve the cursor through legal idle RUN transitions. Local reset starts at port zero. Serve a continuously eligible egress within N_TX arbitration edges while RUN is enabled and storage functions."
+    },
+    {
+      "id": "MEM-09",
+      "name": "TX presentation",
+      "requirement": "Offer only registered eligible beats in binding order. While RUN stays enabled, eventually offer a continuously eligible beat independently of sink ready. Hold the full offer stable until acceptance or local reset. Before an offer, permit bubbles outside the specified balanced measurement window."
     },
     {
       "id": "Q-01",

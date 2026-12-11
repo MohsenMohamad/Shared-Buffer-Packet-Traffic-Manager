@@ -8,9 +8,19 @@ Run explicit SDC setup: clock period, uncertainty, min/max input delays and slew
 
 At least one meaningful architectural comparison must connect a diagnosed cause to a measured result: e.g. a flat versus banked/register-pipelined memory, an allocator selection structure, queue-head lookup pipeline or an active-queue scheduler optimization. Report added registers/storage, latency and throughput as well as area/slack. A result that worsens one metric can still be a valid engineering finding.
 
-A required implementation comparison is one-stage flat versus two-stage banked/register-pipelined read structures at equal payload capacity. The banked implementation physically reads independent banks in parallel; it is not evidence that an unchanged single SRAM gained more ports. Its extra stage must be modeled by MEM_RD_LATENCY and output-response credits in integration.
+Compare both storage variants at equal payload capacity within each profile.
 
+| Variant | Read structure | `MEM_RD_LATENCY` |
+| --- | --- | ---: |
+| Flat | One read stage | 1 |
+| Banked | Two read stages with registers and physically independent banks read in parallel | 2 |
 
+Expose the [untagged payload ports](payload-memory.md) on the controller for
+RAM substitution. Compose those same ports with each synthesizable store.
+Both variants accept one read and one distinct-address write per edge.
+Use the same six prefetch slots per egress, including outstanding reads, at
+each latency. Each controller receives local reset. The production top or
+wrapper owns [raw reset release](reset-timing.md#production-release).
 
 Verilator RTL lint is required. Do not blanket-disable warning classes to close lint. Scope a waiver to the exact construct and document its functional reason. Keep simulation-only classes and monitors out of synthesis source lists. Use synthesizable SystemVerilog accepted by the registered pinned `read_slang` flow. Qualify constructs beyond that tested subset before relying on them.
 

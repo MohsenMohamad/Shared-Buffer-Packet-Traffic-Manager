@@ -56,7 +56,7 @@ Absent payload is irrelevant and zero is a valid ID.
 | Dispatch and binding | On each physical egress, sample the actual pop, popped qid and descriptor, binding payload, every physical frame-slot destination write and its complete captured record, and the ownership controls and settled logical owners. Compare the binding to the expected FIFO head. |
 | Read issue | Actual RAM read enable and address, selected bound descriptor, cell position, destination egress and reserved prefetch slot. Sample the actual next-link value on a nonfinal issue. Check the address against the observed cell chain and the reservation against pre-edge slot state. |
 | Read capture | Sample raw RAM data and actual prefetch write enable, destination egress, slot and written data. Check timing and routing against the live issue and compare bytes against capture-derived cell data. Observe absence of a write through bubbles and reset. |
-| Egress and disposition | Actual stream valid/ready, full beat and metadata, bound descriptor and cell address on accepted output, cell-final and frame-final flags, and disposition valid and payload per ingress. |
+| Egress and disposition | Actual stream valid/ready, full beat and metadata, bound descriptor and cell address on accepted output, cell-final and frame-final flags, scheduler acceptance feedback, and disposition valid and payload per ingress. |
 | Abort and cleanup | Actual abort mark with descriptor and reserved count; cleanup grant, reclaimed address when present, and completion and released credit. |
 | Resource returns | Actual cell and descriptor return enables and IDs at the pool boundary, including the pre-release association. Compare TX returns with accepted cell-final and frame-final beats and abort returns with accepted cleanup actions. Check merged credit deltas. |
 | Control | Sample raw and local reset, initialization and RUN, AXI request/response handshakes and payloads, and observed live/snapshot values where applicable. |
@@ -94,11 +94,13 @@ failure even if payload bytes happen to match.
 | --- | --- |
 | Resource pools | Supply legal reservation commits, allocations, returns and cleanup inputs. The caller supplies any abstract owner context. Check the actual pool pins and counts. |
 | Queues | Model the upstream publication producer and scheduler/TX slot consumer. Give publications known owned descriptors and capture associations. Drive eligible selections and check the actual append, old heads and binding. Queue-local retirement or reset inputs to the caller model govern reuse. |
-| Memory and TX | Model the RX/queue binding producer, link source, fixed-latency RAM, and stream sink. Where applicable, model the pool accepting real return outputs. Keep issue addresses, reservations and prefetch writes observable from TX itself. |
+| Memory and TX | Supply legal committed RX writes and scheduler bindings and ownership views as applicable. Model the fixed-latency RAM, stream sink and pool caller. An isolated TX caller may supply the link lookup. Observe TX's actual commands, reservations, prefetch writes, stream feedback and returns. |
 | Admission, CSR and reset | Model absent traffic or pool callers at the component boundary. Supply local reset for isolated components. Test raw reset and its release on the production wrapper boundary. Use real stream and AXI handshakes where implemented. |
 
 Component callers provide omitted actions as explicit test assumptions.
 Integrated checking must establish those actions at their actual boundaries.
+For composed storage, observe actual append and lookup addresses and data.
+Check the TX and abort lookups independently when they coincide.
 
 ## Stimulus, checking and coverage
 

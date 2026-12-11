@@ -128,6 +128,21 @@ Expose the actual destination writes, captured records and ownership controls
 to the [raw edge observer](verification.md#raw-edge-observations). Physical slot
 indices can be normalized to logical roles using observed controls and state.
 
+### Scheduler and TX handoff
+
+| Owner | Handoff and sampling |
+| --- | --- |
+| Scheduler | Own both frame bindings, logical active and next, and active remaining beats. Use the pre-edge owners and remaining count. Commit binding and dispatch with the old-head pop. Expose the complete capture and physical slot writes and controls. Observe settled owners and remaining beats after the edge. |
+| TX | Use pre-edge logical owners and the committed binding order. Drive accepted beat and accepted frame-final per egress from the actual stream handshake. Own outstanding read routes, the six data slots and serialization. |
+| TX returns | On each physical egress lane, present the pre-release cell address, qid and descriptor at accepted cell-final. Assert the frame-final qualifier to return that descriptor on the same beat. |
+| Cleanup returns | Use the independent cleanup lane at index `N_TX` in the sampled return vectors. Cleanup owns its reclaimed cell and final descriptor/credit return. |
+
+An accepted frame-final is an accepted beat. Sample TX feedback and actual
+pool return inputs on the committing edge. Keep holes in the physical lanes.
+Settled promotion supplies work starting on the following edge. See the
+[payload-memory contract](payload-memory.md#fixed-latency-and-routing)
+and [raw observations](verification.md#raw-edge-observations).
+
 ## AXI4-Lite register map
 
 Byte addresses and data are each 32 bits. WSTRB has one bit per byte lane,

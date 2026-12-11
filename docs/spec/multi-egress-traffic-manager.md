@@ -198,12 +198,10 @@ completes. A recycled ID may serve a different already-reserved frame.
   empty queue cannot dispatch a same-edge publication. The active bitmap equals
   the merged nonempty state. An egress dispatch owns the frame exclusively until
   final transfer and serializes frames in its binding order across classes.
-- **Read and return.** Issue at most one 512-bit read per edge with rotating
-  arbitration across eligible egresses. Per egress, issue the oldest bound
-  frame's next unread cell before reading for its successor. Capture the next
-  link at issue except on the last cell. The [payload-memory contract](payload-memory.md)
-  defines the reserved slot, return edge and TX eligibility. A stalled port
-  uses only its own slots. Output holds the full beat record stable through stalls.
+- **Read and return.** Issue at most one 512-bit read per edge. The
+  [payload-memory contract](payload-memory.md) defines rotating read selection,
+  link lookup, slot reservation, due capture and TX presentation. A stalled
+  port uses only its own slots.
 - **Retirement and cleanup.** Retire a cell only on acceptance of its last
   valid beat and retire a descriptor only on acceptance of the final frame
   beat. Up to four egresses may return a cell and descriptor on the same edge.
@@ -224,8 +222,8 @@ completes. A recycled ID may serve a different already-reserved frame.
 
 These are finite service assumptions for the candidate. The plan gates use of
 the wide register muxes, update lanes and assumed latencies on queue/control
-feasibility. With functioning storage, each continuously eligible cell request
-is served within four arbitration edges in the primary profile. Each marked
+feasibility. The [read service bound](payload-memory.md#read-selection) is
+four arbitration edges in primary and two in small. Each marked
 abort gets a service grant within four edges while it is pending, including
 under coincident TX returns. A marked frame with `k` assigned cells finishes
 cleanup within `4*max(1,k)` edges after marking, independently of drain or
