@@ -166,6 +166,7 @@ jobs:
             /tools/doctor.py
             /tools/evidence.py
             /tools/failure_capture.py
+            /tools/formal_solver.py
             /tools/frontend.py
             /tools/frontend_qualification.py
             /tools/multi_egress_declarations.py

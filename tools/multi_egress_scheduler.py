@@ -7,11 +7,11 @@ import resource
 import shlex
 import shutil
 import subprocess
-import time
 from pathlib import Path
 from uuid import uuid4
 
 from evidence import Case, IGNORED, ROOT, Run, completed, output, sha, utc
+from formal_solver import DEFAULT_SOLVER, SMT_SOLVERS, smtbmc_engine, verify_solver
 from registry import read, sources
 
 PREPARATION = 'multi-egress-scheduler-preparation'
@@ -50,7 +50,7 @@ def launch_run(args, profile, declared):
     if args.action == CANDIDATE:
         identity.extend(('tools/scheduler_mutations.py', 'tools/qualify_scheduler.sh'))
     if args.action == FORMAL:
-        identity.extend(('tools/formal_symbols.py', 'tools/scheduler_mutations.py',
+        identity.extend(('tools/formal_solver.py', 'tools/formal_symbols.py', 'tools/scheduler_mutations.py',
                          'formal/multi_egress_scheduler/fp-sched.md'))
     run = Run(directory, profile, source_paths=identity)
     run.scope = 'Independent scheduler signal-fixture campaign'
@@ -185,10 +185,10 @@ def verify_sources(run, args, registered):
             raise ValueError(f'Unregistered HDL include in {path}')
     checked_dv_inputs = ['tools/scheduler_mutations.py']
     if args.action == FORMAL:
-        checked_dv_inputs.append('tools/formal_symbols.py')
+        checked_dv_inputs.extend(('tools/formal_symbols.py', 'tools/formal_solver.py'))
     for path in [*paths, *RUNNER_FILES, *CONTRACTS, *checked_dv_inputs,
                  f'verification/sources/{args.action}.json', f'verification/{SUITE}']:
-        revision = args.candidate_sha if path.startswith('rtl/') or path in LOCKS else args.dv_sha
+        revision = args.candidate_sha if path.startswith('rtl/') else args.dv_sha
         if git('hash-object', path) != git('rev-parse', f'{revision}:{path}'):
             raise ValueError(f'Unexpected build input: {path}')
 
@@ -197,26 +197,25 @@ def verify_sources(run, args, registered):
     stamp = json.loads((installation / '.tools/setup.json').read_text())
     uvm_files = stamp['uvm_digests']
     if (uvm != installation / '.deps/src/uvm' or not uvm_files or
-            stamp['sources'] != json.loads((ROOT / LOCKS[0]).read_text())):
+            stamp['sources'] != json.loads((ROOT / LOCKS[0]).read_text()) or
+            stamp['packages'] != json.loads((ROOT / LOCKS[1]).read_text())['packages']):
         raise ValueError('Use the validated toolchain installation')
     for path, digest in uvm_files.items():
         if not path.startswith('.deps/src/uvm/') or sha(installation / path) != digest:
             raise ValueError(f'Locked UVM input mismatch: {path}')
     tool_digests = {}
-    tools = (('yosys', 'yosys-abc', 'yosys-smtbmc', 'sby', 'z3') if args.action == FORMAL else
+    solver = args.formal_solver or DEFAULT_SOLVER
+    tools = (('yosys', 'yosys-abc', 'sby') if args.action == FORMAL and args.formal_mode == 'prove-pdr' else
+             ('yosys', 'yosys-abc', 'yosys-smtbmc', 'sby', solver) if args.action == FORMAL else
              ('verilator', 'verilator_bin', 'verilator_coverage'))
-    if args.formal_solver == 'bitwuzla':
-        from formal_smoke_bitwuzla import bitwuzla_installation
-        run.provenance['bitwuzla_installation'] = bitwuzla_installation(installation)
-        tools += ('bitwuzla',)
     for name in tools:
         executable = shutil.which(name)
         if not executable or not Path(executable).resolve().is_relative_to(installation / '.tools/install'):
             raise ValueError(f'{name} must come from the locked installation')
         tool_digests[name] = sha(executable)
-    if args.formal_solver:
-        executable = shutil.which(args.formal_solver)
-        run.versions[args.formal_solver] = subprocess.check_output(
+    if solver in tool_digests:
+        executable = shutil.which(solver)
+        run.versions[solver] = subprocess.check_output(
             [executable, '--version'], text=True, timeout=30).strip()
         run.provenance['solver_executable'] = executable
     run.provenance.update(candidate_revision=args.candidate_sha, dv_revision=args.dv_sha,
@@ -476,8 +475,7 @@ def run_formal(run, args, declared, registered):
         if expected_failure:
             mode = 'bmc'
         source_argv = ' '.join([*includes, *map(str, paths)])
-        solver = args.formal_solver or 'z3'
-        engine = 'abc pdr' if task == 'prove-pdr' else f'smtbmc {solver}'
+        engine = 'abc pdr' if task == 'prove-pdr' else smtbmc_engine(args.formal_solver)
         config = case.path / 'fp-sched.sby'
         config.write_text(
             f'[options]\nmode {mode}\ndepth {depth}\n\n[engines]\n{engine}\n'
@@ -485,23 +483,10 @@ def run_formal(run, args, declared, registered):
             f'select -assert-none t:$anyseq t:$anyconst\nprep -top {top}\n'
         )
         case.data['artifacts'].update(formal_config=str(config), proof_output=str(case.path / 'work'))
-        start = time.monotonic()
         step = case.execute(['sby', '-f', '-d', case.path / 'work', config],
                             timeout=args.timeout, stem='sby')
-        elapsed = round(time.monotonic() - start, 3)
         result, reason = completed(step, 'DONE (PASS,')
         stdout = output(step)
-        if args.formal_solver:
-            commands = [line.split('starting process ', 1)[1] for line in stdout.splitlines()
-                        if 'starting process ' in line and 'yosys-smtbmc' in line]
-            model = case.path / 'work/model/design_smt2.smt2'
-            case.data.update(wall_seconds=elapsed,
-                             smt_model_sha256=sha(model) if model.is_file() else None,
-                             peak_child_rss_kib=resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss,
-                             smtbmc_commands=commands)
-            if result == 'PASS' and (not commands or
-                    any(f' -s {solver} ' not in command for command in commands)):
-                result, reason = 'TOOL_ERROR', f'Missing executed smtbmc {solver} command'
         if result != 'TIMEOUT' and 'DONE (FAIL,' in stdout:
             result, reason = 'FAIL', 'Counterexample or unreached cover'
         elif result != 'TIMEOUT' and 'DONE (UNKNOWN,' in stdout:
@@ -515,6 +500,7 @@ def run_formal(run, args, declared, registered):
                 result, reason = 'PASS', None
             else:
                 result, reason = 'FAIL', f'Expected an SBY counterexample for {expected_failure}'
+        result, reason = verify_solver(case, engine, stdout, result, reason)
         case.finish(result, reason, mode=mode, task=task, depth=depth, expected_failure=expected_failure,
                     engine=engine, timeout_seconds=args.timeout)
     return run.finish()
@@ -557,8 +543,8 @@ def main(argv):
                                                       'integration-prove', 'partitioned',
                                                       'cover-park', 'cover-slots', 'legal-bmc-park',
                                                       'legal-bmc-slots', *FORMAL_MUTATIONS))
-    parser.add_argument('--formal-solver', choices=('z3', 'bitwuzla'),
-                        help='Evaluate an explicit SMT solver on a single benchmark obligation')
+    parser.add_argument('--formal-solver', choices=SMT_SOLVERS,
+                        help='Select an explicit SMTBMC solver')
     parser.add_argument('--stress-only', action='store_true')
     parser.add_argument('--mutations', action='store_true')
     parser.add_argument('--mutations-only', action='store_true')
@@ -589,8 +575,8 @@ def main(argv):
         parser.error('FP-SCHED is scoped to the small production profile')
     if args.action == FORMAL and args.profile == 'primary' and args.formal_mode != 'integration-prove':
         parser.error('The primary formal job checks integration and physical lane mapping')
-    if args.formal_solver and (args.action != FORMAL or args.formal_mode not in ('bucket-prove', 'bmc')):
-        parser.error('--formal-solver requires FP-SCHED bucket-prove or bmc')
+    if args.formal_solver and (args.action != FORMAL or args.formal_mode == 'prove-pdr'):
+        parser.error('--formal-solver requires an SMTBMC FP-SCHED mode')
     if args.action != FORMAL and args.formal_mode:
         parser.error('formal mode requires the FP-SCHED command')
     if args.action == PREPARATION and (args.candidate_sha or args.dv_sha or args.stage or args.witness):

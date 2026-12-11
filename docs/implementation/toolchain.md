@@ -19,7 +19,7 @@ make ci JOBS=2
 ```
 
 The selected locks are Yosys 0.70 with its integrated slang frontend and
-ABC gitlinks, Verilator 5.054, UVM 2020.3.2, SBY 0.71, Z3 5.4.1 and authoritative
+ABC gitlinks, Verilator 5.054, UVM 2020.3.2, SBY 0.71, Bitwuzla 0.11.1, Z3 5.4.1 and
 OpenSTA 3.2.0 source. CMake 4.4.5, SWIG 4.5.1, Eigen 5.0.1, CUDD 3.0.0 and Click
 8.5.1 are explicit dependencies. See the [inventory and source identities](toolchain-inventory.md)
 and the [qualification results](../results/toolchain-qualification.md). The
@@ -151,29 +151,15 @@ when Tcl prints a completion marker. These are pre-layout/reference-library
 checks; one typical Liberty without parasitics/variation data cannot establish
 physical, multi-corner, variation or noise closure.
 
-## Optional Bitwuzla trial
+## Formal solvers
 
-From a base installation in an evaluation checkout, run:
-
-```sh
-make setup-bitwuzla JOBS=2
-make setup-bitwuzla JOBS=2
-source .tools/activate.sh
-bitwuzla --version
-make formal-smoke-bitwuzla
-```
-
-The installer verifies the upstream Linux x86-64 archive against
-`tools/bitwuzla.lock.json` and retains its MIT license, authors and installation
-identity in `.tools/bitwuzla`. It uses the installed binary path already exposed
-by activation. The evaluation workflow validates the base cache before
-installing the optional binary. Use the base-only payload for cache preparation
-and transfer.
-
-The smoke target checks a completed bit-vector proof and a named failing
-neighbor. Both cases log the actual Bitwuzla command. The scheduler runner
-accepts `--formal-solver z3` or `--formal-solver bitwuzla` for `bucket-prove`
-and `bmc`. Use the existing FP-SCHED commands for the qualification suite.
+| Use | Selection |
+| --- | --- |
+| SMTBMC prove, BMC and cover | Bitwuzla 0.11.1 via `tools/formal_solver.py` |
+| Explicit Z3 for an SMTBMC task | `--formal-solver z3` on the formal command |
+| ABC, UVM randomization and pool integer certificate | Registered ABC engines or direct Z3 as applicable |
+| Setup and doctor | `make setup JOBS=2` installs the locked solvers, `make doctor` checks both |
+| Formal smoke | `make formal-smoke` records the solver invoked, a completed proof and a named counterexample |
 
 ## One CI preparation producer
 

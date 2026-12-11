@@ -15,6 +15,11 @@ import sys
 from evidence import execute
 
 ROOT = Path(__file__).resolve().parents[1]
+BITWUZLA_FILES = {
+    'bin/bitwuzla': 'bin/bitwuzla',
+    'COPYING': 'share/licenses/bitwuzla/COPYING',
+    'AUTHORS': 'share/licenses/bitwuzla/AUTHORS',
+}
 
 
 def digest(path):
@@ -86,6 +91,7 @@ def main():
     recipe = recipe_digest()
     stamp = ROOT / '.tools/setup.json'
     needed = [prefix / 'bin' / name for name in ('verilator_bin', 'sby', 'yosys', 'yosys-abc', 'sta', 'z3')]
+    needed += [prefix / path for path in BITWUZLA_FILES.values()]
     needed += [ROOT / '.deps/src/uvm/src/uvm_pkg.sv', ROOT / '.tools/activate.sh']
     if stamp.is_file() and json.loads(stamp.read_text()).get('recipe_sha256') == recipe and all(p.is_file() for p in needed):
         print('Locked installation already prepared; downloads verified. Run make doctor.')
@@ -215,12 +221,16 @@ def main():
     (prefix / 'share/licenses/click').mkdir(parents=True, exist_ok=True)
     shutil.copy2(src / 'click/LICENSE.txt', prefix / 'share/licenses/click/LICENSE.txt')
     step('sby', ['make', 'PREFIX=' + str(prefix), 'install'], src / 'sby')
-    for name in ('z3',):
-        for binary in (src / name / 'bin').iterdir():
-            if binary.is_file():
-                target = prefix / 'bin' / binary.name
-                target.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copy2(binary, target)
+    for binary in (src / 'z3' / 'bin').iterdir():
+        if binary.is_file():
+            shutil.copy2(binary, prefix / 'bin' / binary.name)
+    for name, installed in BITWUZLA_FILES.items():
+        target = prefix / installed
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(src / 'bitwuzla' / name, target)
+    step('bitwuzla-version', [str(prefix / 'bin/bitwuzla'), '--version'], timeout=30)
+    if (logs / 'bitwuzla-version.stdout').read_text().strip() != deps['bitwuzla']['version']:
+        raise ValueError('Bitwuzla version differs from its locked release')
     step('swig-autogen', ['sh', 'autogen.sh'], src / 'swig')
     step('swig-configure', ['./configure', '--prefix=' + str(prefix), '--without-pcre', '--without-alllang', '--disable-ccache'], src / 'swig')
     step('swig-build', ['make', '-j' + str(args.jobs)], src / 'swig')

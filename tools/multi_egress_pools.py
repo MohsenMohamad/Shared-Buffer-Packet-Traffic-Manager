@@ -13,6 +13,7 @@ import sys
 from uuid import uuid4
 
 from evidence import Case, ROOT, Run, completed, output, sha, utc
+from formal_solver import SMT_SOLVERS, smtbmc_engine, verify_solver
 
 DV = "dv/multi_egress_pools/"
 SOURCE_SET = "verification/sources/multi-egress-pools-preparation.json"
@@ -109,11 +110,22 @@ def verify_candidate(revision):
         if path.resolve() != path or not path.is_file():
             raise ValueError(f"Missing or indirect candidate source path {name}")
     expected_digests = {}
-    for name in (*PRODUCTION, "tools/dependencies.json", "tools/packages.lock.json"):
+    for name in PRODUCTION:
         content = git("show", f"{revision}:{name}")
         if (ROOT / name).read_bytes() != content:
             raise ValueError(f"Candidate source differs from {revision}: {name}")
         expected_digests[name] = hashlib.sha256(content).hexdigest()
+    uvm = Path(os.environ["UVM_HOME"]).resolve()
+    installation = uvm.parents[2]
+    stamp = json.loads((installation / ".tools/setup.json").read_text())
+    for name, installed, key in (("dependencies.json", stamp["sources"], None),
+                                  ("packages.lock.json", stamp["packages"], "packages")):
+        path = ROOT / "tools" / name
+        if path.read_bytes() != git("show", f"HEAD:tools/{name}"):
+            raise ValueError(f"Toolchain input differs from the execution revision: {name}")
+        locked = json.loads(path.read_text())
+        if installed != (locked if key is None else locked[key]):
+            raise ValueError(f"Prepared pool toolchain differs from the execution lock: {name}")
     for name in files:
         includes = re.findall(r'(?m)^\s*`include\s+(.+)$', (ROOT / name).read_text())
         allowed = {f'"{Path(header).name}"' for header in PRODUCTION_HEADERS}
@@ -439,11 +451,14 @@ def formal_campaign(run, args, profile):
                 script += "\nchformal -assert -remove\nopt_clean"
         files = "\n".join(str(ROOT / name) for name in (*inputs, *registry["production_headers"]))
         config = result.path / "pool.sby"
-        engine = "smtbmc z3"
         if mode == "prove" or lemma:
-            engine = "abc pdr" if args.proof_engine == "pdr" else "smtbmc --unroll z3"
+            engine = "abc pdr" if args.proof_engine == "pdr" else smtbmc_engine(
+                args.formal_solver, flags=("--unroll",))
         elif mode == "bmc" and args.bmc_engine == "abc":
             engine = "abc bmc3"
+        else:
+            solver = (args.bmc_engine or args.formal_solver) if mode == "bmc" else args.formal_solver
+            engine = smtbmc_engine(solver)
         sby_mode = "cover" if is_cover else "prove" if lemma else mode
         watchdog = f"timeout {max(1, int(args.timeout))}\n" if lemma else ""
         config.write_text(f"[options]\nmode {sby_mode}\ndepth {depth}\n{watchdog}"
@@ -473,7 +488,9 @@ def formal_campaign(run, args, profile):
             }
             if proof_model["assertion_cells"] == 0:
                 status, reason = "TOOL_ERROR", "Focused proof has no elaborated assertions"
+        status, reason = verify_solver(result, engine, transcript, status, reason)
         if status == "PASS" and mode == "credit-conservation":
+            # The separate credit certificate uses SMT-LIB integers.
             status, reason = credit_preservation(result, profile, args.timeout)
         result.finish(status, reason, mode=sby_mode, depth=depth, engine=engine,
                       caller=caller, parameters=vars(profile), reached_covers=reached, **proof_model)
@@ -489,7 +506,8 @@ def main(argv):
     parser.add_argument("--formal-mode", choices=("lemmas", "prove", "bmc", "cover", "exhaustion", "primary-prefix"))
     parser.add_argument("--lemma", choices=LEMMA_IDS, help="Run one small-profile proof lemma")
     parser.add_argument("--proof-engine", choices=("pdr", "induction"))
-    parser.add_argument("--bmc-engine", choices=("abc", "z3"), default="z3")
+    parser.add_argument("--bmc-engine", choices=("abc", *SMT_SOLVERS))
+    parser.add_argument("--formal-solver", choices=SMT_SOLVERS, help="Select an explicit SMTBMC solver")
     parser.add_argument("--formal-caller", choices=("aggregate", "ledger"))
     parser.add_argument("--depth", type=int, choices=range(2, 65), metavar="2..64")
     parser.add_argument("--case", help="Run one named replay case for diagnosis")
@@ -523,11 +541,14 @@ def main(argv):
         parser.error("--formal-mode lemmas uses the small profile and its own component contracts")
     if args.bmc_engine == "abc" and (not formal or args.formal_mode != "bmc"):
         parser.error("--bmc-engine abc requires --formal-mode bmc")
-    if not formal and (args.formal_mode or args.formal_caller or args.depth):
+    if args.formal_solver and (args.proof_engine == "pdr" or
+                               args.bmc_engine and args.formal_mode == "bmc"):
+        parser.error("--formal-solver requires an SMTBMC mode without a separate engine selection")
+    if not formal and (args.formal_mode or args.formal_caller or args.formal_solver or args.depth):
         parser.error("Formal options require the formal target")
     source_paths = [*SOURCES, CANDIDATE_SET, *PRODUCTION, *CANDIDATE_DV] if candidate or formal else SOURCES
     if formal:
-        source_paths += [*FORMAL_DV, "tools/formal_symbols.py"]
+        source_paths += [*FORMAL_DV, "tools/formal_solver.py", "tools/formal_symbols.py"]
 
     resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
     env_file = ROOT / ".tools/environment.json"

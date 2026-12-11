@@ -2,6 +2,7 @@
 import json
 from pathlib import Path
 from evidence import Case, ROOT, completed, output, sha
+from formal_solver import smtbmc_engine, verify_solver
 from frontend import read_sources
 
 BASE = ROOT / 'tests/frontends'
@@ -69,13 +70,14 @@ def audit(run, args):
 
 
 def memory_semantics(run,args):
+    engine = smtbmc_engine(args.formal_solver)
     for frontend in ('slang',):
         for task in ('prove','cover'):
             case=Case(run,'record-memory-'+frontend+'-'+task)
             top='record_memory_formal'
             files=['record_memory.sv','record_memory_formal.sv']
             config=case.path/'memory.sby'
-            config.write_text('[options]\nmode '+task+'\ndepth 12\n[engines]\nsmtbmc z3\n[script]\n'+
+            config.write_text(f'[options]\nmode {task}\ndepth 12\n[engines]\n{engine}\n[script]\n'+
                               read_sources(files,top,frontend=frontend,formal=True)+
                               f'prep -top {top}\n[files]\n'+
                               '\n'.join(str(ROOT/'tests/frontends'/p) for p in files)+'\n')
@@ -86,5 +88,9 @@ def memory_semantics(run,args):
             marker='Reached cover statement' if task=='cover' else 'successful proof by k-induction'
             ok=step['returncode']==0 and status=='PASS' and marker in text and (task!='cover' or bool(waves))
             expected=task.upper()
-            case.finish('PASS' if ok else step['result'] if step['result']=='TIMEOUT' else 'INCONCLUSIVE' if status=='UNKNOWN' else 'FAIL',None if ok else 'Missing intended complete-word memory proof/cover/counterexample',
-                        expected=expected,engine_status=status,traces=waves,scope='Minimized frontend memory semantics; not production TM')
+            result = 'PASS' if ok else step['result'] if step['result']=='TIMEOUT' else 'INCONCLUSIVE' if status=='UNKNOWN' else 'FAIL'
+            reason = None if ok else 'Missing intended complete-word memory proof/cover/counterexample'
+            result, reason = verify_solver(case, engine, text, result, reason)
+            case.data['artifacts']['formal_config'] = str(config)
+            case.finish(result, reason, engine=engine, expected=expected, engine_status=status,
+                        traces=waves, scope='Minimized frontend memory semantics; not production TM')

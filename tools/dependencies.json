@@ -19,7 +19,7 @@
   "formal_reference": {
     "yosys_commit": "28ba3cb926fe376fa05ebfc1b921747d011d4557",
     "sby_commit": "79fc9eddca5e33a28cc2f2cd19c9825efd9a7255",
-    "solver": "Z3",
+    "solver": "Bitwuzla",
     "frontend": "slang",
     "diagnostic_frontend": "verilog"
   },
@@ -42,6 +42,7 @@
     "uvm": "2020.3.2",
     "yosys": "0.70",
     "sby": "0.71",
+    "bitwuzla": "0.11.1",
     "z3": "5.4.1",
     "opensta": "3.2.0",
     "compiler": "C++20 with std::format (GCC 14+)",
@@ -161,6 +162,15 @@
     "target": "eigen",
     "archive": "tar",
     "sha256": "5f6557d1aca6e959a4b955c55f2935261fd30de59c0c79e35bc6d5cbe1de22d1"
+  },
+  "bitwuzla": {
+    "version": "0.11.1",
+    "url": "https://github.com/bitwuzla/bitwuzla/releases/download/0.11.1/Bitwuzla-Linux-x86_64-static.zip",
+    "sha256": "d826fd0ea337f30f988657b44ce3e4867fc81f093f54c8b92178093fad3b4cbb",
+    "target": "bitwuzla",
+    "archive": "zip",
+    "archive_root": "Bitwuzla-Linux-x86_64-static",
+    "license": "MIT"
   },
   "z3": {
     "version": "5.4.1",

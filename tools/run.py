@@ -12,6 +12,7 @@ import uuid
 
 from evidence import Case, IGNORED, ROOT, Run, completed, output, utc
 from frontend import read_sources
+from formal_solver import SMT_SOLVERS, smtbmc_engine, verify_solver
 
 FIXTURES = ROOT / 'tests/toolchain'
 
@@ -140,12 +141,14 @@ def uvm_dpi(run,args):
 
 
 def formal(run, args):
+    from formal_solver_smoke import qualify_solver_smoke
+
+    engine = smtbmc_engine(args.formal_solver)
     for task in ('prove', 'cover', 'mutation'):
         case = Case(run, 'formal-' + task)
-        for source in ('counter.sv', 'counter.sby'):
-            shutil.copyfile(FIXTURES / source, case.path / source)
+        shutil.copyfile(FIXTURES / 'counter.sv', case.path / 'counter.sv')
         config = case.path / 'counter.sby'
-        text = config.read_text()
+        text = (FIXTURES / 'counter.sby.in').read_text().format(engine=engine)
         for label, defines in [('prove', ()), ('cover', ()), ('mutation', ('MUTATE',))]:
             old = label + ': read -formal -sv ' + ('-D MUTATE ' if defines else '') + 'counter.sv'
             command = read_sources(['counter.sv'], 'counter', defines=defines, frontend=args.frontend, formal=True).strip()
@@ -171,10 +174,13 @@ def formal(run, args):
             else:
                 ok = ok and 'successful proof by k-induction' in text
             result, reason = ('PASS', None) if ok else ('TOOL_ERROR', 'Missing successful proof/cover evidence')
-        case.data['artifacts'].update(status=str(status_file), traces=[str(p) for p in waves])
+        result, reason = verify_solver(case, engine, text, result, reason)
+        case.data['artifacts'].update(status=str(status_file), traces=[str(p) for p in waves],
+                                      formal_config=str(config))
         case.finish(result, reason, expected='COUNTEREXAMPLE' if task == 'mutation' else task.upper(),
                     expected_property='a_step' if task == 'mutation' else None,
-                    engine='smtbmc z3; unbounded k-induction for prove; cover bound 20')
+                    engine=engine, method='unbounded k-induction' if task != 'cover' else 'cover bound 20')
+    qualify_solver_smoke(run, engine)
 
 
 def synth(run, args):
@@ -354,6 +360,7 @@ def main(argv=None):
     parser.add_argument('action')
     parser.add_argument('--profile', default=None)
     parser.add_argument('--frontend', choices=('slang',), help='Selected production frontend')
+    parser.add_argument('--formal-solver', choices=SMT_SOLVERS, help='Select an explicit SMTBMC solver')
     parser.add_argument('--test', action='append', help='CI gate or regression suite selection (repeatable)')
     parser.add_argument('--seed', action='append', type=int)
     parser.add_argument('--jobs', type=int, default=2)
@@ -402,6 +409,8 @@ def main(argv=None):
         error = 'Seed replay qualification requires at least two distinct positive 31-bit seeds'
     if args.test is not None and action != 'ci':
         error = '--test selects CI component gates; use action ci'
+    if args.formal_solver and not set(selected) & {'formal', 'formal-symbols', 'frontends'}:
+        error = '--formal-solver requires an SMTBMC gate'
     if not selected or any(not name or name not in gates for name in selected) or len(set(selected)) != len(selected):
         error = 'Empty, duplicate or unknown test selection'
     if action not in (*gates, 'ci'):
