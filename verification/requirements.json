@@ -29,7 +29,7 @@
     {
       "id": "IF-06",
       "name": "Raw edge observation",
-      "requirement": "Sample actual handshakes, actions and IDs at their commit boundaries, including RAM read address, destination reservation, actual due-slot write, and all physical frame-slot writes and ownership controls. Reconstruct enriched events from raw observations."
+      "requirement": "Sample actual handshakes, actions and IDs at their commit boundaries, including RAM read address, destination reservation, actual due-slot write, scheduler acceptance feedback, actual return lanes, and all physical frame-slot writes and ownership controls. Reconstruct enriched events from raw observations."
     },
     {
       "id": "LEN-01",
@@ -104,7 +104,7 @@
     {
       "id": "MEM-05",
       "name": "Links",
-      "requirement": "Append a link on allocated write. Capture the next link at issue except on the last cell. Reuse IDs after legal return."
+      "requirement": "Memory and TX commit the RX-supplied link append on the allocated write edge and provide independent TX and abort lookups. Capture the TX next link at issue except on the last cell. Reuse IDs after legal return."
     },
     {
       "id": "MEM-06",
@@ -115,6 +115,16 @@
       "id": "MEM-07",
       "name": "Read credit",
       "requirement": "Each egress has six slots, partitioned into free, outstanding and buffered including the cell being serialized. Use pre-edge slot credit. Capture moves existing credit and accepted cell-final releases it."
+    },
+    {
+      "id": "MEM-08",
+      "name": "Global read arbitration",
+      "requirement": "On every arbitration edge with a pre-edge eligible egress, issue for the first eligible physical egress in cyclic order. Advance past the winner. Hold with no grant and through legal idle RUN transitions. Local reset sets priority to physical egress zero. With RUN enabled and functioning storage, serve a continuously eligible egress within N_TX arbitration edges, counting its first eligible edge."
+    },
+    {
+      "id": "MEM-09",
+      "name": "TX presentation",
+      "requirement": "For each egress with local reset inactive, initialization complete and RUN enabled, present the next in-order beat of the pre-edge logical active frame on every edge when its cell was buffered before the edge. Assert valid exactly on eligible edges, independently of ready or an internal presentation enable. Capture at t+L first permits presentation at t+L+1. Acceptance, cell handoff and successor promotion make an eligible successor presentable on the following edge. Advance serialization only on valid and ready. Hold valid and the entire offered record stable until acceptance or local reset. This rule applies on every workload."
     },
     {
       "id": "Q-01",

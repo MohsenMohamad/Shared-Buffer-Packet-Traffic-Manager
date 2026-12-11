@@ -21,7 +21,7 @@ mixture. Queue/control realization and independent hardware acceptance are open.
 | Resource pools | Prove widened cell and descriptor selection, exact merges and no bypass. Use the public geometry and qualify distinct old IDs, reservation ownership and cleanup. |
 | Queues | Preserve FIFO order by publication. Check concurrent egress pops, merged active bitmaps, singleton replacement and pre-edge successor visibility. |
 | Scheduler | Qualify per-egress byte DRR, packet round robin, strict priority, shaping visits, token buckets and successor binding. |
-| Memory and TX | Qualify one shared 512-bit read and write per edge, per-egress prefetch and successor state, both read latencies, actual slot writes, backpressure, reset cancellation and simultaneous returns. |
+| Memory and TX | Qualify untagged RAM substitution and both composed stores. Check shared read selection, first-eligible-edge presentation, six data slots per egress, scheduler acceptance feedback, actual slot writes, local reset and simultaneous returns. Use the [public preparation inputs](memory-tx-boundary.md). |
 | Registers | Qualify decoupled AW/W, ABI discovery, reserved bits and snapshots. Count simultaneous datapath events coherently. |
 | Ingress and admission | Check framing, DROP-only prefix decisions, protected capacity, independent drain and dedicated cleanup. |
 | Timing | Implement the production release boundary. Measure reset and the actual selection and consumer paths at both geometry sizes before architecture freeze. |
@@ -129,6 +129,18 @@ workloads above remain the acceptance gate.
   through the existing tooling. Retain compact replay inputs, source, commands
   and results at their recorded SHAs.
 
+### Memory and TX timing measurements (TM16)
+
+| Measurement | Implemented path |
+| --- | --- |
+| Read selection and link capture | From the actual launch endpoints through read selection, address and link lookup to next-link capture on the nonfinal issue edge. Report the RAM command outputs where exposed. |
+| Egress presentation | From the actual buffered-data and control launch endpoints through selection to the egress valid, data and metadata outputs on the first eligible edge. |
+
+Report the actual launch and capture endpoints or output ports and worst
+slack for each measurement in both profiles at `MEM_RD_LATENCY=1` and `2`.
+RTL owns mux topology and register placement. Escalate a proposed change
+to an observable issue, capture or presentation edge for a contract decision.
+
 ### Directed multi-egress qualification obligations
 
 Each applicable launch assignment carries forward the trigger, expected
@@ -143,9 +155,14 @@ executable scenarios and the frozen policy oracle.
 | Late strict priority | Prepare a tentative low choice while the active frame goes from 17 to 16 unaccepted beats. A token-eligible high head published before binding wins. If published on the low binding edge it becomes visible next edge and the bound low successor survives stalls. Check no pop, debit or speculative read for tentative work. | Early ownership/charge, missed strict priority or changed binding under stall. |
 | Dual shaping and parked DRR | Compare a 65-byte head at pre-edge balance 64.75 with 0.5 refill, then at 65. Test queue-only and port-only limiting balances and both enabled. Debit once at binding before refill. Park an open visit while token-blocked and resume its saved deficit without a second quantum. Name eligibility and service assumptions for fairness. | Post-refill eligibility, repeat debit, lost deficit or double quantum. |
 | Exact credits and reset | Occupy six prefetch slots including a pending response and a stalled cell-final beat. At `issue+L` the response moves existing credit. The full pre-edge egress cannot issue on that edge even if it retires a cell. Align response and retirement with issue to another egress and a simultaneous payload write to a distinct owned cell, at L=1 and L=2. Sample actual issue address, reserved slot and due write. Include bubbles and consecutive issues. Reset with pending/held work, then reuse IDs and tags with distinctive bytes. | Early/surplus issue, late response, payload collision or stale data, credit, return or status. |
+| Read rotation (`MEM-08`) | Tie eligible egresses after reset, after a winner with continuing contention and after a no-grant gap. Drain to legal idle with a nonzero cursor and repeat the tie after RUN reenable. Include a sole eligible egress and sustained contention in each profile. Check the `N_TX` bound from the first eligible edge inclusive. | Wrong initial priority, skipped grant, wrong advance, lost idle cursor or excessive wait. |
+| First cell offer (`MEM-09`) | Capture the active frame's first cell at `t+L` with ready held low. Offer its first beat at `t+L+1` and hold it. In the legal neighbor, later issue and capture leave the cell unavailable at that edge and allow idle. Run both latencies. | Reject a one-edge bubble at `t+L+1` with the eligible beat. Reject same-edge capture bypass and an unstable offer. |
+| Cell handoff (`MEM-09`) | In a 65-byte, nine-beat frame, accept bytes 56–63 on `e` with cell two already buffered. With ready low on `e+1`, offer byte 64 with `valid=1`, `keep=8'h01` and `last=1`. Hold it until acceptance or local reset. Model the late-capture neighbor at the serializer boundary. For capture at `c >= e`, first offer on `c+1`. Include `c=e` for simultaneous capture and retirement, and `c>e` for idle while the cell is unavailable. | Reject a one-edge bubble on the first eligible edge, wrong final keep or last, same-edge bypass, and early retirement. |
+| TX binding and restart | At both latencies, check first issue after binding, successor promotion, and first eligible presentation after restart. Align accepted frame-final with binding of its sole successor. Sample the old owner's feedback and returns, actual slot capture and settled owners. | Early bypass, skipped eligible offer, wrong owner, dropped capture, or premature or duplicate return. |
+| Link service and RAM composition | Overlap an append, TX lookup and abort lookup on distinct live chains. Compare both lookup results with committed links. Exercise simultaneous distinct-address RAM commands and due data with substituted RAM and each matching composed store. | Lost link action, coupled lookup, changed command or return timing, or stale data after reuse. |
 | Production reset release | Assert raw reset between edges with held output, pending read and a write candidate. Check immediate suppression, the two release edges, the initialization edge and first transfer after RUN commits. Reassert during stage 1 and before initialization and repeat the sequence. | Late gating, early release or transfer, stale bus transaction, stale slot write or extra restart delay. |
 | ECN and snapshot coherence | Publish below and at the threshold with a coincident reservation or return. ECT(0) and ECT(1) mark at threshold using pre-edge H, unlike Not-ECT and CE. Snapshot during live increments, read in both half orders and check the same pre-edge sample. Use a scoped near-low-word-boundary harness for carry and saturation. Use independent AW/W and held responses with real RTL, including merged increments. | Post-edge ECN sample, wrong marking, torn words, bad carry or dropped increments. |
-| Full rate and head-of-line isolation | Run the balanced primary permutations and supplemental pending-first-cell replay at both latencies. Stall one egress with shared capacity available while other eligible flows continue. Reconcile packet, byte and ownership totals and attribute shared-capacity pressure and local scheduling/prefetch stalls separately. | Missed eligible beat, flow coupling, accounting error or misattributed pressure. |
+| Full rate and head-of-line isolation | Run the balanced primary permutations and supplemental pending-first-cell replay at both latencies. Stall one egress with shared capacity available while other eligible flows continue. Reconcile packet, byte and ownership totals and attribute shared-capacity pressure and local scheduling/prefetch stalls separately. | Missed transfer in balanced measurement, flow coupling, accounting error or misattributed pressure. |
 
 ### DROP and CSR regression ownership
 
