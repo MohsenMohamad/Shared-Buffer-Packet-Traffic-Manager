@@ -155,7 +155,7 @@ class memory_tx_sequence extends uvm_sequence #(memory_tx_item);
                     mask = 0;
                     pins.ready = 0;
                     for (int i = 0; i < count; i++) mask[(first + 2*i) % ports] = 1;
-                    if (ports == 4 && count == 2 && first == 3) mask = 4'b1001;
+                    if (ports == 4 && count == 2 && first == 3) mask = 9;
                     else if ($countones(mask) != count) begin
                         mask = 0;
                         for (int i = 0; i < count; i++) mask[(first + i) % ports] = 1;
