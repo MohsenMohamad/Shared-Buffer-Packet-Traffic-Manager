@@ -20,3 +20,7 @@ multi-egress-queues-preparation multi-egress-queues-compact-preparation multi-eg
 .PHONY: multi-egress-scheduler-preparation multi-egress-scheduler-candidate multi-egress-scheduler-formal
 multi-egress-scheduler-preparation multi-egress-scheduler-candidate multi-egress-scheduler-formal:
 	$(PYTHON) tools/run.py $@ --jobs $(JOBS) $(RUN_ARGS)
+
+.PHONY: multi-egress-memory-tx-preparation multi-egress-memory-tx-candidate
+multi-egress-memory-tx-preparation multi-egress-memory-tx-candidate:
+	$(PYTHON) tools/run.py $@ --jobs $(JOBS) $(RUN_ARGS)

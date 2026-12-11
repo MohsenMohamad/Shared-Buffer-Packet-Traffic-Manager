@@ -1,0 +1,121 @@
+task automatic exchange_witness(bit local_issue);
+    int target, peer_binding;
+    int scratch_desc;
+    pins.ready = '0;
+    load_frame(0, 0, 129, 7);
+    load_frame(0, 1, 192, 7);
+    load_frame(1, 0, 60, 2);
+    scratch_desc = 3;
+    pins.binding[0] = prepared[0][0];
+    step();
+    until_remaining(0, 10);
+    pins.ready = '0;
+    pins.binding[0] = prepared[0][1];
+    step();
+
+    // Three more reads start on b+1. For L=2 the exchange with local
+    // issue needs a peer grant between the fifth and sixth local reads.
+    target = local_issue ? 2 + latency : 3 + latency;
+    peer_binding = local_issue ? (latency == 2 ? 2 : -1) : target - 1;
+    for (int offset = 1; offset <= target; offset++) begin
+        if (offset == peer_binding) pins.binding[1] = prepared[1][0];
+        if (offset == target) begin
+            pins.ready[0] = 1;
+            pins.write_cell = '{1, address_at(scratch_desc, 0), payload(72, 0),
+                desc_id_t'(scratch_desc), 0, 0, '0};
+        end
+        step();
+    end
+    if (peer_binding == -1) pins.binding[1] = prepared[1][0];
+    pins.cleanup = '{1, 1, address_at(scratch_desc, 0), desc_id_t'(scratch_desc), 4'd4};
+    step();
+    drain_owners();
+endtask
+
+task automatic promotion_with_capture(bit ready_after);
+    pins.ready = '0;
+    load_frame(0, 0, 64, 12);
+    load_frame(0, 1, 60, 13);
+    pins.binding[0] = prepared[0][0];
+    step();
+    until_remaining(0, 1);
+    pins.ready = '0;
+    pins.binding[0] = prepared[0][1];
+    step();
+    repeat (latency) step();
+    pins.ready[0] = 1;
+    step();
+    pins.ready[0] = ready_after;
+    step();
+    drain_owners();
+endtask
+
+task automatic link_overlap_and_reuse();
+    cell_id_t abort_head, abort_tail, append_head, append_tail, released;
+    pins.ready = '0;
+    load_frame(0, 0, 65, 0);
+    load_frame(1, 0, 65, 1);
+    abort_head = address_at(2, 0);
+    abort_tail = address_at(2, 1);
+    append_head = address_at(1, 0);
+    append_tail = address_at(1, 1);
+    released = address_at(0, 0);
+    pins.write_cell = '{1, append_head, payload(32, 0), 8'd1, 0, 0, '0};
+    step();
+    pins.binding[0] = prepared[0][0];
+    step();
+    pins.abort_lookup = '{1, abort_head, '0};
+    pins.cleanup = '{1, 0, abort_head, 8'd2, 4'd4};
+    pins.write_cell = '{1, append_tail, payload(32, 1), 8'd1, 1, 1, append_head};
+    step();
+    pins.cleanup = '{1, 1, abort_tail, 8'd2, 4'd4};
+    step();
+    pins.cleanup = '{1, 0, append_head, 8'd1, 4'd0};
+    step();
+    pins.cleanup = '{1, 1, append_tail, 8'd1, 4'd0};
+    step();
+    until_remaining(0, 1);
+    pins.ready = '0;
+    pins.write_cell = '{1, released, payload(144, 0), 8'd2, 0, 0, '0};
+    step();
+    step();
+    pins.binding[1] = '{1, 8'd2, released, 5'd1, '{0, 1, 1, 16'd64, 16'h5555, 0, 0}};
+    step();
+    pins.ready[1] = 1;
+    repeat (latency+12) step();
+    drain_owners();
+endtask
+
+task automatic latency_pattern();
+    pins.ready = '0;
+    load_frame(0, 0, 64, 0);
+    load_frame(1, 0, 64, 0);
+    load_frame(0, 1, 64, 1);
+    pins.binding[0] = prepared[0][0];
+    pins.binding[1] = prepared[1][0];
+    step();
+    repeat (2) step();
+    pins.binding[0] = prepared[0][1];
+    step();
+    repeat (latency+2) step();
+    drain_owners();
+endtask
+
+task automatic idle_rotation();
+    pins.ready = '0;
+    load_frame(0, 0, 60, 4);
+    pins.binding[0] = prepared[0][0];
+    step();
+    drain_owners();
+    pins.running = 0;
+    repeat (3) step();
+    pins.running = 1;
+    pins.ready = '0;
+    load_frame(0, 0, 60, 5);
+    load_frame(1, 0, 60, 6);
+    pins.binding[0] = prepared[0][0];
+    pins.binding[1] = prepared[1][0];
+    step();
+    step();
+    drain_owners();
+endtask

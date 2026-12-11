@@ -1,0 +1,16 @@
+{
+  "top": "memory_tx_bench",
+  "sources": [
+    "dv/multi_egress_memory_tx/memory_tx_model.sv",
+    "dv/multi_egress_memory_tx/memory_tx_fixture.sv",
+    "dv/multi_egress_memory_tx/memory_tx_serializer.sv",
+    "dv/multi_egress_memory_tx/memory_tx_bench.sv"
+  ],
+  "headers": [
+    "dv/multi_egress_memory_tx/memory_tx_scoreboard.svh",
+    "dv/multi_egress_memory_tx/memory_tx_faults.svh",
+    "dv/multi_egress_memory_tx/memory_tx_sequence.svh",
+    "dv/multi_egress_memory_tx/memory_tx_directed.svh"
+  ],
+  "include_dirs": ["dv/multi_egress_memory_tx"]
+}

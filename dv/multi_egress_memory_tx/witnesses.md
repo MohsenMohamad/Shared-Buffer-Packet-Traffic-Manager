@@ -12,7 +12,7 @@ serializer and reservations. The right column gives a legal neighbor.
 | MEM-09 handoff | Serializer accepts bytes 56–63 at e. With cell two buffered before e, offer byte 64/01/last at e+1 even with ready low. | At serializer boundary, capture on c=e still offers at e+1. For c>e, idle until c+1 then hold the partial final beat. |
 | Untagged RAM | Issue A,B,–,C at t..t+3. L=1 writes A,B,–,C at t+1..t+4. L=2 writes A,B,–,C at t+2..t+5. Reservation route survives independently of data, including identical A/B images. | At the bubble drive an old plausible word and write nothing. |
 | Credits | (free,outstanding,buffered) changes by (−I+R,+I−C,+C−R). From (0,1,5), C+R → (1,0,5) while another port issues and RX writes elsewhere. From (1,1,4), I+C+R → (1,1,4). | L=2 consecutive issues allow two outstanding. Hold retirement back one cycle and conserve all six slots. |
-| Full slots | Primary length 449 uses eight cells. Stall to fill all six slots, accept the current cell-final with an unread cell waiting, then issue with returned credit on the following edge. | Small 192+192 uses exactly six cells and can fill the slots via two bindings once the old owner has 16 beats remaining. There is no seventh unread cell. |
+| Full slots | Primary length 449 uses eight cells. Stall to fill all six slots, accept the current cell-final with an unread cell waiting, then issue with returned credit on the following edge. | Small 129+192 uses six cells. The 17-beat first frame can bind its successor at 16 remaining after one beat, while it still owns three cells. There is no seventh unread cell. |
 | MEM-08 | Tie after reset goes to 0. With cursor 1, mask {0,1} goes to 1. With cursor 2 in primary, mask {0,3} goes to 3. Cursor holds through a no-grant gap or idle RUN disable/re-enable. Oldest unread owner wins within each port. | Sole late requester wins across holes and wraps. Continuous eligibility from edge a must win by a+N_TX−1 inclusive. A stalled full egress cannot block its peers. |
 | Binding | At 17 remaining, successor is absent. At 16 or 15 it may bind. A new binding cannot issue until its next edge. Old held final cannot promote while blocked. | Sole-owner final acceptance plus new binding settles new active. Prebound next promotes on final acceptance, including a due write to next on that edge. |
 | Links | Chain top→0→middle, plus distinct interleaved descending chains. Read nonfinal uses the committed successor; tail lookup data is poison. Do independent append, TX and abort lookups on one edge on distinct chains. | Reuse returned cell on a later edge in a different frame while the original descriptor remains active. Distinct-address RX write overlaps TX issue. |
@@ -30,3 +30,10 @@ Contract anchors
 [handoff](../../docs/spec/multi-egress-interfaces.md#scheduler-and-tx-handoff),
 [reset](../../docs/spec/reset-timing.md#production-release), and
 [MEM-08 and MEM-09](../../verification/requirements.json).
+
+The frozen small full-slot witness used 192+192 bytes. A 192-byte active
+frame must accept eight beats before binding at 16 remaining. That already
+retires one of its three cells and leaves at most five resident slots after
+binding. The corrected 129+192 witness follows the
+[pre-edge handoff window](../../docs/spec/multi-egress-traffic-manager.md#scheduling-lookahead-and-shaping).
+The directed rerun uses both profiles and both latencies.

@@ -1,0 +1,12 @@
+{
+  "preparation": {
+    "requirements": ["MEM-08", "MEM-09"],
+    "profiles": ["primary", "small"],
+    "read_latencies": [1, 2],
+    "source_set": "multi-egress-memory-tx-preparation"
+  },
+  "candidate": {
+    "requirements": ["MEM-08", "MEM-09"],
+    "source_set": null
+  }
+}

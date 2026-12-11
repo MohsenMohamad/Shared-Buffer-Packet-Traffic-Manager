@@ -9,7 +9,7 @@ def read(name):
 
 def sources(name, seen=()):
     isolated = ('multi-egress-scheduler-preparation', 'multi-egress-declarations', 'multi-egress-queues-preparation',
-                'multi-egress-queues-compact-preparation')
+                'multi-egress-queues-compact-preparation', 'multi-egress-memory-tx-preparation')
     if name in seen or name not in (*isolated, 'formal', 'multi-egress-queues-candidate',
                                        'multi-egress-scheduler-candidate', 'multi-egress-scheduler-formal'):
         raise ValueError('Unknown or cyclic source set: ' + name)
@@ -19,12 +19,13 @@ def sources(name, seen=()):
             raise ValueError(name + ' must have an isolated source list')
         fixture_dir = {
             'multi-egress-declarations': 'tests/multi_egress',
+            'multi-egress-memory-tx-preparation': 'dv/multi_egress_memory_tx',
             'multi-egress-scheduler-preparation': 'dv/multi_egress_scheduler',
         }.get(name, 'dv/multi_egress_queues')
         for filename in data['sources'] + data['headers'] + data['include_dirs']:
             target = (ROOT / filename).resolve()
             allowed = (ROOT / fixture_dir,)
-            if name != 'multi-egress-scheduler-preparation':
+            if name not in ('multi-egress-scheduler-preparation', 'multi-egress-memory-tx-preparation'):
                 allowed += (ROOT / 'rtl/include/multi_egress',)
             if not any(target.is_relative_to(directory) for directory in allowed):
                 raise ValueError(f'Unexpected {name} input: {filename}')
