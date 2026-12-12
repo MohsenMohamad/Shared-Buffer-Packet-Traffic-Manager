@@ -28,6 +28,7 @@ CANDIDATE_SEEDS = (*SEEDS, 263, 269, 277, 281, 293, 307, 317, 331, 347, 359, 373
 FORMAL_PLANTS = {'route-late': 'a_route', 'physical-slot': 'a_physical_enables',
                  'issue-full': 'a_credit', 'offer-late': 'a_presentation',
                  'stalled-return': 'a_return', 'early-descriptor': 'a_return'}
+CODE_COVERAGE = ('line', 'branch', 'expr', 'toggle_0_to_1', 'toggle_1_to_0')
 PROFILES = {'primary': 0, 'small': 1}
 TOOL_INPUTS = ('Makefile', 'tools/run.py', 'tools/registry.py', 'tools/evidence.py',
                'tools/failure_capture.py', 'tools/multi_egress_memory_tx.py',
@@ -64,6 +65,26 @@ def case(run, name):
     result = Case(run, name)
     result.data['source_capture_paths'] = run.provenance['source_identity_paths']
     return result
+
+
+def tx_rtl(path):
+    source = Path(path)
+    return ('/rtl/' in '/' + str(source) and
+            source.stem.startswith(('tm_memory_tx', 'tm_payload_', 'tm_cell_links',
+                                    'tm_read_arbiter', 'tm_tx_')))
+
+
+def code_coverage_configuration(build, registered, uvm=None):
+    config = build.path / 'production-code.vlt'
+    excluded = [path for path in registered['sources'] if path.startswith('rtl/') and not tx_rtl(path)]
+    if uvm is not None:
+        excluded.append(f'{uvm}/*')
+    config.write_text('`verilator_config\n' +
+                      ''.join(f'coverage_off -file "*{path}"\n' for path in excluded))
+    build.data['artifacts']['coverage_configuration'] = str(config)
+    build.data['coverage_configuration_sha256'] = sha(config)
+    return [str(config), '--coverage-line', '--coverage-branch', '--coverage-expr',
+            '--coverage-toggle', '--coverage-max-width', '512']
 
 
 def simulate(run, args, executable, name, parameters, marker, switches=(), keep_trace=False):
@@ -250,7 +271,8 @@ def store_case(run, args, profile, latency, registered, replacements=None):
     executable = build.path / 'obj' / f'V{top}'
     parameters = {'profile': profile, 'latency': latency, 'stage': 'store'}
     build.data['parameters'] = parameters
-    step = build.execute(['verilator', '--binary', '--timing', '--assert', '--coverage-line',
+    coverage_flags = code_coverage_configuration(build, registered)
+    step = build.execute(['verilator', '--binary', '--timing', '--assert', *coverage_flags,
                           '--timescale', '1ns/1ps', '--build-jobs', str(args.jobs),
                           *('+incdir+' + name for name in registered['include_dirs']), *paths,
                           '--top-module', top, '--Mdir', executable.parent,
@@ -359,6 +381,8 @@ def campaign(args, profile, latency, suite, stage=None):
     if args.store_only or (stage == 'B' and not args.workload and not args.rtl_mutations):
         store_case(run, args, profile, latency, registered, replacements)
         if args.store_only:
+            if not args.rtl_mutations:
+                publish_code_coverage(run)
             return run.finish()
     build = case(run, 'uvm-build')
     build.data['parameters'] = {'profile': profile, 'latency': latency}
@@ -376,8 +400,9 @@ def campaign(args, profile, latency, suite, stage=None):
                '--top-module', top, '--Mdir', str(executable.parent),
                f'-GPROFILE={PROFILES[profile]}', f'-GLATENCY={latency}']
     if production:
-        command.extend(('+define+MEMORY_TX_PRODUCTION', f'-GSTAGE={"ABC".index(stage)+1}',
-                        '--coverage-line'))
+        command.extend(('+define+MEMORY_TX_PRODUCTION', f'-GSTAGE={"ABC".index(stage)+1}'))
+        if not args.rtl_mutations:
+            command[1:1] = code_coverage_configuration(build, registered, uvm)
     version = build.execute(['verilator', '--version'], timeout=30, stem='version')
     run.versions['verilator'] = output(version).strip()
     step = build.execute(command, timeout=args.build_timeout, stem='compile')
@@ -429,14 +454,27 @@ def publish_code_coverage(run):
                 key, count = line[3:].rsplit("' ", 1)
                 fields = dict(field.split('\x02', 1) for field in key.split('\x01') if '\x02' in field)
                 source = fields.get('f', '')
-                if source.startswith('rtl/') or '/rtl/' in source:
+                if tx_rtl(source) and fields.get('t') in ('line', 'branch', 'expr', 'toggle'):
                     points[key] = points.get(key, 0) + int(count)
+    by_type = {kind: {'hit': 0, 'total': 0} for kind in CODE_COVERAGE}
+    unhit = []
+    for key, value in sorted(points.items()):
+        details = dict(field.split('\x02', 1) for field in key.split('\x01') if '\x02' in field)
+        kind = details['t']
+        if kind == 'toggle':
+            kind = 'toggle_0_to_1' if details['o'].endswith('0->1') else 'toggle_1_to_0'
+        by_type[kind]['total'] += 1
+        by_type[kind]['hit'] += int(value > 0)
+        if not value:
+            unhit.append(details)
     report = run.path / 'code-coverage.json'
     report.write_text(json.dumps({
         'hit': sum(value > 0 for value in points.values()),
         'total': len(points),
-        'unhit': [dict(item.split('\x02', 1) for item in key.split('\x01') if '\x02' in item)
-                  for key, value in sorted(points.items()) if not value],
+        'denominators': by_type, 'unhit': unhit,
+        'exclusions': ['already-qualified scheduler, queue and pool internals',
+                       'Verilator local, integer and aggregate signals wider than 512 bits',
+                       'variants and branches eliminated at elaboration'],
     }, indent=2) + '\n')
     print(f'{sum(value > 0 for value in points.values())}/{len(points)} production code points: {report}',
           flush=True)
@@ -464,6 +502,8 @@ def formal_campaign(args, profile, latency):
         'slots': 'FP-TX production slot partition with arbitrary ready and one payload bit',
         'returns': 'FP-TX production return partition with independent acceptance inputs',
         'return_path': 'FP-TX production controller and return path with a legal one-cell caller',
+        'reader': 'FP-TX production reader with repeated modeled two-slot ownership',
+        'serializer': 'FP-TX production serializer with arbitrary legal lengths, stalls and payloads',
     }.get(partition, 'FP-TX composed production model with one committed two-cell frame per egress')
     task = case(run, args.formal_plant or args.formal)
     replacements = {}
@@ -487,10 +527,14 @@ def formal_campaign(args, profile, latency):
     script = ' '.join([*(f'-I{ROOT / path}' for path in registered['include_dirs']),
                        *(str(replacements.get(path, ROOT / path)) for path in registered['sources'])])
     config = task.path / 'fp-tx.sby'
+    cone_check = ''
+    if args.formal_plant == 'stalled-return':
+        cone_check = ('select -assert-count 1 c:a_return %ci* w:dut.stalled_finals %i\n'
+                      'select -assert-count 1 c:a_return %ci* %a w:dut.returns.tx_present %i\n')
     config.write_text(f'[options]\nmode {mode}\ndepth {depth}\n\n[engines]\n{engine}\n'
                       f'\n[script]\nread_slang --top {top} -GPROFILE={PROFILES[profile]} '
                       f'-GMEM_RD_LATENCY={latency} {script}\n'
-                      f'select -assert-none t:$anyseq t:$anyconst\nprep -top {top}\n')
+                      f'select -assert-none t:$anyseq t:$anyconst\nprep -top {top}\n{cone_check}')
     proof = task.path / 'work'
     task.data['parameters'] = {'profile': profile, 'latency': latency, 'mode': mode,
                                'depth': depth, 'engine': engine, 'top': top,
@@ -535,7 +579,8 @@ def main(argv):
     parser.add_argument('--formal', choices=('prove', 'prove-pdr', 'bmc', 'cover'))
     parser.add_argument('--formal-depth', type=int, default=48)
     parser.add_argument('--formal-store', action='store_true')
-    parser.add_argument('--formal-partition', choices=('arbiter', 'slots', 'store', 'returns', 'return_path'))
+    parser.add_argument('--formal-partition',
+                        choices=('arbiter', 'slots', 'store', 'returns', 'return_path', 'reader', 'serializer'))
     parser.add_argument('--formal-plant', choices=tuple(FORMAL_PLANTS))
     parser.add_argument('--workload', choices=WORKLOADS)
     parser.add_argument('--seed', type=int, default=17)
