@@ -43,11 +43,14 @@ module memory_tx_arbiter_formal #(
         else begin
             a_winner: assert (grant == expected && $onehot0(grant));
             a_cursor: assert (dut.cursor == expected_cursor);
-            for (int lane = 0; lane < PORTS; lane++)
-                a_bound: assert (!request[lane] || int'(wait_count[lane]) < PORTS);
             c_all_request: cover (&request);
             c_rotation: cover ((&request) && grant[PORTS-1] && $past(grant[PORTS-2]));
             c_gap_hold: cover (rst_n && !running && expected_cursor != 0);
         end
+    end
+
+    for (genvar lane = 0; lane < PORTS; lane++) begin : g_bound
+        always @(posedge clk) if (sampled)
+            a_bound: assert (!request[lane] || int'(wait_count[lane]) < PORTS);
     end
 endmodule
