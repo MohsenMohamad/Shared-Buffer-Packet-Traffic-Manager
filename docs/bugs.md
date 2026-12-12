@@ -73,3 +73,26 @@ The isolated runner originally deleted its checkout-local failure capture
 directory at worktree removal. Case manifests, commands, traces and logs
 were retained in the outer run directory. The runner now copies the capture
 directory into the permanent ignored run storage before removing the worktree.
+
+The original mixed-length service generator limited each destination to three
+live frames and selected from synthetic offered descriptors, with randomized
+traffic classes and descriptor-interleaved writes. It already published on
+the edge after final write. The classified replay attributes every idle edge
+before changing that model. The dense class-0 experiment uses per-ingress
+staging and rotating writes and delivers every measured beat at both
+latencies. This is a scoped workload-model limitation. [Service evidence](results/multi-egress-memory-tx-qualification.md)
+
+Two follow-up fixture compile failures were verification defects. The initial
+balanced drain check at `17a65a8` used an invalid zero literal. The focused
+mutation fixture at `bf33f48` used the reserved SV identifier `tagged`. The
+repairs are `eadd292` and `d09a1e1`. The latter revision's primary L=2 stage B
+mutation run `ef1e6404` then hit all 19 named detectors, but short clean and
+neighbor cases reached shutdown before the independent serializer witness
+completed. The fixture now waits for both checks under the shutdown watchdog.
+
+The focused composed FP-TX model cannot schedule a cell retirement alongside
+both an issue and a capture in the observed depth-48 runs with one 65-byte
+frame per lane. The other focused covers reached. The slot partition reaches
+that triple overlap. General composition remains unresolved. Early serializer
+induction failures were repaired with explicit frame shape and idle-position
+invariants. The full-width serializer proof then passed at `6d1e680`.

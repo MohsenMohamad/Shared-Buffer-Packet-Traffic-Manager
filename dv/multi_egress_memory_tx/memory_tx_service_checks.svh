@@ -112,5 +112,8 @@ function automatic void finish_service();
             lane, observed_edges, service_supplied_frames[lane], service_supplied_bytes[lane],
             service_beats[lane], service_bytes[lane], service_ready_idle[lane], service_no_owner[lane],
             service_missing_cell[lane], service_wait[lane], service_handoff_misses[lane], service_occupancy[lane]);
+        if (service_mode == "balanced")
+            require(service_beats[lane] == SERVICE_EDGES && service_ready_idle[lane] == 0,
+                    "BALANCED_SERVICE_GAP");
     end
 endfunction
