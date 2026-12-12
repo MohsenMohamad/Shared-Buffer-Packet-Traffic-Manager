@@ -24,6 +24,8 @@ class memory_tx_sequence extends uvm_sequence #(uvm_sequence_item);
     int unsigned seed;
     bit directed;
     bit length_sweep;
+    string plant_witness;
+    bit plant_neighbor;
     drive_t pins;
     binding_t prepared[MAX_PORTS][2];
 
@@ -277,6 +279,54 @@ class memory_tx_sequence extends uvm_sequence #(uvm_sequence_item);
 
     `include "memory_tx_directed.svh"
 
+    task automatic plant_frame(int lane, int length, int key, bit always_ready,
+                               bit hold_final, bit cancel_read, bit tagged);
+        pins.ready = '0;
+        load_frame(lane, 0, length, key, 0, tagged ? 16'h5a31 : 16'h5a30);
+        pins.binding[lane] = prepared[lane][0];
+        commit_bindings();
+        if (cancel_read) begin
+            step();
+            restart();
+        end else begin
+            if (!always_ready) repeat (latency+4) step();
+            if (hold_final) begin
+                until_remaining(lane, 1);
+                pins.ready[lane] = 0;
+                repeat (3) step();
+            end
+        end
+        drain_owners();
+    endtask
+
+    task automatic exercise_plant();
+        bit target;
+        target = !plant_neighbor;
+        $display("TX_PLANT_WITNESS name=%s neighbor=%0b", plant_witness, plant_neighbor);
+        case (plant_witness)
+            "winner": if (target) idle_rotation(); else plant_frame(0, 60, 0, 1, 0, 0, 0);
+            "cursor-gap": plant_frame(target ? 0 : ports-1, 60, 0, 1, 0, 0, 0);
+            "binding-edge", "offer-late", "offer-early", "last-beat":
+                plant_frame(0, 60, 0, 1, 0, 0, target);
+            "route-early", "route-late", "capture-slot", "capture-bubble":
+                plant_frame(target ? 0 : 1, 60, 0, 1, 0, 0, 0);
+            "physical-slot": plant_frame(0, 60, target ? 1 : 0, 1, 0, 0, 0);
+            "issue-full", "retire-credit":
+                if (target) full_and_handoff(); else plant_frame(0, 64, 0, 1, 0, 0, 0);
+            "final-link", "early-descriptor":
+                plant_frame(0, target ? 65 : 64, 0, 1, 0, 0, 0);
+            "final-keep": plant_frame(0, target ? 60 : 64, 0, 1, 0, 0, 0);
+            "stall-valid": plant_frame(0, 60, 0, !target, 0, 0, 0);
+            "stalled-return": plant_frame(0, 60, 0, !target, target, 0, 0);
+            "stale-reset": begin
+                plant_frame(0, 60, 0, 1, 0, target, 0);
+                if (plant_neighbor) restart();
+                plant_frame(0, 60, 2, 1, 0, 0, 0);
+            end
+            default: `uvm_fatal("INVALID_PLANT_WITNESS", plant_witness)
+        endcase
+    endtask
+
     task automatic run_directed();
         for (int length = 60; length <= 73; length++) begin
             frame_witness(length, 0);
@@ -299,7 +349,8 @@ class memory_tx_sequence extends uvm_sequence #(uvm_sequence_item);
     endtask
 
     virtual task exercise();
-        if (length_sweep) begin
+        if (plant_witness != "") exercise_plant();
+        else if (length_sweep) begin
             for (int length = 60; length <= max_length; length++)
                 frame_witness(length, 1, length);
         end else run_directed();

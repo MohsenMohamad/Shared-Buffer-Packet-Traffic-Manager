@@ -275,7 +275,9 @@ package memory_tx_bench_pkg;
             stimulus.latency = cfg.latency;
             stimulus.stage = cfg.stage;
             stimulus.length_sweep = $test$plusargs("TX_LENGTH_SWEEP");
-            if (stimulus.length_sweep) env.scoreboard.fault_enabled = 0;
+            void'($value$plusargs("TX_PLANT_WITNESS=%s", stimulus.plant_witness));
+            stimulus.plant_neighbor = $test$plusargs("TX_PLANT_NEIGHBOR");
+            if (stimulus.length_sweep || stimulus.plant_witness != "") env.scoreboard.fault_enabled = 0;
             if (cfg.production) stimulus.minimum_edges = 8192;
             if ($test$plusargs("TX_COMPOSED_STRESS")) stimulus.minimum_edges = 65536;
             env.scoreboard.expected_write_fault = fault;
@@ -412,7 +414,7 @@ package memory_tx_bench_pkg;
                 env.scoreboard.output_file = 0;
                 if (cfg.stage == 3) begin
                     env.scoreboard.finish_pool();
-                end else if ($test$plusargs("TX_LENGTH_SWEEP")) begin
+                end else if ($test$plusargs("TX_LENGTH_SWEEP") || $test$plusargs("TX_PLANT_WITNESS=")) begin
                     env.scoreboard.require(cfg.workload == DIRECTED, "LENGTH_SWEEP_CONFIG");
                 end else if (cfg.workload == DIRECTED) begin
                     env.scoreboard.finish_faults();

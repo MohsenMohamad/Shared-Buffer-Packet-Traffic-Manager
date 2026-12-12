@@ -134,6 +134,27 @@ def create(root, directory, static_plant=None):
                           lambda match: "1'b1" if match[1] == static_plant else "1'b0", text)
             if module == 'tm_tx_routes' and static_plant != 'stale-reset':
                 text = text.replace("begin if (!1'b0) route <= '0; end", "route <= '0;")
+        else:
+            # Permanent faults use equivalent activation on a legal coordinate
+            # or packet attribute. The nearby legal case changes that input.
+            lane_due = "(route[LATENCY-1].valid && route[LATENCY-1].egress == '0)"
+            gates = {
+                'binding-edge': "binding.metadata.tag_value == 16'h5a31",
+                'route-early': f"((issue_enable && issue_egress == '0) || {lane_due} || "
+                               "(route[0].valid && route[0].egress == '0))",
+                'route-late': f"({lane_due} || (route[LATENCY].valid && route[LATENCY].egress == '0))",
+                'capture-slot': "selected.egress == '0",
+                'capture-bubble': "issue_egress == '0",
+                'physical-slot': 'capture_data[0]',
+                'final-link': 'selected.address[0]',
+                'offer-late': "active_owner[lane].metadata.tag_value == 16'h5a31",
+                'offer-early': "active_owner[lane].metadata.tag_value == 16'h5a31",
+                'last-beat': "metadata.tag_value == 16'h5a31",
+                'final-keep': "metadata.tag_value != 16'ha001",
+                'bank-select': 'read_bank',
+            }
+            for name, gate in gates.items():
+                text = text.replace(plant(name), f'({plant(name)} && ({gate}))')
         new_path = directory / f'{module}.sv'
         new_path.write_text(text)
         modified[path] = new_path

@@ -80,41 +80,51 @@ module memory_tx_store_bench #(
     initial begin
         repeat (2) command();
         local_reset_n = 1;
-        for (int address = 0; address < N_CELL; address++)
-            command(-1, address, address_pattern(address));
-        for (int address = 0; address < N_CELL; address++)
-            command(address, address ^ 1, ~address_pattern(address ^ 1));
-        command();
-        for (int address = N_CELL-1; address >= 0; address--)
-            command(address, address ^ 2, address_pattern(address ^ 2));
+        if ($test$plusargs("TX_STORE_PLANT_WITNESS")) begin
+            command(-1, 0, address_pattern(0));
+            command(-1, 1, address_pattern(1));
+            command($test$plusargs("TX_PLANT_NEIGHBOR") ? 0 : 1);
+            repeat (LATENCY+1) command();
+            if (comparisons != 1) $fatal(1, "STORE_PLANT_NO_READ");
+            $display("MEMORY_TX_STORE_PASS");
+            $finish;
+        end else begin
+            for (int address = 0; address < N_CELL; address++)
+                command(-1, address, address_pattern(address));
+            for (int address = 0; address < N_CELL; address++)
+                command(address, address ^ 1, ~address_pattern(address ^ 1));
+            command();
+            for (int address = N_CELL-1; address >= 0; address--)
+                command(address, address ^ 2, address_pattern(address ^ 2));
 
-        for (int bit_index = 0; bit_index < CELL_W; bit_index++) begin
-            command(-1, 0, cell_payload_t'(1) << bit_index);
-            command(-1, N_CELL-1, ~(cell_payload_t'(1) << bit_index));
-            command(0);
+            for (int bit_index = 0; bit_index < CELL_W; bit_index++) begin
+                command(-1, 0, cell_payload_t'(1) << bit_index);
+                command(-1, N_CELL-1, ~(cell_payload_t'(1) << bit_index));
+                command(0);
+                command(N_CELL-1);
+            end
+
+            // The store has no reset port. Preserve array contents while the
+            // component gates its physical commands across local reset.
             command(N_CELL-1);
+            @(negedge clk);
+            local_reset_n = 0;
+            read_intent = '0;
+            write_intent = '0;
+            repeat (2) command(0, N_CELL-1, '0);
+            command();
+            local_reset_n = 1;
+            for (int address = 0; address < N_CELL; address++) command(address);
+            repeat (LATENCY+1) command();
+
+            if (!(&sampled_addresses) || !consecutive_alternating || !concurrent_same_bank ||
+                !concurrent_other_bank_same_row || !bubble ||
+                comparisons != 3*N_CELL + 2*CELL_W + 1)
+                $fatal(1, "STORE_COVERAGE addresses=%0d/%0d read_checks=%0d",
+                       $countones(sampled_addresses), N_CELL, comparisons);
+            $display("MEMORY_TX_STORE_PASS addresses=%0d/%0d read_checks=%0d",
+                     $countones(sampled_addresses), N_CELL, comparisons);
+            $finish;
         end
-
-        // The store has no reset port. Preserve array contents while the
-        // component gates its physical commands across local reset.
-        command(N_CELL-1);
-        @(negedge clk);
-        local_reset_n = 0;
-        read_intent = '0;
-        write_intent = '0;
-        repeat (2) command(0, N_CELL-1, '0);
-        command();
-        local_reset_n = 1;
-        for (int address = 0; address < N_CELL; address++) command(address);
-        repeat (LATENCY+1) command();
-
-        if (!(&sampled_addresses) || !consecutive_alternating || !concurrent_same_bank ||
-            !concurrent_other_bank_same_row || !bubble ||
-            comparisons != 3*N_CELL + 2*CELL_W + 1)
-            $fatal(1, "STORE_COVERAGE addresses=%0d/%0d read_checks=%0d",
-                   $countones(sampled_addresses), N_CELL, comparisons);
-        $display("MEMORY_TX_STORE_PASS addresses=%0d/%0d read_checks=%0d",
-                 $countones(sampled_addresses), N_CELL, comparisons);
-        $finish;
     end
 endmodule

@@ -261,7 +261,7 @@ def bind_candidate(run, args, registered, identity):
 
 
 def store_case(run, args, profile, latency, registered, replacements=None):
-    build = case(run, 'store-pin-build')
+    build = case(run, 'store-plant-build' if replacements else 'store-pin-build')
     top = 'memory_tx_store_bench'
     modules = ('tm_multi_fixed', 'tm_payload_flat', 'tm_payload_banked',
                'tm_payload_store', 'memory_tx_store_bench')
@@ -288,15 +288,21 @@ def store_case(run, args, profile, latency, registered, replacements=None):
         build.finish('TOOL_ERROR', 'Expected store simulation executable is absent')
         return
     build.finish('PASS')
-    sim = case(run, 'store-pin-walk')
-    sim.data['parameters'] = parameters
-    coverage = sim.path / 'coverage.dat'
-    sim.data['artifacts']['simulator_coverage'] = str(coverage)
-    switches = (['+TX_PLANT_bank-select', '+TX_PLANT_DETECTOR=STORE_READ_DATA'] if replacements else [])
-    step = sim.execute([executable, f'+verilator+coverage+file+{coverage}', *switches],
-                       timeout=args.timeout, cwd=sim.path)
-    marker = 'MEMORY_TX_RTL_MUTATION_PASS' if replacements else 'MEMORY_TX_STORE_PASS'
-    sim.finish(*completed(step, marker))
+    positive = 'MEMORY_TX_STORE_PASS'
+    negative = 'MEMORY_TX_RTL_MUTATION_PASS'
+    witness = ('+TX_STORE_PLANT_WITNESS',)
+    mutation = '+TX_PLANT_bank-select'
+    if replacements:
+        trials = (
+            ('bank-select-fault', (*witness, mutation, '+TX_PLANT_DETECTOR=STORE_READ_DATA'), negative),
+            ('bank-select-neighbor', (*witness, mutation, '+TX_PLANT_NEIGHBOR'), positive),
+        )
+    elif args.rtl_mutations:
+        trials = (('bank-select-original', witness, positive),)
+    else:
+        trials = (('store-pin-walk', (), positive),)
+    for name, switches, marker in trials:
+        simulate(run, args, executable, name, parameters, marker, switches)
     if not args.keep_build and executable.parent.is_dir():
         shutil.rmtree(executable.parent)
 
@@ -369,17 +375,21 @@ def campaign(args, profile, latency, suite, stage=None):
         case(run, 'source-and-tool-identity').finish('TOOL_ERROR', str(error))
         return run.finish()
     replacements = {}
+    disposable_rtl = {}
     if args.rtl_mutations:
         try:
             replacements = create_plants(ROOT, run.path / 'disposable-rtl')
         except (OSError, ValueError) as error:
             case(run, 'mutation-identity').finish('TOOL_ERROR', str(error))
             return run.finish()
-        run.provenance['disposable_rtl'] = {
+        disposable_rtl = {
             source: {'path': str(path), 'sha256': sha(path)} for source, path in replacements.items()
         }
     if args.store_only or (stage == 'B' and not args.workload and not args.rtl_mutations):
-        store_case(run, args, profile, latency, registered, replacements)
+        store_case(run, args, profile, latency, registered)
+        if replacements:
+            run.provenance['disposable_rtl'] = disposable_rtl
+            store_case(run, args, profile, latency, registered, replacements)
         if args.store_only:
             if not args.rtl_mutations:
                 publish_code_coverage(run)
@@ -396,7 +406,7 @@ def campaign(args, profile, latency, suite, stage=None):
                '--output-split', '20000', '--output-split-cfuncs', '500', '-CFLAGS', '-O0',
                '+incdir+' + str(uvm), str(uvm / 'uvm_pkg.sv'),
                *('+incdir+' + name for name in registered['include_dirs']),
-               *(replacements.get(name, name) for name in registered['sources']),
+               *registered['sources'],
                '--top-module', top, '--Mdir', str(executable.parent),
                f'-GPROFILE={PROFILES[profile]}', f'-GLATENCY={latency}']
     if production:
@@ -405,37 +415,61 @@ def campaign(args, profile, latency, suite, stage=None):
             command[1:1] = code_coverage_configuration(build, registered, uvm)
     version = build.execute(['verilator', '--version'], timeout=30, stem='version')
     run.versions['verilator'] = output(version).strip()
-    step = build.execute(command, timeout=args.build_timeout, stem='compile')
-    if IGNORED.search(output(step)):
-        build.finish('UNSUPPORTED', 'Required SystemVerilog construct was ignored')
-    elif step['result'] != 'PASS':
-        build.finish(step['result'], step['first_failure'])
-    elif not executable.is_file():
-        build.finish('TOOL_ERROR', 'Expected simulation executable is absent')
-    else:
-        build.finish('PASS')
+    if compile_uvm(build, args, command, executable):
         try:
             if args.rtl_mutations:
-                baseline = scenario(run, args, executable, build.data['parameters'], None, 0,
-                                    'plant-baseline')
-                if baseline is None:
-                    case(run, 'rtl-plants').finish('NOT_RUN', 'Disposable build failed without a plant selected')
-                    return run.finish()
-                selected = (args.only_plant,) if args.only_plant else tuple(DETECTORS)
-                for plant in selected:
-                    if plant == 'bank-select':
-                        continue
-                    scenario(run, args, executable, build.data['parameters'], None, 0,
-                             f'plant-{plant}', (f'+TX_PLANT_{plant}', f'+TX_PLANT_DETECTOR={DETECTORS[plant]}'),
-                             'MEMORY_TX_RTL_MUTATION_PASS')
+                qualify_uvm_plants(run, args, executable, build.data['parameters'],
+                                   command, replacements, disposable_rtl)
             else:
                 execute_suite(run, args, executable, build.data['parameters'])
                 if production:
                     publish_code_coverage(run)
         finally:
-            if not args.keep_build:
+            if not args.keep_build and executable.parent.exists():
                 shutil.rmtree(executable.parent)
     return run.finish()
+
+
+def compile_uvm(build, args, command, executable):
+    step = build.execute(command, timeout=args.build_timeout, stem='compile')
+    if IGNORED.search(output(step)):
+        return build.finish('UNSUPPORTED', 'Required SystemVerilog construct was ignored')
+    if step['result'] != 'PASS':
+        return build.finish(step['result'], step['first_failure'])
+    if not executable.is_file():
+        return build.finish('TOOL_ERROR', 'Expected simulation executable is absent')
+    return build.finish('PASS')
+
+
+def qualify_uvm_plants(run, args, executable, parameters, command, replacements, disposable_rtl):
+    plants = (args.only_plant,) if args.only_plant else tuple(
+        plant for plant in DETECTORS if plant != 'bank-select')
+    for plant in plants:
+        scenario(run, args, executable, parameters, None, 0, f'plant-{plant}-original',
+                 (f'+TX_PLANT_WITNESS={plant}',))
+    if not args.keep_build:
+        shutil.rmtree(executable.parent)
+    run.provenance['disposable_rtl'] = disposable_rtl
+    build = case(run, 'uvm-plant-build')
+    build.data['parameters'] = parameters
+    modified_executable = build.path / 'obj' / executable.name
+    overlay_command = [replacements.get(arg, arg) for arg in command]
+    overlay_command[overlay_command.index('--Mdir') + 1] = str(modified_executable.parent)
+    try:
+        if not compile_uvm(build, args, overlay_command, modified_executable):
+            return
+        if scenario(run, args, modified_executable, parameters, None, 0, 'plant-baseline') is None:
+            case(run, 'rtl-plants').finish('NOT_RUN', 'Disposable build failed without a plant selected')
+            return
+        for plant in plants:
+            switches = (f'+TX_PLANT_WITNESS={plant}', f'+TX_PLANT_{plant}')
+            scenario(run, args, modified_executable, parameters, None, 0, f'plant-{plant}-fault',
+                     (*switches, f'+TX_PLANT_DETECTOR={DETECTORS[plant]}'), 'MEMORY_TX_RTL_MUTATION_PASS')
+            scenario(run, args, modified_executable, parameters, None, 0, f'plant-{plant}-neighbor',
+                     (*switches, '+TX_PLANT_NEIGHBOR'))
+    finally:
+        if not args.keep_build and modified_executable.parent.exists():
+            shutil.rmtree(modified_executable.parent)
 
 
 def publish_code_coverage(run):

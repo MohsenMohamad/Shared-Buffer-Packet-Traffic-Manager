@@ -505,9 +505,9 @@ jobs:
           fi
           if [[ "$BOUNDARY" == partitions ]]; then
             status=0
-            for partition in arbiter slots store returns; do
+            for partition in arbiter slots store returns reader serializer return_path; do
               proof=prove
-              if [[ "$partition" == slots ]]; then proof=prove-pdr; fi
+              if [[ "$partition" == slots || "$partition" == return_path ]]; then proof=prove-pdr; fi
               make multi-egress-memory-tx-candidate RUN_ARGS="$selection --formal $proof --formal-partition $partition --timeout 600" || status=$?
               make multi-egress-memory-tx-candidate RUN_ARGS="$selection --formal cover --formal-partition $partition --timeout 300" || status=$?
             done
@@ -517,6 +517,7 @@ jobs:
             status=0
             if [[ "$PROFILE" == primary ]]; then
               make multi-egress-memory-tx-candidate JOBS=2 RUN_ARGS="$selection --stage A --rtl-mutations" || status=$?
+              make multi-egress-memory-tx-candidate JOBS=2 RUN_ARGS="$selection --stage B --rtl-mutations" || status=$?
             fi
             if [[ "$LATENCY" == 2 ]]; then
               make multi-egress-memory-tx-candidate JOBS=2 RUN_ARGS="$selection --store-only --rtl-mutations" || status=$?
@@ -526,6 +527,7 @@ jobs:
                 make multi-egress-memory-tx-candidate RUN_ARGS="$selection --formal bmc --formal-plant $plant --timeout 300" || status=$?
               done
             fi
+            make multi-egress-memory-tx-candidate RUN_ARGS="$selection --formal bmc --formal-plant stalled-return --formal-depth 22 --timeout 120" || status=$?
             exit "$status"
           fi
           make multi-egress-memory-tx-candidate JOBS=2 RUN_ARGS="$selection --stage $BOUNDARY"
