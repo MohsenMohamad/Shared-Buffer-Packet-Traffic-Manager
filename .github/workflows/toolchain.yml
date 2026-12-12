@@ -505,7 +505,7 @@ jobs:
           fi
           if [[ "$BOUNDARY" == partitions ]]; then
             status=0
-            for partition in arbiter slots store; do
+            for partition in arbiter slots store returns; do
               make multi-egress-memory-tx-candidate RUN_ARGS="$selection --formal prove --formal-partition $partition --timeout 600" || status=$?
               make multi-egress-memory-tx-candidate RUN_ARGS="$selection --formal cover --formal-partition $partition --timeout 300" || status=$?
             done
@@ -520,7 +520,7 @@ jobs:
               make multi-egress-memory-tx-candidate JOBS=2 RUN_ARGS="$selection --store-only --rtl-mutations" || status=$?
             fi
             if [[ "$PROFILE" == small ]]; then
-              for plant in route-late physical-slot issue-full offer-late stalled-return; do
+              for plant in route-late physical-slot issue-full offer-late early-descriptor; do
                 make multi-egress-memory-tx-candidate RUN_ARGS="$selection --formal bmc --formal-plant $plant --timeout 300" || status=$?
               done
             fi
