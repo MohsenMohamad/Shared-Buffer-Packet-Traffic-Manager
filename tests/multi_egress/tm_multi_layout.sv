@@ -6,6 +6,7 @@ module tm_multi_layout #(
 ) (output bit done);
     import tm_multi_fixed::*;
 `include "tm_multi_queue_types.svh"
+`include "tm_payload_ports.svh"
 
     // Independent offsets and widths from the interface tables.
     localparam bit IS_SMALL = PROFILE == 1;
@@ -298,6 +299,22 @@ module tm_multi_layout #(
         mark("memory");
     endtask
 
+    task automatic check_untagged_payload();
+        payload_read_t read_command;
+        payload_write_t write_command;
+        cell_payload_t read_data;
+        check($bits(read_command) == C+1 && $bits(write_command) == C+513 &&
+              $bits(read_data) == 512, "untagged-payload-width");
+        read_command = '{enable: 1'b1, address: cell_id_t'('1)};
+        check(read_command == {1'b1, C'('1)}, "untagged-read-layout");
+        for (int lane = 0; lane < 64; lane++) begin
+            read_data = 512'h9b << (8*lane);
+            write_command = '{enable: 1'b1, address: cell_id_t'(lane), data: read_data};
+            check(write_command == {1'b1, C'(lane), 512'h9b << (8*lane)}, "untagged-write-layout");
+        end
+        mark("untagged-payload");
+    endtask
+
     function automatic owner_t owner(input int lane);
         return '{'{64'h1020_3040_5060_7080, P'(lane), 64'(lane)}, Q'(lane),
                   D'(lane), 16'(lane)};
@@ -330,6 +347,7 @@ module tm_multi_layout #(
             check_headers();
             check_ports();
             check_memory();
+            check_untagged_payload();
             check_batch();
         end
         done = 1;
