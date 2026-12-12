@@ -18,7 +18,9 @@
     "dv/multi_egress_memory_tx/memory_tx_sequence.svh",
     "dv/multi_egress_memory_tx/memory_tx_directed.svh",
     "dv/multi_egress_memory_tx/memory_tx_pool_checks.svh",
-    "dv/multi_egress_memory_tx/memory_tx_pooled_sequence.svh"
+    "dv/multi_egress_memory_tx/memory_tx_pooled_sequence.svh",
+    "dv/multi_egress_memory_tx/memory_tx_service.svh",
+    "dv/multi_egress_memory_tx/memory_tx_service_checks.svh"
   ],
   "include_dirs": [
     "dv/multi_egress_memory_tx"

@@ -30,9 +30,14 @@ module memory_tx_store_bench #(
     always @(posedge clk) begin
         if (due[LATENCY-1]) begin
             comparisons++;
-            if (actual !== calendar[LATENCY-1])
-                $fatal(1, "STORE_READ_DATA edge=%0d expected=%h observed=%h",
-                       edge_id, calendar[LATENCY-1], actual);
+            if (actual !== calendar[LATENCY-1]) begin
+                string detector;
+                if ($value$plusargs("TX_PLANT_DETECTOR=%s", detector) && detector == "STORE_READ_DATA") begin
+                    $display("MEMORY_TX_RTL_MUTATION_PASS detector=STORE_READ_DATA edge=%0d", edge_id);
+                    $finish;
+                end else $fatal(1, "STORE_READ_DATA edge=%0d expected=%h observed=%h",
+                                edge_id, calendar[LATENCY-1], actual);
+            end
         end
         due[1] = due[0];
         due[0] = read_pins.enable;

@@ -5,6 +5,7 @@ import gzip
 import json
 import os
 from pathlib import Path
+import random
 import resource
 import re
 import shutil
@@ -14,6 +15,7 @@ from uuid import uuid4
 
 from evidence import Case, IGNORED, ROOT, Run, completed, output, sha
 from formal_solver import DEFAULT_SOLVER, smtbmc_engine, verify_solver
+from memory_tx_mutations import DETECTORS, create as create_plants
 from registry import read, sources
 
 PREPARATION = 'multi-egress-memory-tx-preparation'
@@ -78,7 +80,7 @@ def simulate(run, args, executable, name, parameters, marker, switches=(), keep_
                        timeout=args.timeout, cwd=sim.path, stem='simulation')
     result = completed(step, marker)
     if args.action == CANDIDATE and result[0] == 'PASS':
-        for artifact in ('physical_commits', 'sampled_edge_stream'):
+        for artifact in ('physical_commits', 'sampled_edge_stream', 'simulator_coverage'):
             raw = Path(sim.data['artifacts'][artifact])
             if raw.is_file() and (artifact != 'sampled_edge_stream' or not keep_trace):
                 compressed = raw.with_suffix(raw.suffix + '.gz')
@@ -100,6 +102,9 @@ def scenario(run, args, executable, parameters, workload, seed, name=None, switc
 
 
 def execute_suite(run, args, executable, parameters):
+    if args.service_only:
+        service_suite(run, args, executable, parameters)
+        return
     if args.workload:
         scenario(run, args, executable, parameters, args.workload, args.seed)
         return
@@ -114,6 +119,8 @@ def execute_suite(run, args, executable, parameters):
         if parameters['stage'] == 'B':
             scenario(run, args, executable, parameters, 'mixed', 401, 'composed-stress',
                      ('+TX_COMPOSED_STRESS',))
+            if parameters['profile'] == 'primary':
+                service_suite(run, args, executable, parameters)
 
     seeds = CANDIDATE_SEEDS if args.action == CANDIDATE else SEEDS
     cases = [(workload, seed) for workload in WORKLOADS for seed in seeds]
@@ -146,6 +153,18 @@ def execute_suite(run, args, executable, parameters):
     simulate(run, args, executable, 'sv-coverage-closure', parameters,
              'MEMORY_TX_CANDIDATE_PASS' if args.action == CANDIDATE else 'MEMORY_TX_PREPARATION_PASS',
              (f'+TX_CLOSURE={index}',))
+
+
+def service_suite(run, args, executable, parameters):
+    prefix = run.path / 'service-lengths'
+    lengths = (60, 64, 65, 72, 129, 1536)
+    for ingress in range(4):
+        rng = random.Random(104729 + ingress)
+        path = prefix.parent / f'{prefix.name}-{ingress}.txt'
+        path.write_text(''.join(f'{rng.choice(lengths)}\n' for _ in range(2048 + 9216 + 1)))
+    for mode in ('60', '65', '1536', 'mix', 'independent'):
+        scenario(run, args, executable, parameters, 'mixed', 17, f'service-{mode}',
+                 (f'+TX_SERVICE={mode}', f'+TX_SERVICE_LENGTHS={prefix}'))
 
 
 def git(*argv, cwd=ROOT):
@@ -186,12 +205,14 @@ def bind_candidate(run, args, registered, identity):
                           locked_uvm_digests=json.loads(stamp.read_text())['uvm_digests'])
 
 
-def store_case(run, args, profile, latency, registered):
+def store_case(run, args, profile, latency, registered, replacements=None):
     build = case(run, 'store-pin-build')
     top = 'memory_tx_store_bench'
     modules = ('tm_multi_fixed', 'tm_payload_flat', 'tm_payload_banked',
                'tm_payload_store', 'memory_tx_store_bench')
     paths = [name for name in registered['sources'] if Path(name).stem in modules]
+    if replacements:
+        paths = [replacements.get(name, name) for name in paths]
     executable = build.path / 'obj' / f'V{top}'
     parameters = {'profile': profile, 'latency': latency, 'stage': 'store'}
     build.data['parameters'] = parameters
@@ -201,15 +222,25 @@ def store_case(run, args, profile, latency, registered):
                           '--top-module', top, '--Mdir', executable.parent,
                           f'-GPROFILE={PROFILES[profile]}', f'-GMEM_RD_LATENCY={latency}'],
                          timeout=args.build_timeout, stem='compile')
-    if not build.finish(*completed(step, 'Verilation Report')):
+    if IGNORED.search(output(step)):
+        build.finish('UNSUPPORTED', 'Required SystemVerilog construct was ignored')
         return
+    if step['result'] != 'PASS':
+        build.finish(step['result'], step['first_failure'])
+        return
+    if not executable.is_file():
+        build.finish('TOOL_ERROR', 'Expected store simulation executable is absent')
+        return
+    build.finish('PASS')
     sim = case(run, 'store-pin-walk')
     sim.data['parameters'] = parameters
     coverage = sim.path / 'coverage.dat'
     sim.data['artifacts']['simulator_coverage'] = str(coverage)
-    step = sim.execute([executable, f'+verilator+coverage+file+{coverage}'],
+    switches = (['+TX_PLANT_bank-select', '+TX_PLANT_DETECTOR=STORE_READ_DATA'] if replacements else [])
+    step = sim.execute([executable, f'+verilator+coverage+file+{coverage}', *switches],
                        timeout=args.timeout, cwd=sim.path)
-    sim.finish(*completed(step, 'MEMORY_TX_STORE_PASS'))
+    marker = 'MEMORY_TX_RTL_MUTATION_PASS' if replacements else 'MEMORY_TX_STORE_PASS'
+    sim.finish(*completed(step, marker))
     if not args.keep_build and executable.parent.is_dir():
         shutil.rmtree(executable.parent)
 
@@ -262,6 +293,7 @@ def campaign(args, profile, latency, suite, stage=None):
     production = args.action == CANDIDATE
     if production:
         identity.append(f'verification/sources/{PREPARATION}.json')
+        identity.append('tools/memory_tx_mutations.py')
     boundary = f'-{stage}' if stage else ''
     run = Run(args.output / f'{args.action}-{profile}-l{latency}{boundary}-{uuid4().hex[:8]}',
               profile, source_paths=identity)
@@ -277,8 +309,18 @@ def campaign(args, profile, latency, suite, stage=None):
     except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
         case(run, 'source-and-tool-identity').finish('TOOL_ERROR', str(error))
         return run.finish()
-    if args.store_only or (stage == 'B' and not args.workload):
-        store_case(run, args, profile, latency, registered)
+    replacements = {}
+    if args.rtl_mutations:
+        try:
+            replacements = create_plants(ROOT, run.path / 'disposable-rtl')
+        except (OSError, ValueError) as error:
+            case(run, 'mutation-identity').finish('TOOL_ERROR', str(error))
+            return run.finish()
+        run.provenance['disposable_rtl'] = {
+            source: {'path': str(path), 'sha256': sha(path)} for source, path in replacements.items()
+        }
+    if args.store_only or (stage == 'B' and not args.workload and not args.rtl_mutations):
+        store_case(run, args, profile, latency, registered, replacements)
         if args.store_only:
             return run.finish()
     build = case(run, 'uvm-build')
@@ -293,7 +335,8 @@ def campaign(args, profile, latency, suite, stage=None):
                '--output-split', '20000', '--output-split-cfuncs', '500', '-CFLAGS', '-O0',
                '+incdir+' + str(uvm), str(uvm / 'uvm_pkg.sv'),
                *('+incdir+' + name for name in registered['include_dirs']),
-               *registered['sources'], '--top-module', top, '--Mdir', str(executable.parent),
+               *(replacements.get(name, name) for name in registered['sources']),
+               '--top-module', top, '--Mdir', str(executable.parent),
                f'-GPROFILE={PROFILES[profile]}', f'-GLATENCY={latency}']
     if production:
         command.extend(('+define+MEMORY_TX_PRODUCTION', f'-GSTAGE={"ABC".index(stage)+1}',
@@ -310,11 +353,51 @@ def campaign(args, profile, latency, suite, stage=None):
     else:
         build.finish('PASS')
         try:
-            execute_suite(run, args, executable, build.data['parameters'])
+            if args.rtl_mutations:
+                selected = (args.only_plant,) if args.only_plant else tuple(DETECTORS)
+                for plant in selected:
+                    if plant == 'bank-select':
+                        continue
+                    scenario(run, args, executable, build.data['parameters'], None, 0,
+                             f'plant-{plant}', (f'+TX_PLANT_{plant}', f'+TX_PLANT_DETECTOR={DETECTORS[plant]}'),
+                             'MEMORY_TX_RTL_MUTATION_PASS')
+            else:
+                execute_suite(run, args, executable, build.data['parameters'])
+                if production:
+                    publish_code_coverage(run)
         finally:
             if not args.keep_build:
                 shutil.rmtree(executable.parent)
     return run.finish()
+
+
+def publish_code_coverage(run):
+    points = {}
+    for item in run.cases:
+        if item.data['result'] != 'PASS':
+            continue
+        coverage = item.data['artifacts'].get('simulator_coverage')
+        if not coverage or not Path(coverage).is_file():
+            continue
+        opener = gzip.open if coverage.endswith('.gz') else open
+        with opener(coverage, 'rt') as stream:
+            for line in stream:
+                if not line.startswith("C '"):
+                    continue
+                key, count = line[3:].rsplit("' ", 1)
+                fields = dict(field.split('\x02', 1) for field in key.split('\x01') if '\x02' in field)
+                source = fields.get('f', '')
+                if source.startswith('rtl/') or '/rtl/' in source:
+                    points[key] = points.get(key, 0) + int(count)
+    report = run.path / 'code-coverage.json'
+    report.write_text(json.dumps({
+        'hit': sum(value > 0 for value in points.values()),
+        'total': len(points),
+        'unhit': [dict(item.split('\x02', 1) for item in key.split('\x01') if '\x02' in item)
+                  for key, value in sorted(points.items()) if not value],
+    }, indent=2) + '\n')
+    print(f'{sum(value > 0 for value in points.values())}/{len(points)} production code points: {report}',
+          flush=True)
 
 
 def formal_campaign(args, profile, latency):
@@ -372,6 +455,9 @@ def main(argv):
     parser.add_argument('--dv-revision', help=argparse.SUPPRESS)
     parser.add_argument('--stage', choices=('A', 'B', 'C', 'all'), default='all')
     parser.add_argument('--store-only', action='store_true')
+    parser.add_argument('--service-only', action='store_true')
+    parser.add_argument('--rtl-mutations', action='store_true')
+    parser.add_argument('--only-plant', choices=tuple(DETECTORS))
     parser.add_argument('--formal', choices=('prove', 'prove-pdr', 'bmc', 'cover'))
     parser.add_argument('--formal-depth', type=int, default=48)
     parser.add_argument('--workload', choices=WORKLOADS)
@@ -386,6 +472,8 @@ def main(argv):
     args = parser.parse_args(argv)
     if not 0 < args.timeout <= 3600 or not 0 < args.build_timeout <= 3600:
         parser.error('Timeouts must be in 1..3600 seconds')
+    if args.service_only and args.profile != 'primary':
+        parser.error('The composed service benchmark requires --profile primary')
     args.output = args.output.resolve()
     resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
     suites = read(SUITES)
@@ -397,7 +485,8 @@ def main(argv):
                     for profile in suite['profiles'] if args.profile in ('all', profile)
                     for latency in suite['read_latencies'] if args.latency in ('all', str(latency))),
                    default=1)
-    stages = ('B',) if args.store_only else (tuple('ABC') if args.stage == 'all' else (args.stage,))
+    stages = (('B',) if args.store_only or args.service_only else
+              (tuple('ABC') if args.stage == 'all' else (args.stage,)))
     results = [
         campaign(args, profile, latency, suite, stage)
         for profile in suite['profiles'] if args.profile in ('all', profile)

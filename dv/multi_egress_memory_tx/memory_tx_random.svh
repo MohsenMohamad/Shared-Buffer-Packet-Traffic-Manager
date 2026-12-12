@@ -142,6 +142,14 @@ class memory_tx_random_sequence extends memory_tx_sequence;
         return selected == count;
     endfunction
 
+    virtual function int selected_length(int port_id);
+        return int'(frame_choices.length);
+    endfunction
+
+    virtual function int source_for(int port_id);
+        return (int'(edge_choices.select_id) + port_id) % ports;
+    endfunction
+
     function automatic int arrival(int port_id);
         int id, count, length;
         cell_id_t [23:0] chain;
@@ -156,7 +164,7 @@ class memory_tx_random_sequence extends memory_tx_sequence;
         end else if (workload == SATURATED && capacity != 16)
             frame_choices.minimum = 385;
         check(frame_choices.randomize() == 1, "FRAME_RANDOMIZE");
-        length = int'(frame_choices.length);
+        length = selected_length(port_id);
         count = (length + 63) / 64;
         if (held_cells + count > capacity || !select_chain(count, chain)) return -1;
         check(frames[id].state == AVAILABLE, "CALLER_DESCRIPTOR_OVERLAP");
@@ -166,7 +174,7 @@ class memory_tx_random_sequence extends memory_tx_sequence;
         end
         held_cells += count;
         owner = '{1, desc_id_t'(id), chain[0], 5'(count),
-            '{2'((int'(edge_choices.select_id)+port_id) % ports), 2'(port_id),
+            '{2'(source_for(port_id)), 2'(port_id),
               frame_choices.traffic_class, 16'(length),
               need_reset_reuse ? reuse_hint_tag :
                   (frame_choices.tag[0] ? 16'h5555 : frame_choices.tag),

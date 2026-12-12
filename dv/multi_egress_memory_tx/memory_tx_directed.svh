@@ -115,7 +115,33 @@ task automatic idle_rotation();
     pins.running = 0;
     repeat (3) step();
     pins.running = 1;
-    if (stage == 2) step();
+    if (stage == 2) begin
+        int peer;
+        step();
+        // Scalar publication cannot bind two empty lanes at once. Queue
+        // the successors behind two stalled 17-beat active frames, then
+        // open both 16-beat binding windows on the same acceptance edge.
+        peer = ports-1;
+        pins.ready = '0;
+        load_frame(0, 0, 129, 5);
+        load_frame(peer, 0, 129, 6);
+        load_frame(0, 1, 60, 8);
+        load_frame(peer, 1, 60, 9);
+        pins.binding[0] = prepared[0][0];
+        pins.binding[peer] = prepared[peer][0];
+        commit_bindings();
+        pins.binding[0] = prepared[0][1];
+        pins.binding[peer] = prepared[peer][1];
+        commit_bindings();
+        repeat (ports+latency+6) step();
+        pins.ready[0] = 1;
+        pins.ready[peer] = 1;
+        step();
+        pins.ready = '0;
+        repeat (ports+latency+3) step();
+        drain_owners();
+        return;
+    end
     pins.ready = '0;
     load_frame(0, 0, 60, 5);
     load_frame(1, 0, 60, 6);

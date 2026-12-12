@@ -9,6 +9,7 @@ package memory_tx_bench_pkg;
     `include "memory_tx_sequence.svh"
     `include "memory_tx_pooled_sequence.svh"
     `include "memory_tx_random.svh"
+    `include "memory_tx_service.svh"
 
     class memory_tx_monitor extends uvm_monitor;
         virtual memory_tx_bus bus;
@@ -225,9 +226,17 @@ package memory_tx_bench_pkg;
                                     output int unsigned fingerprint);
             memory_tx_sequence stimulus;
             memory_tx_random_sequence continuous;
-            string detector;
+            string detector, service_mode;
             fingerprint = 0;
-            if (cfg.stage == 3) begin
+            if ($value$plusargs("TX_SERVICE=%s", service_mode)) begin
+                memory_tx_service_sequence service;
+                service = new();
+                service.workload = MIXED;
+                service.service_mode = service_mode;
+                continuous = service;
+                stimulus = service;
+                env.scoreboard.service_measure = 1;
+            end else if (cfg.stage == 3) begin
                 memory_tx_pooled_sequence pooled;
                 pooled = new();
                 stimulus = pooled;
@@ -263,6 +272,7 @@ package memory_tx_bench_pkg;
                     32'(stimulus.max_length - 59), "LENGTH_SWEEP_COUNT");
                 $display("MEMORY_TX_LENGTH_SWEEP frames=%0d", env.scoreboard.model.completed_frames);
             end
+            if (env.scoreboard.service_measure) env.scoreboard.finish_service();
             if (continuous != null) fingerprint = continuous.fingerprint;
             $display("MEMORY_TX_DRAINED seed=%0d active_edges=%0d", run_seed, stimulus.active_edges);
         endtask
@@ -463,7 +473,13 @@ module memory_tx_bench;
     for (genvar port_id = 0; port_id < 4; port_id++) begin : presentation
         first_eligible: assert property (@(posedge clk) disable iff (!bus.reset_n)
             bus.expected_eligible[port_id] |-> bus.stream.offer[port_id].valid)
-            else $error("MEM-09: missing first eligible offer on port %0d", port_id);
+            else begin
+                string detector;
+                if ($value$plusargs("TX_PLANT_DETECTOR=%s", detector) && detector == "MEM-09") begin
+                    $display("MEMORY_TX_RTL_MUTATION_PASS detector=MEM-09 port=%0d", port_id);
+                    $finish;
+                end else $error("MEM-09: missing first eligible offer on port %0d", port_id);
+            end
     end
 
     initial begin

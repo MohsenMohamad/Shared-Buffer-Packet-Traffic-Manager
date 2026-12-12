@@ -84,6 +84,8 @@ package memory_tx_observation_pkg;
     } upstream_observation_t;
 
     localparam int RANDOM_BIN_COUNT = 48;
+    localparam int SERVICE_WARMUP = 2048;
+    localparam int SERVICE_EDGES = 9216;
     typedef bit [RANDOM_BIN_COUNT-1:0] random_bins_t;
     typedef bit [255:0] directed_bins_t;
 endpackage

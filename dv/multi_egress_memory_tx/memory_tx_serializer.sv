@@ -66,6 +66,8 @@ module memory_tx_serializer_witness #(
 
     function automatic string compare(offer_t observed, offer_t expected);
         if (observed.valid != expected.valid) return "MEM-09";
+        if (observed.valid && observed.keep !== expected.keep) return "KEEP";
+        if (observed.valid && observed.last !== expected.last) return "LAST";
         if (observed.valid && observed !== expected) return "SERIALIZER_RECORD";
         return "";
     endfunction
@@ -75,6 +77,7 @@ module memory_tx_serializer_witness #(
         tx_edge_t sample;
         expectation_t expected;
         offer_t observed, altered;
+        string detector, required_detector;
         @(negedge clk);
         capture_head = head;
         capture_tail = tail;
@@ -89,7 +92,14 @@ module memory_tx_serializer_witness #(
         @(posedge clk);
         observed = output_beat;
         sample.stream.offer[0] = observed;
-        if (compare(observed, expected.offer[0]) != "" ||
+        detector = compare(observed, expected.offer[0]);
+        if (detector != "" && $value$plusargs("TX_PLANT_DETECTOR=%s", required_detector) &&
+            detector == required_detector) begin
+            $display("MEMORY_TX_RTL_MUTATION_PASS detector=%s beat=%0d", detector, beat_index);
+            $finish;
+            return;
+        end
+        if (detector != "" ||
             observed.valid != hand_valid || observed.last != hand_final)
             $fatal(1, "Serializer witness mismatch at beat %0d", beat_index);
 `ifdef MEMORY_TX_PRODUCTION

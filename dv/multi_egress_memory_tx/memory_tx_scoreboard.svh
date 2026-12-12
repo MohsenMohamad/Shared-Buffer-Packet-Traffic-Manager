@@ -57,6 +57,7 @@ class memory_tx_scoreboard extends uvm_subscriber #(observation_t);
 
     `include "memory_tx_write_oracle.svh"
     `include "memory_tx_pool_checks.svh"
+    `include "memory_tx_service_checks.svh"
 
     function new(string name, uvm_component parent);
         super.new(name, parent);
@@ -65,6 +66,17 @@ class memory_tx_scoreboard extends uvm_subscriber #(observation_t);
 
     function automatic void require(bit pass, string detector);
         if (!pass) `uvm_fatal(detector, $sformatf("Edge %0d", current_edge))
+    endfunction
+
+    function automatic bit qualify_rtl_fault(string detector);
+        string required_detector;
+        if ($value$plusargs("TX_PLANT_DETECTOR=%s", required_detector) &&
+            detector == required_detector) begin
+            $display("MEMORY_TX_RTL_MUTATION_PASS detector=%s edge=%0d", detector, current_edge);
+            $finish;
+            return 1;
+        end
+        return 0;
     endfunction
 
     function void reset_assertion();
@@ -534,6 +546,7 @@ class memory_tx_scoreboard extends uvm_subscriber #(observation_t);
         end
         if (detector != "") begin
             if (output_file != 0) $fdisplay(output_file, "%h %h", normalize(batch), upstream);
+            if (qualify_rtl_fault(detector)) return;
             `uvm_fatal(detector, $sformatf(
                 "Edge %0d issue expected=%p observed=%p capture expected=%p observed=%p",
                 current_edge, expected.issue, batch.memory.issue, expected.capture, batch.memory.capture))
@@ -562,6 +575,7 @@ class memory_tx_scoreboard extends uvm_subscriber #(observation_t);
         if (workload != DIRECTED)
             random_coverage.observe(batch, upstream, expected, model, reserved_owner,
                                     workload, current_edge);
+        measure_service(expected);
         update_producer(expected);
         model.advance_reads(batch, expected);
         model.advance_stream(batch, expected);
