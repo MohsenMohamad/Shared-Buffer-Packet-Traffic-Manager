@@ -25,6 +25,9 @@ SUITES = 'multi-egress-memory-tx/suites.json'
 WORKLOADS = ('mixed', 'saturated', 'single_egress', 'sparse', 'reset')
 SEEDS = (17, 31, 53, 71, 97, 131, 193, 257)
 CANDIDATE_SEEDS = (*SEEDS, 263, 269, 277, 281, 293, 307, 317, 331, 347, 359, 373, 389)
+FORMAL_PLANTS = {'route-late': 'a_route', 'physical-slot': 'a_physical_enables',
+                 'issue-full': 'a_arbiter', 'offer-late': 'a_presentation',
+                 'stalled-return': 'a_return'}
 PROFILES = {'primary': 0, 'small': 1}
 TOOL_INPUTS = ('Makefile', 'tools/run.py', 'tools/registry.py', 'tools/evidence.py',
                'tools/failure_capture.py', 'tools/multi_egress_memory_tx.py',
@@ -405,25 +408,33 @@ def formal_campaign(args, profile, latency):
     declared = read(registry_path)
     registered = sources(FORMAL)
     identity = [*TOOL_INPUTS, *CONTRACTS, 'tools/formal_solver.py', 'tools/formal_symbols.py',
+                'tools/memory_tx_mutations.py',
                 f'verification/{registry_path}', *registered['sources'], *registered['headers']]
     run = Run(args.output / f'{FORMAL}-{profile}-l{latency}-{uuid4().hex[:8]}',
               profile, source_paths=identity)
-    run.scope = 'FP-TX composed production model with one committed two-cell frame per egress'
-    task = case(run, args.formal)
+    run.scope = ('FP-TX tracked-address store partition, one symbolic data bit' if args.formal_store else
+                 'FP-TX composed production model with one committed two-cell frame per egress')
+    task = case(run, args.formal_plant or args.formal)
+    replacements = {}
     try:
         checked_toolchain(args.installation.resolve())
         bind_candidate(run, args, registered, identity)
         task.data.update(run.provenance)
+        if args.formal_plant:
+            replacements = create_plants(ROOT, task.path / 'disposable-rtl', args.formal_plant)
+            task.data['disposable_rtl'] = {
+                source: {'path': str(path), 'sha256': sha(path)} for source, path in replacements.items()
+            }
     except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
         task.finish('TOOL_ERROR', str(error))
         return run.finish()
 
-    top = declared['top']
+    top = 'memory_tx_store_formal' if args.formal_store else declared['top']
     depth = args.formal_depth
     mode = 'prove' if args.formal == 'prove-pdr' else args.formal
     engine = 'abc pdr' if args.formal == 'prove-pdr' else smtbmc_engine()
     script = ' '.join([*(f'-I{ROOT / path}' for path in registered['include_dirs']),
-                       *(str(ROOT / path) for path in registered['sources'])])
+                       *(str(replacements.get(path, ROOT / path)) for path in registered['sources'])])
     config = task.path / 'fp-tx.sby'
     config.write_text(f'[options]\nmode {mode}\ndepth {depth}\n\n[engines]\n{engine}\n'
                       f'\n[script]\nread_slang --top {top} -GPROFILE={PROFILES[profile]} '
@@ -441,6 +452,16 @@ def formal_campaign(args, profile, latency):
         result, reason = 'FAIL', 'Counterexample or unreached cover'
     if result != 'TIMEOUT' and 'DONE (UNKNOWN,' in transcript:
         result, reason = 'INCONCLUSIVE', 'Engine returned UNKNOWN'
+    if args.formal_plant and result != 'TIMEOUT':
+        name = FORMAL_PLANTS[args.formal_plant]
+        failed_names = re.findall(r'Assert failed in [^:\n]+: ([^\n]+)', transcript)
+        witness = proof / 'engine_0/trace.vcd'
+        if (result == 'FAIL' and step['returncode'] == 2 and witness.is_file() and
+                any(label.strip().split('.')[-1] == name for label in failed_names)):
+            result, reason = 'PASS', None
+            task.data['artifacts']['counterexample'] = str(witness)
+        else:
+            result, reason = 'FAIL', f'Missing named counterexample for {name}'
     result, reason = verify_solver(task, engine, transcript, result, reason)
     task.finish(result, reason)
     return run.finish()
@@ -460,6 +481,8 @@ def main(argv):
     parser.add_argument('--only-plant', choices=tuple(DETECTORS))
     parser.add_argument('--formal', choices=('prove', 'prove-pdr', 'bmc', 'cover'))
     parser.add_argument('--formal-depth', type=int, default=48)
+    parser.add_argument('--formal-store', action='store_true')
+    parser.add_argument('--formal-plant', choices=tuple(FORMAL_PLANTS))
     parser.add_argument('--workload', choices=WORKLOADS)
     parser.add_argument('--seed', type=int, default=17)
     parser.add_argument('--jobs', type=int, default=2, choices=range(1, 9))
@@ -474,6 +497,8 @@ def main(argv):
         parser.error('Timeouts must be in 1..3600 seconds')
     if args.service_only and args.profile != 'primary':
         parser.error('The composed service benchmark requires --profile primary')
+    if args.formal_plant and (args.formal != 'bmc' or args.formal_store):
+        parser.error('An RTL plant requires composed --formal bmc')
     args.output = args.output.resolve()
     resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
     suites = read(SUITES)

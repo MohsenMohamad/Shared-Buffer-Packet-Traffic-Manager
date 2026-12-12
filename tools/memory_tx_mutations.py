@@ -1,4 +1,6 @@
 """Generate disposable candidate sources for named RTL detector qualification."""
+import re
+
 DETECTORS = {
     'winner': 'MEM-08',
     'cursor-gap': 'CURSOR_AFTER',
@@ -117,7 +119,7 @@ def edits():
     }
 
 
-def create(root, directory):
+def create(root, directory, static_plant=None):
     directory.mkdir()
     modified = {}
     for module, replacements in edits().items():
@@ -127,6 +129,9 @@ def create(root, directory):
             if text.count(before) != 1:
                 raise ValueError(f'Plant anchor differs from the candidate in {path}: {before}')
             text = text.replace(before, after)
+        if static_plant:
+            text = re.sub(r'\$test\$plusargs\("TX_PLANT_([^"]+)"\)',
+                          lambda match: "1'b1" if match[1] == static_plant else "1'b0", text)
         new_path = directory / f'{module}.sv'
         new_path.write_text(text)
         modified[path] = new_path

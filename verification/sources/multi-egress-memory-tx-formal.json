@@ -27,7 +27,8 @@
     "rtl/multi_egress/tm_payload_flat.sv",
     "rtl/multi_egress/tm_payload_banked.sv",
     "rtl/multi_egress/tm_payload_store.sv",
-    "formal/multi_egress_memory_tx/memory_tx_composed_formal.sv"
+    "formal/multi_egress_memory_tx/memory_tx_composed_formal.sv",
+    "formal/multi_egress_memory_tx/memory_tx_store_formal.sv"
   ],
   "headers": [
     "rtl/include/multi_egress/tm_multi_parameters.svh",

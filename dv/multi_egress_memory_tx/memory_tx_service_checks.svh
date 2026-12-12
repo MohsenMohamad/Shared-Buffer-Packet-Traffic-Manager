@@ -30,7 +30,7 @@ function automatic void measure_service(expectation_t expected);
             end
             if (expected.requesters[lane] && !(batch.memory.issue.present &&
                 int'(batch.memory.issue.egress_id) == lane)) service_wait[lane]++;
-            occupied = SLOT_COUNT - model.free_slots(lane);
+            occupied = SLOT_COUNT - $countones(model.free_slots(lane));
             service_occupancy[lane][occupied]++;
         end
     end
