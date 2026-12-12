@@ -137,7 +137,8 @@ jobs:
       fail-fast: false
       matrix:
         gate: [uvm, uvm-dpi, formal, synth, frontends, formal-symbols, multi-egress-declarations,
-               scheduler-primary, scheduler-small, scheduler-formal-prove-pdr, scheduler-formal-prove,
+               scheduler-primary, scheduler-small, memory-tx-primary-1, memory-tx-primary-2,
+               memory-tx-small-1, memory-tx-small-2, scheduler-formal-prove-pdr, scheduler-formal-prove,
                scheduler-formal-bmc, scheduler-formal-cover, scheduler-formal-partitioned]
         exclude: ${{ fromJSON(inputs.scheduler_safety != 'composed' &&
                     '[{"gate":"scheduler-formal-prove-pdr"},{"gate":"scheduler-formal-prove"},{"gate":"scheduler-formal-bmc"}]' ||
@@ -194,8 +195,22 @@ jobs:
           tar --zstd -xpf .build/toolchain-transfer/toolchain.tar.zst
           python3 tools/toolchain_cache.py validate
       - name: Qualify installed versions and selected capability
-        if: ${{ !startsWith(matrix.gate, 'scheduler-') }}
+        if: ${{ !startsWith(matrix.gate, 'scheduler-') && !startsWith(matrix.gate, 'memory-tx-') }}
         run: make ci JOBS=2 RUN_ARGS='--test doctor --test repo --test unit --test lint --test ${{ matrix.gate }}'
+      - name: Run independent memory and TX preparation
+        if: ${{ startsWith(matrix.gate, 'memory-tx-') }}
+        env:
+          MEMORY_TX_GATE: ${{ matrix.gate }}
+        run: |
+          profile_latency=${MEMORY_TX_GATE#memory-tx-}
+          make multi-egress-memory-tx-preparation JOBS=2 RUN_ARGS="--profile ${profile_latency%-*} --latency ${profile_latency##*-}"
+      - name: Require an unbound memory and TX candidate to fail closed
+        if: ${{ !cancelled() && steps.validation.outcome == 'success' && startsWith(matrix.gate, 'memory-tx-') }}
+        run: |
+          status=0
+          make multi-egress-memory-tx-candidate || status=$?
+          test "$status" -eq 2
+          jq -e '.result == "NOT_RUN"' .build/runs/multi-egress-memory-tx-candidate-*/summary.json
       - name: Run independent scheduler preparation
         if: ${{ matrix.gate == 'scheduler-primary' || matrix.gate == 'scheduler-small' }}
         env:
@@ -272,6 +287,7 @@ jobs:
           path: |
             .build/runs/
             !.build/runs/multi-egress-scheduler-preparation-*/uvm-build/obj/**
+            !.build/runs/multi-egress-memory-tx-preparation-*/uvm-build/obj/**
             !.build/runs/scheduler-designer-*/uvm-build/obj/**
             !.build/runs/scheduler-park-*/park-witness-build/obj/**
             .build/setup-cache/

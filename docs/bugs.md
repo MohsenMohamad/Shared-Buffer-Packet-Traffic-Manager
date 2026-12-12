@@ -35,3 +35,12 @@ both production stages and profiles. The focused 36-step BMC passed on the
 merged source. [Merged-source CI](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/48588834640)
 
 Reproduce from the DV branch using the [qualification commands](results/multi-egress-scheduler-qualification.md#commands).
+
+## Memory and TX preparation findings
+
+| Date | Block | Disposition | Detecting check | Root cause | Fix |
+| --- | --- | --- | --- | --- | --- |
+| 2026-12-11 | Small full-slot witness | verification-defect | Binding threshold and cell-retirement arithmetic | A 192-byte frame retires a cell before its successor becomes eligible to bind | Use a 129-byte active frame and a 192-byte successor. Preserve the original in the freeze commit. |
+| 2026-12-11 | Scoped light check | verification-defect | Failure-capture unit tests | The local file-list selector also filtered disposable repositories. The all-registered-formal audit scanned implementation text after freeze and reported only its verdict. | Limit the selector to the preparation worktree and omit the all-source audit from the local projection. The scoped rerun passed 75 tests. |
+| 2026-12-11 | Return-lane coverage stimulus | verification-defect | Pinned Verilator width check | The directed sparse-lane case assigned a four-bit value to the integer lane mask | Use an integer-width literal and rerun all profiles and latencies. |
+| 2026-12-12 | Continuous traffic randomization | verification-defect | Pinned Verilator width check | The randomization result is an integer and the check takes a bit | Compare results explicitly to one or zero. The native capability probe and directed smoke passed. |

@@ -342,6 +342,10 @@ def unit(run, args):
 
 def main(argv=None):
     arguments = sys.argv[1:] if argv is None else argv
+    if arguments and arguments[0] in ('multi-egress-memory-tx-preparation',
+                                       'multi-egress-memory-tx-candidate'):
+        from multi_egress_memory_tx import main as memory_tx_main
+        return memory_tx_main(arguments)
     if arguments and arguments[0] in ('multi-egress-scheduler-preparation',
                                        'multi-egress-scheduler-candidate',
                                        'multi-egress-scheduler-formal'):
