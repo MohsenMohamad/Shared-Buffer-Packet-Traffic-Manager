@@ -28,7 +28,14 @@
     "rtl/multi_egress/tm_payload_flat.sv",
     "rtl/multi_egress/tm_payload_banked.sv",
     "rtl/multi_egress/tm_payload_store.sv",
-    "dv/multi_egress_memory_tx/memory_tx_candidate_adapter.sv"
+    "dv/multi_egress_memory_tx/memory_tx_candidate_adapter.sv",
+    "dv/multi_egress_memory_tx/memory_tx_store_bench.sv",
+    "rtl/multi_egress/tm_cell_pool.sv",
+    "rtl/multi_egress/tm_pool_first_free.sv",
+    "rtl/multi_egress/tm_descriptor_pool.sv",
+    "rtl/multi_egress/tm_reservation_accounting.sv",
+    "rtl/multi_egress/tm_resource_pools.sv",
+    "rtl/multi_egress/tm_memory_tx_pooled.sv"
   ],
   "headers": [
     "rtl/include/multi_egress/tm_multi_parameters.svh",
@@ -38,7 +45,9 @@
     "rtl/include/multi_egress/tm_scheduler_types.svh",
     "rtl/include/multi_egress/tm_payload_types.svh",
     "rtl/include/multi_egress/tm_payload_ports.svh",
-    "dv/multi_egress_memory_tx/memory_tx_slot_probe.svh"
+    "dv/multi_egress_memory_tx/memory_tx_slot_probe.svh",
+    "dv/multi_egress_memory_tx/memory_tx_frame_probe.svh",
+    "dv/multi_egress_memory_tx/memory_tx_pool_adapter.svh"
   ],
   "include_dirs": [
     "rtl/include/multi_egress"

@@ -55,6 +55,27 @@ package memory_tx_observation_pkg;
     typedef physical_lane_t [MAX_PORTS-1:0] physical_frames_t;
 
     typedef struct packed {
+        logic [MAX_PORTS-1:0] reserve;
+        logic [MAX_PORTS-1:0][10:0] cells;
+        logic [MAX_PORTS-1:0][3:0] qid;
+        logic [10:0] cleanup_release;
+    } pool_request_t;
+
+    typedef struct packed {
+        logic [10:0] cells, unreserved, reserved;
+        logic [8:0] descriptors;
+        logic [15:0][10:0] held;
+    } pool_credits_t;
+
+    typedef struct packed {
+        logic connected, ready, write_offer, write_accept;
+        cell_id_t write_id;
+        logic [MAX_PORTS-1:0][7:0] grant_desc;
+        pool_request_t request;
+        pool_credits_t before_edge, after_edge;
+    } pool_pins_t;
+
+    typedef struct packed {
         binding_t [MAX_PORTS-1:0] arrivals;
         binding_t publication;
         ram_write_t ram_write;

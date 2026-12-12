@@ -16,7 +16,11 @@
     "dv/multi_egress_memory_tx/memory_tx_write_oracle.svh",
     "dv/multi_egress_memory_tx/memory_tx_faults.svh",
     "dv/multi_egress_memory_tx/memory_tx_sequence.svh",
-    "dv/multi_egress_memory_tx/memory_tx_directed.svh"
+    "dv/multi_egress_memory_tx/memory_tx_directed.svh",
+    "dv/multi_egress_memory_tx/memory_tx_pool_checks.svh",
+    "dv/multi_egress_memory_tx/memory_tx_pooled_sequence.svh"
   ],
-  "include_dirs": ["dv/multi_egress_memory_tx"]
+  "include_dirs": [
+    "dv/multi_egress_memory_tx"
+  ]
 }

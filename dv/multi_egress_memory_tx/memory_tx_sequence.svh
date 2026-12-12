@@ -72,7 +72,7 @@ class memory_tx_sequence extends uvm_sequence #(uvm_sequence_item);
         pins.initialized = 1;
         step();
         pins.running = 1;
-        if (stage == 2) step();
+        if (stage >= 2) step();
     endtask
 
     function automatic cell_id_t address_at(int desc, int position);
@@ -111,7 +111,7 @@ class memory_tx_sequence extends uvm_sequence #(uvm_sequence_item);
     task automatic commit_bindings();
         binding_t [MAX_PORTS-1:0] requested;
         logic [MAX_PORTS-1:0] sink_ready;
-        if (stage == 2) begin
+        if (stage >= 2) begin
             requested = pins.binding;
             sink_ready = pins.ready;
             pins.ready = '0;

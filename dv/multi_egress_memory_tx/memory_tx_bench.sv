@@ -7,6 +7,7 @@ package memory_tx_bench_pkg;
     `include "memory_tx_scoreboard.svh"
     `include "memory_tx_agents.svh"
     `include "memory_tx_sequence.svh"
+    `include "memory_tx_pooled_sequence.svh"
     `include "memory_tx_random.svh"
 
     class memory_tx_monitor extends uvm_monitor;
@@ -36,13 +37,15 @@ package memory_tx_bench_pkg;
                             bus.memory.write_cell.present ? 7'd64 : bus.write_valid_bytes;
                         observation.upstream.planted = bus.write_fault;
                         observation.pins.memory.write_cell = bus.caller.reset_n &&
-                            bus.caller.running && bus.caller.initialized ? bus.write_cell : '0;
+                            bus.caller.running && bus.caller.initialized ?
+                            (bus.pool_pins.connected ? bus.allocated_cell : bus.write_cell) : '0;
                     end
                     MEMORY: begin
                         observation.pins.memory = bus.memory;
                         observation.slots = bus.physical_slots;
                         observation.memory_pins = bus.physical_memory;
                         observation.frame_pins = bus.physical_frames;
+                        observation.pool_pins = bus.pool_pins;
                         observation.upstream.ram_write = bus.ram_write;
                         if (!observation.upstream.ram_write.enable)
                             observation.upstream.ram_write = '0;
@@ -53,6 +56,7 @@ package memory_tx_bench_pkg;
                 case (channel)
                     MEMORY: begin
                         observation.pins.memory.cursor_after = bus.memory.cursor_after;
+                        observation.pool_pins.after_edge = bus.pool_pins.before_edge;
                         foreach (observation.slots[lane, slot])
                             observation.slots[lane][slot].after_edge =
                                 bus.physical_slots[lane][slot].before_edge;
@@ -223,7 +227,12 @@ package memory_tx_bench_pkg;
             memory_tx_random_sequence continuous;
             string detector;
             fingerprint = 0;
-            if (cfg.workload == DIRECTED) stimulus = new();
+            if (cfg.stage == 3) begin
+                memory_tx_pooled_sequence pooled;
+                pooled = new();
+                stimulus = pooled;
+                env.scoreboard.fault_enabled = 0;
+            end else if (cfg.workload == DIRECTED) stimulus = new();
             else begin
                 continuous = new();
                 continuous.workload = cfg.workload;
@@ -373,7 +382,9 @@ package memory_tx_bench_pkg;
                 end
                 $fclose(env.scoreboard.output_file);
                 env.scoreboard.output_file = 0;
-                if ($test$plusargs("TX_LENGTH_SWEEP")) begin
+                if (cfg.stage == 3) begin
+                    env.scoreboard.finish_pool();
+                end else if ($test$plusargs("TX_LENGTH_SWEEP")) begin
                     env.scoreboard.require(cfg.workload == DIRECTED, "LENGTH_SWEEP_CONFIG");
                 end else if (cfg.workload == DIRECTED) begin
                     env.scoreboard.finish_faults();
@@ -438,8 +449,10 @@ module memory_tx_bench;
     memory_tx_write_adapter #(.PORTS(PROFILE == 0 ? 4 : 2)) write_adapter(bus);
 `endif
 
-    always @(posedge clk)
+    always @(posedge clk) begin
         bus.sampled <= '{caller: bus.caller, memory: bus.memory, stream: bus.stream};
+        bus.sampled_pool <= bus.pool_pins;
+    end
     if (RAM_ACTIVE) begin : substitute
         memory_tx_ram_agent #(.LATENCY(LATENCY)) ram(bus);
     end

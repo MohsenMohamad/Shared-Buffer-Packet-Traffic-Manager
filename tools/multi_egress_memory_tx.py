@@ -104,7 +104,7 @@ def execute_suite(run, args, executable, parameters):
                           'MEMORY_TX_RANDOM_CAPABILITY_PASS',
                           ('+TX_CAPABILITY', '+verilator+seed+17'))
     directed = scenario(run, args, executable, parameters, None, 0, 'directed')
-    if args.smoke or capability is None:
+    if args.smoke or capability is None or parameters.get('stage') == 'C':
         return
     if args.action == CANDIDATE:
         scenario(run, args, executable, parameters, None, 0, 'length-sweep', ('+TX_LENGTH_SWEEP',))
@@ -181,6 +181,34 @@ def bind_candidate(run, args, registered, identity):
                           locked_uvm_digests=json.loads(stamp.read_text())['uvm_digests'])
 
 
+def store_case(run, args, profile, latency, registered):
+    build = case(run, 'store-pin-build')
+    top = 'memory_tx_store_bench'
+    modules = ('tm_multi_fixed', 'tm_payload_flat', 'tm_payload_banked',
+               'tm_payload_store', 'memory_tx_store_bench')
+    paths = [name for name in registered['sources'] if Path(name).stem in modules]
+    executable = build.path / 'obj' / f'V{top}'
+    parameters = {'profile': profile, 'latency': latency, 'stage': 'store'}
+    build.data['parameters'] = parameters
+    step = build.execute(['verilator', '--binary', '--timing', '--assert', '--coverage-line',
+                          '--timescale', '1ns/1ps', '--build-jobs', str(args.jobs),
+                          *('+incdir+' + name for name in registered['include_dirs']), *paths,
+                          '--top-module', top, '--Mdir', executable.parent,
+                          f'-GPROFILE={PROFILES[profile]}', f'-GMEM_RD_LATENCY={latency}'],
+                         timeout=args.build_timeout, stem='compile')
+    if not build.finish(*completed(step, 'Verilation Report')):
+        return
+    sim = case(run, 'store-pin-walk')
+    sim.data['parameters'] = parameters
+    coverage = sim.path / 'coverage.dat'
+    sim.data['artifacts']['simulator_coverage'] = str(coverage)
+    step = sim.execute([executable, f'+verilator+coverage+file+{coverage}'],
+                       timeout=args.timeout, cwd=sim.path)
+    sim.finish(*completed(step, 'MEMORY_TX_STORE_PASS'))
+    if not args.keep_build and executable.parent.is_dir():
+        shutil.rmtree(executable.parent)
+
+
 def combine_candidate(args, argv):
     run = Run(args.output / f'{CANDIDATE}-binding-{uuid4().hex[:8]}', source_paths=TOOL_INPUTS)
     binding = case(run, 'candidate-identity')
@@ -235,6 +263,7 @@ def campaign(args, profile, latency, suite, stage=None):
     run.scope = {
         'A': 'Production tm_memory_tx with modeled callers and RAM',
         'B': 'Production tm_memory_tx_system and payload store',
+        'C': 'Production tm_memory_tx_pooled and payload store',
     }.get(stage, 'Independent memory and TX signal fixture')
     try:
         uvm = checked_toolchain(args.installation.resolve())
@@ -243,6 +272,10 @@ def campaign(args, profile, latency, suite, stage=None):
     except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
         case(run, 'source-and-tool-identity').finish('TOOL_ERROR', str(error))
         return run.finish()
+    if args.store_only or (stage == 'B' and not args.workload):
+        store_case(run, args, profile, latency, registered)
+        if args.store_only:
+            return run.finish()
     build = case(run, 'uvm-build')
     build.data['parameters'] = {'profile': profile, 'latency': latency}
     if production:
@@ -258,7 +291,7 @@ def campaign(args, profile, latency, suite, stage=None):
                *registered['sources'], '--top-module', top, '--Mdir', str(executable.parent),
                f'-GPROFILE={PROFILES[profile]}', f'-GLATENCY={latency}']
     if production:
-        command.extend(('+define+MEMORY_TX_PRODUCTION', f'-GSTAGE={1 if stage == "A" else 2}',
+        command.extend(('+define+MEMORY_TX_PRODUCTION', f'-GSTAGE={"ABC".index(stage)+1}',
                         '--coverage-line'))
     version = build.execute(['verilator', '--version'], timeout=30, stem='version')
     run.versions['verilator'] = output(version).strip()
@@ -286,7 +319,8 @@ def main(argv):
     parser.add_argument('--latency', choices=('1', '2', 'all'), default='all')
     parser.add_argument('--candidate-revision')
     parser.add_argument('--dv-revision', help=argparse.SUPPRESS)
-    parser.add_argument('--stage', choices=('A', 'B', 'all'), default='all')
+    parser.add_argument('--stage', choices=('A', 'B', 'C', 'all'), default='all')
+    parser.add_argument('--store-only', action='store_true')
     parser.add_argument('--workload', choices=WORKLOADS)
     parser.add_argument('--seed', type=int, default=17)
     parser.add_argument('--jobs', type=int, default=2, choices=range(1, 9))
@@ -305,7 +339,7 @@ def main(argv):
     if args.action == CANDIDATE and not args.dv_revision:
         return combine_candidate(args, argv)
     suite = suites['candidate' if args.action == CANDIDATE else 'preparation']
-    stages = ('A', 'B') if args.stage == 'all' else (args.stage,)
+    stages = ('B',) if args.store_only else (tuple('ABC') if args.stage == 'all' else (args.stage,))
     results = [
         campaign(args, profile, latency, suite, stage)
         for profile in suite['profiles'] if args.profile in ('all', profile)

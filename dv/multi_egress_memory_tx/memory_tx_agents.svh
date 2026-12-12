@@ -10,6 +10,7 @@ typedef struct packed {
     lookup_t abort_lookup;
     logic [6:0] valid_bytes;
     write_fault_t fault;
+    pool_request_t pool_requests;
 } producer_pins_t;
 
 class memory_tx_config extends uvm_object;
@@ -101,6 +102,7 @@ class memory_tx_producer_driver extends memory_tx_pin_driver #(producer_item_t);
         bus.publication = item.pins.publication;
         bus.write_valid_bytes = item.pins.valid_bytes;
         bus.write_fault = item.pins.fault;
+        bus.pool_requests = item.pins.pool_requests;
     endfunction
 endclass
 

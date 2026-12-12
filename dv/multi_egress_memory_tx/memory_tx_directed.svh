@@ -115,6 +115,7 @@ task automatic idle_rotation();
     pins.running = 0;
     repeat (3) step();
     pins.running = 1;
+    if (stage == 2) step();
     pins.ready = '0;
     load_frame(0, 0, 60, 5);
     load_frame(1, 0, 60, 6);

@@ -44,3 +44,13 @@ Reproduce from the DV branch using the [qualification commands](results/multi-eg
 | 2026-12-11 | Scoped light check | verification-defect | Failure-capture unit tests | The local file-list selector also filtered disposable repositories. The all-registered-formal audit scanned implementation text after freeze and reported only its verdict. | Limit the selector to the preparation worktree and omit the all-source audit from the local projection. The scoped rerun passed 75 tests. |
 | 2026-12-11 | Return-lane coverage stimulus | verification-defect | Pinned Verilator width check | The directed sparse-lane case assigned a four-bit value to the integer lane mask | Use an integer-width literal and rerun all profiles and latencies. |
 | 2026-12-12 | Continuous traffic randomization | verification-defect | Pinned Verilator width check | The randomization result is an integer and the check takes a bit | Compare results explicitly to one or zero. The native capability probe and directed smoke passed. |
+
+## Memory and TX qualification findings
+
+The small L=1 composed directed case stopped at edge 2099 with `BINDING`
+against candidate `582ba3c` and DV `59a783d`. The idle-rotation witness
+requested RUN and wrote descriptor 0's cell 0 on the same edge. The write
+was gated while RUN was committing, leaving a later publication without a
+stored cell. Descriptor 2's write on a subsequent RUN-active edge
+committed. The composed stimulus now leaves the RUN transition edge empty.
+[RUN control](spec/multi-egress-interfaces.md#control-and-status)

@@ -8,6 +8,7 @@ typedef struct packed {
     physical_slots_t slots;
     physical_memory_t memory_pins;
     physical_frames_t frame_pins;
+    pool_pins_t pool_pins;
 } observation_t;
 
 class memory_tx_scoreboard extends uvm_subscriber #(observation_t);
@@ -16,6 +17,7 @@ class memory_tx_scoreboard extends uvm_subscriber #(observation_t);
     physical_slots_t physical_slots;
     physical_memory_t physical_memory;
     physical_frames_t physical_frames;
+    pool_pins_t pool_pins;
     bit production;
     int stage;
     int commits_file;
@@ -54,6 +56,7 @@ class memory_tx_scoreboard extends uvm_subscriber #(observation_t);
     bit [MAX_PORTS-1:0] accepted;
 
     `include "memory_tx_write_oracle.svh"
+    `include "memory_tx_pool_checks.svh"
 
     function new(string name, uvm_component parent);
         super.new(name, parent);
@@ -93,6 +96,7 @@ class memory_tx_scoreboard extends uvm_subscriber #(observation_t);
             pending_reset_phases[7] |= model.held[port_id].valid && remaining == 1;
         end
         reset_producer();
+        if (stage == 3) reset_pool();
         model.reset_asserted();
         prior_issue = 0;
         prior_stall = '0;
@@ -127,6 +131,7 @@ class memory_tx_scoreboard extends uvm_subscriber #(observation_t);
                 physical_slots = sample.slots;
                 physical_memory = sample.memory_pins;
                 physical_frames = sample.frame_pins;
+                pool_pins = sample.pool_pins;
             end
             STREAM: batch.stream = sample.pins.stream;
         endcase
@@ -503,12 +508,13 @@ class memory_tx_scoreboard extends uvm_subscriber #(observation_t);
         if (!(&transport_qualified)) qualify_transport();
         batch.memory.write_cell = allocated_write;
         expected = model.predict(batch);
-        detector = check_write_pins();
+        detector = stage == 3 ? check_pool(expected) : "";
+        if (detector == "") detector = check_write_pins();
         if (detector == "") detector = compare(batch, expected);
         if (detector == "") detector = check_producer();
         if (production) begin
             if (detector == "") detector = check_commits(expected);
-            if (detector == "" && stage == 2) detector = check_frame_commits(expected);
+            if (detector == "" && stage >= 2) detector = check_frame_commits(expected);
             record_commits(detector != "");
         end
         if (upstream.planted != NO_FAULT) begin

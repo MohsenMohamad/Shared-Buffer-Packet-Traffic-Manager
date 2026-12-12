@@ -43,7 +43,8 @@ module memory_tx_candidate_adapter #(
     qid_t [N_TX-1:0] tx_qid;
     desc_id_t [N_TX-1:0] tx_desc;
 
-    logic running;
+    logic initialized, running;
+    memory_tx_model_pkg::return_t cleanup_pins;
     logic [N_TX-1:0] grant_pins;
     tx_id_t arbiter_cursor;
     queue_publication_t publication;
@@ -76,13 +77,19 @@ module memory_tx_candidate_adapter #(
               record.length, record.tag_value, record.original_ecn, record.mark_request}};
     endfunction
 
-    assign committed_write = '{bus.write_cell.present, cell_id_t'(bus.write_cell.address) ^
+    assign committed_write = '{bus.allocated_cell.present, cell_id_t'(bus.allocated_cell.address) ^
         cell_id_t'(bus.write_fault == WRITE_ADDRESS_FAULT),
-        bus.write_cell.data ^ cell_payload_t'(bus.write_fault == WRITE_BYTE_FAULT)};
-    assign committed_append = '{bus.write_cell.present && bus.write_cell.append,
-        cell_id_t'(bus.write_cell.predecessor), cell_id_t'(bus.write_cell.address)};
+        bus.allocated_cell.data ^ cell_payload_t'(bus.write_fault == WRITE_BYTE_FAULT)};
+    assign committed_append = '{bus.allocated_cell.present && bus.allocated_cell.append,
+        cell_id_t'(bus.allocated_cell.predecessor), cell_id_t'(bus.allocated_cell.address)};
     assign cleanup_lookup = '{bus.abort_request.present, cell_id_t'(bus.abort_request.address)};
 
+    if (STAGE < 3) begin : g_modeled_pools
+        assign bus.allocated_cell = bus.write_cell;
+        assign bus.pool_pins = '0;
+        assign initialized = bus.initialized;
+        assign cleanup_pins = bus.cleanup;
+    end
     if (STAGE == 1) begin : g_standalone
         assign running = bus.running;
         assign bus.physical_frames = '0;
@@ -144,7 +151,7 @@ module memory_tx_candidate_adapter #(
         `define TX_CONTROLLER controller
         `include "memory_tx_slot_probe.svh"
         `undef TX_CONTROLLER
-    end else begin : g_composed
+    end else if (STAGE == 2) begin : g_composed
         assign publication = queue_record(bus.publication);
         assign queue_config = '0;
         for (genvar lane = 0; lane < N_TX; lane++) begin : g_schedule
@@ -159,36 +166,19 @@ module memory_tx_candidate_adapter #(
             .link_append, .tx_lookup, .abort_lookup, .tx_present, .tx_final, .tx_cell, .tx_qid, .tx_desc
         );
         assign tx_next = system.tx_next;
-        for (genvar lane = 0; lane < MAX_PORTS; lane++) begin : g_frame_probe
-            if (lane < N_TX) begin : g_lane
-                assign bus.physical_frames[lane].connected = 1'b1;
-                assign bus.physical_frames[lane].active_before =
-                    system.scheduler.scheduler.g_egress[lane].frames.active_index;
-                assign bus.physical_frames[lane].active_after = '0;
-                assign bus.physical_frames[lane].feedback =
-                    system.scheduler.scheduler.g_egress[lane].frames.accept;
-                for (genvar slot = 0; slot < 2; slot++) begin : g_frame_slot
-                    `define TX_FRAMES system.scheduler.scheduler.g_egress[lane].frames
-                    assign bus.physical_frames[lane].slots[slot] = '{
-                        write_enable: `TX_FRAMES.slot_control[slot].write,
-                        clear_enable: `TX_FRAMES.slot_control[slot].clear,
-                        destination: `TX_FRAMES.slot_control[slot].destination,
-                        before_edge: observed_binding(`TX_FRAMES.slots[slot]),
-                        after_edge: '0,
-                        write_data: observed_binding(`TX_FRAMES.slot_capture[slot]),
-                        beats_before: 8'(`TX_FRAMES.beats[slot]),
-                        beats_after: '0
-                    };
-                    `undef TX_FRAMES
-                end
-            end else assign bus.physical_frames[lane] = '0;
-        end
+        `define TX_SYSTEM system
+        `include "memory_tx_frame_probe.svh"
+        `undef TX_SYSTEM
         tm_payload_store #(.PROFILE(PROFILE), .MEM_RD_LATENCY(MEM_RD_LATENCY)) store (
             .clk(bus.clk), .read_command(ram_read), .write_command(ram_write), .read_data(bus.ram_read_data)
         );
         `define TX_CONTROLLER system.controller
         `include "memory_tx_slot_probe.svh"
         `undef TX_CONTROLLER
+    end else begin : g_pooled
+        `include "memory_tx_pool_adapter.svh"
+        assign cleanup_pins = cleanup_at_pool;
+
     end
 
     if (N_TX < MAX_PORTS) assign bus.physical_slots[MAX_PORTS-1:N_TX] = '0;
@@ -204,7 +194,7 @@ module memory_tx_candidate_adapter #(
         bus.stream = '0;
         bus.caller.reset_n = bus.reset_n;
         bus.caller.running = running;
-        bus.caller.initialized = bus.initialized;
+        bus.caller.initialized = initialized;
         bus.caller.finish = bus.finish;
         bus.caller.ready = bus.ready;
         bus.memory.raw_read_data = bus.ram_read_data;
@@ -222,11 +212,11 @@ module memory_tx_candidate_adapter #(
             bus.memory.capture = '{capture.enable, 2'(capture.egress), capture.slot, capture.data};
         if (abort_lookup.enable)
             bus.memory.abort_lookup = '{abort_lookup.enable, 10'(abort_lookup.address), 10'(cleanup_next)};
-        if (bus.reset_n && bus.initialized && running) begin
-            bus.memory.write_cell = bus.write_cell;
+        if (bus.reset_n && initialized && running) begin
+            bus.memory.write_cell = bus.allocated_cell;
             bus.memory.cleanup = bus.cleanup;
-            bus.stream.returns[N_TX] = bus.cleanup;
-            bus.stream.return_count[N_TX] = 2'(bus.cleanup.cell_return || bus.cleanup.desc_return);
+            bus.stream.returns[N_TX] = cleanup_pins;
+            bus.stream.return_count[N_TX] = 2'(cleanup_pins.cell_return || cleanup_pins.desc_return);
         end
 
         for (int lane = 0; lane < N_TX; lane++) begin
