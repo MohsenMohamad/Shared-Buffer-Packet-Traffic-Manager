@@ -309,6 +309,9 @@ def combine_candidate(args, argv):
                                   '--output', str(args.output)], cwd=worktree, check=False)
         return process.returncode
     finally:
+        captures = worktree / '.build/runs/failures'
+        if captures.is_dir():
+            shutil.copytree(captures, ROOT / '.build/runs/failures', dirs_exist_ok=True)
         git('worktree', 'remove', str(worktree))
 
 

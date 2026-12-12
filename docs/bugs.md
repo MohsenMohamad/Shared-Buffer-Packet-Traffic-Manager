@@ -62,3 +62,14 @@ bindings. The corrected stimulus queues successors behind two 17-beat
 owners and opens both binding windows on one accepted-beat edge. The small
 L=1 directed run passed at DV `4fa2b5f` with all 28 event detectors.
 [Publication and binding](spec/multi-egress-interfaces.md#queue-and-binding-records)
+
+The disposable simulation overlay at DV `9157f92` placed a bare conditional
+under the route reset branch, attaching the shift path to the inner
+conditional. The primary L=1 run reported `CAPTURE_EDGE` at edge 8 across
+unrelated plants. The reset branch now groups its update and a dormant
+overlay run gates the plants. This was a verification defect. [Fixed latency and routing](spec/payload-memory.md#fixed-latency-and-routing)
+
+The isolated runner originally deleted its checkout-local failure capture
+directory at worktree removal. Case manifests, commands, traces and logs
+were retained in the outer run directory. The runner now copies the capture
+directory into the permanent ignored run storage before removing the worktree.
