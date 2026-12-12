@@ -280,9 +280,9 @@ class memory_tx_sequence extends uvm_sequence #(uvm_sequence_item);
     `include "memory_tx_directed.svh"
 
     task automatic plant_frame(int lane, int length, int key, bit always_ready,
-                               bit hold_final, bit cancel_read, bit tagged);
+                               bit hold_final, bit cancel_read, bit tag_trigger);
         pins.ready = '0;
-        load_frame(lane, 0, length, key, 0, tagged ? 16'h5a31 : 16'h5a30);
+        load_frame(lane, 0, length, key, 0, tag_trigger ? 16'h5a31 : 16'h5a30);
         pins.binding[lane] = prepared[lane][0];
         commit_bindings();
         if (cancel_read) begin

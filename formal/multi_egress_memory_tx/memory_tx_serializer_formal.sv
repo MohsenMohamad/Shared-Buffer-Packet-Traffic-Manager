@@ -93,6 +93,9 @@ module memory_tx_serializer_formal #(
 
     always @(posedge clk) if (sampled) begin
         a_live_position: assert (!live || (sent < total_beats && position == sent[2:0]));
+        a_frame_shape: assert (!live || (metadata.length >= 60 &&
+            metadata.length <= 16'(MAX_FRAME_BYTES) &&
+            total_beats == beat_count_t'((int'(metadata.length)+7)/8)));
         a_position: assert (dut.beat_index == position);
         a_valid: assert (offer.valid == eligible);
         a_output: assert (!eligible || offer ==
