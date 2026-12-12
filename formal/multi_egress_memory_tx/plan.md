@@ -31,3 +31,17 @@ and proof scope per configuration when bound.
 Authority [FP-TX](../../docs/spec/formal.md),
 [RAM and TX](../../docs/spec/payload-memory.md) and
 [MEM-08 and MEM-09](../../verification/requirements.json).
+
+The composed harness attaches the real scheduler, queues, links, TX and
+store. Each reset epoch supplies one 65-byte frame per egress on disjoint
+chains. The caller prewrites two cells per frame. Payload bytes vary with
+symbolic data and address. Every sink can stall on every edge. This limits
+the composed claim to first bindings and two-cell traffic.
+
+The arbiter partition applies independent arbitrary requester masks. The slot
+partition tracks six reservations in issue order and derives readiness and
+retirement from that list and an arbitrary sink. Its payload and cell token
+are one bit. The store partition uses the full profile address geometry and
+one data bit. Its tracked address is symbolic and stable, and concurrent
+read/write commands name distinct addresses. Local reset gates new commands.
+The stored bit and already sampled RAM responses survive reset.

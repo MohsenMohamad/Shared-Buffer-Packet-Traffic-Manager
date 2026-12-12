@@ -468,7 +468,7 @@ def formal_campaign(args, profile, latency):
         result, reason = 'FAIL', 'Counterexample or unreached cover'
     if result != 'TIMEOUT' and 'DONE (UNKNOWN,' in transcript:
         result, reason = 'INCONCLUSIVE', 'Engine returned UNKNOWN'
-    if args.formal_plant and result != 'TIMEOUT':
+    if args.formal_plant and result in ('PASS', 'FAIL', 'INCONCLUSIVE'):
         name = FORMAL_PLANTS[args.formal_plant]
         failed_names = re.findall(r'Assert failed in [^:\n]+: ([^\n]+)', transcript)
         witness = proof / 'engine_0/trace.vcd'

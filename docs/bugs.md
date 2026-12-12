@@ -54,3 +54,11 @@ was gated while RUN was committing, leaving a later publication without a
 stored cell. Descriptor 2's write on a subsequent RUN-active edge
 committed. The composed stimulus now leaves the RUN transition edge empty.
 [RUN control](spec/multi-egress-interfaces.md#global-words)
+
+The composed small L=1 directed run at DV `4db9539` reached drain and
+reset/reuse coverage, then failed `MISSING_TRIGGER_BAD_WINNER` and
+`MISSING_IDLE_CURSOR`. Scalar publication staggered the two empty-lane
+bindings. The corrected stimulus queues successors behind two 17-beat
+owners and opens both binding windows on one accepted-beat edge. The small
+L=1 directed run passed at DV `4fa2b5f` with all 28 event detectors.
+[Publication and binding](spec/multi-egress-interfaces.md#queue-and-binding-records)

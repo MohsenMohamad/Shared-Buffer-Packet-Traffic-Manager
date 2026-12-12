@@ -132,6 +132,8 @@ def create(root, directory, static_plant=None):
         if static_plant:
             text = re.sub(r'\$test\$plusargs\("TX_PLANT_([^"]+)"\)',
                           lambda match: "1'b1" if match[1] == static_plant else "1'b0", text)
+            if module == 'tm_tx_routes' and static_plant != 'stale-reset':
+                text = text.replace("if (!1'b0) route <= '0;", "route <= '0;")
         new_path = directory / f'{module}.sv'
         new_path.write_text(text)
         modified[path] = new_path

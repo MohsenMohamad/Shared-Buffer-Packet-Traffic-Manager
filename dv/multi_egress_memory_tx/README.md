@@ -17,10 +17,20 @@ Factory test names use `memory_tx_<workload>_test` for `mixed`, `saturated`,
 `single_egress`, `sparse` and `reset`. The default `memory_tx_test` is
 directed. The runner records logs, coverage and traces under `.build/runs/`.
 
-`make multi-egress-memory-tx-candidate` reports NOT_RUN and exits nonzero
-until a production adapter is bound.
+Run production qualification from a clean DV checkout with the exact RTL SHA
+present locally.
 
-- [Report](preparation-report.md)
+```sh
+make multi-egress-memory-tx-candidate RUN_ARGS='--profile all --latency all --candidate-revision 582ba3cae05fa85efcd0ade827d56ef567bd11d2'
+```
+
+`--stage A` selects the controller, `--stage B` adds the production scheduler,
+queues, frame slots, links and payload store, and `--stage C` adds the pools.
+Use `--store-only`, `--service-only`, `--rtl-mutations` or `--formal prove`
+for focused runs. The runner creates a detached combined worktree and saves
+both revisions, the effective tree and source hashes in case manifests.
+
+- [Preparation report](preparation-report.md)
 - [Hand-worked witnesses](witnesses.md)
 - [Continuous traffic coverage](random-coverage.md)
 - [Frozen coverage and production plan](coverage-plan.md)
