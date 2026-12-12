@@ -92,6 +92,7 @@ module memory_tx_serializer_formal #(
     );
 
     always @(posedge clk) if (sampled) begin
+        a_idle_position: assert (live || (position == 0 && !visible));
         a_live_position: assert (!live || (sent < total_beats && position == sent[2:0]));
         a_frame_shape: assert (!live || (metadata.length >= 60 &&
             metadata.length <= 16'(MAX_FRAME_BYTES) &&

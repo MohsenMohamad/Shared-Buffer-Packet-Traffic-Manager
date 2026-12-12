@@ -505,11 +505,13 @@ jobs:
           fi
           if [[ "$BOUNDARY" == partitions ]]; then
             status=0
-            for partition in arbiter slots store returns reader serializer return_path; do
+            for partition in arbiter slots store returns reader serializer return_path wiring; do
               proof=prove
               if [[ "$partition" == slots || "$partition" == return_path ]]; then proof=prove-pdr; fi
               make multi-egress-memory-tx-candidate RUN_ARGS="$selection --formal $proof --formal-partition $partition --timeout 600" || status=$?
-              make multi-egress-memory-tx-candidate RUN_ARGS="$selection --formal cover --formal-partition $partition --timeout 300" || status=$?
+              if [[ "$partition" != wiring ]]; then
+                make multi-egress-memory-tx-candidate RUN_ARGS="$selection --formal cover --formal-partition $partition --timeout 300" || status=$?
+              fi
             done
             exit "$status"
           fi

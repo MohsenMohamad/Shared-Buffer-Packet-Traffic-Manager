@@ -538,6 +538,7 @@ def formal_campaign(args, profile, latency):
         'return_path': 'FP-TX production controller and return path with a legal one-cell caller',
         'reader': 'FP-TX production reader with repeated modeled two-slot ownership',
         'serializer': 'FP-TX production serializer with arbitrary legal lengths, stalls and payloads',
+        'wiring': 'FP-TX production controller wiring and independently delayed issue route',
     }.get(partition, 'FP-TX composed production model with one committed two-cell frame per egress')
     task = case(run, args.formal_plant or args.formal)
     replacements = {}
@@ -614,7 +615,8 @@ def main(argv):
     parser.add_argument('--formal-depth', type=int, default=48)
     parser.add_argument('--formal-store', action='store_true')
     parser.add_argument('--formal-partition',
-                        choices=('arbiter', 'slots', 'store', 'returns', 'return_path', 'reader', 'serializer'))
+                        choices=('arbiter', 'slots', 'store', 'returns', 'return_path', 'reader', 'serializer',
+                                 'wiring'))
     parser.add_argument('--formal-plant', choices=tuple(FORMAL_PLANTS))
     parser.add_argument('--workload', choices=WORKLOADS)
     parser.add_argument('--seed', type=int, default=17)
