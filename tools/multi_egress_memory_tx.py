@@ -228,6 +228,7 @@ def campaign(args, profile, latency, suite):
     top = declared['top']
     executable = build.path / 'obj' / f'V{top}'
     command = ['verilator', '--binary', '--timing', '--assert', '--coverage-user', '--timescale', '1ns/1ps',
+               '--replication-limit', '65536',
                '+define+UVM_NO_DPI', '--build-jobs', str(args.jobs), '--output-groups', '4',
                '--output-split', '20000', '--output-split-cfuncs', '500', '-CFLAGS', '-O0',
                '+incdir+' + str(uvm), str(uvm / 'uvm_pkg.sv'),

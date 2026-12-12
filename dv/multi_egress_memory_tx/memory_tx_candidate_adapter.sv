@@ -81,7 +81,7 @@ module memory_tx_candidate_adapter #(
                                 queue_record(bus.bindings[lane]) : '0;
         for (genvar slot = 0; slot < tm_scheduler_pkg::FRAME_SLOTS; slot++) begin : g_write
             assign binding_write[lane][slot] = binding[lane].present &&
-                slot == int'(active_index[lane] ^ active_owner[lane].present);
+                slot == (int'(active_index[lane]) ^ int'(active_owner[lane].present));
         end
 
         always_ff @(posedge bus.clk or negedge bus.reset_n) begin
@@ -146,7 +146,7 @@ module memory_tx_candidate_adapter #(
                 },
                 after_edge: '0,
                 reservation: '{
-                    state: '0,
+                    state: memory_tx_model_pkg::FREE,
                     desc: 8'(controller.g_tx[lane].slots.issue_cell.desc),
                     address: 10'(controller.g_tx[lane].slots.issue_cell.address),
                     position: 5'(controller.g_tx[lane].slots.issue_cell.position),
