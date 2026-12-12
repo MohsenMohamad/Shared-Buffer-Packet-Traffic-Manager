@@ -9,13 +9,16 @@ import resource
 import re
 import shutil
 import subprocess
+import sys
 from uuid import uuid4
 
 from evidence import Case, IGNORED, ROOT, Run, completed, output, sha
+from formal_solver import DEFAULT_SOLVER, smtbmc_engine, verify_solver
 from registry import read, sources
 
 PREPARATION = 'multi-egress-memory-tx-preparation'
 CANDIDATE = 'multi-egress-memory-tx-candidate'
+FORMAL = 'multi-egress-memory-tx-formal'
 SUITES = 'multi-egress-memory-tx/suites.json'
 WORKLOADS = ('mixed', 'saturated', 'single_egress', 'sparse', 'reset')
 SEEDS = (17, 31, 53, 71, 97, 131, 193, 257)
@@ -170,7 +173,9 @@ def bind_candidate(run, args, registered, identity):
     installation = args.installation.resolve()
     stamp = installation / '.tools/setup.json'
     tool_files = {}
-    for name in ('verilator', 'verilator_bin', 'verilator_coverage'):
+    tools = ('sby', 'yosys', 'yosys-smtbmc', DEFAULT_SOLVER, 'yosys-abc') if args.formal else (
+        'verilator', 'verilator_bin', 'verilator_coverage')
+    for name in tools:
         path = shutil.which(name)
         if not path or not Path(path).resolve().is_relative_to(installation / '.tools/install'):
             raise ValueError(f'Use the locked {name}')
@@ -239,7 +244,7 @@ def combine_candidate(args, argv):
                    effective_tree=tree, combined_revision=combined)
     run.finish()
     try:
-        process = subprocess.run([os.sys.executable, 'tools/multi_egress_memory_tx.py', *argv,
+        process = subprocess.run([sys.executable, 'tools/multi_egress_memory_tx.py', *argv,
                                   '--dv-revision', dv, '--installation', str(args.installation.resolve()),
                                   '--output', str(args.output)], cwd=worktree, check=False)
         return process.returncode
@@ -312,6 +317,52 @@ def campaign(args, profile, latency, suite, stage=None):
     return run.finish()
 
 
+def formal_campaign(args, profile, latency):
+    registry_path = f'sources/{FORMAL}.json'
+    declared = read(registry_path)
+    registered = sources(FORMAL)
+    identity = [*TOOL_INPUTS, *CONTRACTS, 'tools/formal_solver.py', 'tools/formal_symbols.py',
+                f'verification/{registry_path}', *registered['sources'], *registered['headers']]
+    run = Run(args.output / f'{FORMAL}-{profile}-l{latency}-{uuid4().hex[:8]}',
+              profile, source_paths=identity)
+    run.scope = 'FP-TX composed production model with one committed two-cell frame per egress'
+    task = case(run, args.formal)
+    try:
+        checked_toolchain(args.installation.resolve())
+        bind_candidate(run, args, registered, identity)
+        task.data.update(run.provenance)
+    except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
+        task.finish('TOOL_ERROR', str(error))
+        return run.finish()
+
+    top = declared['top']
+    depth = args.formal_depth
+    mode = 'prove' if args.formal == 'prove-pdr' else args.formal
+    engine = 'abc pdr' if args.formal == 'prove-pdr' else smtbmc_engine()
+    script = ' '.join([*(f'-I{ROOT / path}' for path in registered['include_dirs']),
+                       *(str(ROOT / path) for path in registered['sources'])])
+    config = task.path / 'fp-tx.sby'
+    config.write_text(f'[options]\nmode {mode}\ndepth {depth}\n\n[engines]\n{engine}\n'
+                      f'\n[script]\nread_slang --top {top} -GPROFILE={PROFILES[profile]} '
+                      f'-GMEM_RD_LATENCY={latency} {script}\n'
+                      f'select -assert-none t:$anyseq t:$anyconst\nprep -top {top}\n')
+    proof = task.path / 'work'
+    task.data['parameters'] = {'profile': profile, 'latency': latency, 'mode': mode,
+                               'depth': depth, 'engine': engine}
+    task.data['artifacts'].update(config=str(config), proof=str(proof))
+    task.data['formal_config_sha256'] = sha(config)
+    step = task.execute(['sby', '-d', proof, config], timeout=args.timeout, stem='sby')
+    transcript = output(step)
+    result, reason = completed(step, 'DONE (PASS,')
+    if result != 'TIMEOUT' and 'DONE (FAIL,' in transcript:
+        result, reason = 'FAIL', 'Counterexample or unreached cover'
+    if result != 'TIMEOUT' and 'DONE (UNKNOWN,' in transcript:
+        result, reason = 'INCONCLUSIVE', 'Engine returned UNKNOWN'
+    result, reason = verify_solver(task, engine, transcript, result, reason)
+    task.finish(result, reason)
+    return run.finish()
+
+
 def main(argv):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('action', choices=(PREPARATION, CANDIDATE))
@@ -321,6 +372,8 @@ def main(argv):
     parser.add_argument('--dv-revision', help=argparse.SUPPRESS)
     parser.add_argument('--stage', choices=('A', 'B', 'C', 'all'), default='all')
     parser.add_argument('--store-only', action='store_true')
+    parser.add_argument('--formal', choices=('prove', 'prove-pdr', 'bmc', 'cover'))
+    parser.add_argument('--formal-depth', type=int, default=48)
     parser.add_argument('--workload', choices=WORKLOADS)
     parser.add_argument('--seed', type=int, default=17)
     parser.add_argument('--jobs', type=int, default=2, choices=range(1, 9))
@@ -339,6 +392,11 @@ def main(argv):
     if args.action == CANDIDATE and not args.dv_revision:
         return combine_candidate(args, argv)
     suite = suites['candidate' if args.action == CANDIDATE else 'preparation']
+    if args.formal:
+        return max((formal_campaign(args, profile, latency)
+                    for profile in suite['profiles'] if args.profile in ('all', profile)
+                    for latency in suite['read_latencies'] if args.latency in ('all', str(latency))),
+                   default=1)
     stages = ('B',) if args.store_only else (tuple('ABC') if args.stage == 'all' else (args.stage,))
     results = [
         campaign(args, profile, latency, suite, stage)
@@ -350,4 +408,4 @@ def main(argv):
 
 
 if __name__ == '__main__':
-    raise SystemExit(main(os.sys.argv[1:]))
+    raise SystemExit(main(sys.argv[1:]))

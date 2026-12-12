@@ -53,4 +53,4 @@ requested RUN and wrote descriptor 0's cell 0 on the same edge. The write
 was gated while RUN was committing, leaving a later publication without a
 stored cell. Descriptor 2's write on a subsequent RUN-active edge
 committed. The composed stimulus now leaves the RUN transition edge empty.
-[RUN control](spec/multi-egress-interfaces.md#control-and-status)
+[RUN control](spec/multi-egress-interfaces.md#global-words)
