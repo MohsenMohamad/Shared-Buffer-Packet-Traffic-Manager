@@ -119,3 +119,15 @@ task automatic idle_rotation();
     step();
     drain_owners();
 endtask
+
+task automatic bind_at_fifteen();
+    pins.ready = 0;
+    load_frame(0, 0, 129, 21);
+    load_frame(0, 1, 60, 22);
+    pins.binding[0] = prepared[0][0];
+    step();
+    until_remaining(0, 15);
+    pins.binding[0] = prepared[0][1];
+    step();
+    drain_owners();
+endtask

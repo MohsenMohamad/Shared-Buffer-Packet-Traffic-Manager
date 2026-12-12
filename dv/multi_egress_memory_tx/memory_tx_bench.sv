@@ -1,9 +1,13 @@
 package memory_tx_bench_pkg;
     import memory_tx_model_pkg::*;
+    import memory_tx_observation_pkg::*;
     import uvm_pkg::*;
     `include "uvm_macros.svh"
+    `include "memory_tx_coverage.svh"
     `include "memory_tx_scoreboard.svh"
+    `include "memory_tx_agents.svh"
     `include "memory_tx_sequence.svh"
+    `include "memory_tx_random.svh"
 
     class memory_tx_monitor extends uvm_monitor;
         virtual memory_tx_bus bus;
@@ -24,8 +28,22 @@ package memory_tx_bench_pkg;
                 observation.edge_id = edge_id++;
                 observation.channel = channel;
                 case (channel)
-                    CALLER: observation.pins.caller = bus.caller;
-                    MEMORY: observation.pins.memory = bus.memory;
+                    CALLER: begin
+                        observation.pins.caller = bus.caller;
+                        observation.upstream.arrivals = bus.arrivals;
+                        observation.upstream.publication = bus.publication;
+                        observation.upstream.valid_bytes = bus.write_valid_bytes == 0 &&
+                            bus.memory.write_cell.present ? 7'd64 : bus.write_valid_bytes;
+                        observation.upstream.planted = bus.write_fault;
+                        observation.pins.memory.write_cell = bus.caller.reset_n &&
+                            bus.caller.running && bus.caller.initialized ? bus.write_cell : '0;
+                    end
+                    MEMORY: begin
+                        observation.pins.memory = bus.memory;
+                        observation.upstream.ram_write = bus.ram_write;
+                        if (!observation.upstream.ram_write.enable)
+                            observation.upstream.ram_write = '0;
+                    end
                     STREAM: observation.pins.stream = bus.stream;
                 endcase
                 #2;
@@ -43,40 +61,75 @@ package memory_tx_bench_pkg;
         endtask
     endclass
 
-    class memory_tx_test extends uvm_test;
-        `uvm_component_utils(memory_tx_test)
+    class memory_tx_env extends uvm_env;
+        `uvm_component_utils(memory_tx_env)
+        memory_tx_config cfg;
         virtual memory_tx_bus bus;
-        memory_tx_driver driver;
+        memory_tx_producer_driver producer;
+        memory_tx_sink_driver sink;
+        memory_tx_reset_driver reset_driver;
+        memory_tx_ram_driver ram_driver;
         memory_tx_monitor monitors[3];
-        uvm_sequencer #(memory_tx_item) sequencer;
+        memory_tx_virtual_sequencer coordinator;
         memory_tx_scoreboard scoreboard;
-        int profile, latency;
 
         function new(string name, uvm_component parent);
             super.new(name, parent);
         endfunction
 
         virtual function void build_phase(uvm_phase phase);
-            if (!uvm_config_db#(virtual memory_tx_bus)::get(this, "", "bus", bus) ||
-                !uvm_config_db#(int)::get(this, "", "profile", profile) ||
-                !uvm_config_db#(int)::get(this, "", "latency", latency))
-                `uvm_fatal("CONFIG", "Memory/TX bench configuration missing")
-            driver = new("driver", this);
-            driver.bus = bus;
-            sequencer = new("sequencer", this);
+            if (!uvm_config_db#(memory_tx_config)::get(this, "", "configuration", cfg))
+                `uvm_fatal("CONFIG", "Memory/TX environment configuration missing")
+            bus = cfg.bus;
+            coordinator = new("coordinator", this);
+            if (cfg.producer_role == UVM_ACTIVE) begin
+                producer = new("producer", this);
+                producer.bus = bus;
+                coordinator.producer = new("producer_sequencer", this);
+            end
+            if (cfg.sink_role == UVM_ACTIVE) begin
+                sink = new("sink", this);
+                sink.bus = bus;
+                coordinator.sink = new("sink_sequencer", this);
+            end
+            if (cfg.reset_role == UVM_ACTIVE) begin
+                reset_driver = new("reset_driver", this);
+                reset_driver.bus = bus;
+                coordinator.reset_agent = new("reset_sequencer", this);
+            end
+            if (cfg.ram_role == UVM_ACTIVE) begin
+                ram_driver = new("ram_driver", this);
+                ram_driver.bus = bus;
+                coordinator.ram = new("ram_sequencer", this);
+            end
             scoreboard = new("scoreboard", this);
-            scoreboard.model = new(profile, latency);
+            scoreboard.model = new(cfg.profile, cfg.latency);
+            scoreboard.workload = cfg.workload;
+            scoreboard.fault_enabled = cfg.workload == DIRECTED;
             foreach (monitors[index]) begin
-                monitors[index] = new($sformatf("monitor_%d", index), this);
+                monitors[index] = new($sformatf("monitor_%0d", index), this);
                 monitors[index].channel = sample_channel_t'(index);
                 monitors[index].bus = bus;
             end
         endfunction
 
         virtual function void connect_phase(uvm_phase phase);
-            driver.seq_item_port.connect(sequencer.seq_item_export);
+            if (producer != null) producer.seq_item_port.connect(coordinator.producer.seq_item_export);
+            if (sink != null) sink.seq_item_port.connect(coordinator.sink.seq_item_export);
+            if (reset_driver != null)
+                reset_driver.seq_item_port.connect(coordinator.reset_agent.seq_item_export);
+            if (ram_driver != null)
+                ram_driver.seq_item_port.connect(coordinator.ram.seq_item_export);
             foreach (monitors[index]) monitors[index].observed.connect(scoreboard.analysis_export);
         endfunction
+
+        virtual task run_phase(uvm_phase phase);
+            fork
+                batches();
+                resets();
+                eligibility();
+            join
+        endtask
 
         task automatic batches();
             int edge_id = 0;
@@ -112,78 +165,209 @@ package memory_tx_bench_pkg;
             end
         endtask
 
-        task automatic run_sequence(int unsigned seed, bit directed = 0);
+    endclass
+
+    class memory_tx_test extends uvm_test;
+        `uvm_component_utils(memory_tx_test)
+        memory_tx_config cfg;
+        memory_tx_env env;
+        int seed, simulator_seed;
+
+        function new(string name, uvm_component parent);
+            super.new(name, parent);
+        endfunction
+
+        virtual function workload_t selected_workload();
+            return DIRECTED;
+        endfunction
+
+        virtual function void build_phase(uvm_phase phase);
+            cfg = new();
+            if (!uvm_config_db#(virtual memory_tx_bus)::get(this, "", "bus", cfg.bus) ||
+                !uvm_config_db#(int)::get(this, "", "profile", cfg.profile) ||
+                !uvm_config_db#(int)::get(this, "", "latency", cfg.latency))
+                `uvm_fatal("CONFIG", "Memory/TX bench configuration missing")
+            void'(uvm_config_db#(uvm_active_passive_enum)::get(this, "", "ram_role", cfg.ram_role));
+            cfg.workload = selected_workload();
+            uvm_config_db#(memory_tx_config)::set(this, "env", "configuration", cfg);
+            env = memory_tx_env::type_id::create("env", this);
+        endfunction
+
+        task automatic run_sequence(int unsigned run_seed, write_fault_t fault,
+                                    output int unsigned fingerprint);
             memory_tx_sequence stimulus;
-            stimulus = new();
-            stimulus.bus = bus;
-            stimulus.seed = seed;
-            stimulus.directed = directed;
-            stimulus.ports = scoreboard.model.ports;
-            stimulus.capacity = scoreboard.model.cells;
-            stimulus.max_length = scoreboard.model.max_length;
-            stimulus.latency = latency;
-            scoreboard.finished = 0;
-            stimulus.start(sequencer);
-            begin
-                string detector;
-                detector = scoreboard.completion_check(scoreboard.finished, scoreboard.model.drained());
-                scoreboard.require(detector == "", detector);
+            memory_tx_random_sequence continuous;
+            string detector;
+            fingerprint = 0;
+            if (cfg.workload == DIRECTED) stimulus = new();
+            else begin
+                continuous = new();
+                continuous.workload = cfg.workload;
+                continuous.fault = fault;
+                stimulus = continuous;
             end
-            scoreboard.require(directed || stimulus.active_edges >= 4096, "SHORT_SEED");
-            $display("MEMORY_TX_DRAINED seed=%0d active_edges=%0d", seed, stimulus.active_edges);
+            stimulus.bus = cfg.bus;
+            stimulus.seed = run_seed;
+            stimulus.directed = cfg.workload == DIRECTED;
+            stimulus.ports = env.scoreboard.model.ports;
+            stimulus.capacity = env.scoreboard.model.cells;
+            stimulus.max_length = env.scoreboard.model.max_length;
+            stimulus.latency = cfg.latency;
+            env.scoreboard.expected_write_fault = fault;
+            stimulus.start(env.coordinator);
+            detector = env.scoreboard.completion_check(env.scoreboard.finished,
+                                                       env.scoreboard.model.drained());
+            env.scoreboard.require(detector == "", detector);
+            env.scoreboard.require(stimulus.directed || stimulus.active_edges >= 4096, "SHORT_SEED");
+            if (continuous != null) fingerprint = continuous.fingerprint;
+            $display("MEMORY_TX_DRAINED seed=%0d active_edges=%0d", run_seed, stimulus.active_edges);
         endtask
 
-        task automatic record_seed(int unsigned seed, string path, bit directed = 0);
-            scoreboard.output_file = $fopen(path, "w");
-            scoreboard.require(scoreboard.output_file != 0, "TRACE_OPEN");
-            run_sequence(seed, directed);
-            $fclose(scoreboard.output_file);
-            scoreboard.output_file = 0;
+        function automatic void close_coverage(string index_path);
+            int index_file, vector_file, status, kind, run_seed, size, legacy_size, records;
+            int counts[6];
+            int unsigned fingerprint, fingerprints[6][8];
+            string vector_path;
+            directed_bins_t frozen, legacy_union, seen_legacy;
+            random_bins_t random_union, seen_random, required_random;
+            bit [255:0] covered_seeds[6];
+            index_file = $fopen(index_path, "r");
+            env.scoreboard.require(index_file != 0, "COVERAGE_INDEX");
+            while ($fgets(vector_path, index_file) != 0) begin
+                if (vector_path.len() == 0) break;
+                if (vector_path[vector_path.len()-1] == 8'h0a)
+                    vector_path = vector_path.substr(0, vector_path.len()-2);
+                vector_file = $fopen(vector_path, "r");
+                env.scoreboard.require(vector_file != 0, "COVERAGE_RECORD");
+                status = $fscanf(vector_file, "%d %d %d %h %h %h", kind, run_seed, size,
+                                 seen_legacy, seen_random, fingerprint);
+                env.scoreboard.require(status == 6 && kind inside {[0:5]} &&
+                                       run_seed inside {[0:193], 257}, "COVERAGE_RECORD");
+                if (kind != 0) begin
+                    env.scoreboard.require(run_seed inside {17,31,53,71,97,131,193,257},
+                                           "COVERAGE_SEED");
+                    env.scoreboard.require(!covered_seeds[kind][run_seed%256],
+                                           "DUPLICATE_COVERAGE_SEED");
+                    covered_seeds[kind][run_seed%256] = 1;
+                    env.scoreboard.require(counts[kind] < 8, "COVERAGE_WORKLOAD_COUNT");
+                    for (int index = 0; index < counts[kind]; index++)
+                        env.scoreboard.require(fingerprints[kind][index] != fingerprint,
+                                               "STIMULUS_DIVERSITY");
+                    fingerprints[kind][counts[kind]] = fingerprint;
+                    random_union |= seen_random;
+                end else frozen = seen_legacy;
+                counts[kind]++;
+                legacy_size = size;
+                legacy_union |= seen_legacy;
+                records++;
+                $fclose(vector_file);
+            end
+            $fclose(index_file);
+            env.scoreboard.require(records == 41 && counts[0] == 1, "COVERAGE_RECORD_COUNT");
+            for (int index = 1; index <= 5; index++)
+                env.scoreboard.require(counts[index] == 8, "COVERAGE_WORKLOAD_COUNT");
+            required_random = memory_tx_random_coverage::required(env.scoreboard.model.ports);
+            $display("TX_CLOSURE directed=%0d/%0d combined=%0d/%0d random=%0d/%0d missing_random=%h",
+                $countones(frozen), legacy_size, $countones(legacy_union), legacy_size,
+                $countones(random_union & required_random), $countones(required_random),
+                required_random & ~random_union);
+            env.scoreboard.require($countones(legacy_union) == legacy_size, "FROZEN_COMBINED_COVERAGE");
+            env.scoreboard.require((random_union & required_random) == required_random,
+                                   "RANDOM_ONLY_COVERAGE");
+            $display("MEMORY_TX_PREPARATION_PASS");
+        endfunction
+
+        task automatic capability_probe();
+            memory_tx_frame_choices sample;
+            sample = new();
+            sample.minimum = 129;
+            sample.maximum = 184;
+            sample.srandom($urandom());
+            env.scoreboard.require((sample.randomize() with {length == 129; mark == 1;}) == 1,
+                                   "RANDOM_CAPABILITY_POSITIVE");
+            env.scoreboard.require(sample.length == 129 &&
+                                   sample.original_ecn inside {1, 2} && sample.mark,
+                                   "RANDOM_CAPABILITY_VALUE");
+            env.scoreboard.require((sample.randomize() with {length == 60;}) == 0,
+                                   "RANDOM_CAPABILITY_NEGATIVE");
+            $display("MEMORY_TX_RANDOM_CAPABILITY_PASS");
         endtask
 
         virtual task run_phase(uvm_phase phase);
-            int unsigned seeds[8] = '{17, 31, 53, 71, 97, 131, 193, 257};
-            string trace, replay;
-            bit smoke;
+            directed_bins_t legacy;
+            string trace, replay, coverage_path, closure;
+            int coverage_file, legacy_count, fault_select;
+            int unsigned fingerprint;
             phase.raise_objection(this);
             fork
-                batches();
-                resets();
-                eligibility();
                 begin
                     #2500000;
                     `uvm_fatal("SHUTDOWN_WATCHDOG", "Campaign did not finish by deadline")
                 end
             join_none
-            if (!$value$plusargs("TX_TRACE=%s", trace)) `uvm_fatal("CONFIG", "Trace path missing")
-            smoke = $test$plusargs("TX_SMOKE");
-            if ($value$plusargs("TX_REPLAY=%s", replay)) begin
-                scoreboard.replay_file = $fopen(replay, "r");
-                scoreboard.require(scoreboard.replay_file != 0, "REPLAY_OPEN");
-                record_seed(17, trace);
-                void'($fgetc(scoreboard.replay_file));
-                scoreboard.require($fgetc(scoreboard.replay_file) == -1, "REPLAY_TAIL");
-                $fclose(scoreboard.replay_file);
-                scoreboard.replay_file = 0;
-                $display("MEMORY_TX_REPLAY_PASS");
-            end else if ($test$plusargs("TX_SEED17")) begin
-                record_seed(17, trace);
-                $display("MEMORY_TX_SEED17_PASS");
-            end else begin
-                record_seed(0, trace, 1);
-                if (!smoke) begin
-                    foreach (seeds[index])
-                        record_seed(seeds[index], $sformatf("%s.%0d", trace, seeds[index]));
-                    scoreboard.finish_faults();
-                    scoreboard.finish_coverage();
+            if ($value$plusargs("TX_CLOSURE=%s", closure)) close_coverage(closure);
+            else if ($test$plusargs("TX_CAPABILITY")) capability_probe();
+            else begin
+                env.scoreboard.require($value$plusargs("TX_TRACE=%s", trace), "TRACE_PATH");
+                env.scoreboard.require($value$plusargs("TX_BINS=%s", coverage_path), "COVERAGE_PATH");
+                if (cfg.workload != DIRECTED) begin
+                    env.scoreboard.require($value$plusargs("TX_SEED=%d", seed) &&
+                        $value$plusargs("verilator+seed+%d", simulator_seed) &&
+                        simulator_seed == seed, "SIMULATOR_SEED");
                 end
-                if (smoke) $display("MEMORY_TX_SMOKE_PASS");
-                else $display("MEMORY_TX_CAMPAIGN_PASS");
+                env.scoreboard.output_file = $fopen(trace, "w");
+                env.scoreboard.require(env.scoreboard.output_file != 0, "TRACE_OPEN");
+                if ($value$plusargs("TX_REPLAY=%s", replay)) begin
+                    env.scoreboard.replay_file = $fopen(replay, "r");
+                    env.scoreboard.require(env.scoreboard.replay_file != 0, "REPLAY_OPEN");
+                end
+                void'($value$plusargs("TX_WRITE_FAULT=%d", fault_select));
+                run_sequence(seed, write_fault_t'(fault_select), fingerprint);
+                $fclose(env.scoreboard.output_file);
+                env.scoreboard.output_file = 0;
+                if (cfg.workload == DIRECTED) begin
+                    env.scoreboard.finish_faults();
+                    env.scoreboard.finish_directed();
+                end else env.scoreboard.random_coverage.report(cfg.workload, seed);
+                if ($test$plusargs("TX_WRITE_NEIGHBOR"))
+                    env.scoreboard.require(env.scoreboard.random_coverage.hits[5],
+                                           "NEXT_EDGE_REUSE_NEIGHBOR");
+                if (env.scoreboard.replay_file != 0) begin
+                    void'($fgetc(env.scoreboard.replay_file));
+                    env.scoreboard.require($fgetc(env.scoreboard.replay_file) == -1, "REPLAY_TAIL");
+                    $fclose(env.scoreboard.replay_file);
+                    env.scoreboard.replay_file = 0;
+                end
+                legacy = env.scoreboard.legacy_bins(legacy_count);
+                coverage_file = $fopen(coverage_path, "w");
+                env.scoreboard.require(coverage_file != 0, "COVERAGE_OPEN");
+                $fdisplay(coverage_file, "%0d %0d %0d %h %h %h", cfg.workload, seed, legacy_count,
+                          legacy, env.scoreboard.random_coverage.hits, fingerprint);
+                $fclose(coverage_file);
+                env.scoreboard.require(cfg.bus.serializer_done, "SERIALIZER_WITNESSES");
+                $display("MEMORY_TX_SCENARIO_PASS");
             end
-            scoreboard.require(bus.serializer_done, "SERIALIZER_WITNESSES");
             phase.drop_objection(this);
         endtask
     endclass
+
+    `define MEMORY_TX_WORKLOAD_TEST(name, kind) \
+        class name extends memory_tx_test; \
+            `uvm_component_utils(name) \
+            function new(string test_name, uvm_component parent); \
+                super.new(test_name, parent); \
+            endfunction \
+            virtual function workload_t selected_workload(); \
+                return kind; \
+            endfunction \
+        endclass
+
+    `MEMORY_TX_WORKLOAD_TEST(memory_tx_mixed_test, MIXED)
+    `MEMORY_TX_WORKLOAD_TEST(memory_tx_saturated_test, SATURATED)
+    `MEMORY_TX_WORKLOAD_TEST(memory_tx_single_egress_test, SINGLE_EGRESS)
+    `MEMORY_TX_WORKLOAD_TEST(memory_tx_sparse_test, SPARSE)
+    `MEMORY_TX_WORKLOAD_TEST(memory_tx_reset_test, RESET_FOCUSED)
+    `undef MEMORY_TX_WORKLOAD_TEST
 endpackage
 
 module memory_tx_bench;
@@ -191,10 +375,16 @@ module memory_tx_bench;
     import memory_tx_bench_pkg::*;
     parameter int PROFILE = 0;
     parameter int LATENCY = 1;
+    parameter bit RAM_ACTIVE = 1;
     bit clk = 1;
     always #5 clk = !clk;
     memory_tx_bus bus(clk);
     memory_tx_fixture #(.PORTS(PROFILE == 0 ? 4 : 2), .LATENCY(LATENCY)) fixture(bus);
+
+    memory_tx_write_adapter #(.PORTS(PROFILE == 0 ? 4 : 2)) write_adapter(bus);
+    if (RAM_ACTIVE) begin : substitute
+        memory_tx_ram_agent #(.LATENCY(LATENCY)) ram(bus);
+    end
 
     memory_tx_serializer_witness #(.PROFILE(PROFILE), .LATENCY(LATENCY))
         handoff(clk, bus.serializer_done);
@@ -211,6 +401,9 @@ module memory_tx_bench;
         uvm_config_db#(virtual memory_tx_bus)::set(null, "*", "bus", bus);
         uvm_config_db#(int)::set(null, "*", "profile", PROFILE);
         uvm_config_db#(int)::set(null, "*", "latency", LATENCY);
-        run_test("memory_tx_test");
+        uvm_config_db#(uvm_active_passive_enum)::set(null, "*", "ram_role",
+            RAM_ACTIVE ? UVM_ACTIVE : UVM_PASSIVE);
+        if ($test$plusargs("UVM_TESTNAME")) run_test();
+        else run_test("memory_tx_test");
     end
 endmodule

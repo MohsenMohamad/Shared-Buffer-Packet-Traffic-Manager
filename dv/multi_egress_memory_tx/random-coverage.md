@@ -7,7 +7,7 @@ vectors in SV for each profile and latency.
 
 | Hazard | Mandatory observed bins |
 | --- | --- |
-| Chain shape | Ascending neighbor, descending neighbor, fragmented link, physical maximum to zero, and interleaved writes while a predecessor chain is open |
+| Chain shape | Ascending neighbor, descending neighbor, fragmented link, physical maximum to zero, and interleaved writes while a predecessor chain is open. Completed multicell chains also classify as wholly ascending, wholly descending or fragmented |
 | Cell reuse | 1, 2–8, and 9+ edges from actual release, plus reuse while the releasing descriptor remains live |
 | Descriptor reuse | 1, 2–8, and 9+ edges from actual frame-final release to a new arrival |
 | Concurrency | Staggered arrivals with other egress work live, simultaneous arrivals and bindings, and every active egress count from 1 to N_TX |

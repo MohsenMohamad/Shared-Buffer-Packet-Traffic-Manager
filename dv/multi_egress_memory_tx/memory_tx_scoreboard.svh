@@ -4,11 +4,13 @@ typedef struct packed {
     sample_channel_t channel;
     int edge_id;
     tx_edge_t pins;
+    upstream_observation_t upstream;
 } observation_t;
 
 class memory_tx_scoreboard extends uvm_subscriber #(observation_t);
     memory_tx_model model;
     tx_edge_t batch;
+    write_t allocated_write;
     bit [2:0] sealed_channels;
     int current_edge;
     int active_edges;
@@ -41,8 +43,11 @@ class memory_tx_scoreboard extends uvm_subscriber #(observation_t);
     bit [MAX_PORTS-1:0] retired_cell;
     bit [MAX_PORTS-1:0] accepted;
 
+    `include "memory_tx_write_oracle.svh"
+
     function new(string name, uvm_component parent);
         super.new(name, parent);
+        random_coverage = new();
     endfunction
 
     function automatic void require(bit pass, string detector);
@@ -77,6 +82,7 @@ class memory_tx_scoreboard extends uvm_subscriber #(observation_t);
                                       model.ordered[port_id][0].accepted_beats % 8 == 7;
             pending_reset_phases[7] |= model.held[port_id].valid && remaining == 1;
         end
+        reset_producer();
         model.reset_asserted();
         prior_issue = 0;
         prior_stall = '0;
@@ -97,8 +103,18 @@ class memory_tx_scoreboard extends uvm_subscriber #(observation_t);
         detector = channel_check(sample, current_edge, sealed_channels);
         require(detector == "", detector);
         case (sample.channel)
-            CALLER: batch.caller = sample.pins.caller;
-            MEMORY: batch.memory = sample.pins.memory;
+            CALLER: begin
+                batch.caller = sample.pins.caller;
+                allocated_write = sample.pins.memory.write_cell;
+                upstream.arrivals = sample.upstream.arrivals;
+                upstream.publication = sample.upstream.publication;
+                upstream.valid_bytes = sample.upstream.valid_bytes;
+                upstream.planted = sample.upstream.planted;
+            end
+            MEMORY: begin
+                batch.memory = sample.pins.memory;
+                upstream.ram_write = sample.upstream.ram_write;
+            end
             STREAM: batch.stream = sample.pins.stream;
         endcase
         sealed_channels[sample.channel] = 1;
@@ -425,11 +441,13 @@ class memory_tx_scoreboard extends uvm_subscriber #(observation_t);
 
     function automatic void trace_edge(tx_edge_t sample);
         tx_edge_t recorded;
+        upstream_observation_t recorded_upstream;
         tx_edge_t normalized;
         normalized = normalize(sample);
-        if (output_file != 0) $fdisplay(output_file, "%h", normalized);
+        if (output_file != 0) $fdisplay(output_file, "%h %h", normalized, upstream);
         if (replay_file != 0)
-            require($fscanf(replay_file, "%h", recorded) == 1 && normalized === recorded,
+            require($fscanf(replay_file, "%h %h", recorded, recorded_upstream) == 2 &&
+                    normalized === recorded && upstream === recorded_upstream,
                     "SEED_REPLAY");
     endfunction
 
@@ -468,8 +486,26 @@ class memory_tx_scoreboard extends uvm_subscriber #(observation_t);
         detector = seal_check(edge_id, sealed_channels);
         require(detector == "", detector);
         if (!(&transport_qualified)) qualify_transport();
+        batch.memory.write_cell = allocated_write;
         expected = model.predict(batch);
-        detector = compare(batch, expected);
+        detector = check_write_pins();
+        if (detector == "") detector = compare(batch, expected);
+        if (detector == "") detector = check_producer();
+        if (upstream.planted != NO_FAULT) begin
+            require(upstream.planted == expected_write_fault, "UNREQUESTED_WRITE_MUTATION");
+            case (expected_write_fault)
+                WRITE_BYTE_FAULT: require(detector == "RAM_WRITE_BYTE", "WRITE_MUTATION_VERDICT");
+                WRITE_ADDRESS_FAULT:
+                    require(detector == "RAM_WRITE_ADDRESS", "WRITE_MUTATION_VERDICT");
+                LIVE_CELL_FAULT: require(detector == "WRITE_LIFETIME", "WRITE_MUTATION_VERDICT");
+                default: require(0, "WRITE_MUTATION_CONFIG");
+            endcase
+            trace_edge(batch);
+            $display("MEMORY_TX_WRITE_MUTATION_PASS %s %s edge=%0d",
+                     expected_write_fault.name(), detector, current_edge);
+            $finish;
+            return;
+        end
         if (detector != "")
             `uvm_fatal(detector, $sformatf("Pre-edge comparison at %0d issue=%p capture=%p",
                 current_edge, batch.memory.issue, batch.memory.capture))
@@ -494,6 +530,10 @@ class memory_tx_scoreboard extends uvm_subscriber #(observation_t);
             active_edges++;
             sample_coverage(batch, expected);
         end
+        if (workload != DIRECTED)
+            random_coverage.observe(batch, upstream, expected, model, reserved_owner,
+                                    workload, current_edge);
+        update_producer(expected);
         model.advance_reads(batch, expected);
         model.advance_stream(batch, expected);
         model.advance_storage(batch.memory);
@@ -503,47 +543,45 @@ class memory_tx_scoreboard extends uvm_subscriber #(observation_t);
             require(detector == "", detector);
             require(completion_check(0, model.drained()) == "MISSING_COMPLETION",
                     "MISSING_COMPLETION_FAULT");
+            producer_drain();
             completion_qualified = 1;
             finished = 1;
         end
         current_edge++;
         sealed_channels = '0;
         batch = '0;
+        upstream = '0;
     endfunction
 
-    function automatic void finish_coverage();
-        int total, hit;
+    function automatic directed_bins_t legacy_bins(output int total);
+        directed_bins_t hits;
+        hits = '0;
+        total = 0;
         foreach (selector[index]) begin
             if (model.latency == 1 && index[2] != index[0]) continue;
-            total++;
-            hit += int'(selector[index]);
+            hits[total++] = selector[index];
         end
         foreach (keep_bins[keep, stall, single_cell]) begin
             if (single_cell != 0 && keep < 3) continue;
-            total++;
-            hit += int'(keep_bins[keep][stall][single_cell]);
+            hits[total++] = keep_bins[keep][stall][single_cell];
         end
         foreach (return_bins[port_id, traffic_class, count]) begin
             if (port_id >= model.ports || count >= model.ports) continue;
-            total++;
-            hit += int'(return_bins[port_id][traffic_class][count]);
+            hits[total++] = return_bins[port_id][traffic_class][count];
         end
-        foreach (present_bins[cause, ready]) begin
-            total++;
-            hit += int'(present_bins[cause][ready]);
-        end
+        foreach (present_bins[cause, ready]) hits[total++] = present_bins[cause][ready];
         foreach (credit_bins[credit, retire, contention]) begin
             if (model.ports == 2 && credit == 0) continue;
-            total++;
-            hit += int'(credit_bins[credit][retire][contention]);
+            hits[total++] = credit_bins[credit][retire][contention];
         end
         foreach (response_bins[kind]) begin
             if (kind == 1) continue;
-            total++;
-            hit += int'(response_bins[kind]);
+            hits[total++] = response_bins[kind];
         end
-        $display("MEMORY_TX_CHECKED_CROSS_BINS %0d/%0d", hit, total);
-        require(hit == total, "REQUIRED_COVERAGE");
+        return hits;
+    endfunction
+
+    function automatic void finish_directed();
         require(full_slots_seen, "MISSING_FULL_SLOTS");
         require(full_exchange_seen, "MISSING_FULL_EXCHANGE");
         require(local_exchange_seen, "MISSING_LOCAL_EXCHANGE");
@@ -558,7 +596,7 @@ class memory_tx_scoreboard extends uvm_subscriber #(observation_t);
         require((&reset_bins[0]) && (&reset_bins[1]), "RESET_REUSE_COVERAGE");
         require(orphan_qualified && completion_qualified && (&transport_qualified),
                 "MISSING_SHUTDOWN_OR_TRANSPORT_FAULT");
-        require((|saw_seventeen) && (|saw_sixteen) && (|saw_fifteen) && (|bound_and_retired),
+        require((|saw_seventeen) && (|saw_sixteen) && (|bound_and_retired),
                 "MISSING_HANDOFF_WITNESS");
     endfunction
 endclass

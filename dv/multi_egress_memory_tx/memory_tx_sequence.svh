@@ -8,45 +8,16 @@ typedef struct packed {
     lookup_t abort_lookup;
 } drive_t;
 
-class memory_tx_item extends uvm_sequence_item;
-    drive_t pins;
-    function new(string name = "memory_tx_item");
-        super.new(name);
-    endfunction
-endclass
-
-class memory_tx_driver extends uvm_driver #(memory_tx_item);
-    virtual memory_tx_bus bus;
-
-    function new(string name, uvm_component parent);
-        super.new(name, parent);
-    endfunction
-
-    virtual task run_phase(uvm_phase phase);
-        memory_tx_item item;
-        forever begin
-            seq_item_port.get_next_item(item);
-            @(negedge bus.clk);
-            bus.reset_n = item.pins.reset_n;
-            bus.initialized = item.pins.initialized;
-            bus.running = item.pins.running;
-            bus.ready = item.pins.ready;
-            bus.bindings = item.pins.binding;
-            bus.write_cell = item.pins.write_cell;
-            bus.cleanup = item.pins.cleanup;
-            bus.abort_request = item.pins.abort_lookup;
-            bus.finish = item.pins.finish;
-            @(posedge bus.clk);
-            #4;
-            seq_item_port.item_done();
-        end
-    endtask
-endclass
-
-class memory_tx_sequence extends uvm_sequence #(memory_tx_item);
+class memory_tx_sequence extends uvm_sequence #(uvm_sequence_item);
+    memory_tx_virtual_sequencer agents;
+    memory_tx_pin_sequence #(producer_item_t) producer;
+    memory_tx_pin_sequence #(sink_item_t) sink;
+    memory_tx_pin_sequence #(reset_item_t) reset_actor;
+    memory_tx_pin_sequence #(ram_item_t) ram_actor;
+    producer_pins_t extra_pins;
+    ram_pins_t ram_policy;
     virtual memory_tx_bus bus;
     int ports, capacity, max_length, latency;
-    int unsigned random_state;
     int active_edges;
     int unsigned seed;
     bit directed;
@@ -57,19 +28,30 @@ class memory_tx_sequence extends uvm_sequence #(memory_tx_item);
         super.new(name);
     endfunction
 
-    function automatic int unsigned draw();
-        random_state ^= random_state << 13;
-        random_state ^= random_state >> 17;
-        random_state ^= random_state << 5;
-        return random_state;
-    endfunction
-
-    task automatic step();
-        memory_tx_item item;
-        item = new();
-        start_item(item);
-        item.pins = pins;
-        finish_item(item);
+    virtual task step();
+        producer_item_t upstream_item;
+        sink_item_t ready_item;
+        reset_item_t control_item;
+        ram_item_t memory_item;
+        upstream_item = new();
+        ready_item = new();
+        control_item = new();
+        memory_item = new();
+        memory_item.pins = ram_policy;
+        upstream_item.pins = extra_pins;
+        upstream_item.pins.binding = pins.binding;
+        upstream_item.pins.write_cell = pins.write_cell;
+        upstream_item.pins.cleanup = pins.cleanup;
+        upstream_item.pins.abort_lookup = pins.abort_lookup;
+        ready_item.pins = pins.ready;
+        control_item.pins = '{pins.reset_n, pins.initialized, pins.running, pins.finish};
+        fork
+            producer.send(upstream_item);
+            sink.send(ready_item);
+            reset_actor.send(control_item);
+            if (agents.ram != null) ram_actor.send(memory_item);
+        join
+        extra_pins = '0;
         if (pins.reset_n && pins.initialized && pins.running) active_edges++;
         pins.binding = '0;
         pins.write_cell = '0;
@@ -284,6 +266,7 @@ class memory_tx_sequence extends uvm_sequence #(memory_tx_item);
         latency_pattern();
         return_cross();
         full_and_handoff();
+        bind_at_fifteen();
         exchange_witness(0);
         exchange_witness(1);
         promotion_with_capture(0);
@@ -293,43 +276,25 @@ class memory_tx_sequence extends uvm_sequence #(memory_tx_item);
         idle_rotation();
     endtask
 
-    task automatic random_round();
-        int length, second_length, key, traffic_class;
-        int remaining;
-        bit [MAX_PORTS-1:0] waiting_next;
-        pins.ready = '0;
-        for (int port_id = 0; port_id < ports; port_id++) begin
-            length = 60 + int'(draw() % (max_length - 59));
-            second_length = 60 + int'(draw() % (max_length - 59));
-            key = int'(draw());
-            traffic_class = int'(draw() % 4);
-            load_frame(port_id, 0, length, key, traffic_class);
-            load_frame(port_id, 1, second_length, key, (traffic_class + 1) % 4);
-        end
-        for (int port_id = 0; port_id < ports; port_id++)
-            pins.binding[port_id] = prepared[port_id][0];
-        step();
-        waiting_next = 4'((1 << ports) - 1);
-        do begin
-            for (int port_id = 0; port_id < ports; port_id++) begin
-                pins.ready[port_id] = draw() % 4 != 0;
-                remaining = int'(bus.stream.remaining_after[port_id]);
-                if (waiting_next[port_id] && remaining <= 16 && (draw() % 8 < 3 || remaining == 0)) begin
-                    pins.binding[port_id] = prepared[port_id][1];
-                    waiting_next[port_id] = 0;
-                end
-            end
-            step();
-        end while (waiting_next != 0 || bus.stream.active_after != '0);
+    virtual task exercise();
+        run_directed();
+        drain_owners();
     endtask
 
     virtual task body();
-        random_state = seed;
+        if (!$cast(agents, m_sequencer))
+            `uvm_fatal("CONFIG", "Virtual sequencer missing")
+        producer = new();
+        sink = new();
+        reset_actor = new();
+        ram_actor = new();
+        producer.set_sequencer(agents.producer);
+        sink.set_sequencer(agents.sink);
+        reset_actor.set_sequencer(agents.reset_agent);
+        if (agents.ram != null) ram_actor.set_sequencer(agents.ram);
         active_edges = 0;
         restart();
-        if (directed) run_directed();
-        else while (active_edges < 4096) random_round();
-        drain_owners();
+        exercise();
         pins.finish = 1;
         step();
     endtask

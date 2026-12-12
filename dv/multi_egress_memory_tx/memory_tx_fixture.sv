@@ -1,5 +1,6 @@
 interface memory_tx_bus(input logic clk);
     import memory_tx_model_pkg::*;
+    import memory_tx_observation_pkg::*;
     caller_t caller;
     memory_t memory;
     stream_t stream;
@@ -10,6 +11,13 @@ interface memory_tx_bus(input logic clk);
     logic [MAX_PORTS-1:0] ready;
     binding_t [MAX_PORTS-1:0] bindings;
     write_t write_cell;
+    binding_t [MAX_PORTS-1:0] arrivals;
+    binding_t publication;
+    logic [6:0] write_valid_bytes;
+    write_fault_t write_fault;
+    ram_write_t ram_write;
+    cell_data_t ram_read_data;
+    ram_pins_t ram_policy;
     return_t cleanup;
     lookup_t abort_request;
 endinterface
@@ -28,9 +36,6 @@ module memory_tx_fixture #(parameter int PORTS = 4, LATENCY = 1)(memory_tx_bus b
     } buffer_t;
 
     cell_id_t links[1024];
-    cell_data_t ram[1024];
-    cell_data_t ram_pipe[2], old_bus;
-    bit ram_due[2];
     issue_t routing[2];
     binding_t active[MAX_PORTS], successor[MAX_PORTS];
     int beats_left[MAX_PORTS], cell_read_index[256];
@@ -124,7 +129,7 @@ module memory_tx_fixture #(parameter int PORTS = 4, LATENCY = 1)(memory_tx_bus b
         bus.caller.running = bus.running;
         bus.caller.finish = bus.finish;
         bus.caller.ready = bus.ready;
-        bus.memory.raw_read_data = ram_due[LATENCY-1] ? ram_pipe[LATENCY-1] : old_bus;
+        bus.memory.raw_read_data = bus.ram_read_data;
         bus.memory.cursor_before = 2'(priority_port);
         next_priority = priority_port;
         if (bus.reset_n && bus.initialized && bus.running) begin
@@ -216,20 +221,12 @@ module memory_tx_fixture #(parameter int PORTS = 4, LATENCY = 1)(memory_tx_bus b
     always @(negedge bus.reset_n) clear_control();
 
     always @(posedge bus.clk) begin
-        ram_due[1] = ram_due[0];
-        ram_pipe[1] = ram_pipe[0];
-        ram_due[0] = bus.memory.issue.present;
-        if (bus.memory.issue.present)
-            ram_pipe[0] = ram[bus.memory.issue.address];
-        if (bus.memory.capture.present) old_bus = bus.memory.raw_read_data;
-        else old_bus = {old_bus[503:0], old_bus[511:504]} ^ 512'hcc;
         if (!bus.reset_n) clear_control();
         else if (bus.initialized && bus.running) begin
             update_reservations();
             accept_bindings();
             priority_port = next_priority;
             if (bus.memory.write_cell.present) begin
-                ram[bus.memory.write_cell.address] = bus.memory.write_cell.data;
                 if (bus.memory.write_cell.append)
                     links[bus.memory.write_cell.predecessor] = bus.memory.write_cell.address;
             end
@@ -241,5 +238,36 @@ module memory_tx_fixture #(parameter int PORTS = 4, LATENCY = 1)(memory_tx_bus b
             bus.stream.next_after[port_id] = successor[port_id];
             bus.stream.remaining_after[port_id] = 8'(beats_left[port_id]);
         end
+    end
+endmodule
+
+// The pin adapter and storage agent see only the committed write command.
+module memory_tx_write_adapter #(parameter int PORTS = 4)(memory_tx_bus bus);
+    import memory_tx_observation_pkg::*;
+    assign bus.ram_write.enable = bus.reset_n && bus.initialized && bus.running &&
+                                  bus.write_cell.present;
+    assign bus.ram_write.address = bus.write_cell.address ^
+        (bus.write_fault == WRITE_ADDRESS_FAULT ? 10'd1 : 10'd0);
+    assign bus.ram_write.data = bus.write_cell.data ^
+        (bus.write_fault == WRITE_BYTE_FAULT ? 512'd1 : 512'd0);
+endmodule
+
+module memory_tx_ram_agent #(parameter int LATENCY = 1)(memory_tx_bus bus);
+    import memory_tx_model_pkg::*;
+    cell_data_t storage[1024];
+    cell_data_t response[2], old_word;
+    bit due[2];
+    assign bus.ram_read_data = due[LATENCY-1] ? response[LATENCY-1] :
+        (bus.ram_policy.override_idle ? bus.ram_policy.idle_data : old_word);
+
+    // Keep both the array and the physical RAM response pipe through local reset.
+    always @(posedge bus.clk) begin
+        response[1] <= response[0];
+        due[1] <= due[0];
+        due[0] <= bus.memory.issue.present;
+        if (bus.memory.issue.present) response[0] <= storage[bus.memory.issue.address];
+        if (bus.ram_write.enable) storage[bus.ram_write.address] <= bus.ram_write.data;
+        if (due[LATENCY-1]) old_word <= response[LATENCY-1];
+        else old_word <= {old_word[503:0], old_word[511:504]} ^ 512'hcc;
     end
 endmodule

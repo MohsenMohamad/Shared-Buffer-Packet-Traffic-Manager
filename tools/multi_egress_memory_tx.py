@@ -1,5 +1,6 @@
 """Launch the independent memory/TX fixture or fail closed when unbound."""
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import json
 import os
 from pathlib import Path
@@ -13,6 +14,8 @@ from registry import read, sources
 PREPARATION = 'multi-egress-memory-tx-preparation'
 CANDIDATE = 'multi-egress-memory-tx-candidate'
 SUITES = 'multi-egress-memory-tx/suites.json'
+WORKLOADS = ('mixed', 'saturated', 'single_egress', 'sparse', 'reset')
+SEEDS = (17, 31, 53, 71, 97, 131, 193, 257)
 PROFILES = {'primary': 0, 'small': 1}
 TOOL_INPUTS = ('Makefile', 'tools/run.py', 'tools/registry.py', 'tools/evidence.py',
                'tools/failure_capture.py', 'tools/multi_egress_memory_tx.py',
@@ -54,12 +57,64 @@ def case(run, name):
 def simulate(run, args, executable, name, parameters, marker, switches=()):
     sim = case(run, name)
     trace = sim.path / 'observed.hex'
-    sim.data['artifacts']['sampled_edge_stream'] = str(trace)
+    vector = sim.path / 'bins.txt'
+    native = sim.path / 'coverage.dat'
+    sim.data['artifacts'].update(sampled_edge_stream=str(trace),
+                                 coverage_vector=str(vector), simulator_coverage=str(native))
     sim.data['parameters'] = parameters
-    step = sim.execute([str(executable), '+UVM_NO_RELNOTES', f'+TX_TRACE={trace}', *switches],
+    step = sim.execute([str(executable), '+UVM_NO_RELNOTES', f'+TX_TRACE={trace}',
+                        f'+TX_BINS={vector}', f'+verilator+coverage+file+{native}', *switches],
                        timeout=args.timeout, cwd=sim.path, stem='simulation')
     passed = sim.finish(*completed(step, marker))
-    return trace if passed else None
+    return (trace, vector) if passed else None
+
+
+def scenario(run, args, executable, parameters, workload, seed, name=None, switches=(),
+             marker='MEMORY_TX_SCENARIO_PASS'):
+    selection = (f'+UVM_TESTNAME=memory_tx_{workload}_test',
+                 f'+verilator+seed+{seed}', f'+TX_SEED={seed}') if workload else ()
+    return simulate(run, args, executable, name or f'{workload}-{seed}',
+                    dict(parameters, workload=workload or 'directed', seed=seed), marker,
+                    (*selection, *switches))
+
+
+def execute_suite(run, args, executable, parameters):
+    capability = simulate(run, args, executable, 'native-randomization', parameters,
+                          'MEMORY_TX_RANDOM_CAPABILITY_PASS',
+                          ('+TX_CAPABILITY', '+verilator+seed+17'))
+    directed = scenario(run, args, executable, parameters, None, 0, 'directed')
+    if args.smoke or capability is None:
+        return
+
+    cases = [(workload, seed) for workload in WORKLOADS for seed in SEEDS]
+    outcomes = {}
+    with ThreadPoolExecutor(max_workers=args.jobs) as executor:
+        for (workload, seed), result in zip(cases, executor.map(
+                lambda item: scenario(run, args, executable, parameters, *item), cases)):
+            outcomes[(workload, seed)] = result
+
+    for workload in WORKLOADS:
+        baseline = outcomes[(workload, 17)]
+        if baseline is None:
+            case(run, f'{workload}-17-replay').finish('NOT_RUN', 'Cold baseline did not complete')
+            continue
+        switches = [f'+TX_REPLAY={baseline[0]}']
+        if workload == 'mixed':
+            switches.append('+TX_WRITE_NEIGHBOR')
+        scenario(run, args, executable, parameters, workload, 17,
+                 f'{workload}-17-replay', switches)
+    for index, fault in enumerate(('write-byte', 'write-address', 'live-cell'), start=1):
+        scenario(run, args, executable, parameters, 'mixed', 17, fault,
+                 (f'+TX_WRITE_FAULT={index}',), 'MEMORY_TX_WRITE_MUTATION_PASS')
+
+    records = [directed, *outcomes.values()]
+    if any(record is None for record in records):
+        case(run, 'sv-coverage-closure').finish('NOT_RUN', 'A coverage input did not complete')
+        return
+    index = run.path / 'coverage-inputs.txt'
+    index.write_text(''.join(f'{record[1]}\n' for record in records))
+    simulate(run, args, executable, 'sv-coverage-closure', parameters,
+             'MEMORY_TX_PREPARATION_PASS', (f'+TX_CLOSURE={index}',))
 
 
 def campaign(args, profile, latency, suite):
@@ -81,7 +136,7 @@ def campaign(args, profile, latency, suite):
         return run.finish()
     top = declared['top']
     executable = build.path / 'obj' / f'V{top}'
-    command = ['verilator', '--binary', '--timing', '--assert', '--timescale', '1ns/1ps',
+    command = ['verilator', '--binary', '--timing', '--assert', '--coverage-user', '--timescale', '1ns/1ps',
                '+define+UVM_NO_DPI', '--build-jobs', str(args.jobs), '--output-groups', '4',
                '--output-split', '20000', '--output-split-cfuncs', '500', '-CFLAGS', '-O0',
                '+incdir+' + str(uvm), str(uvm / 'uvm_pkg.sv'),
@@ -99,19 +154,11 @@ def campaign(args, profile, latency, suite):
         build.finish('TOOL_ERROR', 'Expected simulation executable is absent')
     else:
         build.finish('PASS')
-        parameters = build.data['parameters']
-        if args.smoke:
-            simulate(run, args, executable, 'smoke', parameters, 'MEMORY_TX_SMOKE_PASS',
-                     ('+TX_SMOKE',))
-        else:
-            simulate(run, args, executable, 'campaign', parameters, 'MEMORY_TX_CAMPAIGN_PASS')
-            baseline = simulate(run, args, executable, 'seed-17-cold', parameters,
-                                'MEMORY_TX_SEED17_PASS', ('+TX_SEED17',))
-            if baseline is not None:
-                simulate(run, args, executable, 'seed-17-cold-replay', parameters,
-                         'MEMORY_TX_REPLAY_PASS', (f'+TX_REPLAY={baseline}',))
-            else:
-                case(run, 'seed-17-cold-replay').finish('NOT_RUN', 'Baseline did not complete')
+        try:
+            execute_suite(run, args, executable, build.data['parameters'])
+        finally:
+            if not args.keep_build:
+                shutil.rmtree(executable.parent)
     return run.finish()
 
 
@@ -126,6 +173,7 @@ def main(argv):
     parser.add_argument('--output', type=Path, default=ROOT / '.build/runs')
     parser.add_argument('--installation', type=Path, default=ROOT)
     parser.add_argument('--smoke', action='store_true')
+    parser.add_argument('--keep-build', action='store_true')
     args = parser.parse_args(argv)
     if not 0 < args.timeout <= 3600 or not 0 < args.build_timeout <= 3600:
         parser.error('Timeouts must be in 1..3600 seconds')
