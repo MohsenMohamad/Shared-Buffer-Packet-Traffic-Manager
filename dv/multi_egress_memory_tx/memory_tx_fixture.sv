@@ -7,6 +7,7 @@ interface memory_tx_bus(input logic clk);
     tx_edge_t sampled;
     physical_slots_t physical_slots;
     physical_memory_t physical_memory;
+    physical_frames_t physical_frames;
     logic reset_n = 0;
     logic [MAX_PORTS-1:0] expected_eligible;
     logic serializer_done;

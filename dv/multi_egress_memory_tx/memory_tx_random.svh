@@ -345,7 +345,7 @@ class memory_tx_random_sequence extends memory_tx_sequence;
                             frames[id].chain[0] == cell_id_t'(reuse_hint_cell)))
                 urgent_writer = id;
         end
-        offer_bindings();
+        if (stage != 2) offer_bindings();
         for (int candidate = 0; candidate < descriptor_count; candidate++) begin
             if (frames[candidate].state != PUBLICATION) continue;
             extra_pins.publication = frames[candidate].binding;
@@ -363,6 +363,7 @@ class memory_tx_random_sequence extends memory_tx_sequence;
             pins.running = 0;
             repeat (3) step();
             pins.running = 1;
+            if (stage == 2) step();
             idle_toggled = 1;
         end
         if (cycle % 193 < 20) idle_toggled = 0;

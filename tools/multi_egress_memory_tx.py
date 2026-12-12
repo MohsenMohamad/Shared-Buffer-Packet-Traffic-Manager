@@ -1,6 +1,7 @@
 """Launch independent memory/TX preparation and exact-source candidate cases."""
 import argparse
 from concurrent.futures import ThreadPoolExecutor
+import gzip
 import json
 import os
 from pathlib import Path
@@ -57,7 +58,7 @@ def case(run, name):
     return result
 
 
-def simulate(run, args, executable, name, parameters, marker, switches=()):
+def simulate(run, args, executable, name, parameters, marker, switches=(), keep_trace=False):
     sim = case(run, name)
     trace = sim.path / 'observed.hex'
     vector = sim.path / 'bins.txt'
@@ -72,7 +73,17 @@ def simulate(run, args, executable, name, parameters, marker, switches=()):
     step = sim.execute([str(executable), '+UVM_NO_RELNOTES', f'+TX_TRACE={trace}',
                         f'+TX_BINS={vector}', f'+verilator+coverage+file+{native}', *switches],
                        timeout=args.timeout, cwd=sim.path, stem='simulation')
-    passed = sim.finish(*completed(step, marker))
+    result = completed(step, marker)
+    if args.action == CANDIDATE and result[0] == 'PASS':
+        for artifact in ('physical_commits', 'sampled_edge_stream'):
+            raw = Path(sim.data['artifacts'][artifact])
+            if raw.is_file() and (artifact != 'sampled_edge_stream' or not keep_trace):
+                compressed = raw.with_suffix(raw.suffix + '.gz')
+                with raw.open('rb') as source, gzip.open(compressed, 'wb', compresslevel=1) as dest:
+                    shutil.copyfileobj(source, dest)
+                raw.unlink()
+                sim.data['artifacts'][artifact] = str(compressed)
+    passed = sim.finish(*result)
     return (trace, vector) if passed else None
 
 
@@ -82,16 +93,24 @@ def scenario(run, args, executable, parameters, workload, seed, name=None, switc
                  f'+verilator+seed+{seed}', f'+TX_SEED={seed}') if workload else ()
     return simulate(run, args, executable, name or f'{workload}-{seed}',
                     dict(parameters, workload=workload or 'directed', seed=seed), marker,
-                    (*selection, *switches))
+                    (*selection, *switches), keep_trace=name is None and seed == 17)
 
 
 def execute_suite(run, args, executable, parameters):
+    if args.workload:
+        scenario(run, args, executable, parameters, args.workload, args.seed)
+        return
     capability = simulate(run, args, executable, 'native-randomization', parameters,
                           'MEMORY_TX_RANDOM_CAPABILITY_PASS',
                           ('+TX_CAPABILITY', '+verilator+seed+17'))
     directed = scenario(run, args, executable, parameters, None, 0, 'directed')
     if args.smoke or capability is None:
         return
+    if args.action == CANDIDATE:
+        scenario(run, args, executable, parameters, None, 0, 'length-sweep', ('+TX_LENGTH_SWEEP',))
+        if parameters['stage'] == 'B':
+            scenario(run, args, executable, parameters, 'mixed', 401, 'composed-stress',
+                     ('+TX_COMPOSED_STRESS',))
 
     seeds = CANDIDATE_SEEDS if args.action == CANDIDATE else SEEDS
     cases = [(workload, seed) for workload in WORKLOADS for seed in seeds]
@@ -200,7 +219,7 @@ def combine_candidate(args, argv):
         git('worktree', 'remove', str(worktree))
 
 
-def campaign(args, profile, latency, suite):
+def campaign(args, profile, latency, suite, stage=None):
     source_set = suite['source_set']
     declared = read(f'sources/{source_set}.json')
     registered = sources(source_set)
@@ -210,10 +229,13 @@ def campaign(args, profile, latency, suite):
     production = args.action == CANDIDATE
     if production:
         identity.append(f'verification/sources/{PREPARATION}.json')
-    run = Run(args.output / f'{args.action}-{profile}-l{latency}-{uuid4().hex[:8]}',
+    boundary = f'-{stage}' if stage else ''
+    run = Run(args.output / f'{args.action}-{profile}-l{latency}{boundary}-{uuid4().hex[:8]}',
               profile, source_paths=identity)
-    run.scope = ('Production tm_memory_tx with modeled callers and RAM' if production else
-                 'Independent memory and TX signal fixture')
+    run.scope = {
+        'A': 'Production tm_memory_tx with modeled callers and RAM',
+        'B': 'Production tm_memory_tx_system and payload store',
+    }.get(stage, 'Independent memory and TX signal fixture')
     try:
         uvm = checked_toolchain(args.installation.resolve())
         if production:
@@ -224,7 +246,7 @@ def campaign(args, profile, latency, suite):
     build = case(run, 'uvm-build')
     build.data['parameters'] = {'profile': profile, 'latency': latency}
     if production:
-        build.data['parameters']['stage'] = 'A'
+        build.data['parameters']['stage'] = stage
     top = declared['top']
     executable = build.path / 'obj' / f'V{top}'
     command = ['verilator', '--binary', '--timing', '--assert', '--coverage-user', '--timescale', '1ns/1ps',
@@ -236,7 +258,8 @@ def campaign(args, profile, latency, suite):
                *registered['sources'], '--top-module', top, '--Mdir', str(executable.parent),
                f'-GPROFILE={PROFILES[profile]}', f'-GLATENCY={latency}']
     if production:
-        command.extend(('+define+MEMORY_TX_PRODUCTION', '--coverage-line', '--coverage-toggle'))
+        command.extend(('+define+MEMORY_TX_PRODUCTION', f'-GSTAGE={1 if stage == "A" else 2}',
+                        '--coverage-line'))
     version = build.execute(['verilator', '--version'], timeout=30, stem='version')
     run.versions['verilator'] = output(version).strip()
     step = build.execute(command, timeout=args.build_timeout, stem='compile')
@@ -263,6 +286,9 @@ def main(argv):
     parser.add_argument('--latency', choices=('1', '2', 'all'), default='all')
     parser.add_argument('--candidate-revision')
     parser.add_argument('--dv-revision', help=argparse.SUPPRESS)
+    parser.add_argument('--stage', choices=('A', 'B', 'all'), default='all')
+    parser.add_argument('--workload', choices=WORKLOADS)
+    parser.add_argument('--seed', type=int, default=17)
     parser.add_argument('--jobs', type=int, default=2, choices=range(1, 9))
     parser.add_argument('--timeout', type=int, default=300)
     parser.add_argument('--build-timeout', type=int, default=1200)
@@ -279,10 +305,12 @@ def main(argv):
     if args.action == CANDIDATE and not args.dv_revision:
         return combine_candidate(args, argv)
     suite = suites['candidate' if args.action == CANDIDATE else 'preparation']
+    stages = ('A', 'B') if args.stage == 'all' else (args.stage,)
     results = [
-        campaign(args, profile, latency, suite)
+        campaign(args, profile, latency, suite, stage)
         for profile in suite['profiles'] if args.profile in ('all', profile)
         for latency in suite['read_latencies'] if args.latency in ('all', str(latency))
+        for stage in (stages if args.action == CANDIDATE else (None,))
     ]
     return max(results, default=1)
 

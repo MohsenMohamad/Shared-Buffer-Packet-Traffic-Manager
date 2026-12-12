@@ -18,10 +18,12 @@ class memory_tx_sequence extends uvm_sequence #(uvm_sequence_item);
     ram_pins_t ram_policy;
     virtual memory_tx_bus bus;
     int ports, capacity, max_length, latency;
+    int stage;
     int active_edges;
     int minimum_edges = 4096;
     int unsigned seed;
     bit directed;
+    bit length_sweep;
     drive_t pins;
     binding_t prepared[MAX_PORTS][2];
 
@@ -53,7 +55,8 @@ class memory_tx_sequence extends uvm_sequence #(uvm_sequence_item);
             if (agents.ram != null) ram_actor.send(memory_item);
         join
         extra_pins = '0;
-        if (pins.reset_n && pins.initialized && pins.running) active_edges++;
+        if (bus.sampled.caller.reset_n && bus.sampled.caller.initialized &&
+            bus.sampled.caller.running) active_edges++;
         pins.binding = '0;
         pins.write_cell = '0;
         pins.cleanup = '0;
@@ -69,6 +72,7 @@ class memory_tx_sequence extends uvm_sequence #(uvm_sequence_item);
         pins.initialized = 1;
         step();
         pins.running = 1;
+        if (stage == 2) step();
     endtask
 
     function automatic cell_id_t address_at(int desc, int position);
@@ -104,6 +108,23 @@ class memory_tx_sequence extends uvm_sequence #(uvm_sequence_item);
         step();
     endtask
 
+    task automatic commit_bindings();
+        binding_t [MAX_PORTS-1:0] requested;
+        logic [MAX_PORTS-1:0] sink_ready;
+        if (stage == 2) begin
+            requested = pins.binding;
+            sink_ready = pins.ready;
+            pins.ready = '0;
+            for (int lane = 0; lane < ports; lane++) begin
+                if (!requested[lane].present) continue;
+                extra_pins.publication = requested[lane];
+                step();
+            end
+            pins.ready = sink_ready;
+        end
+        step();
+    endtask
+
     task automatic drain_owners();
         pins.ready = '1;
         step();
@@ -116,11 +137,11 @@ class memory_tx_sequence extends uvm_sequence #(uvm_sequence_item);
         while (int'(bus.stream.remaining_after[port_id]) != beats) step();
     endtask
 
-    task automatic frame_witness(int length, bit stall_final);
+    task automatic frame_witness(int length, bit stall_final, int key = 0);
         pins.ready = 0;
-        load_frame(0, 0, length, 0);
+        load_frame(0, 0, length, key);
         pins.binding[0] = prepared[0][0];
-        step();
+        commit_bindings();
         repeat (latency + 3) step();
         until_remaining(0, 1);
         if (stall_final) begin
@@ -149,7 +170,7 @@ class memory_tx_sequence extends uvm_sequence #(uvm_sequence_item);
                     end
                     for (int port_id = 0; port_id < ports; port_id++)
                         if (mask[port_id]) pins.binding[port_id] = prepared[port_id][0];
-                    step();
+                    commit_bindings();
                     repeat (ports + latency + 2) step();
                     pins.ready = 4'(mask);
                     drain_owners();
@@ -165,7 +186,7 @@ class memory_tx_sequence extends uvm_sequence #(uvm_sequence_item);
         load_frame(0, 0, length, 7);
         load_frame(0, 1, 192, 7);
         pins.binding[0] = prepared[0][0];
-        step();
+        commit_bindings();
         if (ports == 4) begin
             repeat (10) step();
             until_remaining(0, (length + 7) / 8 - 8);
@@ -178,7 +199,7 @@ class memory_tx_sequence extends uvm_sequence #(uvm_sequence_item);
         end
         pins.ready = '0;
         pins.binding[0] = prepared[0][1];
-        step();
+        commit_bindings();
         repeat (10) step();
         until_remaining(0, 1);
         pins.ready = '0;
@@ -193,13 +214,13 @@ class memory_tx_sequence extends uvm_sequence #(uvm_sequence_item);
         load_frame(0, 0, 60, 2);
         load_frame(0, 1, 64, 3);
         pins.binding[0] = prepared[0][0];
-        step();
+        commit_bindings();
         until_remaining(0, 1);
         pins.ready = '0;
         repeat (2) step();
         pins.ready[0] = 1;
         pins.binding[0] = prepared[0][1];
-        step();
+        commit_bindings();
         drain_owners();
     endtask
 
@@ -214,7 +235,7 @@ class memory_tx_sequence extends uvm_sequence #(uvm_sequence_item);
                 if (phase == 7 || (phase == 3 && ports == 2))
                     load_frame(0, 1, 192, 1);
                 pins.binding[0] = prepared[0][0];
-                step();
+                commit_bindings();
                 case (phase)
                     1: step();
                     2: repeat (latency+1) step();
@@ -223,7 +244,7 @@ class memory_tx_sequence extends uvm_sequence #(uvm_sequence_item);
                             until_remaining(0, 16);
                             pins.ready = '0;
                             pins.binding[0] = prepared[0][1];
-                            step();
+                            commit_bindings();
                         end
                         repeat (10) step();
                     end
@@ -236,7 +257,7 @@ class memory_tx_sequence extends uvm_sequence #(uvm_sequence_item);
                     7: begin
                         until_remaining(0, 1);
                         pins.binding[0] = prepared[0][1];
-                        step();
+                        commit_bindings();
                     end
                     default: ;
                 endcase
@@ -248,7 +269,7 @@ class memory_tx_sequence extends uvm_sequence #(uvm_sequence_item);
                     load_frame(1, 0, 65, 80 + phase, 0, 16'h0f01);
                     pins.binding[1] = prepared[1][0];
                 end
-                step();
+                commit_bindings();
                 drain_owners();
             end
         end
@@ -278,7 +299,10 @@ class memory_tx_sequence extends uvm_sequence #(uvm_sequence_item);
     endtask
 
     virtual task exercise();
-        run_directed();
+        if (length_sweep) begin
+            for (int length = 60; length <= max_length; length++)
+                frame_witness(length, 1, length);
+        end else run_directed();
         drain_owners();
     endtask
 

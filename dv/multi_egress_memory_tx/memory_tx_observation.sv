@@ -34,7 +34,25 @@ package memory_tx_observation_pkg;
         cell_id_t read_address;
         logic append_enable;
         cell_id_t predecessor, successor;
+        logic tx_lookup_enable;
+        cell_id_t tx_lookup_address;
     } physical_memory_t;
+
+    typedef struct packed {
+        logic write_enable, clear_enable;
+        logic destination;
+        binding_t before_edge, after_edge, write_data;
+        logic [7:0] beats_before, beats_after;
+    } physical_frame_t;
+
+    typedef struct packed {
+        logic connected;
+        logic active_before, active_after;
+        accept_t feedback;
+        physical_frame_t [1:0] slots;
+    } physical_lane_t;
+
+    typedef physical_lane_t [MAX_PORTS-1:0] physical_frames_t;
 
     typedef struct packed {
         binding_t [MAX_PORTS-1:0] arrivals;

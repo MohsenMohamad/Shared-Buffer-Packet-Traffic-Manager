@@ -7,6 +7,7 @@ typedef struct packed {
     upstream_observation_t upstream;
     physical_slots_t slots;
     physical_memory_t memory_pins;
+    physical_frames_t frame_pins;
 } observation_t;
 
 class memory_tx_scoreboard extends uvm_subscriber #(observation_t);
@@ -14,7 +15,9 @@ class memory_tx_scoreboard extends uvm_subscriber #(observation_t);
     tx_edge_t batch;
     physical_slots_t physical_slots;
     physical_memory_t physical_memory;
+    physical_frames_t physical_frames;
     bit production;
+    int stage;
     int commits_file;
     int unsigned checked_slot_edges;
     write_t allocated_write;
@@ -123,6 +126,7 @@ class memory_tx_scoreboard extends uvm_subscriber #(observation_t);
                 upstream.ram_write = sample.upstream.ram_write;
                 physical_slots = sample.slots;
                 physical_memory = sample.memory_pins;
+                physical_frames = sample.frame_pins;
             end
             STREAM: batch.stream = sample.pins.stream;
         endcase
@@ -503,9 +507,9 @@ class memory_tx_scoreboard extends uvm_subscriber #(observation_t);
         if (detector == "") detector = compare(batch, expected);
         if (detector == "") detector = check_producer();
         if (production) begin
-            if (commits_file != 0)
-                $fdisplay(commits_file, "%0d %h %h", current_edge, physical_memory, physical_slots);
             if (detector == "") detector = check_commits(expected);
+            if (detector == "" && stage == 2) detector = check_frame_commits(expected);
+            record_commits(detector != "");
         end
         if (upstream.planted != NO_FAULT) begin
             require(upstream.planted == expected_write_fault, "UNREQUESTED_WRITE_MUTATION");

@@ -13,6 +13,10 @@ function automatic string check_commits(expectation_t expected);
     if (physical_memory.read_enable !== issue.present ||
         (issue.present && physical_memory.read_address !== issue.address))
         return "RAM_READ_COMMAND";
+    if (physical_memory.tx_lookup_enable !== expected.issue.lookup ||
+        (physical_memory.tx_lookup_enable &&
+         physical_memory.tx_lookup_address !== expected.issue.address))
+        return "TX_LINK_COMMAND";
     if (physical_memory.append_enable !== (producer_write.present && producer_write.append) ||
         (physical_memory.append_enable &&
          (physical_memory.predecessor !== producer_write.predecessor ||
@@ -65,6 +69,67 @@ function automatic string check_commits(expectation_t expected);
     end
     checked_slot_edges++;
     return "";
+endfunction
+
+function automatic string check_frame_commits(expectation_t expected);
+    physical_lane_t pins;
+    physical_frame_t frame_slot;
+    binding_t owner, incoming;
+    int beats, writes;
+    bit is_active, cleared;
+
+    for (int lane = 0; lane < model.ports; lane++) begin
+        pins = physical_frames[lane];
+        incoming = batch.caller.binding[lane];
+        writes = 0;
+        if (!pins.connected) return "MISSING_FRAME_PINS";
+        if (pins.feedback !== expected.accept[lane]) return "SCHEDULER_FEEDBACK";
+        for (int slot = 0; slot < 2; slot++) begin
+            frame_slot = pins.slots[slot];
+            is_active = int'(pins.active_before) == slot;
+            owner = model.ordered[lane][is_active ? 0 : 1].binding;
+            beats = is_active ? model.remaining(lane) : model.frame_beats(owner);
+            if (frame_slot.before_edge !== owner || int'(frame_slot.beats_before) != beats)
+                return "PHYSICAL_FRAME_PRESTATE";
+            cleared = is_active && expected.accept[lane].frame_final;
+            if (frame_slot.clear_enable !== cleared || int'(frame_slot.destination) != slot)
+                return "PHYSICAL_FRAME_CLEAR";
+            if (frame_slot.write_enable) begin
+                writes++;
+                if (!incoming.present || (owner.present && !cleared) ||
+                    frame_slot.write_data !== incoming) return "PHYSICAL_FRAME_WRITE";
+                owner = incoming;
+                beats = model.frame_beats(incoming);
+            end else if (cleared) begin
+                owner = '0;
+                beats = 0;
+            end else if (is_active && expected.accept[lane].beat) beats--;
+            if (frame_slot.after_edge !== owner || int'(frame_slot.beats_after) != beats)
+                return "PHYSICAL_FRAME_TRANSITION";
+        end
+        if (writes != int'(incoming.present)) return "PHYSICAL_FRAME_WRITE_COUNT";
+        if (pins.slots[pins.active_after].after_edge !== batch.stream.active_after[lane] ||
+            pins.slots[!pins.active_after].after_edge !== batch.stream.next_after[lane])
+            return "PHYSICAL_FRAME_ROLE";
+    end
+    return "";
+endfunction
+
+function automatic void record_commits(bit failed);
+    physical_slot_t pins;
+    if (commits_file == 0) return;
+    if (failed || physical_memory.read_enable || physical_memory.append_enable)
+        $fdisplay(commits_file, "%0d memory %h", current_edge, physical_memory);
+    for (int lane = 0; lane < model.ports; lane++) begin
+        if (stage == 2 && (failed || batch.caller.binding[lane].present ||
+            batch.stream.accept[lane].frame_final))
+            $fdisplay(commits_file, "%0d lane %0d frames %h", current_edge, lane, physical_frames[lane]);
+        for (int slot = 0; slot < SLOT_COUNT; slot++) begin
+            pins = physical_slots[lane][slot];
+            if (failed || pins.reserve || pins.capture || pins.retire)
+                $fdisplay(commits_file, "%0d lane %0d slot %0d %h", current_edge, lane, slot, pins);
+        end
+    end
 endfunction
 
 function automatic void check_async_slots(physical_slots_t pins);

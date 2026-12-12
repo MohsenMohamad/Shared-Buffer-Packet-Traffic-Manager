@@ -42,6 +42,7 @@ package memory_tx_bench_pkg;
                         observation.pins.memory = bus.memory;
                         observation.slots = bus.physical_slots;
                         observation.memory_pins = bus.physical_memory;
+                        observation.frame_pins = bus.physical_frames;
                         observation.upstream.ram_write = bus.ram_write;
                         if (!observation.upstream.ram_write.enable)
                             observation.upstream.ram_write = '0;
@@ -55,6 +56,16 @@ package memory_tx_bench_pkg;
                         foreach (observation.slots[lane, slot])
                             observation.slots[lane][slot].after_edge =
                                 bus.physical_slots[lane][slot].before_edge;
+                        foreach (observation.frame_pins[lane]) begin
+                            observation.frame_pins[lane].active_after =
+                                bus.physical_frames[lane].active_before;
+                            for (int slot = 0; slot < 2; slot++) begin
+                                observation.frame_pins[lane].slots[slot].after_edge =
+                                    bus.physical_frames[lane].slots[slot].before_edge;
+                                observation.frame_pins[lane].slots[slot].beats_after =
+                                    bus.physical_frames[lane].slots[slot].beats_before;
+                            end
+                        end
                     end
                     STREAM: begin
                         observation.pins.stream.active_after = bus.stream.active_after;
@@ -114,6 +125,7 @@ package memory_tx_bench_pkg;
             scoreboard.workload = cfg.workload;
             scoreboard.fault_enabled = cfg.workload == DIRECTED;
             scoreboard.production = cfg.production;
+            scoreboard.stage = cfg.stage;
             foreach (monitors[index]) begin
                 monitors[index] = new($sformatf("monitor_%0d", index), this);
                 monitors[index].channel = sample_channel_t'(index);
@@ -199,6 +211,7 @@ package memory_tx_bench_pkg;
                 `uvm_fatal("CONFIG", "Memory/TX bench configuration missing")
             void'(uvm_config_db#(uvm_active_passive_enum)::get(this, "", "ram_role", cfg.ram_role));
             void'(uvm_config_db#(bit)::get(this, "", "production", cfg.production));
+            void'(uvm_config_db#(int)::get(this, "", "stage", cfg.stage));
             cfg.workload = selected_workload();
             uvm_config_db#(memory_tx_config)::set(this, "env", "configuration", cfg);
             env = memory_tx_env::type_id::create("env", this);
@@ -224,14 +237,23 @@ package memory_tx_bench_pkg;
             stimulus.capacity = env.scoreboard.model.cells;
             stimulus.max_length = env.scoreboard.model.max_length;
             stimulus.latency = cfg.latency;
+            stimulus.stage = cfg.stage;
+            stimulus.length_sweep = $test$plusargs("TX_LENGTH_SWEEP");
+            if (stimulus.length_sweep) env.scoreboard.fault_enabled = 0;
             if (cfg.production) stimulus.minimum_edges = 8192;
+            if ($test$plusargs("TX_COMPOSED_STRESS")) stimulus.minimum_edges = 65536;
             env.scoreboard.expected_write_fault = fault;
             stimulus.start(env.coordinator);
             detector = env.scoreboard.completion_check(env.scoreboard.finished,
                                                        env.scoreboard.model.drained());
             env.scoreboard.require(detector == "", detector);
             env.scoreboard.require(stimulus.directed ||
-                stimulus.active_edges >= (cfg.production ? 8192 : 4096), "SHORT_SEED");
+                stimulus.active_edges >= stimulus.minimum_edges, "SHORT_SEED");
+            if (stimulus.length_sweep) begin
+                env.scoreboard.require(env.scoreboard.model.completed_frames ==
+                    32'(stimulus.max_length - 59), "LENGTH_SWEEP_COUNT");
+                $display("MEMORY_TX_LENGTH_SWEEP frames=%0d", env.scoreboard.model.completed_frames);
+            end
             if (continuous != null) fingerprint = continuous.fingerprint;
             $display("MEMORY_TX_DRAINED seed=%0d active_edges=%0d", run_seed, stimulus.active_edges);
         endtask
@@ -351,7 +373,9 @@ package memory_tx_bench_pkg;
                 end
                 $fclose(env.scoreboard.output_file);
                 env.scoreboard.output_file = 0;
-                if (cfg.workload == DIRECTED) begin
+                if ($test$plusargs("TX_LENGTH_SWEEP")) begin
+                    env.scoreboard.require(cfg.workload == DIRECTED, "LENGTH_SWEEP_CONFIG");
+                end else if (cfg.workload == DIRECTED) begin
                     env.scoreboard.finish_faults();
                     env.scoreboard.finish_directed();
                 end else env.scoreboard.random_coverage.report(cfg.workload, seed);
@@ -401,12 +425,14 @@ module memory_tx_bench;
     import memory_tx_bench_pkg::*;
     parameter int PROFILE = 0;
     parameter int LATENCY = 1;
-    parameter bit RAM_ACTIVE = 1;
+    parameter int STAGE = 1;
+    localparam bit RAM_ACTIVE = STAGE == 1;
     bit clk = 1;
     always #5 clk = !clk;
     memory_tx_bus bus(clk);
 `ifdef MEMORY_TX_PRODUCTION
-    memory_tx_candidate_adapter #(.PROFILE(PROFILE), .MEM_RD_LATENCY(LATENCY)) candidate(bus);
+    memory_tx_candidate_adapter #(.PROFILE(PROFILE), .MEM_RD_LATENCY(LATENCY),
+        .STAGE(STAGE)) candidate(bus);
 `else
     memory_tx_fixture #(.PORTS(PROFILE == 0 ? 4 : 2), .LATENCY(LATENCY)) fixture(bus);
     memory_tx_write_adapter #(.PORTS(PROFILE == 0 ? 4 : 2)) write_adapter(bus);
@@ -435,6 +461,7 @@ module memory_tx_bench;
         uvm_config_db#(int)::set(null, "*", "latency", LATENCY);
 `ifdef MEMORY_TX_PRODUCTION
         uvm_config_db#(bit)::set(null, "*", "production", 1);
+        uvm_config_db#(int)::set(null, "*", "stage", STAGE);
 `endif
         uvm_config_db#(uvm_active_passive_enum)::set(null, "*", "ram_role",
             RAM_ACTIVE ? UVM_ACTIVE : UVM_PASSIVE);

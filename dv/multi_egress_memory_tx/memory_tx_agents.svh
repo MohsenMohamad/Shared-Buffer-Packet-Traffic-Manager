@@ -15,6 +15,7 @@ typedef struct packed {
 class memory_tx_config extends uvm_object;
     virtual memory_tx_bus bus;
     int profile, latency;
+    int stage;
     bit production;
     workload_t workload;
     uvm_active_passive_enum producer_role = UVM_ACTIVE;

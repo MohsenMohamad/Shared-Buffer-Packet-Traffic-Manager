@@ -1,6 +1,7 @@
 // Port translations contain no reference model state. Slot probes retain
 // individual enables even when several physical writes share an edge.
 module memory_tx_candidate_adapter #(
+    parameter int STAGE = 1,
 `include "tm_multi_parameters.svh"
 `define TM_MULTI_ANSI_TYPES
 `define TM_MULTI_GEOMETRY_ONLY
@@ -41,7 +42,14 @@ module memory_tx_candidate_adapter #(
     cell_id_t [N_TX-1:0] tx_cell;
     qid_t [N_TX-1:0] tx_qid;
     desc_id_t [N_TX-1:0] tx_desc;
-    cell_id_t links[N_CELL];
+
+    logic running;
+    logic [N_TX-1:0] grant_pins;
+    tx_id_t arbiter_cursor;
+    queue_publication_t publication;
+    tm_scheduler_pkg::queue_schedule_t [N_Q-1:0] queue_config;
+    tm_scheduler_pkg::port_schedule_t [N_TX-1:0] port_config;
+
 
     function automatic queue_binding_t queue_record(binding_t record);
         if (!record.present) return '0;
@@ -68,52 +76,6 @@ module memory_tx_candidate_adapter #(
               record.length, record.tag_value, record.original_ecn, record.mark_request}};
     endfunction
 
-    always_ff @(posedge bus.clk) begin
-        if (link_append.enable) links[link_append.predecessor] <= link_append.successor;
-    end
-    assign tx_next = links[tx_lookup.address];
-    assign cleanup_next = links[abort_lookup.address];
-
-    for (genvar lane = 0; lane < N_TX; lane++) begin : g_caller
-        // This scheduler substitute follows the directed or randomized caller
-        // and commits its role changes from the controller's feedback pins.
-        assign binding[lane] = bus.reset_n && bus.initialized && bus.running ?
-                                queue_record(bus.bindings[lane]) : '0;
-        for (genvar slot = 0; slot < tm_scheduler_pkg::FRAME_SLOTS; slot++) begin : g_write
-            assign binding_write[lane][slot] = binding[lane].present &&
-                slot == (int'(active_index[lane]) ^ int'(active_owner[lane].present));
-        end
-
-        always_ff @(posedge bus.clk or negedge bus.reset_n) begin
-            if (!bus.reset_n) begin
-                active_owner[lane] <= '0;
-                next_owner[lane] <= '0;
-                active_index[lane] <= '0;
-                remaining[lane] <= '0;
-            end else if (accept[lane].frame_final) begin
-                if (next_owner[lane].present) begin
-                    active_owner[lane] <= next_owner[lane];
-                    remaining[lane] <= beat_count_t'((int'(next_owner[lane].metadata.length)+7)/8);
-                    next_owner[lane] <= '0;
-                    active_index[lane] <= ~active_index[lane];
-                end else begin
-                    active_owner[lane] <= binding[lane];
-                    remaining[lane] <= beat_count_t'((int'(binding[lane].metadata.length)+7)/8);
-                    if (binding[lane].present) active_index[lane] <= ~active_index[lane];
-                end
-            end else begin
-                if (accept[lane].beat) remaining[lane] <= remaining[lane] - 1'b1;
-                if (binding[lane].present) begin
-                    if (active_owner[lane].present) next_owner[lane] <= binding[lane];
-                    else begin
-                        active_owner[lane] <= binding[lane];
-                        remaining[lane] <= beat_count_t'((int'(binding[lane].metadata.length)+7)/8);
-                    end
-                end
-            end
-        end
-    end
-
     assign committed_write = '{bus.write_cell.present, cell_id_t'(bus.write_cell.address) ^
         cell_id_t'(bus.write_fault == WRITE_ADDRESS_FAULT),
         bus.write_cell.data ^ cell_payload_t'(bus.write_fault == WRITE_BYTE_FAULT)};
@@ -121,61 +83,135 @@ module memory_tx_candidate_adapter #(
         cell_id_t'(bus.write_cell.predecessor), cell_id_t'(bus.write_cell.address)};
     assign cleanup_lookup = '{bus.abort_request.present, cell_id_t'(bus.abort_request.address)};
 
-    tm_memory_tx #(.PROFILE(PROFILE), .MEM_RD_LATENCY(MEM_RD_LATENCY)) controller (
-        .clk(bus.clk), .rst_n(bus.reset_n), .initialized(bus.initialized), .running(bus.running),
-        .binding, .active_owner, .next_owner, .active_index, .binding_write, .remaining,
-        .egress_ready(bus.ready[N_TX-1:0]), .egress, .accept,
-        .committed_write, .committed_append, .cleanup_lookup, .ram_read, .ram_write,
-        .ram_data(bus.ram_read_data), .link_append, .tx_lookup, .abort_lookup, .tx_next,
-        .issue, .capture, .tx_present, .tx_final, .tx_cell, .tx_qid, .tx_desc
-    );
-
-    for (genvar lane = 0; lane < N_TX; lane++) begin : g_observe
-        for (genvar slot = 0; slot < SLOT_COUNT; slot++) begin : g_slot
-            assign bus.physical_slots[lane][slot] = '{
-                connected: 1'b1,
-                reserve: controller.g_tx[lane].slots.g_slot[slot].reserve_here,
-                capture: controller.g_tx[lane].slots.g_slot[slot].capture_here,
-                retire: controller.g_tx[lane].slots.g_slot[slot].retire_here,
-                before_edge: '{
-                    state: slot_state_t'(controller.g_tx[lane].slots.state[slot]),
-                    desc: 8'(controller.g_tx[lane].slots.cell_ref[slot].desc),
-                    address: 10'(controller.g_tx[lane].slots.cell_ref[slot].address),
-                    position: 5'(controller.g_tx[lane].slots.cell_ref[slot].position),
-                    data: controller.g_tx[lane].slots.payload[slot]
-                },
-                after_edge: '0,
-                reservation: '{
-                    state: memory_tx_model_pkg::FREE,
-                    desc: 8'(controller.g_tx[lane].slots.issue_cell.desc),
-                    address: 10'(controller.g_tx[lane].slots.issue_cell.address),
-                    position: 5'(controller.g_tx[lane].slots.issue_cell.position),
-                    data: '0
-                },
-                write_data: controller.g_tx[lane].slots.capture_data
-            };
+    if (STAGE == 1) begin : g_standalone
+        assign running = bus.running;
+        assign bus.physical_frames = '0;
+        cell_id_t links[N_CELL];
+        always_ff @(posedge bus.clk) begin
+            if (link_append.enable) links[link_append.predecessor] <= link_append.successor;
         end
+        assign tx_next = links[tx_lookup.address];
+        assign cleanup_next = links[abort_lookup.address];
+
+        for (genvar lane = 0; lane < N_TX; lane++) begin : g_caller
+            // This scheduler substitute follows the directed or randomized caller
+            // and commits its role changes from the controller's feedback pins.
+            assign binding[lane] = bus.reset_n && bus.initialized && bus.running ?
+                                    queue_record(bus.bindings[lane]) : '0;
+            for (genvar slot = 0; slot < tm_scheduler_pkg::FRAME_SLOTS; slot++) begin : g_write
+                assign binding_write[lane][slot] = binding[lane].present &&
+                    slot == (int'(active_index[lane]) ^ int'(active_owner[lane].present));
+            end
+
+            always_ff @(posedge bus.clk or negedge bus.reset_n) begin
+                if (!bus.reset_n) begin
+                    active_owner[lane] <= '0;
+                    next_owner[lane] <= '0;
+                    active_index[lane] <= '0;
+                    remaining[lane] <= '0;
+                end else if (accept[lane].frame_final) begin
+                    if (next_owner[lane].present) begin
+                        active_owner[lane] <= next_owner[lane];
+                        remaining[lane] <= beat_count_t'((int'(next_owner[lane].metadata.length)+7)/8);
+                        next_owner[lane] <= '0;
+                        active_index[lane] <= ~active_index[lane];
+                    end else begin
+                        active_owner[lane] <= binding[lane];
+                        remaining[lane] <= beat_count_t'((int'(binding[lane].metadata.length)+7)/8);
+                        if (binding[lane].present) active_index[lane] <= ~active_index[lane];
+                    end
+                end else begin
+                    if (accept[lane].beat) remaining[lane] <= remaining[lane] - 1'b1;
+                    if (binding[lane].present) begin
+                        if (active_owner[lane].present) next_owner[lane] <= binding[lane];
+                        else begin
+                            active_owner[lane] <= binding[lane];
+                            remaining[lane] <= beat_count_t'((int'(binding[lane].metadata.length)+7)/8);
+                        end
+                    end
+                end
+            end
+        end
+
+        tm_memory_tx #(.PROFILE(PROFILE), .MEM_RD_LATENCY(MEM_RD_LATENCY)) controller (
+            .clk(bus.clk), .rst_n(bus.reset_n), .initialized(bus.initialized), .running,
+            .binding, .active_owner, .next_owner, .active_index, .binding_write, .remaining,
+            .egress_ready(bus.ready[N_TX-1:0]), .egress, .accept,
+            .committed_write, .committed_append, .cleanup_lookup, .ram_read, .ram_write,
+            .ram_data(bus.ram_read_data), .link_append, .tx_lookup, .abort_lookup, .tx_next,
+            .issue, .capture, .tx_present, .tx_final, .tx_cell, .tx_qid, .tx_desc
+        );
+        `define TX_CONTROLLER controller
+        `include "memory_tx_slot_probe.svh"
+        `undef TX_CONTROLLER
+    end else begin : g_composed
+        assign publication = queue_record(bus.publication);
+        assign queue_config = '0;
+        for (genvar lane = 0; lane < N_TX; lane++) begin : g_schedule
+            assign port_config[lane] = '{mode: tm_multi_fixed::PACKET_RR, strict_class: '0, bucket: '0};
+        end
+        tm_memory_tx_system #(.PROFILE(PROFILE), .MEM_RD_LATENCY(MEM_RD_LATENCY)) system (
+            .clk(bus.clk), .rst_n(bus.reset_n), .initialized(bus.initialized), .run_enable(bus.running),
+            .queue_config, .port_config, .publication, .egress_ready(bus.ready[N_TX-1:0]),
+            .egress, .committed_write, .committed_append, .cleanup_lookup, .cleanup_next,
+            .ram_read, .ram_write, .ram_data(bus.ram_read_data), .running,
+            .binding, .active_owner, .next_owner, .remaining, .accept, .issue, .capture,
+            .link_append, .tx_lookup, .abort_lookup, .tx_present, .tx_final, .tx_cell, .tx_qid, .tx_desc
+        );
+        assign tx_next = system.tx_next;
+        for (genvar lane = 0; lane < MAX_PORTS; lane++) begin : g_frame_probe
+            if (lane < N_TX) begin : g_lane
+                assign bus.physical_frames[lane].connected = 1'b1;
+                assign bus.physical_frames[lane].active_before =
+                    system.scheduler.scheduler.g_egress[lane].frames.active_index;
+                assign bus.physical_frames[lane].active_after = '0;
+                assign bus.physical_frames[lane].feedback =
+                    system.scheduler.scheduler.g_egress[lane].frames.accept;
+                for (genvar slot = 0; slot < 2; slot++) begin : g_frame_slot
+                    `define TX_FRAMES system.scheduler.scheduler.g_egress[lane].frames
+                    assign bus.physical_frames[lane].slots[slot] = '{
+                        write_enable: `TX_FRAMES.slot_control[slot].write,
+                        clear_enable: `TX_FRAMES.slot_control[slot].clear,
+                        destination: `TX_FRAMES.slot_control[slot].destination,
+                        before_edge: observed_binding(`TX_FRAMES.slots[slot]),
+                        after_edge: '0,
+                        write_data: observed_binding(`TX_FRAMES.slot_capture[slot]),
+                        beats_before: 8'(`TX_FRAMES.beats[slot]),
+                        beats_after: '0
+                    };
+                    `undef TX_FRAMES
+                end
+            end else assign bus.physical_frames[lane] = '0;
+        end
+        tm_payload_store #(.PROFILE(PROFILE), .MEM_RD_LATENCY(MEM_RD_LATENCY)) store (
+            .clk(bus.clk), .read_command(ram_read), .write_command(ram_write), .read_data(bus.ram_read_data)
+        );
+        `define TX_CONTROLLER system.controller
+        `include "memory_tx_slot_probe.svh"
+        `undef TX_CONTROLLER
     end
+
     if (N_TX < MAX_PORTS) assign bus.physical_slots[MAX_PORTS-1:N_TX] = '0;
 
     assign bus.ram_write = '{ram_write.enable, 10'(ram_write.address), ram_write.data};
     assign bus.physical_memory = '{1'b1, ram_read.enable, 10'(ram_read.address),
-        link_append.enable, 10'(link_append.predecessor), 10'(link_append.successor)};
+        link_append.enable, 10'(link_append.predecessor), 10'(link_append.successor),
+        tx_lookup.enable, 10'(tx_lookup.address)};
 
     always_comb begin
         bus.caller = '0;
         bus.memory = '0;
         bus.stream = '0;
         bus.caller.reset_n = bus.reset_n;
-        bus.caller.running = bus.running;
+        bus.caller.running = running;
         bus.caller.initialized = bus.initialized;
         bus.caller.finish = bus.finish;
         bus.caller.ready = bus.ready;
         bus.memory.raw_read_data = bus.ram_read_data;
-        bus.memory.cursor_before = 2'(controller.arbiter.cursor);
+        bus.memory.cursor_before = 2'(arbiter_cursor);
         // The edge monitor obtains the settled value from the same signal.
         bus.memory.cursor_after = bus.memory.cursor_before;
-        bus.memory.issue_count = 2'($countones(controller.grant));
+        bus.memory.issue_count = (&grant_pins) ? 2'd3 : 2'($countones(grant_pins));
         bus.memory.capture_count = 2'(capture.enable);
         if (issue.enable) begin
             bus.memory.issue = '{issue.enable, 2'(issue.egress), issue.slot,
@@ -186,7 +222,7 @@ module memory_tx_candidate_adapter #(
             bus.memory.capture = '{capture.enable, 2'(capture.egress), capture.slot, capture.data};
         if (abort_lookup.enable)
             bus.memory.abort_lookup = '{abort_lookup.enable, 10'(abort_lookup.address), 10'(cleanup_next)};
-        if (bus.reset_n && bus.initialized && bus.running) begin
+        if (bus.reset_n && bus.initialized && running) begin
             bus.memory.write_cell = bus.write_cell;
             bus.memory.cleanup = bus.cleanup;
             bus.stream.returns[N_TX] = bus.cleanup;
