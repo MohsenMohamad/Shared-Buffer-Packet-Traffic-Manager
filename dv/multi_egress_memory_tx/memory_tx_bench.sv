@@ -368,7 +368,7 @@ package memory_tx_bench_pkg;
             else begin
                 env.scoreboard.require($value$plusargs("TX_TRACE=%s", trace), "TRACE_PATH");
                 env.scoreboard.require($value$plusargs("TX_BINS=%s", coverage_path), "COVERAGE_PATH");
-                if (cfg.workload != DIRECTED) begin
+                if (cfg.workload != DIRECTED || cfg.stage == 3) begin
                     env.scoreboard.require($value$plusargs("TX_SEED=%d", seed) &&
                         $value$plusargs("verilator+seed+%d", simulator_seed) &&
                         simulator_seed == seed, "SIMULATOR_SEED");

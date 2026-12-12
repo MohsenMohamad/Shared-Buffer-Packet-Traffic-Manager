@@ -26,7 +26,7 @@ WORKLOADS = ('mixed', 'saturated', 'single_egress', 'sparse', 'reset')
 SEEDS = (17, 31, 53, 71, 97, 131, 193, 257)
 CANDIDATE_SEEDS = (*SEEDS, 263, 269, 277, 281, 293, 307, 317, 331, 347, 359, 373, 389)
 FORMAL_PLANTS = {'route-late': 'a_route', 'physical-slot': 'a_physical_enables',
-                 'issue-full': 'a_arbiter', 'offer-late': 'a_presentation',
+                 'issue-full': 'a_credit', 'offer-late': 'a_presentation',
                  'stalled-return': 'a_return'}
 PROFILES = {'primary': 0, 'small': 1}
 TOOL_INPUTS = ('Makefile', 'tools/run.py', 'tools/registry.py', 'tools/evidence.py',
@@ -117,7 +117,7 @@ def execute_suite(run, args, executable, parameters):
     if parameters.get('stage') == 'C':
         for seed in (17, 31, 53):
             scenario(run, args, executable, parameters, None, seed, f'pooled-{seed}',
-                     (f'+verilator+seed+{seed}',))
+                     (f'+verilator+seed+{seed}', f'+TX_SEED={seed}'))
         return
     directed = scenario(run, args, executable, parameters, None, 0, 'directed')
     if args.smoke or capability is None:
@@ -207,6 +207,11 @@ def bind_candidate(run, args, registered, identity):
         if not path or not Path(path).resolve().is_relative_to(installation / '.tools/install'):
             raise ValueError(f'Use the locked {name}')
         tool_files[name] = {'path': path, 'sha256': sha(path)}
+    if not args.formal:
+        for name in ('make', os.environ.get('CXX') or 'g++'):
+            path = shutil.which(name)
+            if path:
+                tool_files[name] = {'path': path, 'sha256': sha(path)}
     run.provenance.update(candidate_revision=args.candidate_revision, dv_revision=args.dv_revision,
                           effective_tree=git('rev-parse', 'HEAD^{tree}'),
                           toolchain_setup_sha256=sha(stamp), build_tool_identities=tool_files,
@@ -418,6 +423,8 @@ def formal_campaign(args, profile, latency):
     run = Run(args.output / f'{FORMAL}-{profile}-l{latency}-{uuid4().hex[:8]}',
               profile, source_paths=identity)
     partition = 'store' if args.formal_store else args.formal_partition
+    if args.formal_plant == 'issue-full':
+        partition = 'slots'
     run.scope = {
         'store': 'FP-TX tracked-address store partition, one symbolic data bit',
         'arbiter': 'FP-TX production read arbiter with independent symbolic requesters',
@@ -508,7 +515,16 @@ def main(argv):
     if args.service_only and args.profile != 'primary':
         parser.error('The composed service benchmark requires --profile primary')
     if args.formal_plant and (args.formal != 'bmc' or args.formal_store or args.formal_partition):
-        parser.error('An RTL plant requires composed --formal bmc')
+        parser.error('An RTL plant requires --formal bmc with its registered property selection')
+    if args.rtl_mutations and args.action != CANDIDATE:
+        parser.error('RTL plants require the production candidate command')
+    if args.only_plant and not args.rtl_mutations:
+        parser.error('--only-plant requires --rtl-mutations')
+    if args.only_plant == 'bank-select' and not args.store_only:
+        parser.error('The bank-select plant requires --store-only --latency 2')
+    if args.store_only and args.rtl_mutations and (args.latency != '2' or
+                                                   args.only_plant not in (None, 'bank-select')):
+        parser.error('Store mutation qualification requires the bank-select plant at latency 2')
     args.output = args.output.resolve()
     resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
     suites = read(SUITES)
