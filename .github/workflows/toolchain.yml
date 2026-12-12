@@ -566,6 +566,7 @@ jobs:
             .build/runs/**/code-coverage.json
             .build/runs/**/sv-coverage-closure/simulation.stdout
             .build/runs/**/pooled-*/simulation.stdout
+            .build/runs/**/directed/simulation.stdout
             .build/runs/**/directed-legal/simulation.stdout
           include-hidden-files: true
           retention-days: 14

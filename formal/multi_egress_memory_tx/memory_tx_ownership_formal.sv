@@ -187,6 +187,17 @@ module memory_tx_ownership_formal #(
     always @(posedge clk) if (reset_samples == 2) begin
         a_reset: assert (rst_n || (!due && !offer.valid && !feedback.beat && !cell_final));
         if (rst_n) begin
+            a_ring_bounds: assert (occupied <= DATA_SLOTS && oldest_slot < DATA_SLOTS);
+            a_ring_tokens: assert (slots.consume == (DATA_SLOTS'(1) << oldest_slot) &&
+                slots.insert == (DATA_SLOTS'(1) << wrap_slot(4'(oldest_slot)+4'(occupied))));
+            a_cell_conservation: assert (int'(occupied) ==
+                int'(active.read_count)-int'(active.retired)+int'(successor.read_count));
+            a_owner_progress: assert (active.retired <= active.read_count &&
+                active.read_count <= active.record.metadata.cells &&
+                successor.read_count <= successor.record.metadata.cells && successor.retired == 0 &&
+                (!active.record.present || (active.beats != 0 && active.retired == cell_count_t'(beats_sent >> 3))) &&
+                (!successor.record.present || active.record.present));
+            a_serializer_position: assert (serializer.beat_index == (active.record.present ? beats_sent[2:0] : 3'd0));
             a_binding_window: assert (window == (!successor.record.present &&
                 (!active.record.present || active.beats <= beat_count_t'(tm_multi_fixed::BIND_REMAINING_BEATS))));
             a_frame_order: assert (actual_active.present == active.record.present &&
@@ -212,6 +223,18 @@ module memory_tx_ownership_formal #(
             c_descriptor_reuse: cover (retired_seen && model_bind && descriptor == previous_desc && data_token != previous_token);
         end
         c_reset_outstanding: cover (!rst_n && sampled_issue);
+    end
+
+    for (genvar role = 0; role < FRAME_SLOTS; role++) begin : g_reader_state
+        wire owner_t owner = role == 0 ? active : successor;
+        wire slot_index_t bank = role == 0 ? active_index : ~active_index;
+        wire cell_count_t position = owner.read_count == owner.record.metadata.cells && owner.read_count != 0 ?
+            owner.read_count-1'b1 : owner.read_count;
+        always @(posedge clk) if (reset_samples == 2 && rst_n && owner.record.present) begin
+            a_walk_count: assert (reader.traversal[bank].position == owner.read_count);
+            a_walk_address: assert (reader.traversal[bank].address ==
+                owner.record.metadata.first_cell + cell_id_t'(position));
+        end
     end
 
     for (genvar slot = 0; slot < DATA_SLOTS; slot++) begin : g_ledger

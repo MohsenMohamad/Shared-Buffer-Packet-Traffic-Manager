@@ -110,3 +110,22 @@ points. The pooled fixture limits frame ownership and address/rank turnover
 more than the A/B campaigns. The archived A/B aggregate also includes
 coverage from the expected write-oracle negatives. The remaining coverage
 review is open. [Native coverage review](../dv/multi_egress_memory_tx/qualification-boundaries.md#coverage-scope)
+
+### Memory/TX ownership and coverage follow-up
+
+The two-cell focused composed exchange is unreachable because every read
+issues by the seventh edge after the first issue and the first cell
+retirement needs eight accepted beats after RAM visibility. The turnover
+harness preserves the predicate and supplies an independently stalled older
+owner and a three-cell successor through production queues and RAM.
+
+The first stage-C prefetch stimulus on `79c3c40` ended with
+`POOL_PREFETCH_LOOKUP_AND_RESET` in small L=2. The 192-byte active frame had
+already retired a cell before the scheduler's 16-beat successor window.
+The corrected small stimulus holds a 129-byte frame, then replays the
+maximum-length check independently after reset. The original failure files
+are preserved with case `e65ca7b8`.
+
+The native aggregate previously selected every PASS case, including expected
+negative simulations. The runner now requires a legal candidate case
+classification and keeps separate case provenance for the older selection.
