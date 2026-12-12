@@ -8,7 +8,8 @@ import subprocess
 
 # Only orientation/prose documents are cosmetic. Never allow all docs or *.md.
 COSMETIC = frozenset(('README.md',))
-REQUIRED = ('repository', 'policy', 'prepare', 'capability', 'pool-preparation', 'queue-qualification')
+REQUIRED = ('repository', 'policy', 'prepare', 'capability', 'pool-preparation',
+            'queue-qualification', 'memory-tx-qualification')
 
 
 def complete_paths(event, root, *, include_deletions=True):

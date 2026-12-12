@@ -5,11 +5,23 @@ typedef struct packed {
     int edge_id;
     tx_edge_t pins;
     upstream_observation_t upstream;
+    physical_slots_t slots;
+    physical_memory_t memory_pins;
+    physical_frames_t frame_pins;
+    pool_pins_t pool_pins;
 } observation_t;
 
 class memory_tx_scoreboard extends uvm_subscriber #(observation_t);
     memory_tx_model model;
     tx_edge_t batch;
+    physical_slots_t physical_slots;
+    physical_memory_t physical_memory;
+    physical_frames_t physical_frames;
+    pool_pins_t pool_pins;
+    bit production;
+    int stage;
+    int commits_file;
+    int unsigned checked_slot_edges;
     write_t allocated_write;
     bit [2:0] sealed_channels;
     int current_edge;
@@ -44,6 +56,8 @@ class memory_tx_scoreboard extends uvm_subscriber #(observation_t);
     bit [MAX_PORTS-1:0] accepted;
 
     `include "memory_tx_write_oracle.svh"
+    `include "memory_tx_pool_checks.svh"
+    `include "memory_tx_service_checks.svh"
 
     function new(string name, uvm_component parent);
         super.new(name, parent);
@@ -52,6 +66,17 @@ class memory_tx_scoreboard extends uvm_subscriber #(observation_t);
 
     function automatic void require(bit pass, string detector);
         if (!pass) `uvm_fatal(detector, $sformatf("Edge %0d", current_edge))
+    endfunction
+
+    function automatic bit qualify_rtl_fault(string detector);
+        string required_detector;
+        if ($value$plusargs("TX_PLANT_DETECTOR=%s", required_detector) &&
+            detector == required_detector) begin
+            $display("MEMORY_TX_RTL_MUTATION_PASS detector=%s edge=%0d", detector, current_edge);
+            $finish;
+            return 1;
+        end
+        return 0;
     endfunction
 
     function void reset_assertion();
@@ -83,6 +108,7 @@ class memory_tx_scoreboard extends uvm_subscriber #(observation_t);
             pending_reset_phases[7] |= model.held[port_id].valid && remaining == 1;
         end
         reset_producer();
+        if (stage == 3) reset_pool();
         model.reset_asserted();
         prior_issue = 0;
         prior_stall = '0;
@@ -114,11 +140,17 @@ class memory_tx_scoreboard extends uvm_subscriber #(observation_t);
             MEMORY: begin
                 batch.memory = sample.pins.memory;
                 upstream.ram_write = sample.upstream.ram_write;
+                physical_slots = sample.slots;
+                physical_memory = sample.memory_pins;
+                physical_frames = sample.frame_pins;
+                pool_pins = sample.pool_pins;
             end
             STREAM: batch.stream = sample.pins.stream;
         endcase
         sealed_channels[sample.channel] = 1;
     endfunction
+
+    `include "memory_tx_commit_checks.svh"
 
     function automatic bit is_bound(desc_id_t id);
         foreach (model.ordered[port_id, role]) begin
@@ -488,9 +520,15 @@ class memory_tx_scoreboard extends uvm_subscriber #(observation_t);
         if (!(&transport_qualified)) qualify_transport();
         batch.memory.write_cell = allocated_write;
         expected = model.predict(batch);
-        detector = check_write_pins();
+        detector = stage == 3 ? check_pool(expected) : "";
+        if (detector == "") detector = check_write_pins();
         if (detector == "") detector = compare(batch, expected);
         if (detector == "") detector = check_producer();
+        if (production) begin
+            if (detector == "") detector = check_commits(expected);
+            if (detector == "" && stage >= 2) detector = check_frame_commits(expected);
+            record_commits(detector != "");
+        end
         if (upstream.planted != NO_FAULT) begin
             require(upstream.planted == expected_write_fault, "UNREQUESTED_WRITE_MUTATION");
             case (expected_write_fault)
@@ -506,9 +544,24 @@ class memory_tx_scoreboard extends uvm_subscriber #(observation_t);
             $finish;
             return;
         end
-        if (detector != "")
-            `uvm_fatal(detector, $sformatf("Pre-edge comparison at %0d issue=%p capture=%p",
-                current_edge, batch.memory.issue, batch.memory.capture))
+        if (detector != "") begin
+            if (output_file != 0) $fdisplay(output_file, "%h %h", normalize(batch), upstream);
+            if (qualify_rtl_fault(detector)) return;
+            if (production) begin
+                $display("TX_REPRO edge=%0d violation=%s reset_n=%0b run=%0b ready=%b publication=%h write=%h",
+                         current_edge, detector, batch.caller.reset_n, batch.caller.running,
+                         batch.caller.ready, upstream.publication, allocated_write);
+                $display("TX_REPRO issue wanted=%h observed=%h capture wanted=%h observed=%h",
+                         expected.issue, batch.memory.issue, expected.capture, batch.memory.capture);
+                for (int lane = 0; lane < model.ports; lane++)
+                    $display("TX_REPRO lane=%0d offer wanted=%h observed=%h return wanted=%h observed=%h",
+                             lane, expected.offer[lane], batch.stream.offer[lane],
+                             expected.returns[lane], batch.stream.returns[lane]);
+            end
+            `uvm_fatal(detector, $sformatf(
+                "Edge %0d issue expected=%p observed=%p capture expected=%p observed=%p",
+                current_edge, expected.issue, batch.memory.issue, expected.capture, batch.memory.capture))
+        end
         check_settled(batch, expected);
         if (fault_enabled) qualify_faults(batch, expected);
         if (!orphan_qualified && !model.drained()) begin
@@ -533,6 +586,7 @@ class memory_tx_scoreboard extends uvm_subscriber #(observation_t);
         if (workload != DIRECTED)
             random_coverage.observe(batch, upstream, expected, model, reserved_owner,
                                     workload, current_edge);
+        measure_service(expected);
         update_producer(expected);
         model.advance_reads(batch, expected);
         model.advance_stream(batch, expected);

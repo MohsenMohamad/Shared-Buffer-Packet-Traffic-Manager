@@ -1,21 +1,33 @@
-"""Launch the independent memory/TX fixture or fail closed when unbound."""
+"""Launch independent memory/TX preparation and exact-source candidate cases."""
 import argparse
 from concurrent.futures import ThreadPoolExecutor
+import gzip
 import json
 import os
 from pathlib import Path
+import random
 import resource
+import re
 import shutil
+import subprocess
+import sys
 from uuid import uuid4
 
 from evidence import Case, IGNORED, ROOT, Run, completed, output, sha
+from formal_solver import DEFAULT_SOLVER, smtbmc_engine, verify_solver
+from memory_tx_mutations import DETECTORS, create as create_plants
 from registry import read, sources
 
 PREPARATION = 'multi-egress-memory-tx-preparation'
 CANDIDATE = 'multi-egress-memory-tx-candidate'
+FORMAL = 'multi-egress-memory-tx-formal'
 SUITES = 'multi-egress-memory-tx/suites.json'
 WORKLOADS = ('mixed', 'saturated', 'single_egress', 'sparse', 'reset')
 SEEDS = (17, 31, 53, 71, 97, 131, 193, 257)
+CANDIDATE_SEEDS = (*SEEDS, 263, 269, 277, 281, 293, 307, 317, 331, 347, 359, 373, 389)
+FORMAL_PLANTS = {'route-late': 'a_route', 'physical-slot': 'a_physical_enables',
+                 'issue-full': 'a_credit', 'offer-late': 'a_presentation',
+                 'stalled-return': 'a_return', 'early-descriptor': 'a_return'}
 PROFILES = {'primary': 0, 'small': 1}
 TOOL_INPUTS = ('Makefile', 'tools/run.py', 'tools/registry.py', 'tools/evidence.py',
                'tools/failure_capture.py', 'tools/multi_egress_memory_tx.py',
@@ -54,18 +66,52 @@ def case(run, name):
     return result
 
 
-def simulate(run, args, executable, name, parameters, marker, switches=()):
+def simulate(run, args, executable, name, parameters, marker, switches=(), keep_trace=False):
     sim = case(run, name)
     trace = sim.path / 'observed.hex'
     vector = sim.path / 'bins.txt'
     native = sim.path / 'coverage.dat'
+    commits = sim.path / 'physical-commits.hex'
     sim.data['artifacts'].update(sampled_edge_stream=str(trace),
                                  coverage_vector=str(vector), simulator_coverage=str(native))
+    if args.action == CANDIDATE:
+        sim.data['artifacts']['physical_commits'] = str(commits)
+        switches = (*switches, f'+TX_COMMITS={commits}')
     sim.data['parameters'] = parameters
     step = sim.execute([str(executable), '+UVM_NO_RELNOTES', f'+TX_TRACE={trace}',
                         f'+TX_BINS={vector}', f'+verilator+coverage+file+{native}', *switches],
                        timeout=args.timeout, cwd=sim.path, stem='simulation')
-    passed = sim.finish(*completed(step, marker))
+    result = completed(step, marker)
+    if name == 'sv-coverage-closure':
+        for line in output(step).splitlines():
+            if line.startswith('TX_CLOSURE '):
+                print(line, flush=True)
+    if args.action == CANDIDATE and result[0] == 'FAIL':
+        diagnostic = [line for line in output(step).splitlines() if line.startswith('TX_REPRO ')]
+        if diagnostic:
+            public = sim.path / 'public-reproducer.json'
+            public.write_text(json.dumps({
+                'rtl_revision': run.provenance['candidate_revision'],
+                'dv_revision': run.provenance['dv_revision'],
+                'effective_tree': run.provenance['effective_tree'],
+                'selection': parameters,
+                'command': ['make', CANDIDATE, f'RUN_ARGS=--profile {parameters["profile"]} '
+                            f'--latency {parameters["latency"]} --stage {parameters["stage"]} '
+                            f'--candidate-revision {run.provenance["candidate_revision"]}'],
+                'simulation_argv': step['argv'],
+                'edge_record': diagnostic,
+            }, indent=2) + '\n')
+            sim.data['artifacts']['public_reproducer'] = str(public)
+    if args.action == CANDIDATE and result[0] == 'PASS':
+        for artifact in ('physical_commits', 'sampled_edge_stream', 'simulator_coverage'):
+            raw = Path(sim.data['artifacts'][artifact])
+            if raw.is_file() and (artifact != 'sampled_edge_stream' or not keep_trace):
+                compressed = raw.with_suffix(raw.suffix + '.gz')
+                with raw.open('rb') as source, gzip.open(compressed, 'wb', compresslevel=1) as dest:
+                    shutil.copyfileobj(source, dest)
+                raw.unlink()
+                sim.data['artifacts'][artifact] = str(compressed)
+    passed = sim.finish(*result)
     return (trace, vector) if passed else None
 
 
@@ -75,18 +121,37 @@ def scenario(run, args, executable, parameters, workload, seed, name=None, switc
                  f'+verilator+seed+{seed}', f'+TX_SEED={seed}') if workload else ()
     return simulate(run, args, executable, name or f'{workload}-{seed}',
                     dict(parameters, workload=workload or 'directed', seed=seed), marker,
-                    (*selection, *switches))
+                    (*selection, *switches), keep_trace=name is None and seed == 17)
 
 
 def execute_suite(run, args, executable, parameters):
+    if args.service_only:
+        service_suite(run, args, executable, parameters)
+        return
+    if args.workload:
+        scenario(run, args, executable, parameters, args.workload, args.seed)
+        return
     capability = simulate(run, args, executable, 'native-randomization', parameters,
                           'MEMORY_TX_RANDOM_CAPABILITY_PASS',
                           ('+TX_CAPABILITY', '+verilator+seed+17'))
+    if parameters.get('stage') == 'C':
+        for seed in (17, 31, 53):
+            scenario(run, args, executable, parameters, None, seed, f'pooled-{seed}',
+                     (f'+verilator+seed+{seed}', f'+TX_SEED={seed}'))
+        return
     directed = scenario(run, args, executable, parameters, None, 0, 'directed')
     if args.smoke or capability is None:
         return
+    if args.action == CANDIDATE:
+        scenario(run, args, executable, parameters, None, 0, 'length-sweep', ('+TX_LENGTH_SWEEP',))
+        if parameters['stage'] == 'B':
+            scenario(run, args, executable, parameters, 'mixed', 401, 'composed-stress',
+                     ('+TX_COMPOSED_STRESS',))
+            if parameters['profile'] == 'primary':
+                service_suite(run, args, executable, parameters)
 
-    cases = [(workload, seed) for workload in WORKLOADS for seed in SEEDS]
+    seeds = CANDIDATE_SEEDS if args.action == CANDIDATE else SEEDS
+    cases = [(workload, seed) for workload in WORKLOADS for seed in seeds]
     outcomes = {}
     with ThreadPoolExecutor(max_workers=args.jobs) as executor:
         for (workload, seed), result in zip(cases, executor.map(
@@ -114,35 +179,204 @@ def execute_suite(run, args, executable, parameters):
     index = run.path / 'coverage-inputs.txt'
     index.write_text(''.join(f'{record[1]}\n' for record in records))
     simulate(run, args, executable, 'sv-coverage-closure', parameters,
-             'MEMORY_TX_PREPARATION_PASS', (f'+TX_CLOSURE={index}',))
+             'MEMORY_TX_CANDIDATE_PASS' if args.action == CANDIDATE else 'MEMORY_TX_PREPARATION_PASS',
+             (f'+TX_CLOSURE={index}',))
 
 
-def campaign(args, profile, latency, suite):
+def service_suite(run, args, executable, parameters):
+    prefix = run.path / 'service-lengths'
+    lengths = (60, 64, 65, 72, 129, 1536)
+    for ingress in range(4):
+        rng = random.Random(104729 + ingress)
+        path = prefix.parent / f'{prefix.name}-{ingress}.txt'
+        path.write_text(''.join(f'{rng.choice(lengths)}\n' for _ in range(2048 + 9216 + 1)))
+    for mode in ('60', '65', '1536', 'mix', 'independent'):
+        scenario(run, args, executable, parameters, 'mixed', 17, f'service-{mode}',
+                 (f'+TX_SERVICE={mode}', f'+TX_SERVICE_LENGTHS={prefix}'))
+
+
+def git(*argv, cwd=ROOT):
+    return subprocess.check_output(['git', *argv], cwd=cwd, text=True, timeout=60).strip()
+
+
+def bind_candidate(run, args, registered, identity):
+    parents = git('rev-list', '--parents', '-n', '1', 'HEAD').split()[1:]
+    if parents != [args.dv_revision, args.candidate_revision] or git('status', '--porcelain'):
+        raise ValueError('Use the clean, isolated DV and RTL candidate merge')
+
+    inputs = registered['sources'] + registered['headers']
+    hdl = {Path(name).name for name in inputs}
+    if len(hdl) != len(inputs) or any(name.startswith('dv/designer/') for name in inputs):
+        raise ValueError('Ambiguous or non-independent candidate input')
+    for name in inputs:
+        includes = re.findall(r'(?m)^\s*`include\s+"([^"]+)"', (ROOT / name).read_text())
+        if not set(includes) <= hdl | {'uvm_macros.svh'}:
+            raise ValueError(f'Unregistered include in {name}')
+
+    for name in identity:
+        owner = args.candidate_revision if name.startswith('rtl/') else args.dv_revision
+        if git('hash-object', '--no-filters', name) != git('rev-parse', f'{owner}:{name}'):
+            raise ValueError(f'Build input differs byte for byte from {owner}: {name}')
+    installation = args.installation.resolve()
+    stamp = installation / '.tools/setup.json'
+    tool_files = {}
+    tools = ('sby', 'yosys', 'yosys-smtbmc', DEFAULT_SOLVER, 'yosys-abc') if args.formal else (
+        'verilator', 'verilator_bin', 'verilator_coverage')
+    for name in tools:
+        path = shutil.which(name)
+        if not path or not Path(path).resolve().is_relative_to(installation / '.tools/install'):
+            raise ValueError(f'Use the locked {name}')
+        tool_files[name] = {'path': path, 'sha256': sha(path)}
+    if not args.formal:
+        for name in ('make', os.environ.get('CXX') or 'g++'):
+            path = shutil.which(name)
+            if path:
+                tool_files[name] = {'path': path, 'sha256': sha(path)}
+    run.provenance.update(candidate_revision=args.candidate_revision, dv_revision=args.dv_revision,
+                          effective_tree=git('rev-parse', 'HEAD^{tree}'),
+                          toolchain_setup_sha256=sha(stamp), build_tool_identities=tool_files,
+                          locked_uvm_digests=json.loads(stamp.read_text())['uvm_digests'])
+
+
+def store_case(run, args, profile, latency, registered, replacements=None):
+    build = case(run, 'store-pin-build')
+    top = 'memory_tx_store_bench'
+    modules = ('tm_multi_fixed', 'tm_payload_flat', 'tm_payload_banked',
+               'tm_payload_store', 'memory_tx_store_bench')
+    paths = [name for name in registered['sources'] if Path(name).stem in modules]
+    if replacements:
+        paths = [replacements.get(name, name) for name in paths]
+    executable = build.path / 'obj' / f'V{top}'
+    parameters = {'profile': profile, 'latency': latency, 'stage': 'store'}
+    build.data['parameters'] = parameters
+    step = build.execute(['verilator', '--binary', '--timing', '--assert', '--coverage-line',
+                          '--timescale', '1ns/1ps', '--build-jobs', str(args.jobs),
+                          *('+incdir+' + name for name in registered['include_dirs']), *paths,
+                          '--top-module', top, '--Mdir', executable.parent,
+                          f'-GPROFILE={PROFILES[profile]}', f'-GMEM_RD_LATENCY={latency}'],
+                         timeout=args.build_timeout, stem='compile')
+    if IGNORED.search(output(step)):
+        build.finish('UNSUPPORTED', 'Required SystemVerilog construct was ignored')
+        return
+    if step['result'] != 'PASS':
+        build.finish(step['result'], step['first_failure'])
+        return
+    if not executable.is_file():
+        build.finish('TOOL_ERROR', 'Expected store simulation executable is absent')
+        return
+    build.finish('PASS')
+    sim = case(run, 'store-pin-walk')
+    sim.data['parameters'] = parameters
+    coverage = sim.path / 'coverage.dat'
+    sim.data['artifacts']['simulator_coverage'] = str(coverage)
+    switches = (['+TX_PLANT_bank-select', '+TX_PLANT_DETECTOR=STORE_READ_DATA'] if replacements else [])
+    step = sim.execute([executable, f'+verilator+coverage+file+{coverage}', *switches],
+                       timeout=args.timeout, cwd=sim.path)
+    marker = 'MEMORY_TX_RTL_MUTATION_PASS' if replacements else 'MEMORY_TX_STORE_PASS'
+    sim.finish(*completed(step, marker))
+    if not args.keep_build and executable.parent.is_dir():
+        shutil.rmtree(executable.parent)
+
+
+def combine_candidate(args, argv):
+    run = Run(args.output / f'{CANDIDATE}-binding-{uuid4().hex[:8]}', source_paths=TOOL_INPUTS)
+    binding = case(run, 'candidate-identity')
+    binding.data['parameters'] = {'candidate_revision': args.candidate_revision}
+    worktree = run.path / 'sources'
+    try:
+        if not re.fullmatch('[0-9a-f]{40}', args.candidate_revision or ''):
+            raise ValueError('A full candidate commit SHA is required')
+        if git('status', '--porcelain'):
+            raise ValueError('Candidate execution requires a clean DV checkout')
+        expected = git('rev-parse', '--verify', f'{args.candidate_revision}^{{commit}}')
+        if expected != args.candidate_revision:
+            raise ValueError('Candidate SHA does not identify a commit')
+        dv = git('rev-parse', 'HEAD')
+        if git('diff', '--name-only', f'{expected}...{dv}', '--', 'rtl'):
+            raise ValueError('The DV revision changes production RTL')
+        tree = git('merge-tree', '--write-tree', dv, expected)
+        combined = git('-c', 'user.name=Memory TX qualification',
+                       '-c', 'user.email=verification@localhost',
+                       'commit-tree', tree, '-p', dv, '-p', expected,
+                       '-m', 'Combine independent memory TX DV with the candidate')
+        git('worktree', 'add', '--quiet', '--detach', str(worktree), combined)
+    except (OSError, ValueError, subprocess.SubprocessError) as error:
+        binding.finish('TOOL_ERROR', str(error))
+        return run.finish()
+
+    binding.finish('PASS', candidate_revision=expected, dv_revision=dv,
+                   effective_tree=tree, combined_revision=combined)
+    run.finish()
+    try:
+        process = subprocess.run([sys.executable, 'tools/multi_egress_memory_tx.py', *argv,
+                                  '--dv-revision', dv, '--installation', str(args.installation.resolve()),
+                                  '--output', str(args.output)], cwd=worktree, check=False)
+        return process.returncode
+    finally:
+        captures = worktree / '.build/runs/failures'
+        if captures.is_dir():
+            shutil.copytree(captures, ROOT / '.build/runs/failures', dirs_exist_ok=True)
+        git('worktree', 'remove', str(worktree))
+
+
+def campaign(args, profile, latency, suite, stage=None):
     source_set = suite['source_set']
     declared = read(f'sources/{source_set}.json')
     registered = sources(source_set)
     identity = [*TOOL_INPUTS, *CONTRACTS, f'verification/{SUITES}',
                 f'verification/sources/{source_set}.json',
                 *registered['sources'], *registered['headers']]
-    run = Run(args.output / f'{PREPARATION}-{profile}-l{latency}-{uuid4().hex[:8]}',
+    production = args.action == CANDIDATE
+    if production:
+        identity.append(f'verification/sources/{PREPARATION}.json')
+        identity.append('tools/memory_tx_mutations.py')
+    boundary = f'-{stage}' if stage else ''
+    run = Run(args.output / f'{args.action}-{profile}-l{latency}{boundary}-{uuid4().hex[:8]}',
               profile, source_paths=identity)
-    run.scope = 'Independent memory and TX signal fixture'
-    build = case(run, 'uvm-build')
-    build.data['parameters'] = {'profile': profile, 'latency': latency}
+    run.scope = {
+        'A': 'Production tm_memory_tx with modeled callers and RAM',
+        'B': 'Production tm_memory_tx_system and payload store',
+        'C': 'Production tm_memory_tx_pooled and payload store',
+    }.get(stage, 'Independent memory and TX signal fixture')
     try:
         uvm = checked_toolchain(args.installation.resolve())
-    except (OSError, ValueError, KeyError) as error:
-        build.finish('TOOL_ERROR', str(error))
+        if production:
+            bind_candidate(run, args, registered, identity)
+    except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
+        case(run, 'source-and-tool-identity').finish('TOOL_ERROR', str(error))
         return run.finish()
+    replacements = {}
+    if args.rtl_mutations:
+        try:
+            replacements = create_plants(ROOT, run.path / 'disposable-rtl')
+        except (OSError, ValueError) as error:
+            case(run, 'mutation-identity').finish('TOOL_ERROR', str(error))
+            return run.finish()
+        run.provenance['disposable_rtl'] = {
+            source: {'path': str(path), 'sha256': sha(path)} for source, path in replacements.items()
+        }
+    if args.store_only or (stage == 'B' and not args.workload and not args.rtl_mutations):
+        store_case(run, args, profile, latency, registered, replacements)
+        if args.store_only:
+            return run.finish()
+    build = case(run, 'uvm-build')
+    build.data['parameters'] = {'profile': profile, 'latency': latency}
+    if production:
+        build.data['parameters']['stage'] = stage
     top = declared['top']
     executable = build.path / 'obj' / f'V{top}'
     command = ['verilator', '--binary', '--timing', '--assert', '--coverage-user', '--timescale', '1ns/1ps',
+               '--replication-limit', '65536',
                '+define+UVM_NO_DPI', '--build-jobs', str(args.jobs), '--output-groups', '4',
                '--output-split', '20000', '--output-split-cfuncs', '500', '-CFLAGS', '-O0',
                '+incdir+' + str(uvm), str(uvm / 'uvm_pkg.sv'),
                *('+incdir+' + name for name in registered['include_dirs']),
-               *registered['sources'], '--top-module', top, '--Mdir', str(executable.parent),
+               *(replacements.get(name, name) for name in registered['sources']),
+               '--top-module', top, '--Mdir', str(executable.parent),
                f'-GPROFILE={PROFILES[profile]}', f'-GLATENCY={latency}']
+    if production:
+        command.extend(('+define+MEMORY_TX_PRODUCTION', f'-GSTAGE={"ABC".index(stage)+1}',
+                        '--coverage-line'))
     version = build.execute(['verilator', '--version'], timeout=30, stem='version')
     run.versions['verilator'] = output(version).strip()
     step = build.execute(command, timeout=args.build_timeout, stem='compile')
@@ -155,18 +389,151 @@ def campaign(args, profile, latency, suite):
     else:
         build.finish('PASS')
         try:
-            execute_suite(run, args, executable, build.data['parameters'])
+            if args.rtl_mutations:
+                baseline = scenario(run, args, executable, build.data['parameters'], None, 0,
+                                    'plant-baseline')
+                if baseline is None:
+                    case(run, 'rtl-plants').finish('NOT_RUN', 'Disposable build failed without a plant selected')
+                    return run.finish()
+                selected = (args.only_plant,) if args.only_plant else tuple(DETECTORS)
+                for plant in selected:
+                    if plant == 'bank-select':
+                        continue
+                    scenario(run, args, executable, build.data['parameters'], None, 0,
+                             f'plant-{plant}', (f'+TX_PLANT_{plant}', f'+TX_PLANT_DETECTOR={DETECTORS[plant]}'),
+                             'MEMORY_TX_RTL_MUTATION_PASS')
+            else:
+                execute_suite(run, args, executable, build.data['parameters'])
+                if production:
+                    publish_code_coverage(run)
         finally:
             if not args.keep_build:
                 shutil.rmtree(executable.parent)
     return run.finish()
 
 
+def publish_code_coverage(run):
+    points = {}
+    for item in run.cases:
+        if item.data['result'] != 'PASS':
+            continue
+        coverage = item.data['artifacts'].get('simulator_coverage')
+        if not coverage or not Path(coverage).is_file():
+            continue
+        opener = gzip.open if coverage.endswith('.gz') else open
+        with opener(coverage, 'rt') as stream:
+            for line in stream:
+                if not line.startswith("C '"):
+                    continue
+                key, count = line[3:].rsplit("' ", 1)
+                fields = dict(field.split('\x02', 1) for field in key.split('\x01') if '\x02' in field)
+                source = fields.get('f', '')
+                if source.startswith('rtl/') or '/rtl/' in source:
+                    points[key] = points.get(key, 0) + int(count)
+    report = run.path / 'code-coverage.json'
+    report.write_text(json.dumps({
+        'hit': sum(value > 0 for value in points.values()),
+        'total': len(points),
+        'unhit': [dict(item.split('\x02', 1) for item in key.split('\x01') if '\x02' in item)
+                  for key, value in sorted(points.items()) if not value],
+    }, indent=2) + '\n')
+    print(f'{sum(value > 0 for value in points.values())}/{len(points)} production code points: {report}',
+          flush=True)
+
+
+def formal_campaign(args, profile, latency):
+    registry_path = f'sources/{FORMAL}.json'
+    declared = read(registry_path)
+    registered = sources(FORMAL)
+    identity = [*TOOL_INPUTS, *CONTRACTS, 'tools/formal_solver.py', 'tools/formal_symbols.py',
+                'tools/memory_tx_mutations.py',
+                f'verification/{registry_path}', *registered['sources'], *registered['headers']]
+    run = Run(args.output / f'{FORMAL}-{profile}-l{latency}-{uuid4().hex[:8]}',
+              profile, source_paths=identity)
+    partition = 'store' if args.formal_store else args.formal_partition
+    if args.formal_plant == 'issue-full':
+        partition = 'slots'
+    if args.formal_plant == 'early-descriptor':
+        partition = 'returns'
+    run.scope = {
+        'store': 'FP-TX tracked-address store partition, one symbolic data bit',
+        'arbiter': 'FP-TX production read arbiter with independent symbolic requesters',
+        'slots': 'FP-TX production slot partition with arbitrary ready and one payload bit',
+        'returns': 'FP-TX production return partition with independent acceptance inputs',
+    }.get(partition, 'FP-TX composed production model with one committed two-cell frame per egress')
+    task = case(run, args.formal_plant or args.formal)
+    replacements = {}
+    try:
+        checked_toolchain(args.installation.resolve())
+        bind_candidate(run, args, registered, identity)
+        task.data.update(run.provenance)
+        if args.formal_plant:
+            replacements = create_plants(ROOT, task.path / 'disposable-rtl', args.formal_plant)
+            task.data['disposable_rtl'] = {
+                source: {'path': str(path), 'sha256': sha(path)} for source, path in replacements.items()
+            }
+    except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
+        task.finish('TOOL_ERROR', str(error))
+        return run.finish()
+
+    top = f'memory_tx_{partition}_formal' if partition else declared['top']
+    depth = args.formal_depth
+    mode = 'prove' if args.formal == 'prove-pdr' else args.formal
+    engine = 'abc pdr' if args.formal == 'prove-pdr' else smtbmc_engine()
+    script = ' '.join([*(f'-I{ROOT / path}' for path in registered['include_dirs']),
+                       *(str(replacements.get(path, ROOT / path)) for path in registered['sources'])])
+    config = task.path / 'fp-tx.sby'
+    config.write_text(f'[options]\nmode {mode}\ndepth {depth}\n\n[engines]\n{engine}\n'
+                      f'\n[script]\nread_slang --top {top} -GPROFILE={PROFILES[profile]} '
+                      f'-GMEM_RD_LATENCY={latency} {script}\n'
+                      f'select -assert-none t:$anyseq t:$anyconst\nprep -top {top}\n')
+    proof = task.path / 'work'
+    task.data['parameters'] = {'profile': profile, 'latency': latency, 'mode': mode,
+                               'depth': depth, 'engine': engine, 'top': top,
+                               'timeout_seconds': args.timeout}
+    task.data['artifacts'].update(config=str(config), proof=str(proof))
+    task.data['formal_config_sha256'] = sha(config)
+    step = task.execute(['sby', '-d', proof, config], timeout=args.timeout, stem='sby')
+    transcript = output(step)
+    result, reason = completed(step, 'DONE (PASS,')
+    if result != 'TIMEOUT' and 'DONE (FAIL,' in transcript:
+        result, reason = 'FAIL', 'Counterexample or unreached cover'
+    if result != 'TIMEOUT' and 'DONE (UNKNOWN,' in transcript:
+        result, reason = 'INCONCLUSIVE', 'Engine returned UNKNOWN'
+    if args.formal_plant and result in ('PASS', 'FAIL', 'INCONCLUSIVE'):
+        name = FORMAL_PLANTS[args.formal_plant]
+        failed_names = re.findall(r'Assert failed in [^:\n]+: ([^\n]+)', transcript)
+        witness = proof / 'engine_0/trace.vcd'
+        if (result == 'FAIL' and step['returncode'] == 2 and witness.is_file() and
+                any(label.strip().split('.')[-1] == name for label in failed_names)):
+            result, reason = 'PASS', None
+            task.data['artifacts']['counterexample'] = str(witness)
+        else:
+            result, reason = 'FAIL', f'Missing named counterexample for {name}'
+    result, reason = verify_solver(task, engine, transcript, result, reason)
+    task.finish(result, reason)
+    return run.finish()
+
+
 def main(argv):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('action', choices=(PREPARATION, CANDIDATE))
-    parser.add_argument('--profile', choices=tuple(PROFILES))
-    parser.add_argument('--latency', type=int, choices=(1, 2))
+    parser.add_argument('--profile', choices=(*PROFILES, 'all'), default='all')
+    parser.add_argument('--latency', choices=('1', '2', 'all'), default='all')
+    parser.add_argument('--candidate-revision')
+    parser.add_argument('--dv-revision', help=argparse.SUPPRESS)
+    parser.add_argument('--stage', choices=('A', 'B', 'C', 'all'), default='all')
+    parser.add_argument('--store-only', action='store_true')
+    parser.add_argument('--service-only', action='store_true')
+    parser.add_argument('--rtl-mutations', action='store_true')
+    parser.add_argument('--only-plant', choices=tuple(DETECTORS))
+    parser.add_argument('--formal', choices=('prove', 'prove-pdr', 'bmc', 'cover'))
+    parser.add_argument('--formal-depth', type=int, default=48)
+    parser.add_argument('--formal-store', action='store_true')
+    parser.add_argument('--formal-partition', choices=('arbiter', 'slots', 'store', 'returns'))
+    parser.add_argument('--formal-plant', choices=tuple(FORMAL_PLANTS))
+    parser.add_argument('--workload', choices=WORKLOADS)
+    parser.add_argument('--seed', type=int, default=17)
     parser.add_argument('--jobs', type=int, default=2, choices=range(1, 9))
     parser.add_argument('--timeout', type=int, default=300)
     parser.add_argument('--build-timeout', type=int, default=1200)
@@ -177,19 +544,40 @@ def main(argv):
     args = parser.parse_args(argv)
     if not 0 < args.timeout <= 3600 or not 0 < args.build_timeout <= 3600:
         parser.error('Timeouts must be in 1..3600 seconds')
+    if args.service_only and args.profile != 'primary':
+        parser.error('The composed service benchmark requires --profile primary')
+    if args.formal_plant and (args.formal != 'bmc' or args.formal_store or args.formal_partition):
+        parser.error('An RTL plant requires --formal bmc with its registered property selection')
+    if args.rtl_mutations and args.action != CANDIDATE:
+        parser.error('RTL plants require the production candidate command')
+    if args.only_plant and not args.rtl_mutations:
+        parser.error('--only-plant requires --rtl-mutations')
+    if args.only_plant == 'bank-select' and not args.store_only:
+        parser.error('The bank-select plant requires --store-only --latency 2')
+    if args.store_only and args.rtl_mutations and (args.latency != '2' or
+                                                   args.only_plant not in (None, 'bank-select')):
+        parser.error('Store mutation qualification requires the bank-select plant at latency 2')
     args.output = args.output.resolve()
     resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
     suites = read(SUITES)
-    if args.action == CANDIDATE:
-        run = Run(args.output / f'{CANDIDATE}-{uuid4().hex[:8]}',
-                  source_paths=[*TOOL_INPUTS, f'verification/{SUITES}'])
-        case(run, 'binding').finish('NOT_RUN', 'Production memory/TX adapter is unbound')
-        return run.finish()
-
-    suite = suites['preparation']
+    if args.action == CANDIDATE and not args.dv_revision:
+        return combine_candidate(args, argv)
+    suite = suites['candidate' if args.action == CANDIDATE else 'preparation']
+    if args.formal:
+        return max((formal_campaign(args, profile, latency)
+                    for profile in suite['profiles'] if args.profile in ('all', profile)
+                    for latency in suite['read_latencies'] if args.latency in ('all', str(latency))),
+                   default=1)
+    stages = (('B',) if args.store_only or args.service_only else
+              (tuple('ABC') if args.stage == 'all' else (args.stage,)))
     results = [
-        campaign(args, profile, latency, suite)
-        for profile in suite['profiles'] if args.profile in (None, profile)
-        for latency in suite['read_latencies'] if args.latency in (None, latency)
+        campaign(args, profile, latency, suite, stage)
+        for profile in suite['profiles'] if args.profile in ('all', profile)
+        for latency in suite['read_latencies'] if args.latency in ('all', str(latency))
+        for stage in (stages if args.action == CANDIDATE else (None,))
     ]
     return max(results, default=1)
+
+
+if __name__ == '__main__':
+    raise SystemExit(main(sys.argv[1:]))

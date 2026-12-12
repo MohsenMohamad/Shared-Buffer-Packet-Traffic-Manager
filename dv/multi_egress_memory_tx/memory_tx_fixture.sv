@@ -4,6 +4,14 @@ interface memory_tx_bus(input logic clk);
     caller_t caller;
     memory_t memory;
     stream_t stream;
+    tx_edge_t sampled;
+    physical_slots_t physical_slots;
+    physical_memory_t physical_memory;
+    cell_id_t settled_link;
+    physical_frames_t physical_frames;
+    pool_request_t pool_requests;
+    pool_pins_t pool_pins, sampled_pool;
+    write_t allocated_cell;
     logic reset_n = 0;
     logic [MAX_PORTS-1:0] expected_eligible;
     logic serializer_done;
@@ -257,6 +265,12 @@ module memory_tx_ram_agent #(parameter int LATENCY = 1)(memory_tx_bus bus);
     cell_data_t storage[1024];
     cell_data_t response[2], old_word;
     bit due[2];
+    logic read_enable;
+    cell_id_t read_address;
+    assign read_enable = bus.physical_memory.connected ?
+        bus.physical_memory.read_enable : bus.memory.issue.present;
+    assign read_address = bus.physical_memory.connected ?
+        bus.physical_memory.read_address : bus.memory.issue.address;
     assign bus.ram_read_data = due[LATENCY-1] ? response[LATENCY-1] :
         (bus.ram_policy.override_idle ? bus.ram_policy.idle_data : old_word);
 
@@ -264,8 +278,8 @@ module memory_tx_ram_agent #(parameter int LATENCY = 1)(memory_tx_bus bus);
     always @(posedge bus.clk) begin
         response[1] <= response[0];
         due[1] <= due[0];
-        due[0] <= bus.memory.issue.present;
-        if (bus.memory.issue.present) response[0] <= storage[bus.memory.issue.address];
+        due[0] <= read_enable;
+        if (read_enable) response[0] <= storage[read_address];
         if (bus.ram_write.enable) storage[bus.ram_write.address] <= bus.ram_write.data;
         if (due[LATENCY-1]) old_word <= response[LATENCY-1];
         else old_word <= {old_word[503:0], old_word[511:504]} ^ 512'hcc;

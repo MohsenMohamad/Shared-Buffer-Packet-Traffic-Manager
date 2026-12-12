@@ -9,13 +9,20 @@
   ],
   "headers": [
     "dv/multi_egress_memory_tx/memory_tx_scoreboard.svh",
+    "dv/multi_egress_memory_tx/memory_tx_commit_checks.svh",
     "dv/multi_egress_memory_tx/memory_tx_agents.svh",
     "dv/multi_egress_memory_tx/memory_tx_coverage.svh",
     "dv/multi_egress_memory_tx/memory_tx_random.svh",
     "dv/multi_egress_memory_tx/memory_tx_write_oracle.svh",
     "dv/multi_egress_memory_tx/memory_tx_faults.svh",
     "dv/multi_egress_memory_tx/memory_tx_sequence.svh",
-    "dv/multi_egress_memory_tx/memory_tx_directed.svh"
+    "dv/multi_egress_memory_tx/memory_tx_directed.svh",
+    "dv/multi_egress_memory_tx/memory_tx_pool_checks.svh",
+    "dv/multi_egress_memory_tx/memory_tx_pooled_sequence.svh",
+    "dv/multi_egress_memory_tx/memory_tx_service.svh",
+    "dv/multi_egress_memory_tx/memory_tx_service_checks.svh"
   ],
-  "include_dirs": ["dv/multi_egress_memory_tx"]
+  "include_dirs": [
+    "dv/multi_egress_memory_tx"
+  ]
 }

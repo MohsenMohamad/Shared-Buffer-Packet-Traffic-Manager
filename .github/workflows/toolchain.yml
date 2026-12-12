@@ -204,13 +204,13 @@ jobs:
         run: |
           profile_latency=${MEMORY_TX_GATE#memory-tx-}
           make multi-egress-memory-tx-preparation JOBS=2 RUN_ARGS="--profile ${profile_latency%-*} --latency ${profile_latency##*-}"
-      - name: Require an unbound memory and TX candidate to fail closed
+      - name: Require a missing candidate revision to fail closed
         if: ${{ !cancelled() && steps.validation.outcome == 'success' && startsWith(matrix.gate, 'memory-tx-') }}
         run: |
           status=0
           make multi-egress-memory-tx-candidate || status=$?
           test "$status" -eq 2
-          jq -e '.result == "NOT_RUN"' .build/runs/multi-egress-memory-tx-candidate-*/summary.json
+          jq -e '.result == "TOOL_ERROR"' .build/runs/multi-egress-memory-tx-candidate-binding-*/summary.json
       - name: Run independent scheduler preparation
         if: ${{ matrix.gate == 'scheduler-primary' || matrix.gate == 'scheduler-small' }}
         env:
@@ -457,10 +457,106 @@ jobs:
           include-hidden-files: true
           retention-days: 14
           if-no-files-found: error
+  memory-tx-qualification:
+    needs: prepare
+    name: memory-tx-${{ matrix.profile }}-l${{ matrix.latency }}-${{ matrix.boundary }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [small, primary]
+        latency: [1, 2]
+        boundary: [A, B, C, formal, partitions, mutations]
+    env:
+      CXX: g++-14
+      RTL_REVISION: 582ba3cae05fa85efcd0ade827d56ef567bd11d2
+      DV_REVISION: ${{ github.event.pull_request.head.sha || github.sha }}
+      PROFILE: ${{ matrix.profile }}
+      LATENCY: ${{ matrix.latency }}
+      BOUNDARY: ${{ matrix.boundary }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.DV_REVISION }}
+          fetch-depth: 0
+      - name: Ensure native build prerequisites
+        uses: ./.github/actions/native-prerequisites
+      - name: Receive prepared installation
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ needs.prepare.outputs.artifact }}
+          path: .build/toolchain-transfer
+      - name: Validate installation and candidate head
+        run: |
+          tar --zstd -xpf .build/toolchain-transfer/toolchain.tar.zst
+          python3 tools/toolchain_cache.py validate
+          git fetch --no-tags origin refs/pull/50/head
+          test "$(git rev-parse FETCH_HEAD)" = "$RTL_REVISION"
+          test "$(git rev-parse HEAD)" = "$DV_REVISION"
+      - name: Qualify the isolated production tree
+        run: |
+          selection="--profile $PROFILE --latency $LATENCY --candidate-revision $RTL_REVISION"
+          if [[ "$BOUNDARY" == formal ]]; then
+            status=0
+            make multi-egress-memory-tx-candidate RUN_ARGS="$selection --formal prove --timeout 2400" || status=$?
+            make multi-egress-memory-tx-candidate RUN_ARGS="$selection --formal cover --timeout 900" || status=$?
+            exit "$status"
+          fi
+          if [[ "$BOUNDARY" == partitions ]]; then
+            status=0
+            for partition in arbiter slots store returns; do
+              proof=prove
+              if [[ "$partition" == slots ]]; then proof=prove-pdr; fi
+              make multi-egress-memory-tx-candidate RUN_ARGS="$selection --formal $proof --formal-partition $partition --timeout 600" || status=$?
+              make multi-egress-memory-tx-candidate RUN_ARGS="$selection --formal cover --formal-partition $partition --timeout 300" || status=$?
+            done
+            exit "$status"
+          fi
+          if [[ "$BOUNDARY" == mutations ]]; then
+            status=0
+            if [[ "$PROFILE" == primary ]]; then
+              make multi-egress-memory-tx-candidate JOBS=2 RUN_ARGS="$selection --stage A --rtl-mutations" || status=$?
+            fi
+            if [[ "$LATENCY" == 2 ]]; then
+              make multi-egress-memory-tx-candidate JOBS=2 RUN_ARGS="$selection --store-only --rtl-mutations" || status=$?
+            fi
+            if [[ "$PROFILE" == small ]]; then
+              for plant in route-late physical-slot issue-full offer-late early-descriptor; do
+                make multi-egress-memory-tx-candidate RUN_ARGS="$selection --formal bmc --formal-plant $plant --timeout 300" || status=$?
+              done
+            fi
+            exit "$status"
+          fi
+          make multi-egress-memory-tx-candidate JOBS=2 RUN_ARGS="$selection --stage $BOUNDARY"
+      - name: Retain memory and TX checks and source manifests
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: memory-tx-${{ matrix.profile }}-l${{ matrix.latency }}-${{ matrix.boundary }}-${{ env.DV_REVISION }}
+          path: |
+            .build/runs/
+            !.build/runs/*/*/obj/**
+          include-hidden-files: true
+          retention-days: 14
+          if-no-files-found: error
+      - name: Retain compact memory and TX manifests
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: memory-tx-manifests-${{ matrix.profile }}-l${{ matrix.latency }}-${{ matrix.boundary }}-${{ env.DV_REVISION }}
+          path: |
+            .build/runs/**/manifest.json
+            .build/runs/**/summary.json
+            .build/runs/**/code-coverage.json
+            .build/runs/**/sv-coverage-closure/simulation.stdout
+          include-hidden-files: true
+          retention-days: 14
+          if-no-files-found: error
   cleanup-handoff:
     name: cleanup-handoff
     if: ${{ always() && needs.prepare.result != 'skipped' }}
-    needs: [prepare, capability, pool-preparation, queue-qualification]
+    needs: [prepare, capability, pool-preparation, queue-qualification, memory-tx-qualification]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -483,7 +579,7 @@ jobs:
   full-ci-summary:
     name: full-ci-summary
     if: ${{ always() }}
-    needs: [repository, policy, prepare, capability, pool-preparation, queue-qualification]
+    needs: [repository, policy, prepare, capability, pool-preparation, queue-qualification, memory-tx-qualification]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:

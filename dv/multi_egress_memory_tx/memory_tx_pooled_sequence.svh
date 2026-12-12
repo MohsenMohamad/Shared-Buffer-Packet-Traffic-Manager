@@ -1,0 +1,116 @@
+class memory_tx_pooled_sequence extends memory_tx_sequence;
+    desc_id_t [MAX_PORTS-1:0] ids;
+    int descriptor_lengths[MAX_PORTS];
+    cell_id_t tails[MAX_PORTS];
+
+    task automatic reserve_frame(int lane, int length);
+        extra_pins.pool_requests.reserve[lane] = 1;
+        extra_pins.pool_requests.cells[lane] = 11'((length + 63)/64);
+        extra_pins.pool_requests.qid[lane] = 4'(lane * 4);
+        descriptor_lengths[lane] = length;
+    endtask
+
+    task automatic early_reuse();
+        desc_id_t old_desc, new_desc;
+        cell_id_t first, tail, next_first;
+        int peer;
+        peer = ports-1;
+        pins.ready = '0;
+        reserve_frame(0, 65);
+        step();
+        old_desc = bus.sampled_pool.grant_desc[0];
+        allocate(old_desc, 0, 15, '0, first);
+        allocate(old_desc, 1, 16, first, tail);
+        extra_pins.publication = '{1, old_desc, first, 5'd2,
+            '{0, 0, 0, 16'd65, 16'd15, 2'd1, 1'b0}};
+        step();
+        reserve_frame(peer, 64);
+        step();
+        new_desc = bus.sampled_pool.grant_desc[peer];
+        until_remaining(0, 1);
+        pins.ready = '0;
+        allocate(new_desc, 0, 143, '0, next_first);
+        extra_pins.publication = '{1, new_desc, next_first, 5'd1,
+            '{2'(peer), 2'(peer), 0, 16'd64, 16'd16, 2'd2, 1'b0}};
+        step();
+        step();
+        drain_owners();
+    endtask
+
+    task automatic allocate(desc_id_t desc, int position, int key,
+                             cell_id_t predecessor, output cell_id_t address);
+        pins.write_cell = '{1, '0, payload(key, position), desc, 5'(position),
+                            position != 0, predecessor};
+        step();
+        if (!bus.sampled_pool.write_accept) `uvm_fatal("POOL_STIMULUS", "Write did not allocate")
+        address = bus.sampled_pool.write_id;
+    endtask
+
+    task automatic pooled_round(logic [MAX_PORTS-1:0] mask, int key, bit varied);
+        desc_id_t cleanup_id;
+        cell_id_t cleanup_address, address, first;
+        int length, final_beats;
+        pins.ready = '0;
+        // Launch admitted frames on their matching physical RX lanes.
+        for (int lane = 0; lane < ports; lane++) begin
+            if (!mask[lane]) continue;
+            length = varied ? 60 + $urandom_range(85) : 64;
+            reserve_frame(lane, length);
+        end
+        step();
+        ids = bus.sampled_pool.grant_desc;
+
+        // Reserve scratch concurrently with the first materialization.
+        extra_pins.pool_requests.reserve[0] = 1;
+        extra_pins.pool_requests.cells[0] = 11'd2;
+        for (int lane = 0; lane < ports; lane++) begin
+            if (!mask[lane]) continue;
+            length = descriptor_lengths[lane];
+            allocate(ids[lane], 0, key + lane, '0, first);
+            if (bus.sampled_pool.request.reserve[0])
+                cleanup_id = bus.sampled_pool.grant_desc[0];
+            tails[lane] = first;
+            for (int position = 1; position < (length+63)/64; position++) begin
+                allocate(ids[lane], position, key + lane, tails[lane], address);
+                tails[lane] = address;
+            end
+            extra_pins.publication = '{1, ids[lane], first, 5'((length+63)/64),
+                '{2'(lane), 2'(lane), 0, 16'(length), 16'(key), 2'd1, 1'b0}};
+            step();
+        end
+        allocate(cleanup_id, 0, key+9, '0, cleanup_address);
+
+        // Hold frame finals at all participating sinks before the merge edge.
+        for (int lane = 0; lane < ports; lane++) begin
+            if (!mask[lane]) continue;
+            until_remaining(lane, 1);
+            pins.ready[lane] = 0;
+            if (varied) repeat ($urandom_range(3)) step();
+        end
+        step();
+        pins.ready = mask;
+        pins.cleanup = '{1, 1, cleanup_address, cleanup_id, 4'd0};
+        extra_pins.pool_requests.cleanup_release = 11'd2;
+        step();
+        final_beats = 0;
+        for (int lane = 0; lane < ports; lane++)
+            final_beats += int'(bus.sampled.stream.accept[lane].frame_final);
+        if (final_beats != $countones(mask))
+            `uvm_fatal("POOL_STIMULUS", "Final-beat merge witness did not reach all selected lanes")
+        drain_owners();
+    endtask
+
+    virtual task exercise();
+        logic [MAX_PORTS-1:0] full_mask, sparse_mask;
+        full_mask = 4'((1 << ports)-1);
+        sparse_mask = (ports == 4) ? 4'b1001 : 4'b0010;
+        pooled_round(full_mask, 17, 0);
+        pooled_round(sparse_mask, 31, 0);
+        early_reuse();
+        repeat (24) begin
+            logic [MAX_PORTS-1:0] mask;
+            mask = 4'($urandom_range(1, int'(full_mask)));
+            pooled_round(mask, int'($urandom()), 1);
+        end
+    endtask
+endclass
