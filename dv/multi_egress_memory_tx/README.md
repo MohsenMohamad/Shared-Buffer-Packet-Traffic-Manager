@@ -31,6 +31,7 @@ for focused runs. The runner creates a detached combined worktree and saves
 both revisions, the effective tree and source hashes in case manifests.
 
 - [Preparation report](preparation-report.md)
+- [Production qualification](../../docs/results/multi-egress-memory-tx-qualification.md)
 - [Hand-worked witnesses](witnesses.md)
 - [Continuous traffic coverage](random-coverage.md)
 - [Frozen coverage and production plan](coverage-plan.md)
