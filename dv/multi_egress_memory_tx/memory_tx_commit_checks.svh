@@ -17,11 +17,17 @@ function automatic string check_commits(expectation_t expected);
         (physical_memory.tx_lookup_enable &&
          physical_memory.tx_lookup_address !== expected.issue.address))
         return "TX_LINK_COMMAND";
+    if (batch.memory.abort_lookup.present !== physical_memory.abort_requested ||
+        (physical_memory.abort_requested &&
+         batch.memory.abort_lookup.address !== physical_memory.abort_address))
+        return "ABORT_LINK_COMMAND";
     if (physical_memory.append_enable !== (producer_write.present && producer_write.append) ||
         (physical_memory.append_enable &&
          (physical_memory.predecessor !== producer_write.predecessor ||
           physical_memory.successor !== producer_write.address)))
         return "LINK_APPEND_COMMAND";
+    if (physical_memory.append_enable && physical_memory.settled_link !== producer_write.address)
+        return "PHYSICAL_LINK_WRITE";
 
     for (int lane = 0; lane < model.ports; lane++) begin
         for (int slot = 0; slot < SLOT_COUNT; slot++) begin
@@ -121,7 +127,7 @@ function automatic void record_commits(bit failed);
     if (failed || physical_memory.read_enable || physical_memory.append_enable)
         $fdisplay(commits_file, "%0d memory %h", current_edge, physical_memory);
     for (int lane = 0; lane < model.ports; lane++) begin
-        if (stage == 2 && (failed || batch.caller.binding[lane].present ||
+        if (stage >= 2 && (failed || batch.caller.binding[lane].present ||
             batch.stream.accept[lane].frame_final))
             $fdisplay(commits_file, "%0d lane %0d frames %h", current_edge, lane, physical_frames[lane]);
         for (int slot = 0; slot < SLOT_COUNT; slot++) begin

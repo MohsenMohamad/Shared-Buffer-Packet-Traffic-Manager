@@ -4,12 +4,16 @@ int pool_held[16];
 int pool_owner_credits[256];
 int pool_owner_qid[256];
 bit all_returns_and_cleanup, sparse_returns, reserve_and_allocate, cell_reuse, desc_reuse;
+bit [1023:0] pool_released_last_edge;
+desc_id_t pool_released_owner[1024];
+bit early_live_frame_reuse;
 
 function automatic void reset_pool();
     pool_free_cells = '0;
     pool_free_desc = '0;
     pool_retired_cells = '0;
     pool_retired_desc = '0;
+    pool_released_last_edge = '0;
     foreach (pool_held[qid]) pool_held[qid] = 0;
     foreach (pool_owner_credits[id]) pool_owner_credits[id] = 0;
     for (int address = 0; address < model.cells; address++) pool_free_cells[address] = 1;
@@ -48,6 +52,12 @@ function automatic string check_pool(expectation_t expected);
         int'(pool_pins.write_id) >= model.cells || !allocated_write.present ||
         allocated_write.address != pool_pins.write_id ||
         pool_free_desc[allocated_write.desc])) return "POOL_WRITE_ID";
+    if (accept_write && pool_released_last_edge[pool_pins.write_id]) begin
+        for (int lane = 0; lane < model.ports; lane++)
+            early_live_frame_reuse |= batch.caller.active_owner[lane].present &&
+                batch.caller.active_owner[lane].desc == pool_released_owner[pool_pins.write_id] &&
+                allocated_write.desc != batch.caller.active_owner[lane].desc;
+    end
     grants = '0;
     requested = 0;
     for (int lane = 0; lane < model.ports; lane++) begin
@@ -75,6 +85,7 @@ function automatic string check_pool(expectation_t expected);
             if (pool_free_cells[returned.address] || released[returned.address])
                 return "POOL_RETURN_CELL_ID";
             released[returned.address] = 1;
+            pool_released_owner[returned.address] = returned.desc;
             if (lane < model.ports) returns_count++;
         end
         credit = lane < model.ports ? 1 :
@@ -107,6 +118,7 @@ function automatic string check_pool(expectation_t expected);
     end
     pool_free_cells |= released;
     pool_retired_cells |= released;
+    pool_released_last_edge = released;
     if (pool_pins.ready && !pool_counts_match(pool_pins.after_edge))
         return "POOL_MERGED_DELTA";
     all_returns_and_cleanup |= returns_count == model.ports &&
@@ -125,5 +137,6 @@ function automatic void finish_pool();
     require(sparse_returns, "POOL_SPARSE_TX_PLUS_CLEANUP");
     require(reserve_and_allocate, "POOL_RESERVE_AND_ALLOCATE");
     require(cell_reuse && desc_reuse, "POOL_REUSE");
-    $display("MEMORY_TX_POOLED_PASS all_tx_cleanup=1 sparse_cleanup=1 reserve_allocate=1 reuse=1");
+    require(early_live_frame_reuse, "POOL_EARLY_REUSE");
+    $display("MEMORY_TX_POOLED_PASS all_tx_cleanup=1 sparse_cleanup=1 reserve_allocate=1 reuse=1 early=1");
 endfunction

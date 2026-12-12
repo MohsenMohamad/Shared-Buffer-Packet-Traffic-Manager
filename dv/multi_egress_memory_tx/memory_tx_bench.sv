@@ -57,6 +57,7 @@ package memory_tx_bench_pkg;
                 case (channel)
                     MEMORY: begin
                         observation.pins.memory.cursor_after = bus.memory.cursor_after;
+                        observation.memory_pins.settled_link = bus.settled_link;
                         observation.pool_pins.after_edge = bus.pool_pins.before_edge;
                         foreach (observation.slots[lane, slot])
                             observation.slots[lane][slot].after_edge =

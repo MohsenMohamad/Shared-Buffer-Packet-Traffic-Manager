@@ -33,9 +33,13 @@ module memory_tx_candidate_adapter #(
     tm_scheduler_pkg::tx_accept_t [N_TX-1:0] accept;
     payload_read_t ram_read;
     payload_write_t committed_write, ram_write;
+    payload_read_t store_read;
+    payload_write_t store_write;
     cell_append_t committed_append, link_append;
     cell_lookup_t cleanup_lookup, tx_lookup, abort_lookup;
+    cell_lookup_t actual_tx_lookup;
     cell_id_t tx_next, cleanup_next;
+    cell_id_t appended_at;
     tx_issue_t issue;
     tx_capture_t capture;
     logic [N_TX-1:0] tx_present, tx_final;
@@ -83,6 +87,7 @@ module memory_tx_candidate_adapter #(
     assign committed_append = '{bus.allocated_cell.present && bus.allocated_cell.append,
         cell_id_t'(bus.allocated_cell.predecessor), cell_id_t'(bus.allocated_cell.address)};
     assign cleanup_lookup = '{bus.abort_request.present, cell_id_t'(bus.abort_request.address)};
+    always_ff @(posedge bus.clk) appended_at <= link_append.predecessor;
 
     if (STAGE < 3) begin : g_modeled_pools
         assign bus.allocated_cell = bus.write_cell;
@@ -99,6 +104,10 @@ module memory_tx_candidate_adapter #(
         end
         assign tx_next = links[tx_lookup.address];
         assign cleanup_next = links[abort_lookup.address];
+        assign bus.settled_link = 10'(links[appended_at]);
+        assign actual_tx_lookup = tx_lookup;
+        assign store_read = ram_read;
+        assign store_write = ram_write;
 
         for (genvar lane = 0; lane < N_TX; lane++) begin : g_caller
             // This scheduler substitute follows the directed or randomized caller
@@ -166,12 +175,16 @@ module memory_tx_candidate_adapter #(
             .link_append, .tx_lookup, .abort_lookup, .tx_present, .tx_final, .tx_cell, .tx_qid, .tx_desc
         );
         assign tx_next = system.tx_next;
+        assign bus.settled_link = 10'(system.links.successors[appended_at]);
+        assign actual_tx_lookup = system.links.tx_lookup;
         `define TX_SYSTEM system
         `include "memory_tx_frame_probe.svh"
         `undef TX_SYSTEM
         tm_payload_store #(.PROFILE(PROFILE), .MEM_RD_LATENCY(MEM_RD_LATENCY)) store (
             .clk(bus.clk), .read_command(ram_read), .write_command(ram_write), .read_data(bus.ram_read_data)
         );
+        assign store_read = store.read_command;
+        assign store_write = store.write_command;
         `define TX_CONTROLLER system.controller
         `include "memory_tx_slot_probe.svh"
         `undef TX_CONTROLLER
@@ -183,10 +196,12 @@ module memory_tx_candidate_adapter #(
 
     if (N_TX < MAX_PORTS) assign bus.physical_slots[MAX_PORTS-1:N_TX] = '0;
 
-    assign bus.ram_write = '{ram_write.enable, 10'(ram_write.address), ram_write.data};
-    assign bus.physical_memory = '{1'b1, ram_read.enable, 10'(ram_read.address),
+    assign bus.ram_write = '{store_write.enable, 10'(store_write.address), store_write.data};
+    assign bus.physical_memory = '{1'b1, store_read.enable, 10'(store_read.address),
         link_append.enable, 10'(link_append.predecessor), 10'(link_append.successor),
-        tx_lookup.enable, 10'(tx_lookup.address)};
+        actual_tx_lookup.enable, 10'(actual_tx_lookup.address),
+        bus.abort_request.present && bus.reset_n && initialized && running,
+        bus.abort_request.address, 10'd0};
 
     always_comb begin
         bus.caller = '0;

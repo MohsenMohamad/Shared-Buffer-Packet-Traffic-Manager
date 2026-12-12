@@ -467,7 +467,7 @@ jobs:
       matrix:
         profile: [small, primary]
         latency: [1, 2]
-        boundary: [A, B, C, formal]
+        boundary: [A, B, C, formal, partitions, mutations]
     env:
       CXX: g++-14
       RTL_REVISION: 582ba3cae05fa85efcd0ade827d56ef567bd11d2
@@ -501,6 +501,29 @@ jobs:
             status=0
             make multi-egress-memory-tx-candidate RUN_ARGS="$selection --formal prove --timeout 2400" || status=$?
             make multi-egress-memory-tx-candidate RUN_ARGS="$selection --formal cover --timeout 900" || status=$?
+            exit "$status"
+          fi
+          if [[ "$BOUNDARY" == partitions ]]; then
+            status=0
+            for partition in arbiter slots store; do
+              make multi-egress-memory-tx-candidate RUN_ARGS="$selection --formal prove --formal-partition $partition --timeout 600" || status=$?
+              make multi-egress-memory-tx-candidate RUN_ARGS="$selection --formal cover --formal-partition $partition --timeout 300" || status=$?
+            done
+            exit "$status"
+          fi
+          if [[ "$BOUNDARY" == mutations ]]; then
+            status=0
+            if [[ "$PROFILE" == primary ]]; then
+              make multi-egress-memory-tx-candidate JOBS=2 RUN_ARGS="$selection --stage A --rtl-mutations" || status=$?
+            fi
+            if [[ "$LATENCY" == 2 ]]; then
+              make multi-egress-memory-tx-candidate JOBS=2 RUN_ARGS="$selection --store-only --rtl-mutations" || status=$?
+            fi
+            if [[ "$PROFILE" == small ]]; then
+              for plant in route-late physical-slot issue-full offer-late stalled-return; do
+                make multi-egress-memory-tx-candidate RUN_ARGS="$selection --formal bmc --formal-plant $plant --timeout 300" || status=$?
+              done
+            fi
             exit "$status"
           fi
           make multi-egress-memory-tx-candidate JOBS=2 RUN_ARGS="$selection --stage $BOUNDARY"

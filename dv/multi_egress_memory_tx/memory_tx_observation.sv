@@ -36,6 +36,9 @@ package memory_tx_observation_pkg;
         cell_id_t predecessor, successor;
         logic tx_lookup_enable;
         cell_id_t tx_lookup_address;
+        logic abort_requested;
+        cell_id_t abort_address;
+        cell_id_t settled_link;
     } physical_memory_t;
 
     typedef struct packed {

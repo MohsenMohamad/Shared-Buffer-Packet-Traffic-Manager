@@ -10,6 +10,33 @@ class memory_tx_pooled_sequence extends memory_tx_sequence;
         descriptor_lengths[lane] = length;
     endtask
 
+    task automatic early_reuse();
+        desc_id_t old_desc, new_desc;
+        cell_id_t first, tail, next_first;
+        int peer;
+        peer = ports-1;
+        pins.ready = '0;
+        reserve_frame(0, 65);
+        step();
+        old_desc = bus.sampled_pool.grant_desc[0];
+        allocate(old_desc, 0, 15, '0, first);
+        allocate(old_desc, 1, 16, first, tail);
+        extra_pins.publication = '{1, old_desc, first, 5'd2,
+            '{0, 0, 0, 16'd65, 16'd15, 2'd1, 1'b0}};
+        step();
+        reserve_frame(peer, 64);
+        step();
+        new_desc = bus.sampled_pool.grant_desc[peer];
+        until_remaining(0, 1);
+        pins.ready = '0;
+        allocate(new_desc, 0, 143, '0, next_first);
+        extra_pins.publication = '{1, new_desc, next_first, 5'd1,
+            '{2'(peer), 2'(peer), 0, 16'd64, 16'd16, 2'd2, 1'b0}};
+        step();
+        step();
+        drain_owners();
+    endtask
+
     task automatic allocate(desc_id_t desc, int position, int key,
                              cell_id_t predecessor, output cell_id_t address);
         pins.write_cell = '{1, '0, payload(key, position), desc, 5'(position),
@@ -79,6 +106,7 @@ class memory_tx_pooled_sequence extends memory_tx_sequence;
         sparse_mask = (ports == 4) ? 4'b1001 : 4'b0010;
         pooled_round(full_mask, 17, 0);
         pooled_round(sparse_mask, 31, 0);
+        early_reuse();
         repeat (24) begin
             logic [MAX_PORTS-1:0] mask;
             mask = 4'($urandom_range(1, int'(full_mask)));

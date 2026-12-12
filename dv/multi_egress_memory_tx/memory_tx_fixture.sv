@@ -7,6 +7,7 @@ interface memory_tx_bus(input logic clk);
     tx_edge_t sampled;
     physical_slots_t physical_slots;
     physical_memory_t physical_memory;
+    cell_id_t settled_link;
     physical_frames_t physical_frames;
     pool_request_t pool_requests;
     pool_pins_t pool_pins, sampled_pool;

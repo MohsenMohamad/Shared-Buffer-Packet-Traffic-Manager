@@ -42,6 +42,10 @@ tm_memory_tx_pooled #(.PROFILE(PROFILE), .MEM_RD_LATENCY(MEM_RD_LATENCY)) pooled
 tm_payload_store #(.PROFILE(PROFILE), .MEM_RD_LATENCY(MEM_RD_LATENCY)) store (
     .clk(bus.clk), .read_command(ram_read), .write_command(ram_write), .read_data(bus.ram_read_data)
 );
+assign store_read = store.read_command;
+assign store_write = store.write_command;
+assign bus.settled_link = 10'(pooled.system.links.successors[appended_at]);
+assign actual_tx_lookup = pooled.system.links.tx_lookup;
 
 `define TX_SYSTEM pooled.system
 assign binding = `TX_SYSTEM.binding;

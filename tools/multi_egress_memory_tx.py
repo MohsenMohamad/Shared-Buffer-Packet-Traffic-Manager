@@ -114,8 +114,13 @@ def execute_suite(run, args, executable, parameters):
     capability = simulate(run, args, executable, 'native-randomization', parameters,
                           'MEMORY_TX_RANDOM_CAPABILITY_PASS',
                           ('+TX_CAPABILITY', '+verilator+seed+17'))
+    if parameters.get('stage') == 'C':
+        for seed in (17, 31, 53):
+            scenario(run, args, executable, parameters, None, seed, f'pooled-{seed}',
+                     (f'+verilator+seed+{seed}',))
+        return
     directed = scenario(run, args, executable, parameters, None, 0, 'directed')
-    if args.smoke or capability is None or parameters.get('stage') == 'C':
+    if args.smoke or capability is None:
         return
     if args.action == CANDIDATE:
         scenario(run, args, executable, parameters, None, 0, 'length-sweep', ('+TX_LENGTH_SWEEP',))
@@ -412,8 +417,12 @@ def formal_campaign(args, profile, latency):
                 f'verification/{registry_path}', *registered['sources'], *registered['headers']]
     run = Run(args.output / f'{FORMAL}-{profile}-l{latency}-{uuid4().hex[:8]}',
               profile, source_paths=identity)
-    run.scope = ('FP-TX tracked-address store partition, one symbolic data bit' if args.formal_store else
-                 'FP-TX composed production model with one committed two-cell frame per egress')
+    partition = 'store' if args.formal_store else args.formal_partition
+    run.scope = {
+        'store': 'FP-TX tracked-address store partition, one symbolic data bit',
+        'arbiter': 'FP-TX production read arbiter with independent symbolic requesters',
+        'slots': 'FP-TX production slot partition with arbitrary ready and one payload bit',
+    }.get(partition, 'FP-TX composed production model with one committed two-cell frame per egress')
     task = case(run, args.formal_plant or args.formal)
     replacements = {}
     try:
@@ -429,7 +438,7 @@ def formal_campaign(args, profile, latency):
         task.finish('TOOL_ERROR', str(error))
         return run.finish()
 
-    top = 'memory_tx_store_formal' if args.formal_store else declared['top']
+    top = f'memory_tx_{partition}_formal' if partition else declared['top']
     depth = args.formal_depth
     mode = 'prove' if args.formal == 'prove-pdr' else args.formal
     engine = 'abc pdr' if args.formal == 'prove-pdr' else smtbmc_engine()
@@ -482,6 +491,7 @@ def main(argv):
     parser.add_argument('--formal', choices=('prove', 'prove-pdr', 'bmc', 'cover'))
     parser.add_argument('--formal-depth', type=int, default=48)
     parser.add_argument('--formal-store', action='store_true')
+    parser.add_argument('--formal-partition', choices=('arbiter', 'slots', 'store'))
     parser.add_argument('--formal-plant', choices=tuple(FORMAL_PLANTS))
     parser.add_argument('--workload', choices=WORKLOADS)
     parser.add_argument('--seed', type=int, default=17)
@@ -497,7 +507,7 @@ def main(argv):
         parser.error('Timeouts must be in 1..3600 seconds')
     if args.service_only and args.profile != 'primary':
         parser.error('The composed service benchmark requires --profile primary')
-    if args.formal_plant and (args.formal != 'bmc' or args.formal_store):
+    if args.formal_plant and (args.formal != 'bmc' or args.formal_store or args.formal_partition):
         parser.error('An RTL plant requires composed --formal bmc')
     args.output = args.output.resolve()
     resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
