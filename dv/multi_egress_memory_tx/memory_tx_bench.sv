@@ -40,6 +40,8 @@ package memory_tx_bench_pkg;
                     end
                     MEMORY: begin
                         observation.pins.memory = bus.memory;
+                        observation.slots = bus.physical_slots;
+                        observation.memory_pins = bus.physical_memory;
                         observation.upstream.ram_write = bus.ram_write;
                         if (!observation.upstream.ram_write.enable)
                             observation.upstream.ram_write = '0;
@@ -48,7 +50,12 @@ package memory_tx_bench_pkg;
                 endcase
                 #2;
                 case (channel)
-                    MEMORY: observation.pins.memory.cursor_after = bus.memory.cursor_after;
+                    MEMORY: begin
+                        observation.pins.memory.cursor_after = bus.memory.cursor_after;
+                        foreach (observation.slots[lane, slot])
+                            observation.slots[lane][slot].after_edge =
+                                bus.physical_slots[lane][slot].before_edge;
+                    end
                     STREAM: begin
                         observation.pins.stream.active_after = bus.stream.active_after;
                         observation.pins.stream.next_after = bus.stream.next_after;
@@ -106,6 +113,7 @@ package memory_tx_bench_pkg;
             scoreboard.model = new(cfg.profile, cfg.latency);
             scoreboard.workload = cfg.workload;
             scoreboard.fault_enabled = cfg.workload == DIRECTED;
+            scoreboard.production = cfg.production;
             foreach (monitors[index]) begin
                 monitors[index] = new($sformatf("monitor_%0d", index), this);
                 monitors[index].channel = sample_channel_t'(index);
@@ -148,6 +156,8 @@ package memory_tx_bench_pkg;
                 scoreboard.require(!bus.memory.issue.present && !bus.memory.capture.present &&
                     !bus.memory.write_cell.present && bus.stream.offer == '0 &&
                     bus.stream.return_count == '0, "ASYNC_RESET_GATE");
+                if (cfg.production)
+                    scoreboard.check_async_slots(bus.physical_slots);
             end
         endtask
 
@@ -188,6 +198,7 @@ package memory_tx_bench_pkg;
                 !uvm_config_db#(int)::get(this, "", "latency", cfg.latency))
                 `uvm_fatal("CONFIG", "Memory/TX bench configuration missing")
             void'(uvm_config_db#(uvm_active_passive_enum)::get(this, "", "ram_role", cfg.ram_role));
+            void'(uvm_config_db#(bit)::get(this, "", "production", cfg.production));
             cfg.workload = selected_workload();
             uvm_config_db#(memory_tx_config)::set(this, "env", "configuration", cfg);
             env = memory_tx_env::type_id::create("env", this);
@@ -213,24 +224,27 @@ package memory_tx_bench_pkg;
             stimulus.capacity = env.scoreboard.model.cells;
             stimulus.max_length = env.scoreboard.model.max_length;
             stimulus.latency = cfg.latency;
+            if (cfg.production) stimulus.minimum_edges = 8192;
             env.scoreboard.expected_write_fault = fault;
             stimulus.start(env.coordinator);
             detector = env.scoreboard.completion_check(env.scoreboard.finished,
                                                        env.scoreboard.model.drained());
             env.scoreboard.require(detector == "", detector);
-            env.scoreboard.require(stimulus.directed || stimulus.active_edges >= 4096, "SHORT_SEED");
+            env.scoreboard.require(stimulus.directed ||
+                stimulus.active_edges >= (cfg.production ? 8192 : 4096), "SHORT_SEED");
             if (continuous != null) fingerprint = continuous.fingerprint;
             $display("MEMORY_TX_DRAINED seed=%0d active_edges=%0d", run_seed, stimulus.active_edges);
         endtask
 
         function automatic void close_coverage(string index_path);
-            int index_file, vector_file, status, kind, run_seed, size, legacy_size, records;
+            int index_file, vector_file, status, kind, run_seed, size, legacy_size, records, seeds;
             int counts[6];
-            int unsigned fingerprint, fingerprints[6][8];
+            int unsigned fingerprint, fingerprints[6][20];
             string vector_path;
             directed_bins_t frozen, legacy_union, seen_legacy;
             random_bins_t random_union, seen_random, required_random;
-            bit [255:0] covered_seeds[6];
+            bit [389:0] covered_seeds[6];
+            seeds = cfg.production ? 20 : 8;
             index_file = $fopen(index_path, "r");
             env.scoreboard.require(index_file != 0, "COVERAGE_INDEX");
             while ($fgets(vector_path, index_file) != 0) begin
@@ -242,14 +256,15 @@ package memory_tx_bench_pkg;
                 status = $fscanf(vector_file, "%d %d %d %h %h %h", kind, run_seed, size,
                                  seen_legacy, seen_random, fingerprint);
                 env.scoreboard.require(status == 6 && kind inside {[0:5]} &&
-                                       run_seed inside {[0:193], 257}, "COVERAGE_RECORD");
+                                       run_seed inside {[0:389]}, "COVERAGE_RECORD");
                 if (kind != 0) begin
-                    env.scoreboard.require(run_seed inside {17,31,53,71,97,131,193,257},
-                                           "COVERAGE_SEED");
-                    env.scoreboard.require(!covered_seeds[kind][run_seed%256],
+                    env.scoreboard.require(run_seed inside {17,31,53,71,97,131,193,257} ||
+                        (cfg.production && run_seed inside
+                         {263,269,277,281,293,307,317,331,347,359,373,389}), "COVERAGE_SEED");
+                    env.scoreboard.require(!covered_seeds[kind][run_seed],
                                            "DUPLICATE_COVERAGE_SEED");
-                    covered_seeds[kind][run_seed%256] = 1;
-                    env.scoreboard.require(counts[kind] < 8, "COVERAGE_WORKLOAD_COUNT");
+                    covered_seeds[kind][run_seed] = 1;
+                    env.scoreboard.require(counts[kind] < seeds, "COVERAGE_WORKLOAD_COUNT");
                     for (int index = 0; index < counts[kind]; index++)
                         env.scoreboard.require(fingerprints[kind][index] != fingerprint,
                                                "STIMULUS_DIVERSITY");
@@ -263,9 +278,9 @@ package memory_tx_bench_pkg;
                 $fclose(vector_file);
             end
             $fclose(index_file);
-            env.scoreboard.require(records == 41 && counts[0] == 1, "COVERAGE_RECORD_COUNT");
+            env.scoreboard.require(records == 1 + 5*seeds && counts[0] == 1, "COVERAGE_RECORD_COUNT");
             for (int index = 1; index <= 5; index++)
-                env.scoreboard.require(counts[index] == 8, "COVERAGE_WORKLOAD_COUNT");
+                env.scoreboard.require(counts[index] == seeds, "COVERAGE_WORKLOAD_COUNT");
             required_random = memory_tx_random_coverage::required(env.scoreboard.model.ports);
             $display("TX_CLOSURE directed=%0d/%0d combined=%0d/%0d random=%0d/%0d missing_random=%h",
                 $countones(frozen), legacy_size, $countones(legacy_union), legacy_size,
@@ -274,7 +289,8 @@ package memory_tx_bench_pkg;
             env.scoreboard.require($countones(legacy_union) == legacy_size, "FROZEN_COMBINED_COVERAGE");
             env.scoreboard.require((random_union & required_random) == required_random,
                                    "RANDOM_ONLY_COVERAGE");
-            $display("MEMORY_TX_PREPARATION_PASS");
+            if (cfg.production) $display("MEMORY_TX_CANDIDATE_PASS");
+            else $display("MEMORY_TX_PREPARATION_PASS");
         endfunction
 
         task automatic capability_probe();
@@ -295,7 +311,7 @@ package memory_tx_bench_pkg;
 
         virtual task run_phase(uvm_phase phase);
             directed_bins_t legacy;
-            string trace, replay, coverage_path, closure;
+            string trace, replay, coverage_path, closure, commits;
             int coverage_file, legacy_count, fault_select;
             int unsigned fingerprint;
             phase.raise_objection(this);
@@ -317,12 +333,22 @@ package memory_tx_bench_pkg;
                 end
                 env.scoreboard.output_file = $fopen(trace, "w");
                 env.scoreboard.require(env.scoreboard.output_file != 0, "TRACE_OPEN");
+                if (cfg.production) begin
+                    env.scoreboard.require($value$plusargs("TX_COMMITS=%s", commits), "COMMIT_TRACE_PATH");
+                    env.scoreboard.commits_file = $fopen(commits, "w");
+                    env.scoreboard.require(env.scoreboard.commits_file != 0, "COMMIT_TRACE_OPEN");
+                end
                 if ($value$plusargs("TX_REPLAY=%s", replay)) begin
                     env.scoreboard.replay_file = $fopen(replay, "r");
                     env.scoreboard.require(env.scoreboard.replay_file != 0, "REPLAY_OPEN");
                 end
                 void'($value$plusargs("TX_WRITE_FAULT=%d", fault_select));
                 run_sequence(seed, write_fault_t'(fault_select), fingerprint);
+                if (cfg.production) begin
+                    env.scoreboard.require(env.scoreboard.checked_slot_edges > 0, "NO_PHYSICAL_CHECKS");
+                    $fclose(env.scoreboard.commits_file);
+                    $display("MEMORY_TX_PHYSICAL_PASS slot_edges=%0d", env.scoreboard.checked_slot_edges);
+                end
                 $fclose(env.scoreboard.output_file);
                 env.scoreboard.output_file = 0;
                 if (cfg.workload == DIRECTED) begin
@@ -379,9 +405,15 @@ module memory_tx_bench;
     bit clk = 1;
     always #5 clk = !clk;
     memory_tx_bus bus(clk);
+`ifdef MEMORY_TX_PRODUCTION
+    memory_tx_candidate_adapter #(.PROFILE(PROFILE), .MEM_RD_LATENCY(LATENCY)) candidate(bus);
+`else
     memory_tx_fixture #(.PORTS(PROFILE == 0 ? 4 : 2), .LATENCY(LATENCY)) fixture(bus);
-
     memory_tx_write_adapter #(.PORTS(PROFILE == 0 ? 4 : 2)) write_adapter(bus);
+`endif
+
+    always @(posedge clk)
+        bus.sampled <= '{caller: bus.caller, memory: bus.memory, stream: bus.stream};
     if (RAM_ACTIVE) begin : substitute
         memory_tx_ram_agent #(.LATENCY(LATENCY)) ram(bus);
     end
@@ -401,6 +433,9 @@ module memory_tx_bench;
         uvm_config_db#(virtual memory_tx_bus)::set(null, "*", "bus", bus);
         uvm_config_db#(int)::set(null, "*", "profile", PROFILE);
         uvm_config_db#(int)::set(null, "*", "latency", LATENCY);
+`ifdef MEMORY_TX_PRODUCTION
+        uvm_config_db#(bit)::set(null, "*", "production", 1);
+`endif
         uvm_config_db#(uvm_active_passive_enum)::set(null, "*", "ram_role",
             RAM_ACTIVE ? UVM_ACTIVE : UVM_PASSIVE);
         if ($test$plusargs("UVM_TESTNAME")) run_test();

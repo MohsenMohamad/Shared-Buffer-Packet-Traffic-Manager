@@ -5,11 +5,18 @@ typedef struct packed {
     int edge_id;
     tx_edge_t pins;
     upstream_observation_t upstream;
+    physical_slots_t slots;
+    physical_memory_t memory_pins;
 } observation_t;
 
 class memory_tx_scoreboard extends uvm_subscriber #(observation_t);
     memory_tx_model model;
     tx_edge_t batch;
+    physical_slots_t physical_slots;
+    physical_memory_t physical_memory;
+    bit production;
+    int commits_file;
+    int unsigned checked_slot_edges;
     write_t allocated_write;
     bit [2:0] sealed_channels;
     int current_edge;
@@ -114,11 +121,15 @@ class memory_tx_scoreboard extends uvm_subscriber #(observation_t);
             MEMORY: begin
                 batch.memory = sample.pins.memory;
                 upstream.ram_write = sample.upstream.ram_write;
+                physical_slots = sample.slots;
+                physical_memory = sample.memory_pins;
             end
             STREAM: batch.stream = sample.pins.stream;
         endcase
         sealed_channels[sample.channel] = 1;
     endfunction
+
+    `include "memory_tx_commit_checks.svh"
 
     function automatic bit is_bound(desc_id_t id);
         foreach (model.ordered[port_id, role]) begin
@@ -491,6 +502,11 @@ class memory_tx_scoreboard extends uvm_subscriber #(observation_t);
         detector = check_write_pins();
         if (detector == "") detector = compare(batch, expected);
         if (detector == "") detector = check_producer();
+        if (production) begin
+            if (commits_file != 0)
+                $fdisplay(commits_file, "%0d %h %h", current_edge, physical_memory, physical_slots);
+            if (detector == "") detector = check_commits(expected);
+        end
         if (upstream.planted != NO_FAULT) begin
             require(upstream.planted == expected_write_fault, "UNREQUESTED_WRITE_MUTATION");
             case (expected_write_fault)
@@ -506,9 +522,12 @@ class memory_tx_scoreboard extends uvm_subscriber #(observation_t);
             $finish;
             return;
         end
-        if (detector != "")
-            `uvm_fatal(detector, $sformatf("Pre-edge comparison at %0d issue=%p capture=%p",
-                current_edge, batch.memory.issue, batch.memory.capture))
+        if (detector != "") begin
+            if (output_file != 0) $fdisplay(output_file, "%h %h", normalize(batch), upstream);
+            `uvm_fatal(detector, $sformatf(
+                "Edge %0d issue expected=%p observed=%p capture expected=%p observed=%p",
+                current_edge, expected.issue, batch.memory.issue, expected.capture, batch.memory.capture))
+        end
         check_settled(batch, expected);
         if (fault_enabled) qualify_faults(batch, expected);
         if (!orphan_qualified && !model.drained()) begin

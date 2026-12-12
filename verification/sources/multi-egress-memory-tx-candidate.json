@@ -1,0 +1,27 @@
+{
+  "top": "memory_tx_bench",
+  "extends": "multi-egress-memory-tx-preparation",
+  "sources": [
+    "rtl/include/multi_egress/tm_multi_fixed.sv",
+    "rtl/multi_egress/tm_scheduler_pkg.sv",
+    "rtl/multi_egress/tm_memory_tx_pkg.sv",
+    "rtl/multi_egress/tm_read_arbiter.sv",
+    "rtl/multi_egress/tm_tx_reader.sv",
+    "rtl/multi_egress/tm_tx_routes.sv",
+    "rtl/multi_egress/tm_tx_slots.sv",
+    "rtl/multi_egress/tm_tx_serializer.sv",
+    "rtl/multi_egress/tm_tx_returns.sv",
+    "rtl/multi_egress/tm_memory_tx.sv",
+    "dv/multi_egress_memory_tx/memory_tx_candidate_adapter.sv"
+  ],
+  "headers": [
+    "rtl/include/multi_egress/tm_multi_parameters.svh",
+    "rtl/include/multi_egress/tm_multi_types.svh",
+    "rtl/include/multi_egress/tm_multi_queue_types.svh",
+    "rtl/include/multi_egress/tm_multi_validate.svh",
+    "rtl/include/multi_egress/tm_scheduler_types.svh",
+    "rtl/include/multi_egress/tm_payload_types.svh",
+    "rtl/include/multi_egress/tm_payload_ports.svh"
+  ],
+  "include_dirs": ["rtl/include/multi_egress"]
+}

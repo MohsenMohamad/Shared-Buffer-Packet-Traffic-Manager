@@ -1,11 +1,13 @@
-"""Launch the independent memory/TX fixture or fail closed when unbound."""
+"""Launch independent memory/TX preparation and exact-source candidate cases."""
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 import json
 import os
 from pathlib import Path
 import resource
+import re
 import shutil
+import subprocess
 from uuid import uuid4
 
 from evidence import Case, IGNORED, ROOT, Run, completed, output, sha
@@ -16,6 +18,7 @@ CANDIDATE = 'multi-egress-memory-tx-candidate'
 SUITES = 'multi-egress-memory-tx/suites.json'
 WORKLOADS = ('mixed', 'saturated', 'single_egress', 'sparse', 'reset')
 SEEDS = (17, 31, 53, 71, 97, 131, 193, 257)
+CANDIDATE_SEEDS = (*SEEDS, 263, 269, 277, 281, 293, 307, 317, 331, 347, 359, 373, 389)
 PROFILES = {'primary': 0, 'small': 1}
 TOOL_INPUTS = ('Makefile', 'tools/run.py', 'tools/registry.py', 'tools/evidence.py',
                'tools/failure_capture.py', 'tools/multi_egress_memory_tx.py',
@@ -59,8 +62,12 @@ def simulate(run, args, executable, name, parameters, marker, switches=()):
     trace = sim.path / 'observed.hex'
     vector = sim.path / 'bins.txt'
     native = sim.path / 'coverage.dat'
+    commits = sim.path / 'physical-commits.hex'
     sim.data['artifacts'].update(sampled_edge_stream=str(trace),
                                  coverage_vector=str(vector), simulator_coverage=str(native))
+    if args.action == CANDIDATE:
+        sim.data['artifacts']['physical_commits'] = str(commits)
+        switches = (*switches, f'+TX_COMMITS={commits}')
     sim.data['parameters'] = parameters
     step = sim.execute([str(executable), '+UVM_NO_RELNOTES', f'+TX_TRACE={trace}',
                         f'+TX_BINS={vector}', f'+verilator+coverage+file+{native}', *switches],
@@ -86,7 +93,8 @@ def execute_suite(run, args, executable, parameters):
     if args.smoke or capability is None:
         return
 
-    cases = [(workload, seed) for workload in WORKLOADS for seed in SEEDS]
+    seeds = CANDIDATE_SEEDS if args.action == CANDIDATE else SEEDS
+    cases = [(workload, seed) for workload in WORKLOADS for seed in seeds]
     outcomes = {}
     with ThreadPoolExecutor(max_workers=args.jobs) as executor:
         for (workload, seed), result in zip(cases, executor.map(
@@ -114,7 +122,82 @@ def execute_suite(run, args, executable, parameters):
     index = run.path / 'coverage-inputs.txt'
     index.write_text(''.join(f'{record[1]}\n' for record in records))
     simulate(run, args, executable, 'sv-coverage-closure', parameters,
-             'MEMORY_TX_PREPARATION_PASS', (f'+TX_CLOSURE={index}',))
+             'MEMORY_TX_CANDIDATE_PASS' if args.action == CANDIDATE else 'MEMORY_TX_PREPARATION_PASS',
+             (f'+TX_CLOSURE={index}',))
+
+
+def git(*argv, cwd=ROOT):
+    return subprocess.check_output(['git', *argv], cwd=cwd, text=True, timeout=60).strip()
+
+
+def bind_candidate(run, args, registered, identity):
+    parents = git('rev-list', '--parents', '-n', '1', 'HEAD').split()[1:]
+    if parents != [args.dv_revision, args.candidate_revision] or git('status', '--porcelain'):
+        raise ValueError('Use the clean, isolated DV and RTL candidate merge')
+
+    inputs = registered['sources'] + registered['headers']
+    hdl = {Path(name).name for name in inputs}
+    if len(hdl) != len(inputs) or any(name.startswith('dv/designer/') for name in inputs):
+        raise ValueError('Ambiguous or non-independent candidate input')
+    for name in inputs:
+        includes = re.findall(r'(?m)^\s*`include\s+"([^"]+)"', (ROOT / name).read_text())
+        if not set(includes) <= hdl | {'uvm_macros.svh'}:
+            raise ValueError(f'Unregistered include in {name}')
+
+    for name in identity:
+        owner = args.candidate_revision if name.startswith('rtl/') else args.dv_revision
+        if git('hash-object', '--no-filters', name) != git('rev-parse', f'{owner}:{name}'):
+            raise ValueError(f'Build input differs byte for byte from {owner}: {name}')
+    installation = args.installation.resolve()
+    stamp = installation / '.tools/setup.json'
+    tool_files = {}
+    for name in ('verilator', 'verilator_bin', 'verilator_coverage'):
+        path = shutil.which(name)
+        if not path or not Path(path).resolve().is_relative_to(installation / '.tools/install'):
+            raise ValueError(f'Use the locked {name}')
+        tool_files[name] = {'path': path, 'sha256': sha(path)}
+    run.provenance.update(candidate_revision=args.candidate_revision, dv_revision=args.dv_revision,
+                          effective_tree=git('rev-parse', 'HEAD^{tree}'),
+                          toolchain_setup_sha256=sha(stamp), build_tool_identities=tool_files,
+                          locked_uvm_digests=json.loads(stamp.read_text())['uvm_digests'])
+
+
+def combine_candidate(args, argv):
+    run = Run(args.output / f'{CANDIDATE}-binding-{uuid4().hex[:8]}', source_paths=TOOL_INPUTS)
+    binding = case(run, 'candidate-identity')
+    binding.data['parameters'] = {'candidate_revision': args.candidate_revision}
+    worktree = run.path / 'sources'
+    try:
+        if not re.fullmatch('[0-9a-f]{40}', args.candidate_revision or ''):
+            raise ValueError('A full candidate commit SHA is required')
+        if git('status', '--porcelain'):
+            raise ValueError('Candidate execution requires a clean DV checkout')
+        expected = git('rev-parse', '--verify', f'{args.candidate_revision}^{{commit}}')
+        if expected != args.candidate_revision:
+            raise ValueError('Candidate SHA does not identify a commit')
+        dv = git('rev-parse', 'HEAD')
+        if git('diff', '--name-only', f'{expected}...{dv}', '--', 'rtl'):
+            raise ValueError('The DV revision changes production RTL')
+        tree = git('merge-tree', '--write-tree', dv, expected)
+        combined = git('-c', 'user.name=Memory TX qualification',
+                       '-c', 'user.email=verification@localhost',
+                       'commit-tree', tree, '-p', dv, '-p', expected,
+                       '-m', 'Combine independent memory TX DV with the candidate')
+        git('worktree', 'add', '--quiet', '--detach', str(worktree), combined)
+    except (OSError, ValueError, subprocess.SubprocessError) as error:
+        binding.finish('TOOL_ERROR', str(error))
+        return run.finish()
+
+    binding.finish('PASS', candidate_revision=expected, dv_revision=dv,
+                   effective_tree=tree, combined_revision=combined)
+    run.finish()
+    try:
+        process = subprocess.run([os.sys.executable, 'tools/multi_egress_memory_tx.py', *argv,
+                                  '--dv-revision', dv, '--installation', str(args.installation.resolve()),
+                                  '--output', str(args.output)], cwd=worktree, check=False)
+        return process.returncode
+    finally:
+        git('worktree', 'remove', str(worktree))
 
 
 def campaign(args, profile, latency, suite):
@@ -124,16 +207,24 @@ def campaign(args, profile, latency, suite):
     identity = [*TOOL_INPUTS, *CONTRACTS, f'verification/{SUITES}',
                 f'verification/sources/{source_set}.json',
                 *registered['sources'], *registered['headers']]
-    run = Run(args.output / f'{PREPARATION}-{profile}-l{latency}-{uuid4().hex[:8]}',
+    production = args.action == CANDIDATE
+    if production:
+        identity.append(f'verification/sources/{PREPARATION}.json')
+    run = Run(args.output / f'{args.action}-{profile}-l{latency}-{uuid4().hex[:8]}',
               profile, source_paths=identity)
-    run.scope = 'Independent memory and TX signal fixture'
-    build = case(run, 'uvm-build')
-    build.data['parameters'] = {'profile': profile, 'latency': latency}
+    run.scope = ('Production tm_memory_tx with modeled callers and RAM' if production else
+                 'Independent memory and TX signal fixture')
     try:
         uvm = checked_toolchain(args.installation.resolve())
-    except (OSError, ValueError, KeyError) as error:
-        build.finish('TOOL_ERROR', str(error))
+        if production:
+            bind_candidate(run, args, registered, identity)
+    except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
+        case(run, 'source-and-tool-identity').finish('TOOL_ERROR', str(error))
         return run.finish()
+    build = case(run, 'uvm-build')
+    build.data['parameters'] = {'profile': profile, 'latency': latency}
+    if production:
+        build.data['parameters']['stage'] = 'A'
     top = declared['top']
     executable = build.path / 'obj' / f'V{top}'
     command = ['verilator', '--binary', '--timing', '--assert', '--coverage-user', '--timescale', '1ns/1ps',
@@ -143,6 +234,8 @@ def campaign(args, profile, latency, suite):
                *('+incdir+' + name for name in registered['include_dirs']),
                *registered['sources'], '--top-module', top, '--Mdir', str(executable.parent),
                f'-GPROFILE={PROFILES[profile]}', f'-GLATENCY={latency}']
+    if production:
+        command.extend(('+define+MEMORY_TX_PRODUCTION', '--coverage-line', '--coverage-toggle'))
     version = build.execute(['verilator', '--version'], timeout=30, stem='version')
     run.versions['verilator'] = output(version).strip()
     step = build.execute(command, timeout=args.build_timeout, stem='compile')
@@ -165,8 +258,10 @@ def campaign(args, profile, latency, suite):
 def main(argv):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('action', choices=(PREPARATION, CANDIDATE))
-    parser.add_argument('--profile', choices=tuple(PROFILES))
-    parser.add_argument('--latency', type=int, choices=(1, 2))
+    parser.add_argument('--profile', choices=(*PROFILES, 'all'), default='all')
+    parser.add_argument('--latency', choices=('1', '2', 'all'), default='all')
+    parser.add_argument('--candidate-revision')
+    parser.add_argument('--dv-revision', help=argparse.SUPPRESS)
     parser.add_argument('--jobs', type=int, default=2, choices=range(1, 9))
     parser.add_argument('--timeout', type=int, default=300)
     parser.add_argument('--build-timeout', type=int, default=1200)
@@ -180,16 +275,16 @@ def main(argv):
     args.output = args.output.resolve()
     resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
     suites = read(SUITES)
-    if args.action == CANDIDATE:
-        run = Run(args.output / f'{CANDIDATE}-{uuid4().hex[:8]}',
-                  source_paths=[*TOOL_INPUTS, f'verification/{SUITES}'])
-        case(run, 'binding').finish('NOT_RUN', 'Production memory/TX adapter is unbound')
-        return run.finish()
-
-    suite = suites['preparation']
+    if args.action == CANDIDATE and not args.dv_revision:
+        return combine_candidate(args, argv)
+    suite = suites['candidate' if args.action == CANDIDATE else 'preparation']
     results = [
         campaign(args, profile, latency, suite)
-        for profile in suite['profiles'] if args.profile in (None, profile)
-        for latency in suite['read_latencies'] if args.latency in (None, latency)
+        for profile in suite['profiles'] if args.profile in ('all', profile)
+        for latency in suite['read_latencies'] if args.latency in ('all', str(latency))
     ]
     return max(results, default=1)
+
+
+if __name__ == '__main__':
+    raise SystemExit(main(os.sys.argv[1:]))

@@ -262,8 +262,8 @@ class memory_tx_random_sequence extends memory_tx_sequence;
         int id, beat, length;
         bit cell_final, frame_final, accepted;
         id = active[port_id];
-        returned = bus.stream.returns[port_id];
-        accepted = bus.stream.offer[port_id].valid && bus.caller.ready[port_id];
+        returned = bus.sampled.stream.returns[port_id];
+        accepted = bus.sampled.stream.offer[port_id].valid && bus.sampled.caller.ready[port_id];
         cell_final = 0;
         frame_final = 0;
         if (accepted) begin
@@ -273,7 +273,7 @@ class memory_tx_random_sequence extends memory_tx_sequence;
             length = int'(frame.binding.metadata.length);
             frame_final = beat == (length + 7)/8;
             cell_final = frame_final || beat % 8 == 0;
-            check(bus.stream.offer[port_id].last == frame_final, "CALLER_LAST");
+            check(bus.sampled.stream.offer[port_id].last == frame_final, "CALLER_LAST");
             frames[id].accepted++;
         end
         check(returned.cell_return == cell_final && returned.desc_return == frame_final,
@@ -303,8 +303,8 @@ class memory_tx_random_sequence extends memory_tx_sequence;
         for (int port_id = 0; port_id < ports; port_id++) begin
             // Validate against the pre-edge owner before returning any address.
             retire(port_id);
-            if (!bus.caller.binding[port_id].present) continue;
-            id = int'(bus.caller.binding[port_id].desc);
+            if (!bus.sampled.caller.binding[port_id].present) continue;
+            id = int'(bus.sampled.caller.binding[port_id].desc);
             check(frames[id].state == QUEUED, "CALLER_BIND_WITHOUT_PUBLICATION");
             frames[id].state = BOUND;
             if (active[port_id] < 0) active[port_id] = id;
@@ -367,12 +367,12 @@ class memory_tx_random_sequence extends memory_tx_sequence;
         end
         if (cycle % 193 < 20) idle_toggled = 0;
         if (workload != RESET_FOCUSED || cycle - last_reset_edge < 77 ||
-            !bus.memory.issue.present || edge_choices.reset_ticket[2:0] != 0) return;
-        reuse_hint_desc = int'(bus.memory.issue.desc);
-        reuse_hint_cell = int'(bus.memory.issue.address);
+            !bus.sampled.memory.issue.present || edge_choices.reset_ticket[2:0] != 0) return;
+        reuse_hint_desc = int'(bus.sampled.memory.issue.desc);
+        reuse_hint_cell = int'(bus.sampled.memory.issue.address);
         reuse_hint_tag = frames[reuse_hint_desc].binding.metadata.tag_value;
         reuse_hint_word = make_data(frames[reuse_hint_desc].data_key,
-                                    int'(bus.memory.issue.position));
+                                    int'(bus.sampled.memory.issue.position));
         canceled_frames += outstanding_frames;
         canceled_cells += held_cells;
         need_reset_reuse = 1;
@@ -391,7 +391,7 @@ class memory_tx_random_sequence extends memory_tx_sequence;
         frame_choices.srandom($urandom());
         edge_choices.srandom($urandom());
         clear_allocator();
-        while (active_edges < 4096) begin
+        while (active_edges < minimum_edges) begin
             traffic_edge(1);
             maybe_idle_or_reset();
         end

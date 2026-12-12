@@ -20,6 +20,23 @@ package memory_tx_observation_pkg;
     } ram_pins_t;
 
     typedef struct packed {
+        logic connected, reserve, capture, retire;
+        slot_t before_edge, after_edge;
+        slot_t reservation;
+        cell_data_t write_data;
+    } physical_slot_t;
+
+    typedef physical_slot_t [MAX_PORTS-1:0][SLOT_COUNT-1:0] physical_slots_t;
+
+    typedef struct packed {
+        logic connected;
+        logic read_enable;
+        cell_id_t read_address;
+        logic append_enable;
+        cell_id_t predecessor, successor;
+    } physical_memory_t;
+
+    typedef struct packed {
         binding_t [MAX_PORTS-1:0] arrivals;
         binding_t publication;
         ram_write_t ram_write;

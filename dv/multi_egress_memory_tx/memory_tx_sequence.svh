@@ -19,6 +19,7 @@ class memory_tx_sequence extends uvm_sequence #(uvm_sequence_item);
     virtual memory_tx_bus bus;
     int ports, capacity, max_length, latency;
     int active_edges;
+    int minimum_edges = 4096;
     int unsigned seed;
     bit directed;
     drive_t pins;

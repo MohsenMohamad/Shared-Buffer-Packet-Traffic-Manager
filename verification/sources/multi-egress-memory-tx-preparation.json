@@ -9,6 +9,7 @@
   ],
   "headers": [
     "dv/multi_egress_memory_tx/memory_tx_scoreboard.svh",
+    "dv/multi_egress_memory_tx/memory_tx_commit_checks.svh",
     "dv/multi_egress_memory_tx/memory_tx_agents.svh",
     "dv/multi_egress_memory_tx/memory_tx_coverage.svh",
     "dv/multi_egress_memory_tx/memory_tx_random.svh",
