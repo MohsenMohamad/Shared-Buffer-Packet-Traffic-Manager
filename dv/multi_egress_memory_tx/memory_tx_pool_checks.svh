@@ -7,6 +7,7 @@ bit all_returns_and_cleanup, sparse_returns, reserve_and_allocate, cell_reuse, d
 bit [1023:0] pool_released_last_edge;
 desc_id_t pool_released_owner[1024];
 bit early_live_frame_reuse;
+bit pool_full_prefetch, pool_live_promotion, pool_lookup_overlap, pool_cancelled_route;
 
 function automatic void reset_pool();
     pool_free_cells = '0;
@@ -40,6 +41,7 @@ function automatic string check_pool(expectation_t expected);
     int held_total, reserved, requested, id, qid, credit, returns_count;
     bit accept_write;
     if (!pool_pins.connected) return "MISSING_POOL_PINS";
+    if (!batch.caller.reset_n && pending_reset_phases[2]) pool_cancelled_route = 1;
     if (!batch.caller.reset_n) reset_pool();
     if (pool_pins.ready && !pool_counts_match(pool_pins.before_edge))
         return "POOL_PREEDGE_CREDIT";
@@ -126,6 +128,19 @@ function automatic string check_pool(expectation_t expected);
     sparse_returns |= returns_count > 0 && returns_count < model.ports &&
                       expected.returns[model.ports].cell_return;
     reserve_and_allocate |= accept_write && pool_pins.request.reserve != '0;
+    pool_lookup_overlap |= batch.memory.issue.lookup && batch.memory.abort_lookup.present;
+    for (int lane = 0; lane < model.ports; lane++) begin
+        int occupied;
+        occupied = 0;
+        for (int slot = 0; slot < SLOT_COUNT; slot++) begin
+            occupied += int'(physical_slots[lane][slot].before_edge.state != FREE);
+            pool_live_promotion |= expected.returns[lane].desc_return &&
+                batch.caller.next_owner[lane].present &&
+                physical_slots[lane][slot].before_edge.state != FREE &&
+                physical_slots[lane][slot].before_edge.desc == batch.caller.next_owner[lane].desc;
+        end
+        pool_full_prefetch |= occupied == SLOT_COUNT;
+    end
     return "";
 endfunction
 
@@ -138,5 +153,7 @@ function automatic void finish_pool();
     require(reserve_and_allocate, "POOL_RESERVE_AND_ALLOCATE");
     require(cell_reuse && desc_reuse, "POOL_REUSE");
     require(early_live_frame_reuse, "POOL_EARLY_REUSE");
+    require(pool_full_prefetch && pool_live_promotion && pool_lookup_overlap && pool_cancelled_route,
+            "POOL_PREFETCH_LOOKUP_AND_RESET");
     $display("MEMORY_TX_POOLED_PASS all_tx_cleanup=1 sparse_cleanup=1 reserve_allocate=1 reuse=1 early=1");
 endfunction

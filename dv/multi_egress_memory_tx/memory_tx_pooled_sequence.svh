@@ -3,11 +3,90 @@ class memory_tx_pooled_sequence extends memory_tx_sequence;
     int descriptor_lengths[MAX_PORTS];
     cell_id_t tails[MAX_PORTS];
 
-    task automatic reserve_frame(int lane, int length);
+    task automatic reserve_frame(int lane, int length, int traffic_class = 0);
         extra_pins.pool_requests.reserve[lane] = 1;
         extra_pins.pool_requests.cells[lane] = 11'((length + 63)/64);
-        extra_pins.pool_requests.qid[lane] = 4'(lane * 4);
+        extra_pins.pool_requests.qid[lane] = 4'(lane * 4 + traffic_class);
         descriptor_lengths[lane] = length;
+    endtask
+
+    task automatic allocate_frame(desc_id_t desc, int length, int key, output cell_id_t first);
+        cell_id_t tail, address;
+        allocate(desc, 0, key, '0, first);
+        tail = first;
+        for (int position = 1; position < (length+63)/64; position++) begin
+            allocate(desc, position, key, tail, address);
+            tail = address;
+        end
+    endtask
+
+    task automatic publish_frame(desc_id_t desc, cell_id_t first, int lane,
+                                 int traffic_class, int length, int key);
+        extra_pins.publication = '{1, desc, first, 5'((length+63)/64),
+            '{2'((lane+1)%ports), 2'(lane), 2'(traffic_class), 16'(length),
+              16'h5a40, 2'(key), 1'(key >> 2)}};
+        step();
+    endtask
+
+    task automatic pooled_prefetch();
+        desc_id_t active_desc, successor_desc, scratch_desc;
+        cell_id_t active_first, successor_first, scratch_first, scratch_tail, active_tail, address;
+        int length;
+        length = max_length;
+        pins.ready = '0;
+        reserve_frame(0, length, 1);
+        reserve_frame(1, 128, 3);
+        step();
+        active_desc = bus.sampled_pool.grant_desc[0];
+        scratch_desc = bus.sampled_pool.grant_desc[1];
+        allocate(active_desc, 0, 17, '0, active_first);
+        // Interleave the scratch chain with the frame to fragment both chains.
+        allocate(scratch_desc, 0, 19, '0, scratch_first);
+        allocate(active_desc, 1, 17, active_first, active_tail);
+        allocate(scratch_desc, 1, 19, scratch_first, scratch_tail);
+        for (int position = 2; position < (length+63)/64; position++) begin
+            allocate(active_desc, position, 17, active_tail, address);
+            active_tail = address;
+        end
+        publish_frame(active_desc, active_first, 0, 1, length, 5);
+        repeat (4) begin
+            pins.abort_lookup = '{1, scratch_first, '0};
+            step();
+        end
+        pins.cleanup = '{1, 0, scratch_first, scratch_desc, 4'd7};
+        step();
+        pins.cleanup = '{1, 1, scratch_tail, scratch_desc, 4'd7};
+        extra_pins.pool_requests.cleanup_release = 11'd2;
+        step();
+
+        reserve_frame(0, 129, 2);
+        step();
+        successor_desc = bus.sampled_pool.grant_desc[0];
+        allocate_frame(successor_desc, 129, 91, successor_first);
+        publish_frame(successor_desc, successor_first, 0, 2, 129, 6);
+        until_remaining(0, 16);
+        pins.ready = '0;
+        repeat (latency+9) step();
+        drain_owners();
+    endtask
+
+    task automatic pooled_cancel_and_reuse();
+        desc_id_t desc;
+        cell_id_t first;
+        pins.ready = '0;
+        reserve_frame(0, 65, 3);
+        step();
+        desc = bus.sampled_pool.grant_desc[0];
+        allocate_frame(desc, 65, 22, first);
+        publish_frame(desc, first, 0, 3, 65, 7);
+        do step(); while (!bus.sampled.memory.issue.present);
+        restart();
+        reserve_frame(0, 65, 3);
+        step();
+        desc = bus.sampled_pool.grant_desc[0];
+        allocate_frame(desc, 65, 133, first);
+        publish_frame(desc, first, 0, 3, 65, 0);
+        drain_owners();
     endtask
 
     task automatic early_reuse();
@@ -112,5 +191,7 @@ class memory_tx_pooled_sequence extends memory_tx_sequence;
             mask = 4'($urandom_range(1, int'(full_mask)));
             pooled_round(mask, int'($urandom()), 1);
         end
+        pooled_prefetch();
+        pooled_cancel_and_reuse();
     endtask
 endclass

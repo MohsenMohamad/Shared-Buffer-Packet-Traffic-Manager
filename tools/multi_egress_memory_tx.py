@@ -87,8 +87,10 @@ def code_coverage_configuration(build, registered, uvm=None):
             '--coverage-toggle', '--coverage-max-width', '512']
 
 
-def simulate(run, args, executable, name, parameters, marker, switches=(), keep_trace=False):
+def simulate(run, args, executable, name, parameters, marker, switches=(), keep_trace=False,
+             coverage_class='qualification'):
     sim = case(run, name)
+    sim.data['coverage_class'] = coverage_class
     trace = sim.path / 'observed.hex'
     vector = sim.path / 'bins.txt'
     native = sim.path / 'coverage.dat'
@@ -137,12 +139,13 @@ def simulate(run, args, executable, name, parameters, marker, switches=(), keep_
 
 
 def scenario(run, args, executable, parameters, workload, seed, name=None, switches=(),
-             marker='MEMORY_TX_SCENARIO_PASS'):
+             marker='MEMORY_TX_SCENARIO_PASS', coverage_class='legal'):
     selection = (f'+UVM_TESTNAME=memory_tx_{workload}_test',
                  f'+verilator+seed+{seed}', f'+TX_SEED={seed}') if workload else ()
     return simulate(run, args, executable, name or f'{workload}-{seed}',
                     dict(parameters, workload=workload or 'directed', seed=seed), marker,
-                    (*selection, *switches), keep_trace=name is None and seed == 17)
+                    (*selection, *switches), keep_trace=name is None and seed == 17,
+                    coverage_class=coverage_class)
 
 
 def execute_suite(run, args, executable, parameters):
@@ -160,7 +163,11 @@ def execute_suite(run, args, executable, parameters):
             scenario(run, args, executable, parameters, None, seed, f'pooled-{seed}',
                      (f'+verilator+seed+{seed}', f'+TX_SEED={seed}'))
         return
-    directed = scenario(run, args, executable, parameters, None, 0, 'directed')
+    directed = scenario(run, args, executable, parameters, None, 0, 'directed',
+                        coverage_class='detector-qualification')
+    if args.action == CANDIDATE:
+        scenario(run, args, executable, parameters, None, 0, 'directed-legal',
+                 ('+TX_LEGAL_DIRECTED',))
     if args.smoke or capability is None:
         return
     if args.action == CANDIDATE:
@@ -188,10 +195,12 @@ def execute_suite(run, args, executable, parameters):
         if workload == 'mixed':
             switches.append('+TX_WRITE_NEIGHBOR')
         scenario(run, args, executable, parameters, workload, 17,
-                 f'{workload}-17-replay', switches)
+                 f'{workload}-17-replay', switches,
+                 coverage_class='detector-qualification' if workload == 'mixed' else 'legal')
     for index, fault in enumerate(('write-byte', 'write-address', 'live-cell'), start=1):
         scenario(run, args, executable, parameters, 'mixed', 17, fault,
-                 (f'+TX_WRITE_FAULT={index}',), 'MEMORY_TX_WRITE_MUTATION_PASS')
+                 (f'+TX_WRITE_FAULT={index}',), 'MEMORY_TX_WRITE_MUTATION_PASS',
+                 coverage_class='expected-negative')
 
     records = [directed, *outcomes.values()]
     if any(record is None for record in records):
@@ -302,7 +311,8 @@ def store_case(run, args, profile, latency, registered, replacements=None):
     else:
         trials = (('store-pin-walk', (), positive),)
     for name, switches, marker in trials:
-        simulate(run, args, executable, name, parameters, marker, switches)
+        coverage_class = 'detector-qualification' if args.rtl_mutations else 'legal'
+        simulate(run, args, executable, name, parameters, marker, switches, coverage_class=coverage_class)
     if not args.keep_build and executable.parent.is_dir():
         shutil.rmtree(executable.parent)
 
@@ -446,7 +456,7 @@ def qualify_uvm_plants(run, args, executable, parameters, command, replacements,
         plant for plant in DETECTORS if plant != 'bank-select')
     for plant in plants:
         scenario(run, args, executable, parameters, None, 0, f'plant-{plant}-original',
-                 (f'+TX_PLANT_WITNESS={plant}',))
+                 (f'+TX_PLANT_WITNESS={plant}',), coverage_class='detector-qualification')
     if not args.keep_build:
         shutil.rmtree(executable.parent)
     run.provenance['disposable_rtl'] = disposable_rtl
@@ -458,59 +468,120 @@ def qualify_uvm_plants(run, args, executable, parameters, command, replacements,
     try:
         if not compile_uvm(build, args, overlay_command, modified_executable):
             return
-        if scenario(run, args, modified_executable, parameters, None, 0, 'plant-baseline') is None:
+        if scenario(run, args, modified_executable, parameters, None, 0, 'plant-baseline',
+                    coverage_class='rtl-overlay') is None:
             case(run, 'rtl-plants').finish('NOT_RUN', 'Disposable build failed without a plant selected')
             return
         for plant in plants:
             switches = (f'+TX_PLANT_WITNESS={plant}', f'+TX_PLANT_{plant}')
             scenario(run, args, modified_executable, parameters, None, 0, f'plant-{plant}-fault',
-                     (*switches, f'+TX_PLANT_DETECTOR={DETECTORS[plant]}'), 'MEMORY_TX_RTL_MUTATION_PASS')
+                     (*switches, f'+TX_PLANT_DETECTOR={DETECTORS[plant]}'), 'MEMORY_TX_RTL_MUTATION_PASS',
+                     coverage_class='rtl-overlay')
             scenario(run, args, modified_executable, parameters, None, 0, f'plant-{plant}-neighbor',
-                     (*switches, '+TX_PLANT_NEIGHBOR'))
+                     (*switches, '+TX_PLANT_NEIGHBOR'), coverage_class='rtl-overlay')
     finally:
         if not args.keep_build and modified_executable.parent.exists():
             shutil.rmtree(modified_executable.parent)
 
 
+def coverage_fields(key):
+    return dict(field.split('\x02', 1) for field in key.split('\x01') if '\x02' in field)
+
+
+def coverage_disposition(point, parameters):
+    module = Path(point['f']).stem
+    if (module == 'tm_tx_routes' and parameters.get('latency') == 1 and
+            point['t'] == 'line' and point.get('l') == '26'):
+        return 'structurally-unreachable', 'No additional route stage exists at L=1.'
+    if point['t'] == 'toggle':
+        signal = re.sub(r':[01]->[01]$', '', point['o'])
+        if signal.endswith('.keep[0]'):
+            return 'constant', 'Every complete or partial beat has a valid first byte.'
+        if re.fullmatch(r'slot_control\[\d+\]\[\d+\]\.destination\[0\]', signal):
+            return 'constant', 'The slot control reports its elaborated bank index.'
+        if module == 'tm_tx_serializer' and re.fullmatch(r'(?:offer\.)?destination\[\d+\]', signal):
+            return 'constant', 'Each serializer is wired to its elaborated physical egress.'
+        length_bit = re.search(r'\.length\[(\d+)\]$', signal)
+        limit = 192 if parameters.get('profile') == 'small' else 1536
+        if length_bit and int(length_bit[1]) >= limit.bit_length():
+            return 'contract-constrained', f'Legal bound owners carry at most {limit} bytes.'
+    return 'unresolved', 'No demonstrated exclusion or applicable production witness.'
+
+
+def coverage_totals(points):
+    counts = {kind: {'hit': 0, 'total': 0} for kind in CODE_COVERAGE}
+    for key, value in points.items():
+        fields = coverage_fields(key)
+        kind = fields['t']
+        if kind == 'toggle':
+            direction = '0_to_1' if fields['o'].endswith('0->1') else '1_to_0'
+            kind = f'toggle_{direction}'
+        counts[kind]['total'] += 1
+        counts[kind]['hit'] += int(value > 0)
+    return counts
+
+
 def publish_code_coverage(run):
-    points = {}
+    legacy, legal = {}, {}
+    selected, excluded, missing = [], [], []
+    parameters = {}
     for item in run.cases:
         if item.data['result'] != 'PASS':
             continue
+        classification = item.data.get('coverage_class')
         coverage = item.data['artifacts'].get('simulator_coverage')
-        if not coverage or not Path(coverage).is_file():
+        if not classification:
             continue
+        signoff = classification == 'legal' and not item.data.get('disposable_rtl')
+        if not coverage or not Path(coverage).is_file():
+            if signoff:
+                missing.append(item.data['test'])
+            continue
+        record = {'test': item.data['test'], 'classification': classification,
+                  'artifact': coverage, 'sha256': sha(coverage)}
+        (selected if signoff else excluded).append(record)
+        if signoff:
+            parameters = item.data['parameters']
         opener = gzip.open if coverage.endswith('.gz') else open
         with opener(coverage, 'rt') as stream:
             for line in stream:
                 if not line.startswith("C '"):
                     continue
                 key, count = line[3:].rsplit("' ", 1)
-                fields = dict(field.split('\x02', 1) for field in key.split('\x01') if '\x02' in field)
-                source = fields.get('f', '')
-                if tx_rtl(source) and fields.get('t') in ('line', 'branch', 'expr', 'toggle'):
-                    points[key] = points.get(key, 0) + int(count)
-    by_type = {kind: {'hit': 0, 'total': 0} for kind in CODE_COVERAGE}
+                fields = coverage_fields(key)
+                if tx_rtl(fields.get('f', '')) and fields.get('t') in ('line', 'branch', 'expr', 'toggle'):
+                    count = int(count)
+                    if item.data['test'] != 'directed-legal':
+                        legacy[key] = legacy.get(key, 0) + count
+                    if signoff:
+                        legal[key] = legal.get(key, 0) + count
+    adjusted = legal.copy()
     unhit = []
-    for key, value in sorted(points.items()):
-        details = dict(field.split('\x02', 1) for field in key.split('\x01') if '\x02' in field)
-        kind = details['t']
-        if kind == 'toggle':
-            kind = 'toggle_0_to_1' if details['o'].endswith('0->1') else 'toggle_1_to_0'
-        by_type[kind]['total'] += 1
-        by_type[kind]['hit'] += int(value > 0)
-        if not value:
-            unhit.append(details)
+    for key, value in sorted(legal.items()):
+        if value:
+            continue
+        fields = coverage_fields(key)
+        disposition, evidence = coverage_disposition(fields, parameters)
+        unhit.append(dict(fields, disposition=disposition, evidence=evidence))
+        if disposition != 'unresolved':
+            del adjusted[key]
     report = run.path / 'code-coverage.json'
     report.write_text(json.dumps({
-        'hit': sum(value > 0 for value in points.values()),
-        'total': len(points),
-        'denominators': by_type, 'unhit': unhit,
-        'exclusions': ['already-qualified scheduler, queue and pool internals',
-                       'Verilator local, integer and aggregate signals wider than 512 bits',
-                       'variants and branches eliminated at elaboration'],
+        'hit': sum(value > 0 for value in legal.values()), 'total': len(legal),
+        'denominators': coverage_totals(legal), 'legacy_selection': coverage_totals(legacy),
+        'after_exclusions': coverage_totals(adjusted), 'unhit': unhit,
+        'selected_cases': selected, 'excluded_cases': excluded, 'missing_cases': missing,
+        'review_open': sum(point['disposition'] == 'unresolved' for point in unhit),
+        'scope': ['production memory and TX modules', 'scheduler, queue and pool internals excluded',
+                  'native toggle width limit 512'],
     }, indent=2) + '\n')
-    print(f'{sum(value > 0 for value in points.values())}/{len(points)} production code points: {report}',
+    result = case(run, 'native-coverage-collection')
+    result.data['artifacts']['native_coverage_review'] = str(report)
+    if not legal or missing:
+        result.finish('TOOL_ERROR', 'Missing native database for legal production stimulus')
+    else:
+        result.finish('PASS')
+    print(f'{sum(value > 0 for value in legal.values())}/{len(legal)} legal production code points: {report}',
           flush=True)
 
 
@@ -540,6 +611,7 @@ def formal_campaign(args, profile, latency):
         'serializer': 'FP-TX production serializer with arbitrary legal lengths, stalls and payloads',
         'wiring': 'FP-TX production controller wiring and independently delayed issue route',
         'links': 'FP-TX full-depth link array with one arbitrary tracked address',
+        'overlap': 'FP-TX full composition with three sequential frames per egress',
     }.get(partition, 'FP-TX composed production model with one committed two-cell frame per egress')
     task = case(run, args.formal_plant or args.formal)
     replacements = {}
@@ -617,7 +689,7 @@ def main(argv):
     parser.add_argument('--formal-store', action='store_true')
     parser.add_argument('--formal-partition',
                         choices=('arbiter', 'slots', 'store', 'returns', 'return_path', 'reader', 'serializer',
-                                 'wiring', 'links'))
+                                 'wiring', 'links', 'overlap'))
     parser.add_argument('--formal-plant', choices=tuple(FORMAL_PLANTS))
     parser.add_argument('--workload', choices=WORKLOADS)
     parser.add_argument('--seed', type=int, default=17)
