@@ -456,11 +456,14 @@ def formal_campaign(args, profile, latency):
         partition = 'slots'
     if args.formal_plant == 'early-descriptor':
         partition = 'returns'
+    if args.formal_plant == 'stalled-return':
+        partition = 'return_path'
     run.scope = {
         'store': 'FP-TX tracked-address store partition, one symbolic data bit',
         'arbiter': 'FP-TX production read arbiter with independent symbolic requesters',
         'slots': 'FP-TX production slot partition with arbitrary ready and one payload bit',
         'returns': 'FP-TX production return partition with independent acceptance inputs',
+        'return_path': 'FP-TX production controller and return path with a legal one-cell caller',
     }.get(partition, 'FP-TX composed production model with one committed two-cell frame per egress')
     task = case(run, args.formal_plant or args.formal)
     replacements = {}
@@ -532,7 +535,7 @@ def main(argv):
     parser.add_argument('--formal', choices=('prove', 'prove-pdr', 'bmc', 'cover'))
     parser.add_argument('--formal-depth', type=int, default=48)
     parser.add_argument('--formal-store', action='store_true')
-    parser.add_argument('--formal-partition', choices=('arbiter', 'slots', 'store', 'returns'))
+    parser.add_argument('--formal-partition', choices=('arbiter', 'slots', 'store', 'returns', 'return_path'))
     parser.add_argument('--formal-plant', choices=tuple(FORMAL_PLANTS))
     parser.add_argument('--workload', choices=WORKLOADS)
     parser.add_argument('--seed', type=int, default=17)
