@@ -90,11 +90,15 @@ class memory_tx_test extends uvm_test;
     endtask
 
     task drain();
+        // All live cells can be queued on one lane. Budget their serialized
+        // beats and read service, plus binding time for every descriptor.
+        int budget = N_CELL * (CELL_W/DATA_W + N_TX + MEM_RD_LATENCY) + 4*N_DESC;
         drive.ready = '1;
-        for (int wait_edge = 0; wait_edge < 2500 && desc_live != '0; wait_edge++)
+        for (int wait_edge = 0; wait_edge < budget && desc_live != '0; wait_edge++)
             tick();
         if (desc_live != '0 || cells_live != '0)
-            `uvm_fatal("DRAIN", "Modeled pools did not regain full capacity")
+            `uvm_fatal("DRAIN", $sformatf("After %0d edges, %0d cells and %0d descriptors remain",
+                budget, $countones(cells_live), $countones(desc_live)))
         wait_edges(4);
     endtask
 
@@ -294,10 +298,16 @@ class memory_tx_test extends uvm_test;
         void'($value$plusargs("seed=%d", random_state));
         void'($value$plusargs("probe=%s", probe));
         void'($value$plusargs("neighbor=%s", neighbor));
-        if ($value$plusargs("stimulus_in=%s", path))
+        if ($value$plusargs("stimulus_in=%s", path)) begin
             stimulus_in = $fopen(path, "r");
-        if ($value$plusargs("stimulus_out=%s", path))
+            if (stimulus_in == 0)
+                `uvm_fatal("REPLAY", "Cannot open recorded stimulus")
+        end
+        if ($value$plusargs("stimulus_out=%s", path)) begin
             stimulus_out = $fopen(path, "w");
+            if (stimulus_out == 0)
+                `uvm_fatal("REPLAY", "Cannot record stimulus")
+        end
 
         directed();
         if (probe == "" && neighbor == "") begin
@@ -305,15 +315,14 @@ class memory_tx_test extends uvm_test;
             randomized();
             scoreboard.model.finish_checks();
         end
-        if (stimulus_in != 0 && !$feof(stimulus_in)) begin
+        if (stimulus_in != 0) begin
             drive_t extra;
             if ($fscanf(stimulus_in, "%h\n", extra) == 1)
                 `uvm_fatal("REPLAY", "Unread stimulus at completion")
+            $fclose(stimulus_in);
         end
         if (stimulus_out != 0)
             $fclose(stimulus_out);
-        if (scoreboard.trace_out != 0)
-            $fclose(scoreboard.trace_out);
         `uvm_info("DONE", "MEMORY_TX_SMOKE_COMPLETE", UVM_NONE)
         phase.drop_objection(this);
     endtask

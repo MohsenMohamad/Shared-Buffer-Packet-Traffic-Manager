@@ -10,10 +10,27 @@ class memory_tx_scoreboard extends uvm_subscriber #(edge_t);
     endfunction
 
     function void build_phase(uvm_phase phase);
-        if ($value$plusargs("observed_out=%s", path))
+        if ($value$plusargs("observed_out=%s", path)) begin
             trace_out = $fopen(path, "w");
-        if ($value$plusargs("observed_in=%s", path))
+            if (trace_out == 0)
+                `uvm_fatal("REPLAY", "Cannot record observed edges")
+        end
+        if ($value$plusargs("observed_in=%s", path)) begin
             trace_in = $fopen(path, "r");
+            if (trace_in == 0)
+                `uvm_fatal("REPLAY", "Cannot open recorded edges")
+        end
+    endfunction
+
+    function void check_phase(uvm_phase phase);
+        edge_t extra;
+        if (trace_out != 0)
+            $fclose(trace_out);
+        if (trace_in != 0) begin
+            if ($fscanf(trace_in, "%h\n", extra) == 1)
+                `uvm_fatal("REPLAY", "Unread observed edges at completion")
+            $fclose(trace_in);
+        end
     endfunction
 
     function edge_t normalized(edge_t sample);
