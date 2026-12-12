@@ -89,6 +89,8 @@ repairs are `eadd292` and `d09a1e1`. The latter revision's primary L=2 stage B
 mutation run `ef1e6404` then hit all 19 named detectors, but short clean and
 neighbor cases reached shutdown before the independent serializer witness
 completed. The fixture now waits for both checks under the shutdown watchdog.
+All 19 triples passed locally at `eb285f4` (case `d3565462`) and all four
+hosted A/B primary configurations passed at `13705dd`.
 
 The focused composed FP-TX model cannot schedule a cell retirement alongside
 both an issue and a capture in the observed depth-48 runs with one 65-byte
@@ -96,3 +98,15 @@ frame per lane. The other focused covers reached. The slot partition reaches
 that triple overlap. General composition remains unresolved. Early serializer
 induction failures were repaired with explicit frame shape and idle-position
 invariants. The full-width serializer proof then passed at `6d1e680`.
+
+The initial route wiring induction needed a one-hot insert-token invariant.
+The first full-width primary L=2 rerun timed out with a 48-step base case
+and a 180-second wall limit. The same property set passed unbounded in every
+configuration with a 12-step induction depth at `13705dd`, including the
+physical payload and cell-reference writes.
+
+The final native coverage audit found 588 open stage-C directional toggle
+points. The pooled fixture limits frame ownership and address/rank turnover
+more than the A/B campaigns. The archived A/B aggregate also includes
+coverage from the expected write-oracle negatives. The remaining coverage
+review is open. [Native coverage review](../dv/multi_egress_memory_tx/qualification-boundaries.md#coverage-scope)

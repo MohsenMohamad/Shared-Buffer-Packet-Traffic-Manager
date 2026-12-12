@@ -14,7 +14,11 @@ Configurations are primary and small at RAM latencies 1 and 2. The harnesses hav
 | External frame length is legal. Visible head data and active metadata stay stable during a held offer. Accepted beats advance remaining length and cell boundaries. | `tm_tx_slots` supplies current head data. `tm_frame_slots` supplies remaining length and metadata. The controller connects these to `tm_tx_serializer` and feeds accepted beats back to the scheduler. | `serializer` PASS unbounded in all four configurations at `6d1e680` with all 512 payload bits symbolic, independent eligibility and arbitrary stalls. The combined scheduler and head premise is open for repeated owners. |
 | Only an accepted cell-final returns a cell, and only an accepted frame-final returns a descriptor. Return address and descriptor come from the retired head, with queue from the active owner. | Serializer flags and acceptance go through the actual `tm_memory_tx` connection into `tm_tx_returns`. | `returns` PASS unbounded in all four configurations at `d3448b6`. The integrated `return_path` PASS unbounded with ABC PDR in all four at `251e812` for a legal 60-byte owner. Clean covers reached held and accepted final beats. General once-only retirement follows only after the active owner and head correspondence is discharged. |
 
-The focused `composed` harness supplies one two-cell frame per lane per reset epoch. It establishes the recorded bounded and reachability results under that traffic model. The slot partition reaches concurrent issue, capture and retirement. The six-occupied-plus-unread coverage requirement applies only to primary. The 65-byte cell/word-boundary alignments `c=e` and `c>e` use the serializer boundary. Slot numbers are implementation-defined within the required lifetime and credit rules.
+The RUN caller must keep RUN and initialization active while ownership or an offer is live, except at reset. RX and admission must publish only completed frames with exclusively owned cells, retain committed links until traversal, and reuse descriptors and addresses only after return. The scheduler proof covers published descriptor transfer through its queue and frame-slot boundaries. The remaining composition invariant relates each ordered reservation to a cell and owner instance through scheduler promotion, physical capture, accepted retirement and reset. [Scheduler proof](../../formal/multi_egress_scheduler/fp-sched.md) · [RX and RAM caller contract](../../docs/spec/payload-memory.md)
+
+At DV `13705dd`, all nine unbounded partitions passed in all four configurations. In primary L=1/2 and small L=1/2 order, reader took 5/5/1/1 s, serializer 4/5/3/3 s, wiring 5/5/1/1 s and slots 3/19/3/7 s. All other proofs and all partition covers took less than one second per configuration at the precision of the SBY clock summary. Proof limit was 600 s, cover limit was 300 s and depth was 48. Wiring and links used induction depth 12. [Hosted artifacts](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/49026741376#artifacts)
+
+The focused `composed` harness supplies one two-cell frame per lane per reset epoch. The reads of each epoch are issued before the earliest cell retirement because all lanes publish on consecutive edges and issue at most eight reads in total. The slot partition reaches concurrent issue, capture and retirement. The six-occupied-plus-unread coverage requirement applies only to primary. The 65-byte cell/word-boundary alignments `c=e` and `c>e` use the serializer boundary. Slot numbers are implementation-defined within the required lifetime and credit rules.
 
 ## Simulation mutation stimuli
 
@@ -40,4 +44,27 @@ Each named SV/UVM stimulus runs against clean RTL and the plant. The legal neigh
 
 ## Coverage scope
 
-Native line, branch, expression and each toggle direction are scored only for `tm_memory_tx*`, `tm_payload_*`, `tm_cell_links`, `tm_read_arbiter` and `tm_tx_*`. The Verilator filter excludes other production source files. Width limit is 512 bits. Each report retains point type, direction, source location, hierarchy and Verilator expression for every miss. Integration coverage still checks binding, capture, promotion, parallel queue activity, returns, cleanup overlap, allocation and credit merging. [Scheduler qualification](../../docs/results/multi-egress-scheduler-qualification.md) · [Queue qualification](../../docs/results/queue-qualification.md) · [Pool qualification](../../docs/results/TM07-pool-qualification.md)
+Native line, branch, expression and each toggle direction are scored only for `tm_memory_tx*`, `tm_payload_*`, `tm_cell_links`, `tm_read_arbiter` and `tm_tx_*`. The Verilator filter excludes other production files. Native toggle instrumentation excludes locals, integer and underscore-prefixed signals and signals wider than the configured 512-bit limit. Verilator sums repeated instances that share a parameter set. Each archive retains point type, direction, source location, hierarchy and expression for every miss. Integration coverage still checks binding, capture, promotion, parallel queue activity, returns, cleanup overlap, allocation and credit merging. [Scheduler qualification](../../docs/results/multi-egress-scheduler-qualification.md) · [Queue qualification](../../docs/results/queue-qualification.md) · [Pool qualification](../../docs/results/TM07-pool-qualification.md)
+
+The native L=1 line miss at `tm_tx_routes:26` is the zero-iteration loop for additional route stages. Keep bit 0 is high even on a partial last beat. The serializer destination is the physical lane index. The upper QID bits identify the fixed lane, including on the raw production binding signal when binding is absent. The slot-control destination is its physical bank. Length, cell count and traversal position cap the upper bits. The A/B cleanup overlap witness drives only one request address, 4 small and 24 primary, plus idle address zero. The link proof checks an arbitrary address. The B/C scheduling adapters hold legal quantum, packet RR and disabled shaping fixed.
+
+Stage C retires a known scratch cell in the cleanup overlap witness, so the cleanup lookup expression remains unhit. Each egress holds one frame of at most three cells per round, which leaves the successor read/binding expressions and full-credit transitions unhit. Its class-zero traffic, startup-only reset, short frames and first-free batches limit transitions on queue IDs, frame metadata, slot state and low cell/descriptor addresses. The remaining open toggle points include individual successor table entries and lower reservation, return and owner metadata bits. Use the archived point lists to add or review those stimuli.
+
+### Hosted native results
+
+| Stage | Profile | L | Line | Branch | Expression | 0→1 | 1→0 | Open points |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| A | primary | 1 | 24/25 | 38/38 | 129/129 | 6,740/7,121 | 6,727/7,121 | 0 |
+| A | primary | 2 | 25/25 | 38/38 | 129/129 | 6,746/7,127 | 6,733/7,127 | 0 |
+| A | small | 1 | 24/25 | 38/38 | 124/124 | 4,228/4,430 | 4,222/4,430 | 0 |
+| A | small | 2 | 25/25 | 38/38 | 124/124 | 4,233/4,435 | 4,227/4,435 | 0 |
+| B | primary | 1 | 27/28 | 48/48 | 129/129 | 10,904/11,662 | 10,865/11,662 | 0 |
+| B | primary | 2 | 30/30 | 52/52 | 139/139 | 10,912/11,670 | 10,873/11,670 | 0 |
+| B | small | 1 | 27/28 | 48/48 | 124/124 | 7,526/8,304 | 7,494/8,304 | 0 |
+| B | small | 2 | 30/30 | 52/52 | 134/134 | 7,533/8,311 | 7,501/8,311 | 0 |
+| C | primary | 1 | 26/27 | 44/44 | 125/129 | 9,042/12,377 | 8,878/12,377 | 182 |
+| C | primary | 2 | 28/28 | 46/46 | 130/134 | 9,048/12,384 | 8,886/12,384 | 182 |
+| C | small | 1 | 26/27 | 44/44 | 120/124 | 6,800/8,709 | 6,686/8,709 | 110 |
+| C | small | 2 | 28/28 | 46/46 | 125/129 | 6,805/8,715 | 6,689/8,715 | 114 |
+
+These counters are the native passing-case aggregate. Expected write-oracle fault detections also contribute to A/B collection. The compact archives carry every unhit point. An independent legal-stimulus-only recount of A/B remains open because the raw archives exceed the workspace transfer limit.
