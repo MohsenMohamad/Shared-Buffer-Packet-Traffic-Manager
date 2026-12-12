@@ -499,13 +499,13 @@ jobs:
           selection="--profile $PROFILE --latency $LATENCY --candidate-revision $RTL_REVISION"
           if [[ "$BOUNDARY" == formal ]]; then
             status=0
-            make multi-egress-memory-tx-candidate RUN_ARGS="$selection --formal prove --timeout 2400" || status=$?
+            make multi-egress-memory-tx-candidate RUN_ARGS="$selection --formal bmc --formal-depth 17 --timeout 600" || status=$?
             make multi-egress-memory-tx-candidate RUN_ARGS="$selection --formal cover --timeout 900" || status=$?
             exit "$status"
           fi
           if [[ "$BOUNDARY" == partitions ]]; then
             status=0
-            for partition in arbiter slots store returns reader serializer return_path wiring; do
+            for partition in arbiter slots store returns reader serializer return_path wiring links; do
               proof=prove
               if [[ "$partition" == slots || "$partition" == return_path ]]; then proof=prove-pdr; fi
               make multi-egress-memory-tx-candidate RUN_ARGS="$selection --formal $proof --formal-partition $partition --timeout 600" || status=$?

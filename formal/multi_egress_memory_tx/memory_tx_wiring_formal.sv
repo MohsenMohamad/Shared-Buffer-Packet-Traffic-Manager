@@ -94,6 +94,7 @@ module memory_tx_wiring_formal #(
         // head_buffered is the slot partition's interface predicate. The
         // slot proof supplies the ordered, populated head interpretation.
         always @(posedge clk) if (sampled) begin
+            a_insert_token: assert ($onehot(dut.g_tx[lane].slots.insert));
             a_read_reservation: assert (dut.g_tx[lane].reader.issue == selected &&
                 dut.g_tx[lane].reader.has_credit == dut.g_tx[lane].slots.has_credit &&
                 (!selected || (dut.g_tx[lane].slots.issue_cell == issue.cell_ref &&
@@ -111,11 +112,29 @@ module memory_tx_wiring_formal #(
                     returned_queue[lane] == active_owner[lane].qid)));
         end
         for (genvar slot = 0; slot < DATA_SLOTS; slot++) begin : g_slot
+            logic written, reserved;
+            cell_payload_t written_data;
+            tx_cell_t reserved_cell;
+            always_ff @(posedge clk or negedge rst_n) begin
+                if (!rst_n) begin
+                    written <= 0;
+                    reserved <= 0;
+                end else begin
+                    written <= due.present && due.lane == tx_id_t'(lane) && due.slot == data_slot_t'(slot);
+                    reserved <= selected && issue.slot == data_slot_t'(slot);
+                end
+            end
+            always @(posedge clk) begin
+                written_data <= ram_data;
+                reserved_cell <= issue.cell_ref;
+            end
             always @(posedge clk) if (sampled) begin
                 a_capture_destination: assert (dut.g_tx[lane].slots.g_slot[slot].capture_here ==
                     (rst_n && due.present && due.lane == tx_id_t'(lane) && due.slot == data_slot_t'(slot)));
                 a_reservation_destination: assert (dut.g_tx[lane].slots.g_slot[slot].reserve_here ==
                     (selected && issue.slot == data_slot_t'(slot)));
+                a_payload_commit: assert (!written || dut.g_tx[lane].slots.payload[slot] == written_data);
+                a_reference_commit: assert (!reserved || dut.g_tx[lane].slots.cell_ref[slot] == reserved_cell);
             end
         end
     end

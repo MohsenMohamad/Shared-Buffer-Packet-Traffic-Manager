@@ -35,7 +35,8 @@
     "formal/multi_egress_memory_tx/memory_tx_return_path_formal.sv",
     "formal/multi_egress_memory_tx/memory_tx_reader_formal.sv",
     "formal/multi_egress_memory_tx/memory_tx_serializer_formal.sv",
-    "formal/multi_egress_memory_tx/memory_tx_wiring_formal.sv"
+    "formal/multi_egress_memory_tx/memory_tx_wiring_formal.sv",
+    "formal/multi_egress_memory_tx/memory_tx_links_formal.sv"
   ],
   "headers": [
     "rtl/include/multi_egress/tm_multi_parameters.svh",

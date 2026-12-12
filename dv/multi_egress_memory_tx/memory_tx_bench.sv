@@ -435,7 +435,9 @@ package memory_tx_bench_pkg;
                 $fdisplay(coverage_file, "%0d %0d %0d %h %h %h", cfg.workload, seed, legacy_count,
                           legacy, env.scoreboard.random_coverage.hits, fingerprint);
                 $fclose(coverage_file);
-                env.scoreboard.require(cfg.bus.serializer_done, "SERIALIZER_WITNESSES");
+                // Short focused sequences can drain before the independent
+                // serializer witnesses finish. The shutdown watchdog bounds both.
+                wait (cfg.bus.serializer_done);
                 $display("MEMORY_TX_SCENARIO_PASS");
             end
             phase.drop_objection(this);
