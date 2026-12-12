@@ -49,7 +49,7 @@ def edits():
         'tm_tx_routes': [
             ('route_t [LATENCY-1:0] route;',
              'route_t [LATENCY:0] route;\n    route_t selected;'),
-            ("route <= '0;", f"if (!{p('stale-reset')}) route <= '0;"),
+            ("route <= '0;", f"begin if (!{p('stale-reset')}) route <= '0; end"),
             ('stage < LATENCY;', 'stage <= LATENCY;'),
             ('assign due_enable = rst_n && route[LATENCY-1].valid;\n'
              '    assign due_egress = route[LATENCY-1].egress;\n'
@@ -133,7 +133,7 @@ def create(root, directory, static_plant=None):
             text = re.sub(r'\$test\$plusargs\("TX_PLANT_([^"]+)"\)',
                           lambda match: "1'b1" if match[1] == static_plant else "1'b0", text)
             if module == 'tm_tx_routes' and static_plant != 'stale-reset':
-                text = text.replace("if (!1'b0) route <= '0;", "route <= '0;")
+                text = text.replace("begin if (!1'b0) route <= '0; end", "route <= '0;")
         new_path = directory / f'{module}.sv'
         new_path.write_text(text)
         modified[path] = new_path

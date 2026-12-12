@@ -383,6 +383,11 @@ def campaign(args, profile, latency, suite, stage=None):
         build.finish('PASS')
         try:
             if args.rtl_mutations:
+                baseline = scenario(run, args, executable, build.data['parameters'], None, 0,
+                                    'plant-baseline')
+                if baseline is None:
+                    case(run, 'rtl-plants').finish('NOT_RUN', 'Disposable build failed without a plant selected')
+                    return run.finish()
                 selected = (args.only_plant,) if args.only_plant else tuple(DETECTORS)
                 for plant in selected:
                     if plant == 'bank-select':

@@ -190,6 +190,17 @@ package memory_tx_bench_pkg;
                 expected = scoreboard.model.predict(preedge);
                 for (int port_id = 0; port_id < MAX_PORTS; port_id++)
                     bus.expected_eligible[port_id] = expected.offer[port_id].valid;
+                if (cfg.production && bus.caller.reset_n && bus.caller.initialized &&
+                    bus.caller.running) begin
+                    if (bus.memory.capture.present !== expected.capture.present) begin
+                        if (!scoreboard.qualify_rtl_fault("CAPTURE_EDGE"))
+                            scoreboard.require(0, "CAPTURE_EDGE");
+                    end
+                    if (bus.memory.issue.present && !expected.requesters[bus.memory.issue.egress_id]) begin
+                        if (!scoreboard.qualify_rtl_fault("ISSUE_CREDIT"))
+                            scoreboard.require(0, "ISSUE_CREDIT");
+                    end
+                end
             end
         endtask
 
