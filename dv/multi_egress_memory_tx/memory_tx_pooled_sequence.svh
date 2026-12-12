@@ -32,7 +32,9 @@ class memory_tx_pooled_sequence extends memory_tx_sequence;
         desc_id_t active_desc, successor_desc, scratch_desc;
         cell_id_t active_first, successor_first, scratch_first, scratch_tail, active_tail, address;
         int length;
-        length = max_length;
+        // Small needs all three active cells to stay live until the successor
+        // can bind at 16 remaining beats.
+        length = ports == 2 ? 129 : max_length;
         pins.ready = '0;
         reserve_frame(0, length, 1);
         reserve_frame(1, 128, 3);
@@ -81,12 +83,31 @@ class memory_tx_pooled_sequence extends memory_tx_sequence;
         publish_frame(desc, first, 0, 3, 65, 7);
         do step(); while (!bus.sampled.memory.issue.present);
         restart();
-        reserve_frame(0, 65, 3);
+        reserve_frame(0, max_length, 3);
         step();
         desc = bus.sampled_pool.grant_desc[0];
-        allocate_frame(desc, 65, 133, first);
-        publish_frame(desc, first, 0, 3, 65, 0);
+        allocate_frame(desc, max_length, 133, first);
+        publish_frame(desc, first, 0, 3, max_length, 0);
         drain_owners();
+    endtask
+
+    task automatic pooled_metadata();
+        desc_id_t desc;
+        cell_id_t first;
+        int length, key;
+        for (int lane = 0; lane < ports; lane++) begin
+            for (int traffic_class = 1; traffic_class < 4; traffic_class++) begin
+                pins.ready = '0;
+                length = 60 + 3*traffic_class;
+                key = 4*lane + traffic_class;
+                reserve_frame(lane, length, traffic_class);
+                step();
+                desc = bus.sampled_pool.grant_desc[lane];
+                allocate_frame(desc, length, key, first);
+                publish_frame(desc, first, lane, traffic_class, length, key);
+                drain_owners();
+            end
+        end
     endtask
 
     task automatic early_reuse();
@@ -193,5 +214,6 @@ class memory_tx_pooled_sequence extends memory_tx_sequence;
         end
         pooled_prefetch();
         pooled_cancel_and_reuse();
+        pooled_metadata();
     endtask
 endclass

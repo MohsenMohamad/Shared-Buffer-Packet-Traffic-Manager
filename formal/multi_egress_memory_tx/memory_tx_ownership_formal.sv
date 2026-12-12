@@ -54,7 +54,7 @@ module memory_tx_ownership_formal #(
     slot_index_t active_index;
     beat_count_t remaining;
     tx_cell_t read_ref, physical_head, expected_ref;
-    data_slot_t selected_slot, due_slot;
+    data_slot_t selected_slot, due_slot, oldest_slot;
     tx_accept_t feedback;
     egress_t offer;
     cell_count_t input_cells;
@@ -62,6 +62,10 @@ module memory_tx_ownership_formal #(
     typedef logic [$bits(cell_id_t):0] address_edge_t;
     address_edge_t new_end, active_begin, active_end;
     cell_id_t link_data;
+
+    function automatic data_slot_t wrap_slot(logic [3:0] ordinal);
+        return ordinal >= 4'(DATA_SLOTS) ? data_slot_t'(ordinal-4'(DATA_SLOTS)) : data_slot_t'(ordinal);
+    endfunction
 
     always @(posedge clk) begin
         if (reset_samples < 2) begin
@@ -121,6 +125,7 @@ module memory_tx_ownership_formal #(
             successor <= '0;
             selected <= 0;
             occupied <= 0;
+            oldest_slot <= 0;
             ordered <= '0;
             token_pipe <= '0;
             retired_seen <= 0;
@@ -136,6 +141,8 @@ module memory_tx_ownership_formal #(
                 previous_token <= active.token;
             end
             occupied <= occupied + 3'(model_issue) - 3'(model_retire);
+            if (model_retire)
+                oldest_slot <= oldest_slot == data_slot_t'(DATA_SLOTS-1) ? '0 : oldest_slot + 1'b1;
             for (int entry = 0; entry < DATA_SLOTS; entry++) begin
                 if (model_issue && entry == int'(occupied)-int'(model_retire))
                     ordered[entry] <= '{expected_ref, AGE_W'(MEM_RD_LATENCY), read_owner.watched, read_owner.token};
@@ -189,6 +196,8 @@ module memory_tx_ownership_formal #(
             a_issue: assert (reader_eligible == (occupied < DATA_SLOTS && (has_active_reads || has_successor_reads)) &&
                 (!model_issue || (read_ref == expected_ref && lookup ==
                     (read_owner.read_count + 1'b1 < read_owner.record.metadata.cells))));
+            a_credit: assert (credit == (occupied < DATA_SLOTS) &&
+                (!model_issue || selected_slot == wrap_slot(4'(oldest_slot)+4'(occupied))));
             a_presentation: assert (offer.valid == model_eligible);
             a_head_owner: assert (!model_eligible || (physical_head == ordered[0].cell_ref &&
                 physical_head.desc == active.record.desc && physical_head.position == active.retired &&
@@ -203,5 +212,16 @@ module memory_tx_ownership_formal #(
             c_descriptor_reuse: cover (retired_seen && model_bind && descriptor == previous_desc && data_token != previous_token);
         end
         c_reset_outstanding: cover (!rst_n && sampled_issue);
+    end
+
+    for (genvar slot = 0; slot < DATA_SLOTS; slot++) begin : g_ledger
+        wire [2:0] position = wrap_slot(4'(slot+DATA_SLOTS)-4'(oldest_slot));
+        always @(posedge clk) if (reset_samples == 2 && rst_n) begin
+            a_slot_lifetime: assert (slots.state[slot] == (position >= occupied ? FREE :
+                ordered[position].wait_edges == 0 ? BUFFERED : OUTSTANDING));
+            a_slot_identity: assert (position >= occupied || slots.cell_ref[slot] == ordered[position].cell_ref);
+            a_slot_payload: assert (position >= occupied || ordered[position].wait_edges != 0 ||
+                slots.payload[slot] == ordered[position].token);
+        end
     end
 endmodule

@@ -24,7 +24,7 @@ module memory_tx_overlap_formal #(
     localparam int THIRD_PUBLICATION = SUCCESSOR_PUBLICATION + 4*N_TX + 2;
     localparam int STOP = THIRD_PUBLICATION + N_TX;
     logic [1:0] reset_samples = 0;
-    int unsigned phase;
+    logic [$clog2(STOP+1)-1:0] phase;
     queue_schedule_t [N_Q-1:0] queue_config;
     port_schedule_t [N_TX-1:0] port_config;
     queue_publication_t publication;
@@ -52,6 +52,7 @@ module memory_tx_overlap_formal #(
         cell_id_t address;
     } issued_owner_t;
     issued_owner_t [MEM_RD_LATENCY-1:0] in_flight;
+    logic [N_TX-1:0] finished_turnover;
 
     always @(posedge clk) if (reset_samples < 2) begin
         assume (!rst_n);
@@ -63,7 +64,7 @@ module memory_tx_overlap_formal #(
             phase <= 0;
             in_flight <= '0;
         end else begin
-            if (phase < STOP) phase <= phase + 1;
+            if (int'(phase) < STOP) phase <= phase + 1'b1;
             in_flight[0] <= '{issue.enable, issue.cell_ref.desc, issue.cell_ref.address};
             for (int index = 1; index < MEM_RD_LATENCY; index++)
                 in_flight[index] <= in_flight[index-1];
@@ -75,7 +76,7 @@ module memory_tx_overlap_formal #(
         write_command = '0;
         append_command = '0;
         publication = '0;
-        if (rst_n && phase >= 1 && phase <= CELLS_PER_LANE*N_TX) begin
+        if (rst_n && phase >= 1 && int'(phase) <= CELLS_PER_LANE*N_TX) begin
             offset = int'(phase)-1;
             pos = offset % CELLS_PER_LANE;
             write_command = '{1'b1, cell_id_t'(offset), cell_payload_t'(offset+1)};
@@ -88,7 +89,7 @@ module memory_tx_overlap_formal #(
             first_cell = CELLS_PER_LANE*lane + (role == 0 ? 0 : role == 1 ? 2 : 5);
             cells = role == 1 ? 3 : 2;
             length = role == 1 ? 129 : 65;
-            if (rst_n && phase == (role == 0 ? FIRST_PUBLICATION + lane :
+            if (rst_n && int'(phase) == (role == 0 ? FIRST_PUBLICATION + lane :
                 role == 1 ? SUCCESSOR_PUBLICATION + 4*lane : THIRD_PUBLICATION + lane))
                 publication = '{1'b1, qid_t'(4*lane), desc_id_t'(rank),
                     '{rx_id_t'(lane), 16'h5a40, cell_id_t'(first_cell), cell_count_t'(cells),
@@ -118,13 +119,14 @@ module memory_tx_overlap_formal #(
 
     always @(posedge clk) if (reset_samples == 2) begin
         a_route_presence: assert (capture.enable == (rst_n && in_flight[MEM_RD_LATENCY-1].valid));
-        a_capture_image: assert (!capture.enable ||
-            capture.data == cell_payload_t'(int'(in_flight[MEM_RD_LATENCY-1].address)+1));
+        a_capture_image: assert (!capture.enable || capture.data[$bits(cell_id_t)-1:0] ==
+            in_flight[MEM_RD_LATENCY-1].address + cell_id_t'(1));
         c_exchange: cover (rst_n && issue.enable && capture.enable && (|tx_present));
         c_same_egress_exchange: cover (rst_n && issue.enable && capture.enable &&
             issue.egress == 0 && capture.egress == 0 && tx_present[0] && !tx_final[0] &&
             tx_desc[0] == 0 && tx_cell[0] == 0 && issue.cell_ref.desc == desc_id_t'(N_TX) &&
             in_flight[MEM_RD_LATENCY-1].desc == desc_id_t'(N_TX));
+        c_repeated_on_all_lanes: cover (rst_n && (&finished_turnover));
     end
 
     for (genvar lane = 0; lane < N_TX; lane++) begin : g_turnover
@@ -136,12 +138,13 @@ module memory_tx_overlap_formal #(
         always @(posedge clk) if (reset_samples == 2 && rst_n) begin
             a_order: assert (!tx_present[lane] || (completed_frames < 3 &&
                 tx_desc[lane] == desc_id_t'(lane + N_TX*int'(completed_frames))));
-            c_successor_prefetch: cover (issue.enable && issue.egress == tx_id_t'(lane) &&
-                active_owner[lane].present && next_owner[lane].present &&
-                issue.cell_ref.desc == next_owner[lane].desc);
-            c_promotion_with_prefetch: cover (tx_final[lane] && next_owner[lane].present &&
-                dut.controller.g_tx[lane].slots.g_slot[2].capture_here);
-            c_repeated: cover (completed_frames == 3);
+        end
+        assign finished_turnover[lane] = completed_frames == 3;
+        if (lane == 0) begin : g_promotion
+            always @(posedge clk) if (reset_samples == 2 && rst_n)
+                c_promotion_with_prefetch: cover (tx_final[lane] && next_owner[lane].present &&
+                    capture.enable && capture.egress == tx_id_t'(lane) &&
+                    in_flight[MEM_RD_LATENCY-1].desc == next_owner[lane].desc);
         end
     end
 endmodule

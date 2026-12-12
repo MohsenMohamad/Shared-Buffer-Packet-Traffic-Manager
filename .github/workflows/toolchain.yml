@@ -500,7 +500,16 @@ jobs:
           if [[ "$BOUNDARY" == formal ]]; then
             status=0
             make multi-egress-memory-tx-candidate RUN_ARGS="$selection --formal bmc --formal-depth 17 --timeout 600" || status=$?
-            make multi-egress-memory-tx-candidate RUN_ARGS="$selection --formal cover --timeout 900" || status=$?
+            make multi-egress-memory-tx-candidate RUN_ARGS="$selection --formal cover --formal-partition overlap --formal-depth 96 --timeout 900" || status=$?
+            make multi-egress-memory-tx-candidate RUN_ARGS="$selection --formal cover --formal-partition ownership --formal-depth 64 --timeout 300" || status=$?
+            if ! make multi-egress-memory-tx-candidate RUN_ARGS="$selection --formal prove --formal-partition ownership --formal-depth 24 --timeout 180"; then
+              if ! make multi-egress-memory-tx-candidate RUN_ARGS="$selection --formal prove-pdr --formal-partition ownership --timeout 480"; then
+                status=1
+                for depth in 20 28 36 48; do
+                  make multi-egress-memory-tx-candidate RUN_ARGS="$selection --formal bmc --formal-partition ownership --formal-depth $depth --timeout 360" || break
+                done
+              fi
+            fi
             exit "$status"
           fi
           if [[ "$BOUNDARY" == partitions ]]; then

@@ -153,6 +153,8 @@ function automatic void finish_pool();
     require(reserve_and_allocate, "POOL_RESERVE_AND_ALLOCATE");
     require(cell_reuse && desc_reuse, "POOL_REUSE");
     require(early_live_frame_reuse, "POOL_EARLY_REUSE");
+    $display("TX_POOLED_WITNESSES full=%0b promotion=%0b lookup_overlap=%0b reset_route=%0b",
+        pool_full_prefetch, pool_live_promotion, pool_lookup_overlap, pool_cancelled_route);
     require(pool_full_prefetch && pool_live_promotion && pool_lookup_overlap && pool_cancelled_route,
             "POOL_PREFETCH_LOOKUP_AND_RESET");
     $display("MEMORY_TX_POOLED_PASS all_tx_cleanup=1 sparse_cleanup=1 reserve_allocate=1 reuse=1 early=1");
