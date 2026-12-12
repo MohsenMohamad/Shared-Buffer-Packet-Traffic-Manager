@@ -82,6 +82,22 @@ def simulate(run, args, executable, name, parameters, marker, switches=(), keep_
                         f'+TX_BINS={vector}', f'+verilator+coverage+file+{native}', *switches],
                        timeout=args.timeout, cwd=sim.path, stem='simulation')
     result = completed(step, marker)
+    if args.action == CANDIDATE and result[0] == 'FAIL':
+        diagnostic = [line for line in output(step).splitlines() if line.startswith('TX_REPRO ')]
+        if diagnostic:
+            public = sim.path / 'public-reproducer.json'
+            public.write_text(json.dumps({
+                'rtl_revision': run.provenance['candidate_revision'],
+                'dv_revision': run.provenance['dv_revision'],
+                'effective_tree': run.provenance['effective_tree'],
+                'selection': parameters,
+                'command': ['make', CANDIDATE, f'RUN_ARGS=--profile {parameters["profile"]} '
+                            f'--latency {parameters["latency"]} --stage {parameters["stage"]} '
+                            f'--candidate-revision {run.provenance["candidate_revision"]}'],
+                'simulation_argv': step['argv'],
+                'edge_record': diagnostic,
+            }, indent=2) + '\n')
+            sim.data['artifacts']['public_reproducer'] = str(public)
     if args.action == CANDIDATE and result[0] == 'PASS':
         for artifact in ('physical_commits', 'sampled_edge_stream', 'simulator_coverage'):
             raw = Path(sim.data['artifacts'][artifact])

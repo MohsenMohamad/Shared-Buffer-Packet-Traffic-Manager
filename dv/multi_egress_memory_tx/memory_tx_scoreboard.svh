@@ -547,6 +547,17 @@ class memory_tx_scoreboard extends uvm_subscriber #(observation_t);
         if (detector != "") begin
             if (output_file != 0) $fdisplay(output_file, "%h %h", normalize(batch), upstream);
             if (qualify_rtl_fault(detector)) return;
+            if (production) begin
+                $display("TX_REPRO edge=%0d violation=%s reset_n=%0b run=%0b ready=%b publication=%h write=%h",
+                         current_edge, detector, batch.caller.reset_n, batch.caller.running,
+                         batch.caller.ready, upstream.publication, allocated_write);
+                $display("TX_REPRO issue wanted=%h observed=%h capture wanted=%h observed=%h",
+                         expected.issue, batch.memory.issue, expected.capture, batch.memory.capture);
+                for (int lane = 0; lane < model.ports; lane++)
+                    $display("TX_REPRO lane=%0d offer wanted=%h observed=%h return wanted=%h observed=%h",
+                             lane, expected.offer[lane], batch.stream.offer[lane],
+                             expected.returns[lane], batch.stream.returns[lane]);
+            end
             `uvm_fatal(detector, $sformatf(
                 "Edge %0d issue expected=%p observed=%p capture expected=%p observed=%p",
                 current_edge, expected.issue, batch.memory.issue, expected.capture, batch.memory.capture))
