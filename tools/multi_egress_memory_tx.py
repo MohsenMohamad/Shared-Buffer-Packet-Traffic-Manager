@@ -505,6 +505,19 @@ def coverage_disposition(point, parameters):
         limit = 192 if parameters.get('profile') == 'small' else 1536
         if length_bit and int(length_bit[1]) >= limit.bit_length():
             return 'contract-constrained', f'Legal bound owners carry at most {limit} bytes.'
+        cells = (limit + 63) // 64
+        count_bit = re.search(r'(?:\.cells|\.position|^selected_count)\[(\d+)\]$', signal)
+        if count_bit and int(count_bit[1]) >= cells.bit_length():
+            return 'contract-constrained', f'Legal frame counts and the one-past-last traversal index are at most {cells}.'
+        qid = re.fullmatch(r'(binding|active_owner|next_owner)\[(\d+)\]\.qid\[(\d+)\]|'
+                           r'(?:tx_qid|retiring_qid|qid)\[(\d+)\]\[(\d+)\]', signal)
+        if qid:
+            lane = int(qid[2] or qid[4])
+            bit = int(qid[3] or qid[5])
+            if bit >= 2 and not (lane & (1 << (bit - 2))):
+                return 'contract-constrained', 'The upper queue ID bits encode the physical egress, with zero also allowed for empty owners.'
+            if bit >= 2 and qid[1] == 'binding' and parameters.get('stage') in ('B', 'C'):
+                return 'constant', 'The production queue binding retains its selected physical egress even when absent.'
     return 'unresolved', 'No demonstrated exclusion or applicable production witness.'
 
 
@@ -576,6 +589,7 @@ def publish_code_coverage(run):
                   'native toggle width limit 512'],
     }, indent=2) + '\n')
     result = case(run, 'native-coverage-collection')
+    result.data['parameters'] = parameters
     result.data['artifacts']['native_coverage_review'] = str(report)
     if not legal or missing:
         result.finish('TOOL_ERROR', 'Missing native database for legal production stimulus')

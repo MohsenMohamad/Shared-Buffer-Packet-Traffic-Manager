@@ -505,7 +505,7 @@ jobs:
             if ! make multi-egress-memory-tx-candidate RUN_ARGS="$selection --formal prove --formal-partition ownership --formal-depth 24 --timeout 180"; then
               if ! make multi-egress-memory-tx-candidate RUN_ARGS="$selection --formal prove-pdr --formal-partition ownership --timeout 480"; then
                 status=1
-                for depth in 20 28 36 48; do
+                for depth in 16 20 28 36 48; do
                   make multi-egress-memory-tx-candidate RUN_ARGS="$selection --formal bmc --formal-partition ownership --formal-depth $depth --timeout 360" || break
                 done
               fi
@@ -565,6 +565,8 @@ jobs:
             .build/runs/**/summary.json
             .build/runs/**/code-coverage.json
             .build/runs/**/sv-coverage-closure/simulation.stdout
+            .build/runs/**/pooled-*/simulation.stdout
+            .build/runs/**/directed-legal/simulation.stdout
           include-hidden-files: true
           retention-days: 14
           if-no-files-found: error
