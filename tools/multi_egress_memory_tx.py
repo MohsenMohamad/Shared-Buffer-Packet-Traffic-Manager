@@ -190,7 +190,8 @@ def service_suite(run, args, executable, parameters):
         rng = random.Random(104729 + ingress)
         path = prefix.parent / f'{prefix.name}-{ingress}.txt'
         path.write_text(''.join(f'{rng.choice(lengths)}\n' for _ in range(2048 + 9216 + 1)))
-    for mode in ('60', '65', '1536', 'mix', 'independent'):
+    modes = ('60', '65', '1536', 'mix', 'independent', 'balanced')
+    for mode in (args.service_mode,) if args.service_mode else modes:
         scenario(run, args, executable, parameters, 'mixed', 17, f'service-{mode}',
                  (f'+TX_SERVICE={mode}', f'+TX_SERVICE_LENGTHS={prefix}'))
 
@@ -525,6 +526,7 @@ def main(argv):
     parser.add_argument('--stage', choices=('A', 'B', 'C', 'all'), default='all')
     parser.add_argument('--store-only', action='store_true')
     parser.add_argument('--service-only', action='store_true')
+    parser.add_argument('--service-mode', choices=('60', '65', '1536', 'mix', 'independent', 'balanced'))
     parser.add_argument('--rtl-mutations', action='store_true')
     parser.add_argument('--only-plant', choices=tuple(DETECTORS))
     parser.add_argument('--formal', choices=('prove', 'prove-pdr', 'bmc', 'cover'))
@@ -546,6 +548,8 @@ def main(argv):
         parser.error('Timeouts must be in 1..3600 seconds')
     if args.service_only and args.profile != 'primary':
         parser.error('The composed service benchmark requires --profile primary')
+    if args.service_mode and not args.service_only:
+        parser.error('--service-mode requires --service-only')
     if args.formal_plant and (args.formal != 'bmc' or args.formal_store or args.formal_partition):
         parser.error('An RTL plant requires --formal bmc with its registered property selection')
     if args.rtl_mutations and args.action != CANDIDATE:

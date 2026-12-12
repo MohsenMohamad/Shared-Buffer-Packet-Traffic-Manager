@@ -84,3 +84,122 @@ class memory_tx_service_sequence extends memory_tx_random_sequence;
             if (length_files[ingress] != 0) $fclose(length_files[ingress]);
     endtask
 endclass
+
+// Dense captured beats are serviced one edge later. The byte image of a
+// frame is generated on admission and materialized only when a staged cell
+// reaches the scalar write port. The independent producer ledger checks
+// publication, serialization and retirement using that image.
+class memory_tx_balanced_sequence extends memory_tx_service_sequence;
+    int captured_beats[MAX_PORTS], capture_index[MAX_PORTS], capture_beat[MAX_PORTS];
+    int capture_packets[MAX_PORTS], serviced_input[MAX_PORTS], capture_stalls[MAX_PORTS];
+    int assembling[MAX_PORTS], assembly_beats[MAX_PORTS];
+    int staged[MAX_PORTS][$];
+    int write_position;
+    int publish_id = -1;
+
+    virtual function int selected_length(int port_id);
+        return packet_mix[packet_index[port_id] % 8];
+    endfunction
+
+    virtual function logic [1:0] selected_class();
+        return 2'd0;
+    endfunction
+
+    task automatic balanced_edge(bit supplying);
+        int lane, write_lane, next_publish, id, last_beat;
+        check(edge_choices.randomize() == 1, "SERVICE_RANDOMIZE");
+        pins.ready = '1;
+        write_lane = -1;
+        next_publish = -1;
+        if (publish_id >= 0) extra_pins.publication = frames[publish_id].binding;
+
+        for (int offset = 0; offset < ports; offset++) begin
+            lane = (write_position + offset) % ports;
+            if (staged[lane].size() == 0) continue;
+            write_lane = lane;
+            id = staged[lane].pop_front();
+            select_write(id);
+            if (frames[id].produced + 1 == int'(frames[id].binding.cells))
+                next_publish = id;
+            break;
+        end
+        for (int ingress = 0; ingress < ports; ingress++)
+            extra_pins.service_staged[(ingress+1)%ports] =
+                staged[ingress].size() != 0 || ingress == write_lane;
+        if (write_lane >= 0) write_position = (write_lane + 1) % ports;
+
+        for (int ingress = 0; ingress < ports; ingress++) begin
+            // A partial assembly already owns one staging position.
+            // A pre-edge write pop may free a position for this beat.
+            if (captured_beats[ingress] > 0 &&
+                (assembly_beats[ingress] % 8 != 0 || staged[ingress].size() < 4)) begin
+                id = assembling[ingress];
+                if (id < 0) begin
+                    lane = (ingress + 1) % ports;
+                    id = arrival(lane);
+                    if (id >= 0) begin
+                        assembling[ingress] = id;
+                        packet_index[lane]++;
+                    end
+                end
+                if (id >= 0) begin
+                    captured_beats[ingress]--;
+                    serviced_input[ingress]++;
+                    assembly_beats[ingress]++;
+                    last_beat = (int'(frames[id].binding.metadata.length) + 7) / 8;
+                    if (assembly_beats[ingress] % 8 == 0 || assembly_beats[ingress] == last_beat)
+                        staged[ingress].push_back(id);
+                    if (assembly_beats[ingress] == last_beat) begin
+                        assembly_beats[ingress] = 0;
+                        assembling[ingress] = -1;
+                    end
+                end
+            end
+            if (!supplying && capture_beat[ingress] == 0) continue;
+            if (captured_beats[ingress] < 2) begin
+                captured_beats[ingress]++;
+                capture_beat[ingress]++;
+                last_beat = (packet_mix[capture_index[ingress] % 8] + 7) / 8;
+                if (capture_beat[ingress] == last_beat) begin
+                    capture_beat[ingress] = 0;
+                    capture_index[ingress]++;
+                    capture_packets[ingress]++;
+                end
+            end else if (cycle >= SERVICE_WARMUP && cycle < SERVICE_WARMUP + SERVICE_EDGES)
+                capture_stalls[ingress]++;
+        end
+
+        step();
+        observe_progress();
+        publish_id = next_publish;
+        cycle++;
+    endtask
+
+    function automatic bit queue_drained();
+        for (int ingress = 0; ingress < ports; ingress++)
+            if (captured_beats[ingress] != 0 || capture_beat[ingress] != 0 ||
+                assembling[ingress] >= 0 || staged[ingress].size() != 0) return 0;
+        return outstanding_frames == 0 && publish_id < 0;
+    endfunction
+
+    virtual task exercise();
+        check(stage == 2 && ports == 4, "SERVICE_BOUNDARY");
+        descriptor_count = 256;
+        frame_choices = new();
+        edge_choices = new();
+        frame_choices.srandom($urandom());
+        edge_choices.srandom($urandom());
+        clear_allocator();
+        foreach (assembling[ingress]) assembling[ingress] = -1;
+        repeat (SERVICE_WARMUP + SERVICE_EDGES) balanced_edge(1);
+        while (!queue_drained()) balanced_edge(0);
+        repeat (2) balanced_edge(0);
+        check(held_cells == 0 && $countones(free_cells) == capacity && written_cells == '0',
+              "SERVICE_DRAIN");
+        for (int ingress = 0; ingress < ports; ingress++) begin
+            check(capture_packets[ingress] == packet_index[(ingress+1)%ports], "SERVICE_INPUT_DRAIN");
+            $display("TX_BALANCED_INGRESS ingress=%0d captured_frames=%0d serviced_beats=%0d backpressured_measure_edges=%0d",
+                     ingress, capture_packets[ingress], serviced_input[ingress], capture_stalls[ingress]);
+        end
+    endtask
+endclass

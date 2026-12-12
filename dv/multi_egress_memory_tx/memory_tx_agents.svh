@@ -11,6 +11,7 @@ typedef struct packed {
     logic [6:0] valid_bytes;
     write_fault_t fault;
     pool_request_t pool_requests;
+    logic [MAX_PORTS-1:0] service_staged;
 } producer_pins_t;
 
 class memory_tx_config extends uvm_object;
@@ -99,6 +100,7 @@ class memory_tx_producer_driver extends memory_tx_pin_driver #(producer_item_t);
         bus.cleanup = item.pins.cleanup;
         bus.abort_request = item.pins.abort_lookup;
         bus.arrivals = item.pins.arrivals;
+        bus.service_staged = item.pins.service_staged;
         bus.publication = item.pins.publication;
         bus.write_valid_bytes = item.pins.valid_bytes;
         bus.write_fault = item.pins.fault;

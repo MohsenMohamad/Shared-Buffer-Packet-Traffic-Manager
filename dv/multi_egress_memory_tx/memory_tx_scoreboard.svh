@@ -133,6 +133,7 @@ class memory_tx_scoreboard extends uvm_subscriber #(observation_t);
                 batch.caller = sample.pins.caller;
                 allocated_write = sample.pins.memory.write_cell;
                 upstream.arrivals = sample.upstream.arrivals;
+                upstream.service_staged = sample.upstream.service_staged;
                 upstream.publication = sample.upstream.publication;
                 upstream.valid_bytes = sample.upstream.valid_bytes;
                 upstream.planted = sample.upstream.planted;

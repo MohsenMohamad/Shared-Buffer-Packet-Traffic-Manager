@@ -33,6 +33,7 @@ package memory_tx_bench_pkg;
                     CALLER: begin
                         observation.pins.caller = bus.caller;
                         observation.upstream.arrivals = bus.arrivals;
+                        observation.upstream.service_staged = bus.service_staged;
                         observation.upstream.publication = bus.publication;
                         observation.upstream.valid_bytes = bus.write_valid_bytes == 0 &&
                             bus.memory.write_cell.present ? 7'd64 : bus.write_valid_bytes;
@@ -242,12 +243,17 @@ package memory_tx_bench_pkg;
             fingerprint = 0;
             if ($value$plusargs("TX_SERVICE=%s", service_mode)) begin
                 memory_tx_service_sequence service;
-                service = new();
+                if (service_mode == "balanced") begin
+                    memory_tx_balanced_sequence balanced;
+                    balanced = new();
+                    service = balanced;
+                end else service = new();
                 service.workload = MIXED;
                 service.service_mode = service_mode;
                 continuous = service;
                 stimulus = service;
                 env.scoreboard.service_measure = 1;
+                env.scoreboard.service_mode = service_mode;
             end else if (cfg.stage == 3) begin
                 memory_tx_pooled_sequence pooled;
                 pooled = new();

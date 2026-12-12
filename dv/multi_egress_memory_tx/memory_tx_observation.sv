@@ -84,6 +84,7 @@ package memory_tx_observation_pkg;
         ram_write_t ram_write;
         logic [6:0] valid_bytes;
         write_fault_t planted;
+        logic [MAX_PORTS-1:0] service_staged;
     } upstream_observation_t;
 
     localparam int RANDOM_BIN_COUNT = 48;

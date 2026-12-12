@@ -150,6 +150,10 @@ class memory_tx_random_sequence extends memory_tx_sequence;
         return (int'(edge_choices.select_id) + port_id) % ports;
     endfunction
 
+    virtual function logic [1:0] selected_class();
+        return frame_choices.traffic_class;
+    endfunction
+
     function automatic int arrival(int port_id);
         int id, count, length;
         cell_id_t [23:0] chain;
@@ -175,7 +179,7 @@ class memory_tx_random_sequence extends memory_tx_sequence;
         held_cells += count;
         owner = '{1, desc_id_t'(id), chain[0], 5'(count),
             '{2'(source_for(port_id)), 2'(port_id),
-              frame_choices.traffic_class, 16'(length),
+              selected_class(), 16'(length),
               need_reset_reuse ? reuse_hint_tag :
                   (frame_choices.tag[0] ? 16'h5555 : frame_choices.tag),
               frame_choices.original_ecn, frame_choices.mark}};
