@@ -194,7 +194,7 @@ class memory_tx_balanced_sequence extends memory_tx_service_sequence;
         repeat (SERVICE_WARMUP + SERVICE_EDGES) balanced_edge(1);
         while (!queue_drained()) balanced_edge(0);
         repeat (2) balanced_edge(0);
-        check(held_cells == 0 && $countones(free_cells) == capacity && written_cells == '0',
+        check(held_cells == 0 && $countones(free_cells) == capacity && written_cells == '0,
               "SERVICE_DRAIN");
         for (int ingress = 0; ingress < ports; ingress++) begin
             check(capture_packets[ingress] == packet_index[(ingress+1)%ports], "SERVICE_INPUT_DRAIN");
