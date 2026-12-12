@@ -506,7 +506,9 @@ jobs:
           if [[ "$BOUNDARY" == partitions ]]; then
             status=0
             for partition in arbiter slots store returns; do
-              make multi-egress-memory-tx-candidate RUN_ARGS="$selection --formal prove --formal-partition $partition --timeout 600" || status=$?
+              proof=prove
+              if [[ "$partition" == slots ]]; then proof=prove-pdr; fi
+              make multi-egress-memory-tx-candidate RUN_ARGS="$selection --formal $proof --formal-partition $partition --timeout 600" || status=$?
               make multi-egress-memory-tx-candidate RUN_ARGS="$selection --formal cover --formal-partition $partition --timeout 300" || status=$?
             done
             exit "$status"
@@ -535,6 +537,19 @@ jobs:
           path: |
             .build/runs/
             !.build/runs/*/*/obj/**
+          include-hidden-files: true
+          retention-days: 14
+          if-no-files-found: error
+      - name: Retain compact memory and TX manifests
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: memory-tx-manifests-${{ matrix.profile }}-l${{ matrix.latency }}-${{ matrix.boundary }}-${{ env.DV_REVISION }}
+          path: |
+            .build/runs/**/manifest.json
+            .build/runs/**/summary.json
+            .build/runs/**/code-coverage.json
+            .build/runs/**/sv-coverage-closure/simulation.stdout
           include-hidden-files: true
           retention-days: 14
           if-no-files-found: error

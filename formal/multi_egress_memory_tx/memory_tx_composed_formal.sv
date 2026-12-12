@@ -94,7 +94,9 @@ module memory_tx_composed_formal #(
                   cell_count_t'(2), 16'd65, 2'd1, 1'b0}};
     end
 
-    assign queue_config = '0;
+    for (genvar qid = 0; qid < N_Q; qid++) begin : g_queue_policy
+        assign queue_config[qid] = '{quantum_t'(MAX_FRAME_BYTES), '0};
+    end
     for (genvar lane = 0; lane < N_TX; lane++) begin : g_config
         assign port_config[lane] = '{tm_multi_fixed::PACKET_RR, '0, '0};
     end

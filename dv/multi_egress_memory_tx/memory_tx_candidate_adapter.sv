@@ -162,7 +162,9 @@ module memory_tx_candidate_adapter #(
         `undef TX_CONTROLLER
     end else if (STAGE == 2) begin : g_composed
         assign publication = queue_record(bus.publication);
-        assign queue_config = '0;
+        for (genvar qid = 0; qid < N_Q; qid++) begin : g_queue_policy
+            assign queue_config[qid] = '{tm_scheduler_pkg::quantum_t'(MAX_FRAME_BYTES), '0};
+        end
         for (genvar lane = 0; lane < N_TX; lane++) begin : g_schedule
             assign port_config[lane] = '{mode: tm_multi_fixed::PACKET_RR, strict_class: '0, bucket: '0};
         end

@@ -82,6 +82,10 @@ def simulate(run, args, executable, name, parameters, marker, switches=(), keep_
                         f'+TX_BINS={vector}', f'+verilator+coverage+file+{native}', *switches],
                        timeout=args.timeout, cwd=sim.path, stem='simulation')
     result = completed(step, marker)
+    if name == 'sv-coverage-closure':
+        for line in output(step).splitlines():
+            if line.startswith('TX_CLOSURE '):
+                print(line, flush=True)
     if args.action == CANDIDATE and result[0] == 'FAIL':
         diagnostic = [line for line in output(step).splitlines() if line.startswith('TX_REPRO ')]
         if diagnostic:
@@ -485,7 +489,8 @@ def formal_campaign(args, profile, latency):
                       f'select -assert-none t:$anyseq t:$anyconst\nprep -top {top}\n')
     proof = task.path / 'work'
     task.data['parameters'] = {'profile': profile, 'latency': latency, 'mode': mode,
-                               'depth': depth, 'engine': engine}
+                               'depth': depth, 'engine': engine, 'top': top,
+                               'timeout_seconds': args.timeout}
     task.data['artifacts'].update(config=str(config), proof=str(proof))
     task.data['formal_config_sha256'] = sha(config)
     step = task.execute(['sby', '-d', proof, config], timeout=args.timeout, stem='sby')
