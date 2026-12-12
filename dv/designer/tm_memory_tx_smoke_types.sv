@@ -13,9 +13,9 @@ package tm_memory_tx_smoke_types;
     localparam int DATA_W = 64;
     localparam int CELL_W = 512;
 
-`define TM_MULTI_STREAM_ONLY
+`define TM_MULTI_GEOMETRY_ONLY
 `include "tm_multi_types.svh"
-`undef TM_MULTI_STREAM_ONLY
+`undef TM_MULTI_GEOMETRY_ONLY
 `include "tm_multi_queue_types.svh"
 `include "tm_payload_types.svh"
     typedef logic [$clog2((MAX_FRAME_BYTES+7)/8+1)-1:0] beat_count_t;

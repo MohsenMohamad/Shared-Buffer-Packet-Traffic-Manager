@@ -40,7 +40,6 @@ localparam type egress_t = struct packed {
     logic mark_request;
 } `TM_MULTI_TYPE_END
 
-`ifndef TM_MULTI_STREAM_ONLY
 // Enriched identity remains in the tagged-memory and historical observation fixture.
 localparam type frame_id_t = struct packed {
     tm_multi_fixed::epoch_t epoch;
@@ -180,7 +179,6 @@ localparam type edge_batch_t = struct packed {
 }
 `ifndef TM_MULTI_ANSI_TYPES
 ;
-`endif
 `endif
 `endif
 `undef TM_MULTI_TYPE_END

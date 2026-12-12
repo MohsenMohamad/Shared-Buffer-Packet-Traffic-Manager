@@ -3,9 +3,9 @@
 module tm_memory_tx_pooled #(
 `include "tm_multi_parameters.svh"
 `define TM_MULTI_ANSI_TYPES
-`define TM_MULTI_STREAM_ONLY
+`define TM_MULTI_GEOMETRY_ONLY
 `include "tm_multi_types.svh"
-`undef TM_MULTI_STREAM_ONLY
+`undef TM_MULTI_GEOMETRY_ONLY
 `include "tm_multi_queue_types.svh"
 `undef TM_MULTI_ANSI_TYPES
     ,
