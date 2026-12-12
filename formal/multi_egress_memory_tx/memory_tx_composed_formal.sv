@@ -169,6 +169,8 @@ module memory_tx_composed_formal #(
         logic final_beat, final_cell;
         logic [63:0] wanted_data;
         logic [2:0] wait_edges;
+        logic held;
+        egress_t previous_offer;
         assign binding_expected[lane] = rst_n && previous_publication.present &&
             int'(previous_publication.qid) == 4*lane;
         assign pending[lane] = rst_n && active[lane] && reads[lane] < 2;
@@ -196,6 +198,16 @@ module memory_tx_composed_formal #(
             end
         end
 
+        always_ff @(posedge clk or negedge rst_n) begin
+            if (!rst_n) begin
+                held <= 0;
+                previous_offer <= '0;
+            end else begin
+                held <= eligible[lane] && !ready[lane];
+                previous_offer <= egress[lane];
+            end
+        end
+
         always @(posedge clk) if (started == 2) begin
             a_binding: assert (binding[lane].present == binding_expected[lane] &&
                 (!binding_expected[lane] || binding[lane] == previous_publication));
@@ -209,6 +221,7 @@ module memory_tx_composed_formal #(
                 tx_lookup.enable == (reads[lane] == 0)));
             a_service_bound: assert (!pending[lane] || int'(wait_edges) < N_TX);
             a_presentation: assert (egress[lane].valid == eligible[lane]);
+            a_hold: assert (!held || egress[lane] == previous_offer);
             a_offer_data: assert (!eligible[lane] || (egress[lane].beat.data == wanted_data &&
                 egress[lane].beat.last == final_beat &&
                 egress[lane].beat.keep == (final_beat ? 8'h01 : 8'hff) &&
@@ -221,9 +234,6 @@ module memory_tx_composed_formal #(
                  tx_desc[lane] == desc_id_t'(lane) && tx_qid[lane] == qid_t'(4*lane))));
             c_eligible_stalled: cover (eligible[lane] && sent[lane] == 0 && !ready[lane]);
         end
-        a_hold: assert property (@(posedge clk) disable iff (!rst_n)
-            eligible[lane] && !ready[lane] |=> $stable(egress[lane]));
-
         for (genvar slot = 0; slot < 6; slot++) begin : g_slot
             logic reserve, fill, retire;
             assign retire_slot[lane][slot] = state[lane][slot] == tm_memory_tx_pkg::BUFFERED &&
