@@ -66,14 +66,14 @@ class memory_tx_sequence extends uvm_sequence #(uvm_sequence_item);
         pins.finish = 0;
     endtask
 
-    task automatic restart();
+    task automatic restart(bit cover_native_policy = 0);
         pins = '0;
         repeat (2) step();
         pins.reset_n = 1;
         step();
         pins.initialized = 1;
         step();
-        if (stage >= 2 && $test$plusargs("TX_NATIVE_TARGETS")) begin
+        if (cover_native_policy) begin
             extra_pins.idle_policy = 1;
             step();
             extra_pins.idle_policy = 2;
@@ -376,7 +376,7 @@ class memory_tx_sequence extends uvm_sequence #(uvm_sequence_item);
         reset_actor.set_sequencer(agents.reset_agent);
         if (agents.ram != null) ram_actor.set_sequencer(agents.ram);
         active_edges = 0;
-        restart();
+        restart(stage == 2 && $test$plusargs("TX_NATIVE_TARGETS"));
         exercise();
         pins.finish = 1;
         step();

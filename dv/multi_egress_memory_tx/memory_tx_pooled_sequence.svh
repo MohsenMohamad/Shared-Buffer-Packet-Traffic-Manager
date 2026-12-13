@@ -114,6 +114,7 @@ class memory_tx_pooled_sequence extends memory_tx_sequence;
         desc_id_t desc;
         cell_id_t first;
         int allocated, frame_cells, frames, length, key;
+        restart(1);
         for (int lane = 0; lane < ports; lane++) begin
             pins.ready = '0;
             reserve_frame(lane, 65, 1);
