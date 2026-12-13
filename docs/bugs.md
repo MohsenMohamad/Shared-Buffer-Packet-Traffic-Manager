@@ -143,3 +143,14 @@ The new pooled workload exercised all applicable native control points
 and added 2,976 directional toggle hits. The review keeps a stimulus-only
 explanation open. There are 17,780 unresolved toggle points across A/B/C.
 [Follow-up qualification](results/multi-egress-memory-tx-qualification.md)
+
+### TM17 native coverage follow-up
+
+The first TM17 pooled rerun lost one previously observed small L=2 falling
+transition on `tm_tx_slots.cell_ref[2].address[2]`. The archived raw
+database attributed the hit to seed 17. The rerun inserted the policy-pin
+witness before the frozen pooled traffic and at its recovery reset. TM17
+moved that witness to the start of the new deterministic section, after
+the original seed traffic drains. The corrected hosted small L=2 case
+restored the transition with the original three seeds.
+[First execution](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/49067604621) · [Corrected execution](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/49068216203)

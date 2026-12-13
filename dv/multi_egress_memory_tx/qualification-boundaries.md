@@ -134,3 +134,77 @@ Depth-96 SMTBMC with Bitwuzla passed on DV `dbb504c`. The table gives SBY's one-
 The wall limits were 180 seconds for Bitwuzla prove, 480 seconds for ABC PDR and 360 seconds per BMC bound. The Bitwuzla induction failures concern the matching of head, active descriptor, position and lifetime, or conservation of occupied slots against issued-but-unretired cells. The passing BMC bounds cover samples 0–27 or 0–35, including two initially asserted reset samples. With a minimum-size frame of eight accepted beats and ideal ready and issue opportunities, these windows can contain at most two complete primary lifetimes or three complete small lifetimes. Later arbitrary stalls or reset reduce the completed count.
 
 The ownership cover run passed at depth 64. Successor prefetch and reset with outstanding work reached step 5 in every configuration. Prefetched promotion reached step 13 at L=1 or 14 at L=2. Address reuse with the earlier descriptor live and descriptor reuse with the same tag and changed data reached step 14 at L=1 or 15 at L=2. The prior stage-B directed exchange, promotion, link/reuse and reset witnesses and the final stage-C pool witnesses cover the corresponding behaviors in production simulation. General fragmented-chain lifetime composition remains open beyond the contiguous-chain proof model. [Hosted proof artifacts](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/49063306602#artifacts)
+
+## TM17 archived Pareto
+
+The archived point keys from DV `dbb504c` identify 17,780 unresolved counters in 208 distinct source-signal families. A family groups a module, source line and field across array coordinates. The generated mapping retains each stage, profile, latency, native hierarchy, parameter page, bit and direction. [Baseline hosted archives](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/49063306602#artifacts)
+
+| Suspected common cause | Baseline points | Distinct families | Target |
+| --- | ---: | ---: | --- |
+| Inactive scheduler policy configurations | 7,620 | 18 | Apply legal complementary policy settings on the real wrapper pins while halted. Restore packet RR before RUN. |
+| Address, descriptor or link turnover | 5,542 | 74 | Queue legal frames with the real pool and drain after both address and descriptor high bits participate. |
+| Owner metadata or partial beats | 2,034 | 50 | Publish complementary tags and varied class and ECN on active/successor pairs for each egress. |
+| Signal context requiring review | 1,564 | 48 | Inspect actual driving logic and native parameter page before classifying. |
+| Resource and traversal range | 780 | 6 | Observe full pool depth and prove the profile-specific count bounds for individual frame reservations. |
+| Ownership or simultaneous transitions | 240 | 12 | Observe both owners and prefetched cells on each egress during actual scheduling. |
+
+The baseline archives list every miss. The initial Pareto matched 2,786 C misses to unresolved B points of the same profile and latency under matching native source and parameter keys. The final review compares those archived misses with the full A/B point universe. It reconstructs the archived hit mask from the complement of the miss list after checking candidate and tool identities, coverage filters, point keys and all five native denominators. The correspondence also checks the native parameter page, source coordinates and local hierarchy, including the root of the production system shared by B and C. Only local data movement in the serializer or payload store can receive matching B credit. Integration controls keep their own disposition.
+
+## TM17 legal stimulus and dispositions
+
+The legal B and C cases drive complementary scheduler mode, class, quantum, refill rate and capacity values through the production wrapper while RUN is low. The fixture checks that publication and writes are inactive. It restores packet RR and disabled shaping before resuming legal packet service. Stage C presents a 65-byte active frame and a 129-byte successor with complementary tags on every egress. It then fills the real pool with 167 frames in primary and eight in small, with one stalled destination. The live scoreboard checks granted descriptors, materialized cells, returned references and counts, and complete drain.
+
+The archived legal case selection includes passing simulations of the original, unmodified candidate. Detector qualification, expected negatives, capability probes and fault overlays do not enter the native aggregate. The reconciliation records a SHA-256 digest for each selected database and the native merge, the raw denominator by metric and exact counter equality between the two merges. The point catalog retains every zero and nonzero native key.
+
+The additional structural rule applies only to the egress destination field in the wired controller and production wrappers. Each offer carries its physical serializer destination. The additional contract rule applies only to `tm_memory_tx_pooled.reserve_cells` above the configured maximum legal reservation of 24 cells in primary or three in small. The prior constant and contract rules and the L=1 route rule remain scoped as listed above. Each missed point retains its rule and evidence, including its native source, field, bit, direction and elaborated instance. No stimulus-dependent range was used as an exclusion.
+
+## TM17 hosted native results
+
+**COVERAGE HOLD.** RTL `582ba3cae05fa85efcd0ade827d56ef567bd11d2` ran with DV `47d8302003de55f9d047ff85227fe7df36dbbc95` and combined tree `a1c558f71a84ea7a9dce09f5b46e31c50928ebe7`. All 12 campaigns passed. The 880 legal databases independently reproduced the complete native counts on their runners before artifact compression. The comparison found 11,870 additional hits and zero lost baseline hits. The revised review retained the full raw denominator for every metric and configuration. [Hosted execution](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/49068216203)
+
+All eight standalone and composed campaigns retained their expected event detectors, all 18 reset/reuse bins, and full combined and random-only functional closure. Together they passed 800 workload cases, 40 cold replays, eight all-length sweeps and four composed stress cases. The four pooled campaigns retain three seeds each. The earlier reports retain the formal, mutation and timing evidence.
+
+Each metric gives raw hit/total followed by hit/total after justified exclusions when the denominator changes. Exclusions total six line points, 4,746 rising toggles and 4,990 falling toggles. The raw misses excluded by rule comprise 9,324 contract constraints, 412 constants and six unreachable L=1 route lines. The remaining 2,612 rising and 2,998 falling counters account for the entire HOLD.
+
+| Stage | Profile | L | Line | Branch | Expression | 0→1 | 1→0 | Cross-boundary credit | Unresolved |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| A | primary | 1 | 24/25 → 24/24 | 38/38 | 129/129 | 6,740/7,121 → 6,740/6,756 | 6,727/7,121 → 6,727/6,743 | 0 | 32 |
+| A | primary | 2 | 25/25 | 38/38 | 129/129 | 6,746/7,127 → 6,746/6,762 | 6,733/7,127 → 6,733/6,749 | 0 | 32 |
+| A | small | 1 | 24/25 → 24/24 | 38/38 | 124/124 | 4,228/4,430 → 4,228/4,234 | 4,222/4,430 → 4,222/4,228 | 0 | 12 |
+| A | small | 2 | 25/25 | 38/38 | 124/124 | 4,233/4,435 → 4,233/4,239 | 4,227/4,435 → 4,227/4,233 | 0 | 12 |
+| B | primary | 1 | 27/28 → 27/27 | 48/48 | 129/129 | 11,064/11,662 → 11,064/11,104 | 11,029/11,662 → 11,029/11,071 | 0 | 82 |
+| B | primary | 2 | 30/30 | 52/52 | 139/139 | 11,072/11,670 → 11,072/11,112 | 11,037/11,670 → 11,037/11,079 | 0 | 82 |
+| B | small | 1 | 27/28 → 27/27 | 48/48 | 124/124 | 7,990/8,304 → 7,990/8,005 | 7,976/8,304 → 7,976/7,992 | 0 | 31 |
+| B | small | 2 | 30/30 | 52/52 | 134/134 | 7,997/8,311 → 7,997/8,012 | 7,983/8,311 → 7,983/7,999 | 0 | 31 |
+| C | primary | 1 | 26/27 → 26/26 | 44/44 | 129/129 | 10,692/12,377 → 10,692/11,756 | 10,541/12,377 → 10,541/11,715 | 0 | 2,238 |
+| C | primary | 2 | 28/28 | 46/46 | 134/134 | 10,703/12,384 → 10,703/11,763 | 10,552/12,384 → 10,552/11,722 | 0 | 2,230 |
+| C | small | 1 | 26/27 → 26/26 | 44/44 | 124/124 | 8,208/8,709 → 8,208/8,375 | 8,112/8,709 → 8,112/8,359 | 0 | 414 |
+| C | small | 2 | 28/28 | 46/46 | 129/129 | 8,214/8,715 → 8,214/8,381 | 8,118/8,715 → 8,118/8,365 | 0 | 414 |
+
+| Stage C comparison of unresolved points | Archived C | Current C |
+| --- | ---: | ---: |
+| Matching B point hit | 7,664 | 3,918 |
+| Matching hit only in A | 6 | 6 |
+| Matching earlier point with zero hits | 2,780 | 180 |
+| No identical earlier native point | 4,386 | 1,192 |
+| Pooled-wrapper points within the unmatched row | 4,292 | 1,182 |
+| Total unresolved | 14,836 | 5,296 |
+
+The pooled-wrapper points directly observe the actual pool interface. Matching earlier hits include address, owner metadata and credit signals with different legal caller behavior in C. They provide stimulus leads. The remaining C points earn zero credit under the shared serializer/RAM datapath rule.
+
+### Ranked remaining families
+
+The review artifact gives all 103 families in descending point count, with exact directions, bit ranges, instances, suspected causes and proposed resolutions. The highest-count families follow. [Complete ranked list and point mapping](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/49070083347/artifacts/16657319595)
+
+| Rank | Production field | Points | Reason and proposed resolution |
+| ---: | --- | ---: | --- |
+| 1 | `tm_memory_tx_pooled.held[][]` | 604 | Only one queue reaches full occupancy. Rotate high-water fill and drain across every legal lane and class. |
+| 2 | `tm_cell_links.successors[][]` | 186 | First-free traffic gives individual small-profile entries limited successor values. Hold and release blockers to rewrite the same predecessors with complementary legal successors. |
+| 3 | `tm_memory_tx.next_owner[].metadata.length[]` | 174 | Few lengths bind as successors on every lane. Exercise the legal lengths around byte and cell boundaries and verify they bind while the previous owner remains live. |
+| 4 | `tm_memory_tx_system.next_owner[].metadata.length[]` | 174 | The same length path appears at the system output. Check the same successor sequence at both observations. |
+| 5 | `tm_memory_tx.abort_lookup.address[]` | 136 | The existing overlap uses a narrow set of scratch addresses. Abort fragmented allocations with varied high and low addresses while TX retires. |
+| 6 | `tm_memory_tx.cleanup_lookup.address[]` | 136 | Vary the address of the pending cleanup owner and check its lookup alongside TX on both RAM latencies. |
+| 7 | `tm_memory_tx.next_owner[].metadata.first_cell[]` | 120 | Low-rank allocation dominates successor binds outside the full-pool queue. Keep lower addresses occupied, then publish high-address successors on every lane. |
+| 8 | `tm_memory_tx_system.next_owner[].metadata.first_cell[]` | 120 | The system sees the same successor path. Check the allocated first cell at both observations. |
+| 9 | `tm_memory_tx.active_owner[].metadata.first_cell[]` | 98 | High-address traffic is concentrated on one destination. Rotate the stalled destination and check high and low addresses after binding and promotion. |
+| 10 | `tm_memory_tx_system.active_owner[].metadata.first_cell[]` | 98 | Apply the same lane rotation and check the promoted owner address at the system output. |
