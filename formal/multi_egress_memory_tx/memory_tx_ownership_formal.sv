@@ -117,14 +117,14 @@ module memory_tx_ownership_formal #(
         // may be reused, but no new chain aliases a pre-edge live cell.
         legal_chain = 1;
         if (PROFILE == 1) begin
-            for (int cell = 0; cell < EXPLICIT_CELLS; cell++) begin
-                if (cell < int'(input_cells)) begin
+            for (int index = 0; index < EXPLICIT_CELLS; index++) begin
+                if (index < int'(input_cells)) begin
                     for (int peer = 0; peer < EXPLICIT_CELLS; peer++) begin
-                        if (peer < cell && offered_chain[cell] == offered_chain[peer])
+                        if (peer < index && offered_chain[index] == offered_chain[peer])
                             legal_chain = 0;
                         if (active.record.present && peer >= int'(active.retired) &&
                             peer < int'(active.record.metadata.cells) &&
-                            offered_chain[cell] == active.chain[peer])
+                            offered_chain[index] == active.chain[peer])
                             legal_chain = 0;
                     end
                 end
@@ -157,8 +157,8 @@ module memory_tx_ownership_formal #(
 
     always @(posedge clk) if (model_bind) begin
         if (MUTATION_NEIGHBOR == 1)
-            for (int cell = 0; cell < EXPLICIT_CELLS; cell++)
-                if (cell < int'(input_cells)) assume (!offered_chain[cell][0]);
+            for (int index = 0; index < EXPLICIT_CELLS; index++)
+                if (index < int'(input_cells)) assume (!offered_chain[index][0]);
         if (MUTATION_NEIGHBOR == 2) assume (!traffic_class[0]);
     end
     assign model_retire = model_take && (model_final || beats_sent[2:0] == 7);
