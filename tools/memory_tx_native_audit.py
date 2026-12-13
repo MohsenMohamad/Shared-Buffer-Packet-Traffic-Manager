@@ -14,17 +14,28 @@ POOLED = 'memory_tx_bench.candidate.g_pooled.pooled.system'
 STANDALONE = 'memory_tx_bench.candidate.g_standalone'
 CONFIGS = {(profile, latency, stage) for profile in ('primary', 'small')
            for latency in (1, 2) for stage in 'ABC'}
+NEXT_STIMULUS = {
+    'inactive policy configuration': 'Exercise complementary legal policy values through the idle wrapper pins.',
+    'address, descriptor or link turnover': 'Hold lower ranks live, vary real allocation order, and rotate lane and queue drain order.',
+    'owner metadata or partial beat': 'Publish complementary metadata and legal length boundaries as active and successor frames on each lane.',
+    'payload movement': 'Use complementary and walking-bit cells across physical slot and bank turnover.',
+    'resource or traversal range': 'Fill and drain each queue at the reachable count boundaries and exhaust the descriptor pool.',
+    'ownership or simultaneous transitions': 'Align issue, capture, promotion, retirement and cleanup on legal production edges.',
+    'unconfirmed signal context': 'Trace the production driver, then target its missing edge in the owning stage or prove its configuration constraint.',
+}
 
 
 def local_key(point, prefix):
     keys = dict(point)
     hierarchy = keys.get('h', '')
-    if hierarchy.startswith(prefix + '.'):
+    if hierarchy == prefix or hierarchy.startswith(prefix + '.'):
         keys['h'] = hierarchy.removeprefix(prefix)
-    elif prefix in (COMPOSED, POOLED) and hierarchy.startswith(prefix.removesuffix('.system') + '.store'):
-        keys['h'] = hierarchy.removeprefix(prefix.removesuffix('.system'))
     else:
-        return None
+        wrapper = prefix.removesuffix('.system')
+        store = wrapper + '.store'
+        if prefix not in (COMPOSED, POOLED) or not (hierarchy == store or hierarchy.startswith(store + '.')):
+            return None
+        keys['h'] = hierarchy.removeprefix(wrapper)
     return tuple(sorted(keys.items()))
 
 
@@ -45,7 +56,7 @@ def compatible(left, right):
             all(left['parameters'][field] == right['parameters'][field] for field in ('profile', 'latency')))
 
 
-def correspondence(pooled, composed, standalone):
+def correspondence(pooled, composed, standalone, allow_credit=True):
     def index(catalog, prefix):
         if not compatible(pooled, catalog):
             raise ValueError('A/B/C inputs differ in candidate, instrumentation or configuration')
@@ -67,8 +78,9 @@ def correspondence(pooled, composed, standalone):
         source_a, count_a = earlier.get(normalized, (None, 0))
         relation = ('B-hit' if count_b else 'A-hit' if count_a else 'earlier-unhit' if
                     source_a or source_b else 'no-identical-earlier-point')
-        credit = count_b > 0 and point['disposition'] == 'unresolved' and portable_payload(point)
+        credit = allow_credit and count_b > 0 and point['disposition'] == 'unresolved' and portable_payload(point)
         rows.append(dict(point=point, reference_a=source_a, reference_b=source_b, relation=relation,
+                         reference_a_hit=count_a > 0, reference_b_hit=count_b > 0,
                          credit=credit, evidence=(
                              'Identical local serializer/array datapath, native location and parameter page under tm_memory_tx_system.'
                              if credit else None)))
@@ -85,8 +97,11 @@ def baseline_rows(root):
                 raise ValueError(f'Duplicate baseline report {key}')
             report = json.loads(path.read_text())
             manifest = json.loads((path.parent / 'native-coverage-collection' / 'manifest.json').read_text())
+            build = json.loads((path.parent / 'uvm-build' / 'manifest.json').read_text())
             report['candidate_revision'] = manifest['candidate_revision']
             report['dv_revision'] = manifest['dv_revision']
+            report['uvm_filter'] = build['coverage_configuration_sha256']
+            report['verilator_sha256'] = build['build_tool_identities']['verilator']['sha256']
             rows[key] = report
     if rows.keys() != CONFIGS:
         raise ValueError('Required A/B/C baseline reports are missing')
@@ -97,7 +112,21 @@ def point_key(point):
     return tuple(sorted((k, v) for k, v in point.items() if k not in ('disposition', 'evidence')))
 
 
+def archived_catalog(prior, current):
+    for field in ('candidate_revision', 'uvm_filter', 'verilator_sha256'):
+        if prior[field] != current[field]:
+            raise ValueError(f'Archived and current {field} differ for {current["parameters"]}')
+    # Compact archives retain every miss. Reconstruct the archived hit mask
+    # against the current native universe and reconcile each original total.
+    misses = {point_key(point) for point in prior['unhit']}
+    points = {key: int(point_key(coverage_fields(key)) not in misses) for key in current['points']}
+    if coverage_totals(points) != prior['denominators']:
+        raise ValueError(f'Archived point universe differs for {current["parameters"]}')
+    return dict(current, dv_revision=prior['dv_revision'], unhit=prior['unhit'], points=points)
+
+
 def review(baseline, catalogs):
+    archived = {config: archived_catalog(baseline[config], catalog) for config, catalog in catalogs.items()}
     snapshots = []
     raw_points = []
     for config, catalog in sorted(catalogs.items()):
@@ -110,6 +139,9 @@ def review(baseline, catalogs):
         native = coverage_totals(catalog['points'])
         allocations = correspondence(catalog, catalogs[config[0], config[1], 'B'],
                                      catalogs[config[0], config[1], 'A']) if config[2] == 'C' else []
+        baseline_allocations = correspondence(archived[config], archived[config[0], config[1], 'B'],
+                                              archived[config[0], config[1], 'A'],
+                                              allow_credit=False) if config[2] == 'C' else []
         backed = {point_key(item['point']) for item in allocations if item['credit']}
         remaining = [row for row in points if row['disposition'] == 'unresolved' and point_key(row) not in backed]
         # Compare exact native point keys, exposing changes for review even when
@@ -125,13 +157,20 @@ def review(baseline, catalogs):
                               previous_misses_now_hit=len(recovered), new_misses=[dict(key) for key in sorted(new_misses)],
                               earlier_miss_missing_from_universe=len(before-known_hit-after),
                               cross_boundary=dict(Counter(row['relation'] for row in allocations)),
+                              baseline_cross_boundary=dict(Counter(row['relation'] for row in baseline_allocations
+                                                                   if row['point']['disposition'] == 'unresolved')),
                               justified_exclusions=dict(Counter(row['disposition'] for row in points
                                                                if row['disposition'] != 'unresolved')),
                               cross_boundary_credit=len(backed), unresolved=len(remaining),
-                              families=summarize_families(remaining), correspondence=allocations))
+                              families=summarize_families(remaining), correspondence=allocations,
+                              baseline_correspondence=[row for row in baseline_allocations
+                                                       if row['point']['disposition'] == 'unresolved']))
     unexplained = sum(row['unresolved'] for row in snapshots)
+    families = summarize_families(raw_points)
+    for row in families:
+        row['proposed_resolution'] = NEXT_STIMULUS[row['suspected_cause']]
     return dict(verdict='COVERAGE HOLD' if unexplained else 'COVERAGE PASS',
-                unresolved=unexplained, configurations=snapshots, families=summarize_families(raw_points),
+                unresolved=unexplained, configurations=snapshots, families=families,
                 baseline_families=summarize_families([p for report in baseline.values() for p in report['unhit']
                                                       if p['disposition'] == 'unresolved']))
 
@@ -153,7 +192,12 @@ def main():
         catalogs[key] = data
     if catalogs.keys() != CONFIGS:
         raise ValueError('Required A/B/C follow-up catalogs are missing')
+    identities = {(catalog['candidate_revision'], catalog['dv_revision']) for catalog in catalogs.values()}
+    if len(identities) != 1:
+        raise ValueError('Follow-up catalogs differ in candidate or DV revision')
+    candidate_revision, coverage_dv_revision = identities.pop()
     report = review(baseline_rows(args.baseline), catalogs)
+    report.update(candidate_revision=candidate_revision, coverage_dv_revision=coverage_dv_revision)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(report, indent=2) + '\n')
     print(f"{report['verdict']} ({report['unresolved']} unresolved points) {args.output}")

@@ -44,13 +44,14 @@ class NativeCoverageTests(unittest.TestCase):
                         unhit=[dict(p, disposition='unresolved') for p in records] if stage == 'C' else [])
         suffix = '.controller.g_tx[*].serializer'
         signals = [('payload[0]:0->1', suffix, 'page1'), ('ready:0->1', suffix, 'page1'),
-                   ('payload[1]:0->1', suffix, 'page2')]
+                   ('payload[1]:0->1', suffix, 'page2'), ('running:0->1', '', 'interface')]
         pooled = catalog('C', POOLED, signals)
-        composed = catalog('B', COMPOSED, [*signals[:2], ('payload[1]:0->1', suffix, 'page1')])
+        composed = catalog('B', COMPOSED, [*signals[:2], ('payload[1]:0->1', suffix, 'page1'), signals[-1]])
         standalone = catalog('A', STANDALONE, [])
         matches = correspondence(pooled, composed, standalone)
-        self.assertEqual([m['credit'] for m in matches], [True, False, False])
-        self.assertEqual(matches[-1]['relation'], 'no-identical-earlier-point')
+        self.assertEqual([m['credit'] for m in matches], [True, False, False, False])
+        self.assertEqual(matches[2]['relation'], 'no-identical-earlier-point')
+        self.assertEqual(matches[3]['relation'], 'B-hit')
         composed['parameters']['latency'] = 1
         with self.assertRaises(ValueError):
             correspondence(pooled, composed, standalone)
