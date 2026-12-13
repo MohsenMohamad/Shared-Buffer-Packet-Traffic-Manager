@@ -31,6 +31,11 @@ class PolicyTests(unittest.TestCase):
             ('unrelated label', 'pull_request', dict(self.event('labeled', labels=['full-ci']), label=dict(name='bug')), ['rtl/tm.sv'], True, False),
             ('main', 'push', {}, None, False, True),
             ('manual', 'workflow_dispatch', {}, None, False, True),
+            ('native matrix', 'workflow_dispatch',
+             dict(inputs=dict(memory_tx_native_baseline='100')), None, False, True),
+            ('native archive review', 'workflow_dispatch',
+             dict(inputs=dict(memory_tx_native_baseline='100', memory_tx_native_source='200')),
+             None, False, False),
             ('truncated file list', 'pull_request', self.event(), ['README.md'], False, True),
             ('empty file list', 'pull_request', self.event(), [], True, True),
         )

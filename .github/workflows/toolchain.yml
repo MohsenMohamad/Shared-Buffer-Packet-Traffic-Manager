@@ -49,7 +49,7 @@ jobs:
         run: python3 tools/ci_policy.py
   prepare:
     needs: policy
-    if: ${{ needs.policy.outputs.full == 'true' && !(inputs.memory_tx_native_baseline && inputs.memory_tx_native_source) }}
+    if: ${{ needs.policy.outputs.full == 'true' }}
     name: prepare-toolchain
     runs-on: ubuntu-24.04
     timeout-minutes: 180
