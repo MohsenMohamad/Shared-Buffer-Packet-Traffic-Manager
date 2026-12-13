@@ -159,3 +159,9 @@ The recovery workflow divides old shards 1, 4 and 19 by mutant because
 their first-pass jobs ran substantially longer than the other shards.
 Each record retains its original shard and evidence lookup. The hosted
 parallelism, applicable workload matrix and per-command limits stay fixed.
+
+Shard 1 reached its five-hour hosted job limit. GitHub retained 73 of its
+76 opaque records and failed while packaging the detailed artifact. The
+recovery matrix reruns all 76 configurations to preserve the supporting
+evidence. Memory/TX jobs in this shard are divided further by profile and
+latency. This changes only the grouping of the original invocations.

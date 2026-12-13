@@ -65,14 +65,26 @@ jobs:
           plan = Path('.build/study-plan')
           pilot = set().union(*json.loads((plan / 'pilot.json').read_text()).values())
           population = json.loads((plan / 'population.json').read_text())
-          rest = [row['id'] for row in population if row['id'] not in pilot]
+          rest = [row for row in population if row['id'] not in pilot]
+          profiles = {0: 'primary', 1: 'small'}
           jobs = []
           for shard in range(32):
-              if shard in (1, 4, 19):
-                  jobs.extend(dict(shard=shard, mutant=ident, artifact=f'{shard}-{ident}')
-                              for index, ident in enumerate(rest) if index % 32 == shard)
-              else:
-                  jobs.append(dict(shard=shard, mutant='', artifact=str(shard)))
+              if shard not in (1, 4, 19):
+                  jobs.append(dict(shard=shard, mutant='', profile='', latency=0,
+                                   fresh=False, artifact=str(shard)))
+                  continue
+              for index, row in enumerate(rest):
+                  if index % 32 != shard:
+                      continue
+                  ident = row['id']
+                  configurations = [('', 0)]
+                  if shard == 1 and row['block'] == 'memory-tx':
+                      configurations = [(profiles[profile], latency) for profile in row['profiles']
+                                        for latency in row['latencies']]
+                  for profile, latency in configurations:
+                      suffix = f'-{profile}-{latency}' if profile else ''
+                      jobs.append(dict(shard=shard, mutant=ident, profile=profile, latency=latency,
+                                       fresh=shard == 1, artifact=f'{shard}-{ident}{suffix}'))
           with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
               output.write('shards=' + json.dumps(jobs, separators=(',', ':')) + '\n')
           PYCODE
@@ -275,6 +287,7 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: {name: blind-pilot-gate, path: .build/gate}
       - name: Receive complete simulation evidence for this shard
+        if: ${{ !matrix.fresh }}
         continue-on-error: true
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -286,11 +299,19 @@ jobs:
         env:
           SHARD: ${{ matrix.shard }}
           MUTANT_ID: ${{ matrix.mutant }}
+          MEASURE_PROFILE: ${{ matrix.profile }}
+          MEASURE_LATENCY: ${{ matrix.latency }}
+          FRESH_EVIDENCE: ${{ matrix.fresh }}
         run: |
           options=()
           if [[ -n "$MUTANT_ID" ]]; then options+=(--id "$MUTANT_ID"); fi
+          if [[ -n "$MEASURE_PROFILE" ]]; then options+=(--profile "$MEASURE_PROFILE"); fi
+          if [[ "$MEASURE_LATENCY" != 0 ]]; then options+=(--latency "$MEASURE_LATENCY"); fi
+          if [[ "$FRESH_EVIDENCE" != true ]]; then
+            options+=(--reuse-simulation .build/sim-reuse --reuse-run "$PRIOR_RUN")
+          fi
           python3 "$STUDY/study.py" simulation --shard "$SHARD" --shards 32 --gate .build/gate/gate.json \
-            --output .build/blind --reuse-simulation .build/sim-reuse --reuse-run "$PRIOR_RUN" "${options[@]}"
+            --output .build/blind "${options[@]}"
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: {name: 'blind-opaque-sim-${{ matrix.artifact }}', path: .build/blind/opaque/, retention-days: 14, include-hidden-files: true, if-no-files-found: error}
