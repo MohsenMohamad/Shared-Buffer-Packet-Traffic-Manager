@@ -192,8 +192,17 @@ class memory_tx_pooled_sequence extends memory_tx_sequence;
         int lengths[256];
         int descriptor_capacity, max_cells;
         cell_id_t first;
+        cleanup_chain_t scratch;
         descriptor_capacity = ports == 4 ? 256 : 8;
         max_cells = (max_length+63)/64;
+        for (int ingress = 0; ingress < ports; ingress++) begin
+            for (int count = 1; count <= max_cells; count++) begin
+                desc_id_t desc;
+                reserve_native(ingress, 4*ingress, count, desc);
+                allocate(desc, 0, count, '0, scratch[0]);
+                abort_native(desc, 4*ingress, scratch, 1, count);
+            end
+        end
         for (int qid = 0; qid < 4*ports; qid++) begin
             int unreserved, count;
             pins.ready = '0;
@@ -212,12 +221,21 @@ class memory_tx_pooled_sequence extends memory_tx_sequence;
                 `uvm_fatal("NATIVE_RESERVATION_PEAK", "Both pools must reach their reservation limits")
             for (int frame = 0; frame < descriptor_capacity; frame++) begin
                 allocate_frame(descriptors[frame], lengths[frame], frame+qid, first);
-                publish_frame(descriptors[frame], first, qid/4, qid%4, lengths[frame],
-                              frame+qid, 16'(frame), (qid+frame)%ports);
+                if (frame == descriptor_capacity-1)
+                    scratch[0] = first;
+                else
+                    publish_frame(descriptors[frame], first, qid/4, qid%4, lengths[frame],
+                                  frame+qid, 16'(frame), (qid+frame)%ports);
             end
             if (bus.sampled_pool.after_edge.cells != 0 ||
                 bus.sampled_pool.after_edge.held[qid] != 11'(capacity))
                 `uvm_fatal("NATIVE_QUEUE_PEAK", "Queue must own every materialized cell")
+            // Abort the highest ranked descriptor while the first published
+            // frame retires. Its one-cell reservation is kept outside TX.
+            until_remaining(qid/4, 1);
+            abort_native(descriptors[descriptor_capacity-1], qid, scratch, 1, 1);
+            if (!bus.sampled.stream.accept[qid/4].frame_final)
+                `uvm_fatal("NATIVE_HIGH_RANK_ABORT", "High-rank abort must overlap a TX final")
             drain_owners();
         end
         $display("TX_NATIVE_WITNESS all_queue_credit_peaks_and_descriptor_exhaustion");
@@ -280,7 +298,7 @@ class memory_tx_pooled_sequence extends memory_tx_sequence;
             pins.cleanup = '{1, position == 1, scratch[position], scratch_desc, 4'(4*peer+lane%4)};
             if (position == 1) extra_pins.pool_requests.cleanup_release = 11'(scratch_credit);
             step();
-            if (position == 0 && !bus.sampled.stream.accept[lane].cell_final)
+            if (position == 0 && !bus.sampled.stream.returns[lane].cell_return)
                 `uvm_fatal("NATIVE_POOL_CLEANUP", "Fragmented cleanup must coincide with TX cell retirement")
         end
         drain_owners();

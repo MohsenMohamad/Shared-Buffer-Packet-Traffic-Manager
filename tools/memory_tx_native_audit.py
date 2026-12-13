@@ -149,8 +149,12 @@ def review(baseline, catalogs):
         known_hit = {point_key(coverage_fields(k)) for k, count in catalog['points'].items() if count}
         recovered = before & known_hit
         new_misses = after - before
+        excluded = {point_key(row) for row in points if row['disposition'] != 'unresolved'}
+        adjusted = coverage_totals({key: count for key, count in catalog['points'].items()
+                                    if count or point_key(coverage_fields(key)) not in excluded})
         raw_points.extend(dict(configuration=config, **row) for row in remaining)
         snapshots.append(dict(configuration=config, baseline=prior['denominators'], raw=native,
+                              after_exclusions=adjusted, lost=len(new_misses),
                               baseline_dv_revision=prior['dv_revision'],
                               baseline_families=summarize_families([p for p in prior['unhit']
                                                                    if p['disposition'] == 'unresolved']),
@@ -166,11 +170,12 @@ def review(baseline, catalogs):
                               baseline_correspondence=[row for row in baseline_allocations
                                                        if row['point']['disposition'] == 'unresolved']))
     unexplained = sum(row['unresolved'] for row in snapshots)
+    lost = sum(row['lost'] for row in snapshots)
     families = summarize_families(raw_points)
     for row in families:
         row['proposed_resolution'] = NEXT_STIMULUS[row['suspected_cause']]
-    return dict(verdict='COVERAGE HOLD' if unexplained else 'COVERAGE PASS',
-                unresolved=unexplained, configurations=snapshots, families=families,
+    return dict(verdict='COVERAGE HOLD' if unexplained or lost else 'COVERAGE PASS',
+                unresolved=unexplained, lost=lost, configurations=snapshots, families=families,
                 baseline_families=summarize_families([p for report in baseline.values() for p in report['unhit']
                                                       if p['disposition'] == 'unresolved']))
 
@@ -201,6 +206,8 @@ def main():
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(report, indent=2) + '\n')
     print(f"{report['verdict']} ({report['unresolved']} unresolved points) {args.output}")
+    if report['lost']:
+        raise SystemExit(f"{report['lost']} previously hit native points became unhit")
 
 
 if __name__ == '__main__':
