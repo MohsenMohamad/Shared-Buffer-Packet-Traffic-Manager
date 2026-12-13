@@ -328,6 +328,8 @@ module memory_tx_ownership_formal #(
                 owner.retired < owner.record.metadata.cells);
             a_successor_unretired: assert (role == 0 ||
                 (owner.retired == 0 && owner.beats == frame_beats(owner.record.metadata.length)));
+            a_frame_bank_beats: assert (frames.beats[bank] == owner.beats);
+            a_chain_root: assert (address_of(owner, '0) == owner.record.metadata.first_cell);
             a_walk_count: assert (reader.traversal[bank].position == owner.read_count);
             a_walk_address: assert (reader.traversal[bank].address ==
                 address_of(owner, position));
