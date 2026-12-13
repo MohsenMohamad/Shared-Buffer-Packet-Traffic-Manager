@@ -140,3 +140,12 @@ Affected configurations are rerun. Passing baselines and complete pilot
 records from run 49138397460 can be adopted by record digest and exact
 effective tree after reapplying the patch in isolation. The stimulus,
 stopping rules and functional verdict criteria remain the same.
+
+During the full simulation run, the frozen standalone serializer witness
+emitted its live comparison failure as a sentence from a source basename.
+The parser now recognizes that exact witness message and reports its
+standalone detector boundary and failing beat. The correction reruns
+affected configurations. Completed compatible records from run 49145542561
+can be carried forward by exact source tree, configuration and artifact
+digest. Formal evidence is eligible for reuse only when the corrected
+simulation gate still selects the same survivor.

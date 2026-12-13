@@ -325,6 +325,13 @@ def detector(line):
     if assertion:
         path, hierarchy = assertion.groups()
         filename = Path(path).name
+        if filename == 'memory_tx_serializer.sv':
+            if 'Serializer witness mismatch at beat ' in line:
+                return 'dv-scoreboard', 'Serializer witness mismatch'
+            if 'SERIALIZER_FEEDBACK at beat ' in line:
+                return 'dv-scoreboard', 'SERIALIZER_FEEDBACK'
+            if hierarchy.split('.')[-1] in {'edge_valid', 'edge_hold'}:
+                return 'dv-assertion', hierarchy.split('.')[-1]
         if path.startswith('rtl/') or '/rtl/' in path or filename in POOL_ASSERTION_FILES | {'tm_queues.sv'}:
             label = re.search(r'\bPOOL_ASSERT ([a-zA-Z0-9_]+)', line)
             return 'embedded-rtl-assertion', label[1] if label else hierarchy.split('.')[-1]
@@ -392,8 +399,14 @@ def classify(log, step, marker, artifacts, side, workload):
             else:
                 checked = 'DETECTED' if kind == side + '-scoreboard' else 'UNKNOWN'
             edge = re.search(r'\b(?:edge|cycle)[= ](\d+)', line, re.I)
-            return dict(status=status, detector_source=kind, detector=name, edge=int(edge[1]) if edge else None,
-                        checker=checked, observed_phase=workload if workload != 'combined' else 'unknown')
+            record = dict(status=status, detector_source=kind, detector=name, edge=int(edge[1]) if edge else None,
+                          checker=checked, observed_phase=workload if workload != 'combined' else 'unknown')
+            if name in {'Serializer witness mismatch', 'SERIALIZER_FEEDBACK'}:
+                record['detector_boundary'] = 'standalone serializer witness'
+                beat = re.search(r'\bbeat (\d+)', line)
+                if beat:
+                    record['failing_beat'] = int(beat[1])
+            return record
     if step['result'] != 'PASS' or re.search(r'UVM_(?:ERROR|FATAL)\s*(?:@|:.*[1-9])', log):
         return dict(status='INVALID')
     observed = re.compile(rf'^(?:{re.escape(marker)}(?: |$)|UVM_INFO .*?(?:\[{re.escape(marker)}\]|\] {re.escape(marker)}(?: |$)))')
@@ -527,9 +540,11 @@ def adopt_record(previous, result_path, row, profile, latency, side, boundary, f
     if prior.get('effective_tree') != effective_tree or prior['status'] not in accepted:
         return None
     executions = prior.get('executions', [])
+    execution_states = {'PASS', 'DETECTED', 'STOPPED_AFTER_DETECTION'}
+    if formal:
+        execution_states.update({'NOT_APPLICABLE', 'INCONCLUSIVE', 'TIMEOUT'})
     if prior['status'] != 'NOT_APPLICABLE' and (
-            not executions or any(test['status'] not in {'PASS', 'DETECTED', 'STOPPED_AFTER_DETECTION'}
-                                  for test in executions)):
+            not executions or any(test['status'] not in execution_states for test in executions)):
         return None
     prior['reused_evidence_run'] = run_id
     prior['reused_evidence_sha256'] = file_hash(previous)
@@ -553,12 +568,14 @@ def run_case(args, row, profile, latency, side, boundary, formal=None):
             return inherited
     try:
         with isolated(args.root, row, private) as (source, registration):
-            if args.reuse_pilot:
-                inherited = adopt_record(args.reuse_pilot / result_path.name, result_path, row, profile,
+            reuse = args.reuse_pilot or args.reuse_simulation or args.reuse_formal
+            if reuse:
+                accepted = COMPLETE | {'INCONCLUSIVE', 'TIMEOUT'} if formal else COMPLETE
+                inherited = adopt_record(reuse / result_path.name, result_path, row, profile,
                                          latency, side, boundary, formal, registration['effective_tree'],
-                                         args.reuse_run, COMPLETE)
+                                         args.reuse_run, accepted)
                 if inherited:
-                    print(identifier, inherited['status'], 'reused pilot', flush=True)
+                    print(identifier, inherited['status'], 'reused measurement', flush=True)
                     return inherited
             payload = dict(row=row, private=str(private), profile=profile, latency=latency,
                            side=side, boundary=boundary, output=str(private / 'run'), jobs=args.jobs,
@@ -603,6 +620,8 @@ def main():
     p.add_argument('--gate', type=Path)
     p.add_argument('--reuse-baseline', type=Path)
     p.add_argument('--reuse-pilot', type=Path)
+    p.add_argument('--reuse-simulation', type=Path)
+    p.add_argument('--reuse-formal', type=Path)
     p.add_argument('--reuse-run', type=int)
     args = p.parse_args()
     resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
@@ -645,11 +664,11 @@ def main():
             'verilator', 'verilator_bin', 'verilator_coverage', 'yosys', 'yosys-abc',
             'yosys-smtbmc', 'sby', 'bitwuzla', 'z3', os.environ.get('CXX', 'g++'))}})
     outputs = []
-    if args.reuse_baseline or args.reuse_pilot or args.reuse_run:
-        permitted = ((args.action == 'baseline' and args.reuse_baseline and not args.reuse_pilot)
-                     or (args.action == 'pilot' and args.reuse_pilot and not args.reuse_baseline))
-        if not permitted or not args.reuse_run:
-            p.error('Select the corresponding evidence directory and hosted run ID for reuse')
+    reuse_options = {phase: getattr(args, 'reuse_' + phase) for phase in
+                     ('baseline', 'pilot', 'simulation', 'formal')
+                     if getattr(args, 'reuse_' + phase) is not None}
+    if (reuse_options or args.reuse_run) and (set(reuse_options) != {args.action} or not args.reuse_run):
+        p.error('Select the corresponding evidence directory and hosted run ID for reuse')
     for row in rows:
         if args.block and row['block'] != args.block or args.id and row['id'] != args.id:
             continue
