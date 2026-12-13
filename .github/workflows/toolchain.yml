@@ -138,7 +138,8 @@ jobs:
       matrix:
         gate: [uvm, uvm-dpi, formal, synth, frontends, formal-symbols, multi-egress-declarations,
                scheduler-primary, scheduler-small, memory-tx-primary-1, memory-tx-primary-2,
-               memory-tx-small-1, memory-tx-small-2, scheduler-formal-prove-pdr, scheduler-formal-prove,
+               memory-tx-small-1, memory-tx-small-2, designer-tx-primary-1, designer-tx-primary-2,
+               designer-tx-small-1, designer-tx-small-2, scheduler-formal-prove-pdr, scheduler-formal-prove,
                scheduler-formal-bmc, scheduler-formal-cover, scheduler-formal-partitioned]
         exclude: ${{ fromJSON(inputs.scheduler_safety != 'composed' &&
                     '[{"gate":"scheduler-formal-prove-pdr"},{"gate":"scheduler-formal-prove"},{"gate":"scheduler-formal-bmc"}]' ||
@@ -195,8 +196,24 @@ jobs:
           tar --zstd -xpf .build/toolchain-transfer/toolchain.tar.zst
           python3 tools/toolchain_cache.py validate
       - name: Qualify installed versions and selected capability
-        if: ${{ !startsWith(matrix.gate, 'scheduler-') && !startsWith(matrix.gate, 'memory-tx-') }}
+        if: ${{ !startsWith(matrix.gate, 'scheduler-') && !startsWith(matrix.gate, 'memory-tx-') && !startsWith(matrix.gate, 'designer-tx-') }}
         run: make ci JOBS=2 RUN_ARGS='--test doctor --test repo --test unit --test lint --test ${{ matrix.gate }}'
+      - name: Run memory and TX designer simulation and lint
+        if: ${{ startsWith(matrix.gate, 'designer-tx-') }}
+        env:
+          DESIGNER_TX_GATE: ${{ matrix.gate }}
+        run: |
+          source .tools/activate.sh
+          variant=${DESIGNER_TX_GATE#designer-tx-}
+          python3 dv/designer/memory_tx_smoke.py --profile "${variant%-*}" --latency "${variant##*-}" --jobs 2
+      - name: Map memory and TX and measure R01 setup
+        if: ${{ !cancelled() && steps.validation.outcome == 'success' && startsWith(matrix.gate, 'designer-tx-') }}
+        env:
+          DESIGNER_TX_GATE: ${{ matrix.gate }}
+        run: |
+          source .tools/activate.sh
+          variant=${DESIGNER_TX_GATE#designer-tx-}
+          python3 dv/designer/memory_tx_sta.py --profile "${variant%-*}" --latency "${variant##*-}"
       - name: Run independent memory and TX preparation
         if: ${{ startsWith(matrix.gate, 'memory-tx-') }}
         env:
@@ -288,6 +305,7 @@ jobs:
             .build/runs/
             !.build/runs/multi-egress-scheduler-preparation-*/uvm-build/obj/**
             !.build/runs/multi-egress-memory-tx-preparation-*/uvm-build/obj/**
+            !.build/runs/memory-tx-designer-*/*-uvm-build/obj/**
             !.build/runs/scheduler-designer-*/uvm-build/obj/**
             !.build/runs/scheduler-park-*/park-witness-build/obj/**
             .build/setup-cache/

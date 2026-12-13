@@ -14,6 +14,7 @@
     "rtl/include/multi_egress/tm_multi_types.svh",
     "rtl/include/multi_egress/tm_multi_queue_types.svh",
     "rtl/include/multi_egress/tm_multi_ports.svh",
+    "rtl/include/multi_egress/tm_payload_ports.svh",
     "rtl/include/multi_egress/tm_multi_validate.svh",
     "tests/multi_egress/tm_multi_batch_test.svh"
   ],

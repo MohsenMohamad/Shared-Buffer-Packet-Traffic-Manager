@@ -69,7 +69,7 @@ DECLARATION_SWAPS = {
         '    logic [1:0] original_ecn;', '    logic mark_request;'
     ),
 }
-GROUPS = ('profile', 'queue-layout', 'bytes-keeps', 'raw-and-status', 'physical-ports', 'memory',
+GROUPS = ('profile', 'queue-layout', 'bytes-keeps', 'raw-and-status', 'physical-ports', 'memory', 'untagged-payload',
           'all-return-masks', 'allocation-return-overlap', 'batch-and-correlation')
 PROFILES = [(p, latency) for p in (0, 1) for latency in (1, 2)]
 PAIR_INSTANCES = {'primary_ports': (0, 2), 'small_ports': (1, 1)}
