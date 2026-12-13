@@ -129,3 +129,17 @@ are preserved with case `e65ca7b8`.
 The native aggregate previously selected every PASS case, including expected
 negative simulations. The runner now requires a legal candidate case
 classification and keeps separate case provenance for the older selection.
+
+The 2026-12-13 hosted follow-up at `dbb504c` reached the original exchange
+predicate in all four production-composed configurations. The selected
+ownership partition passed bounded checks through depth 28 primary and 36
+small. Unbounded induction remained inconclusive on physical-head ownership
+or conservation of occupied cells, and ABC PDR reached its wall limit.
+The older primary exploratory cover runs and the initial small L=2
+ownership BMC timed out under shorter local limits. These outcomes remain
+separate from the passing cover and BMC cases in the follow-up artifacts.
+
+The new pooled workload exercised all applicable native control points
+and added 2,976 directional toggle hits. The review keeps a stimulus-only
+explanation open. There are 17,780 unresolved toggle points across A/B/C.
+[Follow-up qualification](results/multi-egress-memory-tx-qualification.md)

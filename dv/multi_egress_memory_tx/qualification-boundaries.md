@@ -86,3 +86,51 @@ The turnover harness supplies three disjoint committed chains per lane, with len
 | Reset | Two initial asserted samples and arbitrary later reset. The array may retain old contents when reset cancels the response. | The lane proof checks cancellation and fresh slot state. The pooled sequence resets after a sampled issue, then writes a new frame with the same tag and different data. |
 
 Native coverage is now selected from case manifests tagged `legal` on the candidate build. The frozen directed regression still runs with detector qualification. The same directed stimuli run separately with detector qualification disabled for native scoring. Capability probes, the functional coverage aggregator, expected-negative writes, checker qualification replays and disposable RTL overlays are excluded from the legal aggregate. CI emits the input classifications and database digests, legacy selection counts, legal-only counts, adjusted denominators and a disposition per unhit point. Stimulus-dependent misses remain open unless a demonstrated applicable boundary discharges them.
+### Follow-up native results
+
+Each cell gives the prior hosted native count, the legal-only follow-up count, and the follow-up count after dispositions, in that order. Each count is hit/denominator. A single value applies to all three. [Prior run](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/49026741376) · [Follow-up run](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/49063306602)
+
+| Stage | Profile | L | Line | Branch | Expression | 0→1 | 1→0 | Open |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| A | primary | 1 | 24/25 → 24/25 → 24/24 | 38/38 | 129/129 | 6,740/7,121 → 6,740/7,121 → 6,740/6,760 | 6,727/7,121 → 6,727/7,121 → 6,727/6,751 | 44 |
+| A | primary | 2 | 25/25 | 38/38 | 129/129 | 6,746/7,127 → 6,746/7,127 → 6,746/6,766 | 6,733/7,127 → 6,733/7,127 → 6,733/6,757 | 44 |
+| A | small | 1 | 24/25 → 24/25 → 24/24 | 38/38 | 124/124 | 4,228/4,430 → 4,228/4,430 → 4,228/4,235 | 4,222/4,430 → 4,222/4,430 → 4,222/4,230 | 15 |
+| A | small | 2 | 25/25 | 38/38 | 124/124 | 4,233/4,435 → 4,233/4,435 → 4,233/4,240 | 4,227/4,435 → 4,227/4,435 → 4,227/4,235 | 15 |
+| B | primary | 1 | 27/28 → 27/28 → 27/27 | 48/48 | 129/129 | 10,904/11,662 → 10,904/11,662 → 10,904/11,112 | 10,865/11,662 → 10,865/11,662 → 10,865/11,087 | 430 |
+| B | primary | 2 | 30/30 | 52/52 | 139/139 | 10,912/11,670 → 10,912/11,670 → 10,912/11,120 | 10,873/11,670 → 10,873/11,670 → 10,873/11,095 | 430 |
+| B | small | 1 | 27/28 → 27/28 → 27/27 | 48/48 | 124/124 | 7,526/8,304 → 7,526/8,304 → 7,526/8,007 | 7,494/8,304 → 7,494/8,304 → 7,494/7,996 | 983 |
+| B | small | 2 | 30/30 | 52/52 | 134/134 | 7,533/8,311 → 7,533/8,311 → 7,533/8,014 | 7,501/8,311 → 7,501/8,311 → 7,501/8,003 | 983 |
+| C | primary | 1 | 26/27 → 26/27 → 26/26 | 44/44 | 125/129 → 129/129 → 129/129 | 9,042/12,377 → 9,530/12,377 → 9,530/11,792 | 8,878/12,377 → 9,409/12,377 → 9,409/11,763 | 4,616 |
+| C | primary | 2 | 28/28 | 46/46 | 130/134 → 134/134 → 134/134 | 9,048/12,384 → 9,536/12,384 → 9,536/11,799 | 8,886/12,384 → 9,415/12,384 → 9,415/11,770 | 4,618 |
+| C | small | 1 | 26/27 → 26/27 → 26/26 | 44/44 | 120/124 → 124/124 → 124/124 | 6,800/8,709 → 7,016/8,709 → 7,016/8,384 | 6,686/8,709 → 6,938/8,709 → 6,938/8,371 | 2,801 |
+| C | small | 2 | 28/28 | 46/46 | 125/129 → 129/129 → 129/129 | 6,805/8,715 → 7,022/8,715 → 7,022/8,390 | 6,689/8,715 → 6,944/8,715 → 6,944/8,377 | 2,801 |
+
+The same-execution case-selection comparison is recorded in each JSON artifact under `legacy_selection` and `denominators`.
+
+The same-execution count was identical under both selection rules in all eight A/B campaigns. The archived case list separates the expected negatives and detector runs from the legal cases. An independent recount regenerated the four C aggregates from the archived instrumented databases and checked each database digest. The compact A/B archives expose the classification, digest and count records. Their raw result archives exceed the workspace transfer limit.
+
+Across all C configurations, the follow-up hit 16 additional expressions and 2,976 additional directional toggles. The exact native point keys were compared with the prior archived C results. All previously hit points remained hit. The profile-specific slot occupancy, successor promotion, concurrent lookup and cancelled route witnesses appeared in each of the 12 pooled seed logs. The remaining 14,836 C toggle points stay unresolved. The earlier review accepted some stimulus-specific explanations as exclusions, so its unresolved totals use different criteria. The follow-up keeps stimulus-only ceilings open. The A/B reports separately list 118 and 2,826 open toggle points.
+
+### Hosted overlap witnesses
+
+Depth-96 SMTBMC with Bitwuzla passed on DV `dbb504c`. The table gives SBY's one-based cover step and the harness phase from the same-egress trace. All issue, capture and return events are lane zero. Slot 0 retires active descriptor 0, address 0 and queue 0 on its eighth accepted beat. The descriptor remains live for the ninth beat. The capture fields refer to the read issued L edges earlier.
+
+| Profile | L | Cover step / phase | Issue descriptor / position / address / slot | Capture descriptor / position / address / slot | Promotion cover step | Three finals on every lane |
+| --- | ---: | ---: | --- | --- | ---: | ---: |
+| Primary | 1 | 50 / 47 | 4 / 1 / 3 / 3 | 4 / 0 / 2 / 2 | 50 | 89 |
+| Primary | 2 | 51 / 48 | 4 / 2 / 4 / 4 | 4 / 0 / 2 / 2 | 51 | 90 |
+| Small | 1 | 36 / 33 | 2 / 1 / 3 / 3 | 2 / 0 / 2 / 2 | 36 | 67 |
+| Small | 2 | 37 / 34 | 2 / 2 / 4 / 4 | 2 / 0 / 2 / 2 | 37 | 68 |
+
+### Hosted ownership results
+
+| Profile | L | Bitwuzla prove, depth 24 | ABC PDR | Deepest passing Bitwuzla BMC | Next attempted BMC |
+| --- | ---: | --- | --- | --- | --- |
+| Primary | 1 | INCONCLUSIVE, `a_head_owner`, 106.7 s | TIMEOUT, 480 s | 28, 286.1 s | 36, TIMEOUT at 360 s |
+| Primary | 2 | INCONCLUSIVE, `a_cell_conservation`, 72.2 s | TIMEOUT, 480 s | 28, 194.1 s | 36, TIMEOUT at 360 s |
+| Small | 1 | INCONCLUSIVE, `a_cell_conservation`, 30.0 s | TIMEOUT, 480 s | 36, 321.1 s | 48, TIMEOUT at 360 s |
+| Small | 2 | INCONCLUSIVE, `a_head_owner`, 28.5 s | TIMEOUT, 480 s | 36, 336.0 s | 48, TIMEOUT at 360 s |
+
+The wall limits were 180 seconds for Bitwuzla prove, 480 seconds for ABC PDR and 360 seconds per BMC bound. The Bitwuzla induction failures concern the matching of head, active descriptor, position and lifetime, or conservation of occupied slots against issued-but-unretired cells. The passing BMC bounds cover samples 0–27 or 0–35, including two initially asserted reset samples. With a minimum-size frame of eight accepted beats and ideal ready and issue opportunities, these windows can contain at most two complete primary lifetimes or three complete small lifetimes. Later arbitrary stalls or reset reduce the completed count.
+
+The ownership cover run passed at depth 64. Successor prefetch and reset with outstanding work reached step 5 in every configuration. Prefetched promotion reached step 13 at L=1 or 14 at L=2. Address reuse with the earlier descriptor live and descriptor reuse with the same tag and changed data reached step 14 at L=1 or 15 at L=2. The prior stage-B directed exchange, promotion, link/reuse and reset witnesses and the final stage-C pool witnesses cover the corresponding behaviors in production simulation. General fragmented-chain lifetime composition remains open beyond the contiguous-chain proof model. [Hosted proof artifacts](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/49063306602#artifacts)
