@@ -46,6 +46,11 @@ module memory_tx_ownership_formal #(
     logic [1:0] reset_samples = 0;
     logic selected, retired_seen, previous_token, sampled_issue = 0;
     desc_id_t previous_desc;
+    logic reset_reuse_pending = 0;
+    logic [1:0] completed_lifetimes;
+    desc_id_t sampled_descriptor;
+    cell_id_t sampled_address;
+    logic sampled_token;
     owner_t active, successor, active_after, successor_after, requested, read_owner;
     entry_t [DATA_SLOTS-1:0] ordered;
     logic [2:0] occupied;
@@ -102,6 +107,12 @@ module memory_tx_ownership_formal #(
             reset_samples <= reset_samples + 1'b1;
         end
         sampled_issue <= model_issue;
+        if (model_issue) begin
+            sampled_descriptor <= expected_ref.desc;
+            sampled_address <= expected_ref.address;
+            sampled_token <= read_owner.token;
+        end
+        if (!rst_n && sampled_issue) reset_reuse_pending <= 1;
     end
 
     assign input_cells = frame_cells(length);
@@ -194,6 +205,7 @@ module memory_tx_ownership_formal #(
             retired_seen <= 0;
             previous_desc <= '0;
             previous_token <= 0;
+            completed_lifetimes <= 0;
         end else begin
             active <= active_after;
             successor <= successor_after;
@@ -202,6 +214,7 @@ module memory_tx_ownership_formal #(
                 retired_seen <= 1;
                 previous_desc <= active.record.desc;
                 previous_token <= active.token;
+                if (completed_lifetimes != 3) completed_lifetimes <= completed_lifetimes + 1'b1;
             end
             occupied <= occupied + 3'(model_issue) - 3'(model_retire);
             if (model_retire)
@@ -304,6 +317,9 @@ module memory_tx_ownership_formal #(
             c_address_reuse: cover (model_bind && active.watched && active.record.present && active.retired != 0 &&
                 first_address == active.record.metadata.first_cell);
             c_descriptor_reuse: cover (retired_seen && model_bind && descriptor == previous_desc && data_token != previous_token);
+            c_repeated_turnover: cover (completed_lifetimes == 3);
+            c_reuse_after_reset: cover (reset_reuse_pending && model_bind &&
+                descriptor == sampled_descriptor && first_address == sampled_address && data_token != sampled_token);
             c_promotion_while_issuing: cover (model_final && successor.record.present && model_issue);
             c_concurrent_issue_capture_retire: cover (model_issue && due && model_retire);
             c_conservation_neighbor: cover (model_retire && !physical_head.address[0]);

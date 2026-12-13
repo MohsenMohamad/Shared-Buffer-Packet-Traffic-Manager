@@ -16,7 +16,7 @@ from uuid import uuid4
 from evidence import Case, IGNORED, ROOT, Run, completed, output, sha
 from formal_solver import DEFAULT_SOLVER, smtbmc_engine, verify_solver
 from memory_tx_native import coverage_disposition, coverage_fields, coverage_totals, native_points, tx_rtl
-from memory_tx_mutations import DETECTORS, create as create_plants
+from memory_tx_mutations import DETECTORS, OWNERSHIP_PLANTS, create as create_plants
 from registry import read, sources
 
 PREPARATION = 'multi-egress-memory-tx-preparation'
@@ -28,7 +28,8 @@ SEEDS = (17, 31, 53, 71, 97, 131, 193, 257)
 CANDIDATE_SEEDS = (*SEEDS, 263, 269, 277, 281, 293, 307, 317, 331, 347, 359, 373, 389)
 FORMAL_PLANTS = {'route-late': 'a_route', 'physical-slot': 'a_physical_enables',
                  'issue-full': 'a_credit', 'offer-late': 'a_presentation',
-                 'stalled-return': 'a_return', 'early-descriptor': 'a_return'}
+                 'stalled-return': 'a_return', 'early-descriptor': 'a_return',
+                 'ownership-conservation': 'a_cell_conservation', 'ownership-order': 'a_issue_order'}
 PROFILES = {'primary': 0, 'small': 1}
 TOOL_INPUTS = ('Makefile', 'tools/run.py', 'tools/registry.py', 'tools/evidence.py',
                'tools/failure_capture.py', 'tools/multi_egress_memory_tx.py', 'tools/memory_tx_native.py',
@@ -585,6 +586,8 @@ def formal_campaign(args, profile, latency):
         partition = 'returns'
     if args.formal_plant == 'stalled-return':
         partition = 'return_path'
+    if args.formal_plant in OWNERSHIP_PLANTS:
+        partition = 'ownership'
     run.scope = {
         'store': 'FP-TX tracked-address store partition, one symbolic data bit',
         'arbiter': 'FP-TX production read arbiter with independent symbolic requesters',
@@ -598,7 +601,8 @@ def formal_campaign(args, profile, latency):
         'overlap': 'FP-TX full composition with three sequential frames per egress',
         'ownership': 'FP-TX lane ownership with real frame slots, reader, route, slots and serializer',
     }.get(partition, 'FP-TX composed production model with one committed two-cell frame per egress')
-    task = case(run, args.formal_plant or args.formal)
+    task = case(run, (args.formal_plant + '-neighbor' if args.formal_neighbor else
+                      args.formal_plant or args.formal))
     replacements = {}
     try:
         checked_toolchain(args.installation.resolve())
@@ -621,17 +625,30 @@ def formal_campaign(args, profile, latency):
                        *(str(replacements.get(path, ROOT / path)) for path in registered['sources'])])
     config = task.path / 'fp-tx.sby'
     cone_check = ''
+    parameters = ''
+    if partition == 'ownership':
+        property_counts = {'a_cell_conservation': 1, 'a_head_owner': 1, 'a_issue_order': 1,
+                           'a_return_lifetime': 1, 'a_promotion_issue': 1, '*.a_entry_owner': 6,
+                           'c_reset_outstanding': 1, 'c_prefetched_promotion': 1,
+                           'c_concurrent_issue_capture_retire': 1}
+        cone_check = ''.join(f'select -assert-count {count} c:{name}\n'
+                             for name, count in property_counts.items())
+        if args.formal_neighbor:
+            neighbor = 1 if args.formal_plant == 'ownership-conservation' else 2
+            parameters = f'-GMUTATION_NEIGHBOR={neighbor} '
     if args.formal_plant == 'stalled-return':
         cone_check = ('select -assert-count 1 c:a_return %ci* w:dut.stalled_finals %i\n'
                       'select -assert-count 1 c:a_return %ci* %a w:dut.returns.tx_present %i\n')
     config.write_text(f'[options]\nmode {mode}\ndepth {depth}\n\n[engines]\n{engine}\n'
                       f'\n[script]\nread_slang --top {top} -GPROFILE={PROFILES[profile]} '
-                      f'-GMEM_RD_LATENCY={latency} {script}\n'
+                      f'-GMEM_RD_LATENCY={latency} {parameters}{script}\n'
                       f'select -assert-none t:$anyseq t:$anyconst\nprep -top {top}\n{cone_check}')
     proof = task.path / 'work'
     task.data['parameters'] = {'profile': profile, 'latency': latency, 'mode': mode,
                                'depth': depth, 'engine': engine, 'top': top,
                                'timeout_seconds': args.timeout}
+    if args.formal_plant:
+        task.data['parameters'].update(plant=args.formal_plant, legal_neighbor=args.formal_neighbor)
     task.data['artifacts'].update(config=str(config), proof=str(proof))
     task.data['formal_config_sha256'] = sha(config)
     step = task.execute(['sby', '-d', proof, config], timeout=args.timeout, stem='sby')
@@ -641,7 +658,7 @@ def formal_campaign(args, profile, latency):
         result, reason = 'FAIL', 'Counterexample or unreached cover'
     if result != 'TIMEOUT' and 'DONE (UNKNOWN,' in transcript:
         result, reason = 'INCONCLUSIVE', 'Engine returned UNKNOWN'
-    if args.formal_plant and result in ('PASS', 'FAIL', 'INCONCLUSIVE'):
+    if args.formal_plant and not args.formal_neighbor and result in ('PASS', 'FAIL', 'INCONCLUSIVE'):
         name = FORMAL_PLANTS[args.formal_plant]
         failed_names = re.findall(r'Assert failed in [^:\n]+: ([^\n]+)', transcript)
         witness = proof / 'engine_0/trace.vcd'
@@ -676,6 +693,7 @@ def main(argv):
                         choices=('arbiter', 'slots', 'store', 'returns', 'return_path', 'reader', 'serializer',
                                  'wiring', 'links', 'overlap', 'ownership'))
     parser.add_argument('--formal-plant', choices=tuple(FORMAL_PLANTS))
+    parser.add_argument('--formal-neighbor', action='store_true')
     parser.add_argument('--workload', choices=WORKLOADS)
     parser.add_argument('--seed', type=int, default=17)
     parser.add_argument('--jobs', type=int, default=2, choices=range(1, 9))
@@ -694,6 +712,10 @@ def main(argv):
         parser.error('--service-mode requires --service-only')
     if args.formal_plant and (args.formal != 'bmc' or args.formal_store or args.formal_partition):
         parser.error('An RTL plant requires --formal bmc with its registered property selection')
+    if args.formal_neighbor and args.formal_plant not in OWNERSHIP_PLANTS:
+        parser.error('A legal formal neighbor requires a registered ownership plant')
+    if args.formal_plant in OWNERSHIP_PLANTS and args.profile != 'small':
+        parser.error('Ownership plants use the small-profile fragmentation harness')
     if args.rtl_mutations and args.action != CANDIDATE:
         parser.error('RTL plants require the production candidate command')
     if args.only_plant and not args.rtl_mutations:

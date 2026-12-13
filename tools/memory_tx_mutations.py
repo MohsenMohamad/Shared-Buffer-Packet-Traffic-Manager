@@ -24,6 +24,20 @@ DETECTORS = {
     'bank-select': 'STORE_READ_DATA',
 }
 
+OWNERSHIP_PLANTS = {
+    'ownership-conservation': (
+        'tm_tx_slots',
+        'assign retire_here = retire && consume[slot];',
+        'assign retire_here = retire && consume[slot] && !cell_ref[slot].address[0];',
+    ),
+    'ownership-order': (
+        'tm_tx_reader',
+        'assign read_index = active_unread ? active_index : ~active_index;',
+        'assign read_index = active_unread && !(next_owner.present && next_owner.qid[0]) ? '
+        'active_index : ~active_index;',
+    ),
+}
+
 
 def plant(name):
     return '$test$plusargs("TX_PLANT_' + name + '")'
@@ -121,6 +135,15 @@ def edits():
 
 def create(root, directory, static_plant=None):
     directory.mkdir()
+    if static_plant in OWNERSHIP_PLANTS:
+        module, before, after = OWNERSHIP_PLANTS[static_plant]
+        path = f'rtl/multi_egress/{module}.sv'
+        text = (root / path).read_text()
+        if text.count(before) != 1:
+            raise ValueError(f'Ownership plant anchor differs in {path}: {before}')
+        modified_path = directory / f'{module}.sv'
+        modified_path.write_text(text.replace(before, after))
+        return {path: modified_path}
     modified = {}
     for module, replacements in edits().items():
         path = f'rtl/multi_egress/{module}.sv'
