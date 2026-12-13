@@ -75,7 +75,7 @@ def pool_trials():
 
 
 def queue_trials():
-    yield Trial('directed', 'directed', switches=('+QUEUE_DIRECTED',))
+    yield Trial('directed', 'directed', switches=('+UVM_TESTNAME=blind_queue_legal_test',))
     yield Trial('tx-slot-legal', 'directed', switches=('+QUEUE_DIRECTED', '+QUEUE_TX_SLOT'))
     for seed in SEEDS:
         yield Trial(f'seed-{seed}', 'random', seed, (f'+QUEUE_SEED={seed}',))
@@ -213,7 +213,7 @@ def dv_build(block, registered, profile, latency, stage, jobs, uvm, directory):
         'pools': ('multi_egress_pool_candidate', [
             '--coverage-user', '--coverage-line', '+define+POOL_CANDIDATE',
             f'+define+POOL_PORTS={2 if pid else 4}']),
-        'queues': ('queue_bench', [
+        'queues': ('blind_queue_bench', [
             '--coverage', '+define+QUEUE_PRODUCTION', '+define+QUEUE_COMPACT_PREPARATION',
             *(['+define+QUEUE_SMALL'] if pid else [])]),
         'scheduler': ('scheduler_bench', [
@@ -221,4 +221,6 @@ def dv_build(block, registered, profile, latency, stage, jobs, uvm, directory):
             *(['+define+SCHEDULER_SMALL'] if pid else []),
             *(['+define+SCHEDULER_MODELED_QUEUE'] if stage == 'modeled-queue' else [])]),
     }[block]
-    return top, [*simulation_flags(jobs, uvm), *flags, *include, str(uvm / 'uvm_pkg.sv'), *rtl]
+    wrapper = [Path(__file__).with_name('queue_legal.sv')] if block == 'queues' else []
+    return top, [*simulation_flags(jobs, uvm), *flags, *include, str(uvm / 'uvm_pkg.sv'),
+                 *rtl, *wrapper]

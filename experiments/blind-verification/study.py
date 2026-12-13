@@ -311,6 +311,8 @@ def detector(line):
             return 'embedded-rtl-assertion', label[1] if label else hierarchy.split('.')[-1]
         if '_assertions.sv' in path and 'designer/' in path:
             return 'designer-assertion', hierarchy.split('.')[-1]
+        if path.endswith('memory_tx_bench.sv') and 'MEM-09:' in line:
+            return 'dv-assertion', 'MEM-09'
         if ('dv/' in path and re.search(r'(?:assertions|probe)\.svh?$', path)):
             return 'dv-assertion', hierarchy.split('.')[-1]
     fatal = re.search(r'UVM_(?:FATAL|ERROR)\s+(\S+\.svh?)\(\d+\)\s*@[^\n]*?\[([^\]]+)\]', line)
@@ -342,8 +344,10 @@ def detector(line):
         return side + '-scoreboard', name
     if 'queue_' in path and name.startswith('QUEUE_') and name not in COVERAGE:
         return 'dv-scoreboard', name
-    if name.startswith('STORE_') and 'store_bench.sv' in path:
+    if name == 'STORE_READ_DATA' and 'store_bench.sv' in path:
         return 'dv-scoreboard', name
+    if name.startswith('STORE_') and 'store_bench.sv' in path:
+        return 'infrastructure', name
     if name.startswith('PARK_WITNESS_') and 'park_witness.sv' in path:
         return 'designer-scoreboard', name
     return 'unattributed', name

@@ -13,7 +13,7 @@ from study import BASE, BLOCKS, COMPLETE, HERE, POPULATION, file_hash, pilot, pr
 
 
 def protocol_digest():
-    items = ('PROTOCOL.md', 'study.py', 'suites.py', 'proofs.py', 'control.py')
+    items = ('PROTOCOL.md', 'study.py', 'suites.py', 'proofs.py', 'control.py', 'queue_legal.sv')
     return hashlib.sha256(b''.join(bytes.fromhex(file_hash(HERE / item)) for item in items)).hexdigest()
 
 

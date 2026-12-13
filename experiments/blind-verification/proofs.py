@@ -161,6 +161,11 @@ def read_result(path, identity):
             return dict(result, status='NOT_APPLICABLE')
     status = data['result']
     if status == 'PASS' and 'DONE (PASS' in log:
+        model = work / 'model/design_prep.il'
+        check = 'cover' if mode == 'cover' else 'assert'
+        if not model.is_file() or not re.search(r'(?m)^\s*cell \$' + check + ' ',
+                                                model.read_text(errors='replace')):
+            return dict(result, status='INVALID', reason='Prepared model has no required property cells')
         return dict(result, status='PASS')
     if status == 'TIMEOUT':
         return dict(result, status='TIMEOUT')

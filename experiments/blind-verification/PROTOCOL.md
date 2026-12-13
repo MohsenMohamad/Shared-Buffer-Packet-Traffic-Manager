@@ -20,7 +20,7 @@ identities are retained per configuration. The locked installation must pass
 | Block | Designer boundary and workload | Independent DV boundary and workload |
 | --- | --- | --- |
 | Pools | `dv/designer/multi_egress_pools.py` component, seven directed cases at 17, random 17/31/53 each 1,024 active edges, seed-17 replay | `tools/multi_egress_pools.py` production component, 15 legal fixture witnesses, eight constraint-random seeds 17/31/53/67/89/113/149/197 and seed-17 replay, 2,048 active-edge floor |
-| Queues | `dv/designer/multi_egress_queues.py` real queue, directed neighbor plus combined 768-edge random phase at 17/31/53 and replay | `tools/multi_egress_queues.py` compact production adapter, directed, legal TX slot neighbor, random seeds 17/31/53 and replay |
+| Queues | `dv/designer/multi_egress_queues.py` real queue, directed neighbor plus combined 768-edge random phase at 17/31/53 and replay | `tools/multi_egress_queues.py` compact production adapter, directed, legal TX slot neighbor, random seeds 17/31/53 with 2,048 active edges and replay |
 | Scheduler | `dv/designer/multi_egress_scheduler.py` real queue, directed plus three legal assertion neighbors, combined 1,024-edge random phase at 17/31/53 and replay. `scheduler_park_witness.py` two legal park cases | `tools/multi_egress_scheduler.py` modeled and real queue, directed, legal adapter and parked-cursor witnesses, full-depth/numeric stress, eight registered seeds with at least 2,048 active edges and two seed-17 replays |
 | Memory/TX | `dv/designer/memory_tx_smoke.py` A standalone controller and B composed scheduler/queue/storage. Two legal assertion neighbors, combined directed/service/2,048 random edges at 17/31/53 and seed-17 replay | `tools/multi_egress_memory_tx.py` A standalone, B composed, C pooled, and store-pin sub-boundary. A/B legal directed and length sweep, five workloads × 20 seeds with 8,192 active-edge floor and seed-17 replays. B composed stress at 401 with 65,536-edge floor and six primary service modes. C three pooled seeds and three native witnesses |
 
@@ -36,8 +36,12 @@ that same environment and configuration. Added trace destinations use the
 bench's existing observation switches.
 
 Individual pool selections omit the invalid caller-guards execution and its
-whole-campaign merged coverage check. Queue early-slot and designer invalid
-caller probes are excluded. Scheduler and Memory/TX observation corruption,
+whole-campaign merged coverage check. The independent queue UVM factory
+adapter invokes the registered legal directed witnesses and their existing
+coverage checkpoint without the interleaved corrupted observations. The
+original caller, driver, monitors, scoreboards, stimulus methods and DUT
+remain byte-identical. The early-slot and designer invalid caller probes
+are excluded. Scheduler and Memory/TX observation corruption,
 checker qualification negatives, prior RTL plants and their plant-only cases
 are excluded. The Memory/TX legal-directed route retains native targets and
 avoids the default fault-injected route. Its separate coverage merge depends on
