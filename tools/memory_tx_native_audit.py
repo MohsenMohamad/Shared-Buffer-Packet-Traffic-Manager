@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 import re
 
+from memory_tx_identity import registered_merge, verified_coverage_pair
 from memory_tx_native import coverage_fields, coverage_totals, summarize_families
 
 
@@ -102,6 +103,7 @@ def baseline_rows(root):
             report['dv_revision'] = manifest['dv_revision']
             report['uvm_filter'] = build['coverage_configuration_sha256']
             report['verilator_sha256'] = build['build_tool_identities']['verilator']['sha256']
+            report['build'] = build
             catalog = path.parent / 'native-points.json.gz'
             if catalog.is_file():
                 with gzip.open(catalog, 'rt') as stream:
@@ -117,12 +119,20 @@ def point_key(point):
 
 
 def archived_catalog(prior, current):
-    for field in ('candidate_revision', 'uvm_filter', 'verilator_sha256'):
+    for field in ('uvm_filter', 'verilator_sha256'):
         if prior[field] != current[field]:
             raise ValueError(f'Archived and current {field} differ for {current["parameters"]}')
     misses = {point_key(point) for point in prior['unhit']}
+    equivalence = None
+    cross_commit = prior['candidate_revision'] != current['candidate_revision']
+    if cross_commit:
+        if 'native_points' not in prior:
+            raise ValueError('Cross-commit comparison requires the complete archived native catalog')
+        equivalence = verified_coverage_pair(prior['build'], current['build'], prior['native_points'],
+                                             current, registered_merge())
     if saved := prior.get('native_points'):
-        if (not compatible(saved, dict(current, dv_revision=prior['dv_revision'])) or
+        if (not compatible(saved, dict(current, dv_revision=prior['dv_revision'],
+                                       candidate_revision=prior['candidate_revision'])) or
                 saved['points'].keys() != current['points'].keys()):
             raise ValueError(f'Archived native keys or provenance differ for {current["parameters"]}')
         points = saved['points']
@@ -134,7 +144,8 @@ def archived_catalog(prior, current):
         points = {key: int(point_key(coverage_fields(key)) not in misses) for key in current['points']}
     if coverage_totals(points) != prior['denominators']:
         raise ValueError(f'Archived point universe differs for {current["parameters"]}')
-    return dict(current, dv_revision=prior['dv_revision'], unhit=prior['unhit'], points=points)
+    return dict(current, dv_revision=prior['dv_revision'], candidate_revision=prior['candidate_revision'],
+                unhit=prior['unhit'], points=points, production_equivalence=equivalence)
 
 
 def review(baseline, catalogs):
@@ -143,8 +154,6 @@ def review(baseline, catalogs):
     raw_points = []
     for config, catalog in sorted(catalogs.items()):
         prior = baseline[config]
-        if prior['candidate_revision'] != catalog['candidate_revision']:
-            raise ValueError(f'Baseline and follow-up RTL differ for {config}')
         points = catalog['unhit']
         before = {point_key(row) for row in prior['unhit']}
         after = {point_key(row) for row in points}
@@ -167,6 +176,7 @@ def review(baseline, catalogs):
         raw_points.extend(dict(configuration=config, **row) for row in remaining)
         snapshots.append(dict(configuration=config, baseline=prior['denominators'], raw=native,
                               after_exclusions=adjusted, lost=len(new_misses),
+                              baseline_candidate_revision=prior['candidate_revision'],
                               baseline_dv_revision=prior['dv_revision'],
                               baseline_families=summarize_families([p for p in prior['unhit']
                                                                    if p['disposition'] == 'unresolved']),
@@ -186,8 +196,15 @@ def review(baseline, catalogs):
     families = summarize_families(raw_points)
     for row in families:
         row['proposed_resolution'] = NEXT_STIMULUS[row['suspected_cause']]
+    baseline_identities = {(row['baseline_candidate_revision'], row['baseline_dv_revision'])
+                           for row in snapshots}
+    if len(baseline_identities) != 1:
+        raise ValueError('Archived configurations differ in candidate or DV revision')
+    baseline_candidate, baseline_dv = baseline_identities.pop()
     return dict(verdict='COVERAGE HOLD' if unexplained or lost else 'COVERAGE PASS',
                 unresolved=unexplained, lost=lost, configurations=snapshots, families=families,
+                baseline_candidate_revision=baseline_candidate, baseline_dv_revision=baseline_dv,
+                production_equivalence=next(iter(archived.values()))['production_equivalence'],
                 baseline_families=summarize_families([p for report in baseline.values() for p in report['unhit']
                                                       if p['disposition'] == 'unresolved']))
 
@@ -202,6 +219,7 @@ def main():
     for path in sorted(args.catalogs.rglob('native-points.json.gz')):
         with gzip.open(path, 'rt') as stream:
             data = json.load(stream)
+        data['build'] = json.loads((path.parent / 'uvm-build' / 'manifest.json').read_text())
         cfg = data['parameters']
         key = cfg['profile'], cfg['latency'], cfg['stage']
         if key in catalogs:

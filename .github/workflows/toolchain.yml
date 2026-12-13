@@ -504,7 +504,6 @@ jobs:
         boundary: ${{ fromJSON(inputs.memory_tx_native_baseline && !inputs.memory_tx_final_qualification && '["A","B","C"]' || '["A","B","C","formal","partitions","mutations"]') }}
     env:
       CXX: g++-14
-      RTL_REVISION: 582ba3cae05fa85efcd0ade827d56ef567bd11d2
       DV_REVISION: ${{ github.event.pull_request.head.sha || github.sha }}
       PROFILE: ${{ matrix.profile }}
       LATENCY: ${{ matrix.latency }}
@@ -521,12 +520,14 @@ jobs:
         with:
           name: ${{ needs.prepare.outputs.artifact }}
           path: .build/toolchain-transfer
-      - name: Validate installation and candidate head
+      - name: Validate installation and registered production merge
         run: |
           tar --zstd -xpf .build/toolchain-transfer/toolchain.tar.zst
           python3 tools/toolchain_cache.py validate
-          git fetch --no-tags origin refs/pull/50/head
-          test "$(git rev-parse FETCH_HEAD)" = "$RTL_REVISION"
+          git fetch --no-tags origin main
+          evidence="$(python3 tools/memory_tx_identity.py --checkout "$DV_REVISION" --main FETCH_HEAD)"
+          printf 'RTL_REVISION=%s\n' "$(jq -er .merged_production_revision <<<"$evidence")" >> "$GITHUB_ENV"
+          printf '%s\n' "$evidence"
           test "$(git rev-parse HEAD)" = "$DV_REVISION"
       - name: Qualify the isolated production tree
         run: |
@@ -609,15 +610,33 @@ jobs:
           retention-days: 14
           if-no-files-found: error
   memory-tx-native-review:
-    needs: [repository, memory-tx-qualification]
-    if: ${{ !cancelled() && needs.repository.result == 'success' && inputs.memory_tx_native_baseline && (inputs.memory_tx_native_source || inputs.memory_tx_final_qualification || needs.memory-tx-qualification.result == 'success') }}
+    needs: [policy, repository, memory-tx-qualification]
+    if: ${{ !cancelled() && needs.repository.result == 'success' && (inputs.memory_tx_final_qualification || (github.head_ref == 'dv/multi-egress-memory-tx-qualification' && !github.event.pull_request.draft && needs.policy.outputs.full == 'true') || (inputs.memory_tx_native_baseline && (inputs.memory_tx_native_source || needs.memory-tx-qualification.result == 'success'))) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
       actions: read
       contents: read
+    env:
+      DV_REVISION: ${{ github.event.pull_request.head.sha || github.sha }}
+      FINAL_QUALIFICATION: ${{ inputs.memory_tx_final_qualification || (github.head_ref == 'dv/multi-egress-memory-tx-qualification' && !github.event.pull_request.draft && needs.policy.outputs.full == 'true') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.DV_REVISION }}
+          fetch-depth: 0
+      - name: Select the registered baselines
+        id: baselines
+        env:
+          REQUESTED_BASELINE: ${{ inputs.memory_tx_native_baseline }}
+        run: |
+          registration=verification/multi-egress-memory-tx/merged-source.json
+          baseline="$(jq -er .pre_merge.run "$registration")"
+          if [[ "$FINAL_QUALIFICATION" == true ]]; then
+            test -z "$REQUESTED_BASELINE" || test "$REQUESTED_BASELINE" = "$baseline"
+          fi
+          printf 'pre_merge=%s\n' "${REQUESTED_BASELINE:-$baseline}" >> "$GITHUB_OUTPUT"
+          printf 'frozen=%s\n' "$(jq -er .frozen.run "$registration")" >> "$GITHUB_OUTPUT"
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: memory-tx-manifests-*
@@ -630,23 +649,36 @@ jobs:
           pattern: memory-tx-manifests-*
           path: .build/native-baseline
           merge-multiple: true
-          run-id: ${{ inputs.memory_tx_native_baseline }}
+          run-id: ${{ steps.baselines.outputs.pre_merge }}
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: env.FINAL_QUALIFICATION == 'true'
+        with:
+          pattern: memory-tx-manifests-*
+          path: .build/native-frozen
+          merge-multiple: true
+          run-id: ${{ steps.baselines.outputs.frozen }}
           github-token: ${{ github.token }}
       - name: Reconcile native point dispositions
         run: python3 tools/memory_tx_native_audit.py .build/native-baseline .build/native-current .build/native-review/summary.json
+      - name: Verify continuity with the frozen native baseline
+        if: env.FINAL_QUALIFICATION == 'true'
+        run: python3 tools/memory_tx_native_audit.py .build/native-frozen .build/native-current .build/native-review/frozen.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: memory-tx-native-review-${{ github.sha }}
+          name: memory-tx-native-review-${{ env.DV_REVISION }}
           path: .build/native-review/
           include-hidden-files: true
           retention-days: 14
           if-no-files-found: error
   memory-tx-final-gate:
-    needs: [repository, memory-tx-qualification, memory-tx-native-review]
-    if: ${{ always() && inputs.memory_tx_final_qualification }}
+    needs: [policy, repository, memory-tx-qualification, memory-tx-native-review]
+    if: ${{ always() && (inputs.memory_tx_final_qualification || (github.head_ref == 'dv/multi-egress-memory-tx-qualification' && !github.event.pull_request.draft && needs.policy.outputs.full == 'true')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    env:
+      DV_REVISION: ${{ github.event.pull_request.head.sha || github.sha }}
     steps:
       - name: Require every selected job
         env:
@@ -658,19 +690,34 @@ jobs:
           test "$CAMPAIGN_RESULT" = success
           test "$NATIVE_RESULT" = success
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.DV_REVISION }}
+          fetch-depth: 0
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: memory-tx-native-review-${{ github.sha }}
+          name: memory-tx-native-review-${{ env.DV_REVISION }}
           path: .build/native-gate
       - name: Require the pinned native verdict and reduced-profile argument
         run: |
           grep -qx '## FP-TX reduced proof applicability' dv/multi_egress_memory_tx/qualification-boundaries.md
-          jq -e --arg dv "$GITHUB_SHA" '
-            .coverage_dv_revision == $dv and
-            .candidate_revision == "582ba3cae05fa85efcd0ade827d56ef567bd11d2" and
-            .verdict == "COVERAGE PASS" and .unresolved == 0 and .lost == 0 and
-            (.configurations | length) == 12
-          ' .build/native-gate/summary.json
+          git fetch --no-tags origin main
+          python3 tools/memory_tx_identity.py --checkout "$DV_REVISION" --main FETCH_HEAD > .build/verified-merge.json
+          for comparison in pre_merge:summary frozen:frozen; do
+            baseline="${comparison%:*}"
+            report="${comparison#*:}"
+            jq -e --arg dv "$DV_REVISION" --arg baseline "$baseline" \
+              --slurpfile registration verification/multi-egress-memory-tx/merged-source.json \
+              --slurpfile verified .build/verified-merge.json '
+              .coverage_dv_revision == $dv and
+              .candidate_revision == $verified[0].merged_production_revision and
+              .baseline_candidate_revision == $verified[0].qualified_candidate_revision and
+              .baseline_dv_revision == $registration[0][$baseline].dv_revision and
+              (.production_equivalence | del(.verified_production_inputs)) == $verified[0] and
+              .production_equivalence.verified_production_inputs > 0 and
+              .verdict == "COVERAGE PASS" and .unresolved == 0 and .lost == 0 and
+              (.configurations | length) == 12
+            ' ".build/native-gate/$report.json"
+          done
   cleanup-handoff:
     name: cleanup-handoff
     if: ${{ always() && needs.prepare.result != 'skipped' }}
@@ -697,7 +744,7 @@ jobs:
   full-ci-summary:
     name: full-ci-summary
     if: ${{ always() && !inputs.memory_tx_native_baseline }}
-    needs: [repository, policy, prepare, capability, pool-preparation, queue-qualification, memory-tx-qualification]
+    needs: [repository, policy, prepare, capability, pool-preparation, queue-qualification, memory-tx-qualification, memory-tx-final-gate]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -705,4 +752,10 @@ jobs:
       - name: Require every requested suite; distinguish intentional skips
         env:
           CI_SUMMARY_NEEDS: ${{ toJSON(needs) }}
-        run: python3 tools/ci_policy.py
+          REQUIRE_MEMORY_TX_FINAL: ${{ github.head_ref == 'dv/multi-egress-memory-tx-qualification' && !github.event.pull_request.draft && needs.policy.outputs.full == 'true' }}
+          MEMORY_TX_FINAL_RESULT: ${{ needs.memory-tx-final-gate.result }}
+        run: |
+          if [[ "$REQUIRE_MEMORY_TX_FINAL" == true ]]; then
+            test "$MEMORY_TX_FINAL_RESULT" = success
+          fi
+          python3 tools/ci_policy.py

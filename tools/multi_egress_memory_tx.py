@@ -15,6 +15,7 @@ from uuid import uuid4
 
 from evidence import Case, IGNORED, ROOT, Run, completed, output, sha
 from formal_solver import DEFAULT_SOLVER, smtbmc_engine, verify_solver
+from memory_tx_identity import MERGED_SOURCE_REGISTRY, registered_merge, verify_merged_checkout
 from memory_tx_native import coverage_disposition, coverage_fields, coverage_totals, native_points, tx_rtl
 from memory_tx_mutations import DETECTORS, OWNERSHIP_PLANTS, create as create_plants
 from registry import read, sources
@@ -33,6 +34,7 @@ FORMAL_PLANTS = {'route-late': 'a_route', 'physical-slot': 'a_physical_enables',
 PROFILES = {'primary': 0, 'small': 1}
 TOOL_INPUTS = ('Makefile', 'tools/run.py', 'tools/registry.py', 'tools/evidence.py',
                'tools/failure_capture.py', 'tools/multi_egress_memory_tx.py', 'tools/memory_tx_native.py',
+               'tools/memory_tx_identity.py', MERGED_SOURCE_REGISTRY,
                'tools/dependencies.json', 'tools/packages.lock.json')
 CONTRACTS = ('docs/implementation/memory-tx-boundary.md', 'docs/spec/payload-memory.md',
              'docs/spec/multi-egress-traffic-manager.md', 'docs/spec/multi-egress-interfaces.md',
@@ -230,6 +232,13 @@ def git(*argv, cwd=ROOT):
     return subprocess.check_output(['git', *argv], cwd=cwd, text=True, timeout=60).strip()
 
 
+def production_identity(candidate, dv):
+    registration = registered_merge()
+    if candidate == registration['merged_production_revision']:
+        return verify_merged_checkout(dv, registration)
+    return {}
+
+
 def bind_candidate(run, args, registered, identity):
     parents = git('rev-list', '--parents', '-n', '1', 'HEAD').split()[1:]
     if parents != [args.dv_revision, args.candidate_revision] or git('status', '--porcelain'):
@@ -266,7 +275,8 @@ def bind_candidate(run, args, registered, identity):
     run.provenance.update(candidate_revision=args.candidate_revision, dv_revision=args.dv_revision,
                           effective_tree=git('rev-parse', 'HEAD^{tree}'),
                           toolchain_setup_sha256=sha(stamp), build_tool_identities=tool_files,
-                          locked_uvm_digests=json.loads(stamp.read_text())['uvm_digests'])
+                          locked_uvm_digests=json.loads(stamp.read_text())['uvm_digests'],
+                          **production_identity(args.candidate_revision, args.dv_revision))
 
 
 def store_case(run, args, profile, latency, registered, replacements=None):
@@ -331,6 +341,7 @@ def combine_candidate(args, argv):
         if expected != args.candidate_revision:
             raise ValueError('Candidate SHA does not identify a commit')
         dv = git('rev-parse', 'HEAD')
+        merged_identity = production_identity(expected, dv)
         if git('diff', '--name-only', f'{expected}...{dv}', '--', 'rtl'):
             raise ValueError('The DV revision changes production RTL')
         tree = git('merge-tree', '--write-tree', dv, expected)
@@ -344,7 +355,7 @@ def combine_candidate(args, argv):
         return run.finish()
 
     binding.finish('PASS', candidate_revision=expected, dv_revision=dv,
-                   effective_tree=tree, combined_revision=combined)
+                   effective_tree=tree, combined_revision=combined, **merged_identity)
     run.finish()
     try:
         process = subprocess.run([sys.executable, 'tools/multi_egress_memory_tx.py', *argv,

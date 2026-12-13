@@ -1,0 +1,13 @@
+{
+  "original_base": "1e0c331fd7c06b16b67610224677073195ea347c",
+  "qualified_candidate_revision": "582ba3cae05fa85efcd0ade827d56ef567bd11d2",
+  "merged_production_revision": "50ee82b300e82448542d459667f6fb5a5237a162",
+  "pre_merge": {
+    "run": 49103475334,
+    "dv_revision": "3db1706631e01fe4b79655cf318db37a6ee07017"
+  },
+  "frozen": {
+    "run": 49093394862,
+    "dv_revision": "e82288a4ed9b0aaa5af6cfae78c7f570f0f33df8"
+  }
+}
