@@ -55,6 +55,16 @@ def coverage_disposition(point, parameters):
                 return 'contract-constrained', 'The upper queue ID bits encode the physical egress, with zero also allowed for empty owners.'
             if bit >= 2 and qid[1] == 'binding' and parameters.get('stage') in ('B', 'C'):
                 return 'constant', 'The production queue binding retains its selected physical egress even when absent.'
+        if (module == 'tm_tx_reader' and parameters.get('stage') in ('B', 'C') and
+                re.fullmatch(r'binding\.qid\[[23]\]', signal)):
+            return 'constant', 'The reader receives the unqualified queue binding whose upper bits are the physical egress.'
+        cleanup_bit = re.fullmatch(r'cleanup_released\[(\d+)\]', signal)
+        if (module == 'tm_memory_tx_pooled' and parameters.get('stage') == 'C' and
+                cleanup_bit and int(cleanup_bit[1]) >= cells.bit_length()):
+            return 'contract-constrained', f'One abort completion releases at most its frame reservation of {cells} cells.'
+        if (module == 'tm_cell_links' and parameters.get('stage') == 'C' and
+                parameters.get('profile') == 'small' and re.fullmatch(r'successors\[15\]\[\d+\]', signal)):
+            return 'structurally-unreachable', 'First-free allocation of cell 15 consumes the last physical cell. A nonfinal cell must still have an unmaterialized reservation.'
     return 'unresolved', 'No demonstrated exclusion or applicable production witness.'
 
 

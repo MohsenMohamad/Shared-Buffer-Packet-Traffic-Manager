@@ -18,6 +18,21 @@ def record(point):
 
 
 class NativeCoverageTests(unittest.TestCase):
+    def test_pooled_closure_rules_retain_reachable_neighbors(self):
+        def disposition(module, signal, profile='small', stage='C'):
+            return coverage_disposition(counter(module, signal), dict(profile=profile, stage=stage))[0]
+
+        self.assertEqual(disposition('tm_tx_reader', 'binding.qid[2]:1->0'), 'constant')
+        self.assertEqual(disposition('tm_tx_reader', 'binding.qid[1]:1->0'), 'unresolved')
+        self.assertEqual(disposition('tm_tx_reader', 'binding.qid[2]:1->0', stage='A'), 'unresolved')
+        self.assertEqual(disposition('tm_tx_reader', 'next_owner.qid[2]:1->0'), 'unresolved')
+        self.assertEqual(disposition('tm_memory_tx_pooled', 'cleanup_released[4]:1->0'), 'contract-constrained')
+        self.assertEqual(disposition('tm_memory_tx_pooled', 'cleanup_released[4]:1->0', profile='primary'), 'unresolved')
+        self.assertEqual(disposition('tm_memory_tx_pooled', 'cleanup_released[1]:1->0'), 'unresolved')
+        self.assertEqual(disposition('tm_cell_links', 'successors[15][0]:1->0'), 'structurally-unreachable')
+        self.assertEqual(disposition('tm_cell_links', 'successors[14][0]:1->0'), 'unresolved')
+        self.assertEqual(disposition('tm_cell_links', 'successors[15][0]:1->0', stage='B'), 'unresolved')
+
     def test_fixed_destination_excludes_only_the_output_lane_field(self):
         config = dict(profile='small', latency=2, stage='C')
         disposition = lambda module, signal: coverage_disposition(counter(module, signal), config)[0]

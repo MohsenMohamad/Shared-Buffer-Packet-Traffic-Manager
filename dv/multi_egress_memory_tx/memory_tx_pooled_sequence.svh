@@ -1,4 +1,6 @@
 class memory_tx_pooled_sequence extends memory_tx_sequence;
+    typedef cell_id_t [23:0] cleanup_chain_t;
+
     desc_id_t [MAX_PORTS-1:0] ids;
     int descriptor_lengths[MAX_PORTS];
     cell_id_t tails[MAX_PORTS];
@@ -21,9 +23,11 @@ class memory_tx_pooled_sequence extends memory_tx_sequence;
     endtask
 
     task automatic publish_frame(desc_id_t desc, cell_id_t first, int lane,
-                                 int traffic_class, int length, int key, logic [15:0] tag = 16'h5a40);
+                                 int traffic_class, int length, int key, logic [15:0] tag = 16'h5a40,
+                                 int ingress = -1);
+        if (ingress < 0) ingress = (lane+1)%ports;
         extra_pins.publication = '{1, desc, first, 5'((length+63)/64),
-            '{2'((lane+1)%ports), 2'(lane), 2'(traffic_class), 16'(length),
+            '{2'(ingress), 2'(lane), 2'(traffic_class), 16'(length),
               tag, 2'(key), 1'(key >> 2)}};
         step();
     endtask
@@ -155,6 +159,203 @@ class memory_tx_pooled_sequence extends memory_tx_sequence;
         drain_owners();
     endtask
 
+    task automatic reserve_native(int ingress, int qid, int cells, output desc_id_t desc);
+        extra_pins.pool_requests.reserve[ingress] = 1;
+        extra_pins.pool_requests.cells[ingress] = 11'(cells);
+        extra_pins.pool_requests.qid[ingress] = 4'(qid);
+        step();
+        desc = bus.sampled_pool.grant_desc[ingress];
+    endtask
+
+    task automatic send_native(int ingress, int lane, int traffic_class, int length,
+                               int key, output desc_id_t desc);
+        cell_id_t first;
+        reserve_native(ingress, 4*lane+traffic_class, (length+63)/64, desc);
+        allocate_frame(desc, length, key, first);
+        publish_frame(desc, first, lane, traffic_class, length, key, 16'(key), ingress);
+    endtask
+
+    task automatic abort_native(desc_id_t desc, int qid, cleanup_chain_t chain, int written,
+                                int reservation);
+        for (int position = 0; position < written; position++) begin
+            bit final_cell;
+            final_cell = position == written-1;
+            if (!final_cell) pins.abort_lookup = '{1, chain[position], '0};
+            pins.cleanup = '{1, final_cell, chain[position], desc, 4'(qid)};
+            if (final_cell) extra_pins.pool_requests.cleanup_release = 11'(reservation);
+            step();
+        end
+    endtask
+
+    task automatic pooled_native_ranges();
+        desc_id_t descriptors[256];
+        int lengths[256];
+        int descriptor_capacity, max_cells;
+        cell_id_t first;
+        descriptor_capacity = ports == 4 ? 256 : 8;
+        max_cells = (max_length+63)/64;
+        for (int qid = 0; qid < 4*ports; qid++) begin
+            int unreserved, count;
+            pins.ready = '0;
+            unreserved = capacity;
+            // Reserve all credits before the first write to separate the
+            // physical-free transition from the unreserved transition.
+            for (int frame = 0; frame < descriptor_capacity; frame++) begin
+                count = unreserved - (descriptor_capacity-frame-1);
+                if (count > max_cells) count = max_cells;
+                reserve_native((qid+frame)%ports, qid, count, descriptors[frame]);
+                lengths[frame] = 64*count;
+                unreserved -= count;
+            end
+            if (bus.sampled_pool.after_edge.reserved != 11'(capacity) ||
+                bus.sampled_pool.after_edge.descriptors != 0)
+                `uvm_fatal("NATIVE_RESERVATION_PEAK", "Both pools must reach their reservation limits")
+            for (int frame = 0; frame < descriptor_capacity; frame++) begin
+                allocate_frame(descriptors[frame], lengths[frame], frame+qid, first);
+                publish_frame(descriptors[frame], first, qid/4, qid%4, lengths[frame],
+                              frame+qid, 16'(frame), (qid+frame)%ports);
+            end
+            if (bus.sampled_pool.after_edge.cells != 0 ||
+                bus.sampled_pool.after_edge.held[qid] != 11'(capacity))
+                `uvm_fatal("NATIVE_QUEUE_PEAK", "Queue must own every materialized cell")
+            drain_owners();
+        end
+        $display("TX_NATIVE_WITNESS all_queue_credit_peaks_and_descriptor_exhaustion");
+    endtask
+
+    task automatic require_native_successor(int lane, desc_id_t first, desc_id_t second);
+        until_remaining(lane, 16);
+        pins.ready[lane] = 0;
+        repeat (ports+latency+2) step();
+        if (!bus.stream.active_after[lane].present || bus.stream.active_after[lane].desc != first ||
+            !bus.stream.next_after[lane].present || bus.stream.next_after[lane].desc != second)
+            `uvm_fatal("NATIVE_SUCCESSOR", "Both ordered owners must be live")
+    endtask
+
+    task automatic pooled_native_lengths();
+        desc_id_t active_desc, next_desc;
+        for (int lane = 0; lane < ports; lane++) begin
+            for (int length = 60; length <= max_length; length++) begin
+                if (length >= 74 && length < max_length-1 && (length+1)%64 >= 3) continue;
+                pins.ready = '0;
+                send_native(length%ports, lane, (length+1)%4, 129, 0, active_desc);
+                send_native((length+1)%ports, lane, length%4, length, 255, next_desc);
+                require_native_successor(lane, active_desc, next_desc);
+                drain_owners();
+            end
+        end
+        $display("TX_NATIVE_WITNESS successor_boundary_lengths_all_lanes");
+    endtask
+
+    task automatic pooled_native_address_overlap(int lane, int blocked);
+        desc_id_t active_desc, next_desc, scratch_desc, blocker;
+        cell_id_t active_first, next_first, next_last;
+        cleanup_chain_t scratch;
+        int peer, cells_per_frame, count, scratch_credit;
+        peer = (lane+1)%ports;
+        cells_per_frame = (max_length+63)/64;
+        pins.ready = '0;
+        for (int left = blocked; left > 0; left -= count) begin
+            count = left > cells_per_frame ? cells_per_frame : left;
+            send_native(peer, peer, 0, count*64, left, blocker);
+        end
+        reserve_native(lane, 4*lane+1, 3, active_desc);
+        allocate_frame(active_desc, 129, 0, active_first);
+        publish_frame(active_desc, active_first, lane, 1, 129, 0, 16'h0000, lane);
+        reserve_native(peer, 4*lane+2, 2, next_desc);
+        scratch_credit = blocked == 0 ? cells_per_frame : 2;
+        reserve_native(lane, 4*peer+lane%4, scratch_credit, scratch_desc);
+        allocate(scratch_desc, 0, 73, '0, scratch[0]);
+        allocate(next_desc, 0, 255, '0, next_first);
+        allocate(scratch_desc, 1, 73, scratch[0], scratch[1]);
+        allocate(next_desc, 1, 255, next_first, next_last);
+        publish_frame(next_desc, next_first, lane, 2, 65, 255, 16'hffff, peer);
+        if (blocked != 0 && (int'(active_first) < blocked || int'(next_first) < blocked))
+            `uvm_fatal("NATIVE_HIGH_ADDRESS", "Live low-address blockers must persist through publication")
+        require_native_successor(lane, active_desc, next_desc);
+        // With ten beats left, the next accepted beat retires the first cell.
+        until_remaining(lane, 10);
+        for (int position = 0; position < 2; position++) begin
+            if (position == 0) pins.abort_lookup = '{1, scratch[0], '0};
+            pins.cleanup = '{1, position == 1, scratch[position], scratch_desc, 4'(4*peer+lane%4)};
+            if (position == 1) extra_pins.pool_requests.cleanup_release = 11'(scratch_credit);
+            step();
+            if (position == 0 && !bus.sampled.stream.accept[lane].cell_final)
+                `uvm_fatal("NATIVE_POOL_CLEANUP", "Fragmented cleanup must coincide with TX cell retirement")
+        end
+        drain_owners();
+    endtask
+
+    task automatic pooled_native_link(int predecessor, int successor);
+        desc_id_t blockers[7], link_desc;
+        cleanup_chain_t addresses[7];
+        int owner_at[16], sizes[7], used[7];
+        int high, filler, owner;
+        cell_id_t first, last;
+        high = predecessor > successor ? predecessor : successor;
+        pins.ready = '0;
+        foreach (sizes[i]) begin
+            sizes[i] = 0;
+            used[i] = 0;
+            addresses[i] = '0;
+        end
+        filler = 0;
+        for (int address = 0; address <= high; address++) begin
+            if (address == predecessor) owner = 0;
+            else if (address == successor) owner = 1;
+            else begin
+                owner = 2 + filler/3;
+                filler++;
+            end
+            owner_at[address] = owner;
+            sizes[owner]++;
+        end
+        foreach (sizes[i])
+            if (sizes[i] != 0) reserve_native(i%ports, 0, sizes[i], blockers[i]);
+        for (int address = 0; address <= high; address++) begin
+            owner = owner_at[address];
+            allocate(blockers[owner], used[owner], owner, used[owner] == 0 ? '0 :
+                     addresses[owner][used[owner]-1], addresses[owner][used[owner]]);
+            used[owner]++;
+        end
+        abort_native(blockers[0], 0, addresses[0], 1, 1);
+        // An ascending chain can release both blockers first. A descending
+        // chain keeps the lower address occupied until after the predecessor.
+        if (predecessor < successor) abort_native(blockers[1], 0, addresses[1], 1, 1);
+        reserve_native(1, 5, 2, link_desc);
+        allocate(link_desc, 0, predecessor, '0, first);
+        if (predecessor > successor) abort_native(blockers[1], 0, addresses[1], 1, 1);
+        allocate(link_desc, 1, successor+128, first, last);
+        if (int'(first) != predecessor || int'(last) != successor)
+            `uvm_fatal("NATIVE_LINK_WITNESS", "Allocator did not supply the intended predecessor and successor")
+        publish_frame(link_desc, first, 1, 1, 65, successor, 16'(predecessor), 1);
+        until_remaining(1, 1);
+        for (int group = 2; group < 7; group++)
+            if (sizes[group] != 0) abort_native(blockers[group], 0, addresses[group], sizes[group], sizes[group]);
+        drain_owners();
+    endtask
+
+    task automatic pooled_native_ordering();
+        pooled_native_lengths();
+        for (int lane = 0; lane < ports; lane++) begin
+            pooled_native_address_overlap(lane, 0);
+            pooled_native_address_overlap(lane, capacity-7);
+        end
+        $display("TX_NATIVE_WITNESS high_address_promotion_and_fragmented_cleanup");
+        // Only the small elaboration instruments the complete link array.
+        if (ports == 2) begin
+            // The final physical address cannot have a successor. Reaching
+            // it already needs every lower address live and consumes the last credit.
+            for (int predecessor = 0; predecessor < capacity-1; predecessor++)
+                for (int successor = 0; successor <= capacity; successor++) begin
+                    int address;
+                    address = successor % capacity;
+                    if (address != predecessor) pooled_native_link(predecessor, address);
+                end
+            $display("TX_NATIVE_WITNESS complementary_link_rewrites");
+        end
+    endtask
+
     task automatic early_reuse();
         desc_id_t old_desc, new_desc;
         cell_id_t first, tail, next_first;
@@ -247,19 +448,28 @@ class memory_tx_pooled_sequence extends memory_tx_sequence;
 
     virtual task exercise();
         logic [MAX_PORTS-1:0] full_mask, sparse_mask;
+        string native_witness;
         full_mask = 4'((1 << ports)-1);
         sparse_mask = (ports == 4) ? 4'b1001 : 4'b0010;
         pooled_round(full_mask, 17, 0);
         pooled_round(sparse_mask, 31, 0);
         early_reuse();
-        repeat (24) begin
-            logic [MAX_PORTS-1:0] mask;
-            mask = 4'($urandom_range(1, int'(full_mask)));
-            pooled_round(mask, int'($urandom()), 1);
+        if (!$value$plusargs("TX_NATIVE_CLOSURE=%s", native_witness)) begin
+            repeat (24) begin
+                logic [MAX_PORTS-1:0] mask;
+                mask = 4'($urandom_range(1, int'(full_mask)));
+                pooled_round(mask, int'($urandom()), 1);
+            end
         end
         pooled_prefetch();
         pooled_cancel_and_reuse();
         pooled_metadata();
         if ($test$plusargs("TX_NATIVE_TARGETS")) pooled_native_targets();
+        case (native_witness)
+            "range": pooled_native_ranges();
+            "ordering": pooled_native_ordering();
+            "": ;
+            default: `uvm_fatal("NATIVE_WITNESS", "Unknown pooled native closure sequence")
+        endcase
     endtask
 endclass

@@ -1,5 +1,14 @@
         for (genvar lane = 0; lane < MAX_PORTS; lane++) begin : g_frame_probe
             if (lane < N_TX) begin : g_lane
+                // Compare both boundary observations. The scoreboard checks
+                // the record against the independent ordered-frame model.
+                assert property (@(posedge bus.clk)
+                    bus.reset_n && $test$plusargs("TX_NATIVE_CLOSURE") |->
+                    `TX_SYSTEM.binding[lane] === `TX_SYSTEM.controller.binding[lane] &&
+                    `TX_SYSTEM.active_owner[lane] === `TX_SYSTEM.controller.active_owner[lane] &&
+                    `TX_SYSTEM.next_owner[lane] === `TX_SYSTEM.controller.next_owner[lane] &&
+                    `TX_SYSTEM.remaining[lane] === `TX_SYSTEM.controller.remaining[lane] &&
+                    `TX_SYSTEM.egress[lane] === `TX_SYSTEM.controller.egress[lane]);
                 assign bus.physical_frames[lane].connected = 1'b1;
                 assign bus.physical_frames[lane].active_before =
                     `TX_SYSTEM.scheduler.scheduler.g_egress[lane].frames.active_index;

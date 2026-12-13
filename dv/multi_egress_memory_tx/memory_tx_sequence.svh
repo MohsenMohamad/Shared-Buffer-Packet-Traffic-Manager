@@ -355,12 +355,48 @@ class memory_tx_sequence extends uvm_sequence #(uvm_sequence_item);
         idle_rotation();
     endtask
 
+    task automatic native_cleanup_overlap();
+        cell_id_t first, second, tx_address;
+        desc_id_t scratch;
+        scratch = desc_id_t'(2*ports);
+        for (int bit_index = 0; (1 << bit_index) < capacity; bit_index++) begin
+            int lane;
+            lane = bit_index % ports;
+            first = cell_id_t'(1 << bit_index);
+            second = cell_id_t'(capacity-1) ^ first;
+            tx_address = '0;
+            pins.ready = '0;
+            pins.write_cell = '{1, first, payload(bit_index, 0), scratch, 5'd0, 1'b0, '0};
+            step();
+            pins.write_cell = '{1, second, payload(bit_index, 1), scratch, 5'd1, 1'b1, first};
+            step();
+            pins.write_cell = '{1, tx_address, payload(255-bit_index, 0), 8'(lane), 5'd0, 1'b0, '0};
+            step();
+            pins.binding[lane] = '{1, 8'(lane), tx_address, 5'd1,
+                '{2'((lane+1)%ports), 2'(lane), 2'(bit_index), 16'd64, 16'(bit_index), 2'd1, 1'b0}};
+            commit_bindings();
+            until_remaining(lane, 1);
+            pins.abort_lookup = '{1, first, '0};
+            pins.cleanup = '{1, 0, first, scratch, 4'd0};
+            step();
+            if (!bus.sampled.stream.accept[lane].frame_final)
+                `uvm_fatal("NATIVE_CLEANUP_OVERLAP", "Cleanup did not coincide with an accepted TX final")
+            pins.cleanup = '{1, 1, second, scratch, 4'd0};
+            step();
+            drain_owners();
+        end
+        $display("TX_NATIVE_WITNESS cleanup_address_and_tx_final");
+    endtask
+
     virtual task exercise();
         if (plant_witness != "") exercise_plant();
         else if (length_sweep) begin
             for (int length = 60; length <= max_length; length++)
                 frame_witness(length, 1, length);
-        end else run_directed();
+        end else begin
+            run_directed();
+            if ($test$plusargs("TX_NATIVE_CLOSURE")) native_cleanup_overlap();
+        end
         drain_owners();
     endtask
 

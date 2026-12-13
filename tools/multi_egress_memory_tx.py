@@ -158,12 +158,15 @@ def execute_suite(run, args, executable, parameters):
             scenario(run, args, executable, parameters, None, seed, f'pooled-{seed}',
                      (f'+verilator+seed+{seed}', f'+TX_SEED={seed}',
                       *(('+TX_NATIVE_TARGETS',) if seed == 17 else ())))
+        for witness in ('range', 'ordering'):
+            scenario(run, args, executable, parameters, None, 17, f'pooled-native-{witness}',
+                     ('+verilator+seed+17', '+TX_SEED=17', f'+TX_NATIVE_CLOSURE={witness}'))
         return
     directed = scenario(run, args, executable, parameters, None, 0, 'directed',
                         coverage_class='detector-qualification')
     if args.action == CANDIDATE:
         scenario(run, args, executable, parameters, None, 0, 'directed-legal',
-                 ('+TX_LEGAL_DIRECTED', '+TX_NATIVE_TARGETS'))
+                 ('+TX_LEGAL_DIRECTED', '+TX_NATIVE_TARGETS', '+TX_NATIVE_CLOSURE'))
     if args.smoke or capability is None:
         return
     if args.action == CANDIDATE:
