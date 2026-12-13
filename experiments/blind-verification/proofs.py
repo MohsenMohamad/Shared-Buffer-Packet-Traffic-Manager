@@ -98,6 +98,7 @@ def measure(args, identity):
             pool(run, options, POOL_PROFILES[args.profile])
             run.finish()
         elif block == 'queues':
+            run.source_set = queue_set
             queue(run, options, sources(queue_set), source_paths)
         elif block == 'scheduler':
             scheduler(run, options, read('sources/' + sched_set + '.json'), sources(sched_set))

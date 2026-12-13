@@ -124,3 +124,10 @@ selected workload, source, assertion, solver or outcome rule changed.
 
 Pool observation validation uses its live monitor stream for random and directed
 cases. The optional witness listing can be empty on the random cases.
+
+The first hosted queue formal adapter lacked the frozen handler's source-set
+field. The modeled scheduler boundary binds the scheduler core directly.
+The study registration corrects both conditions. The next baseline run
+reruns those affected records and retains individually passing records from
+run 49137109320 whose baseline tree, configuration and workloads match.
+Adopted records point to the prior evidence run and record SHA-256.

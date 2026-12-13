@@ -7,6 +7,7 @@ on:
       - experiments/blind-verification/**
 permissions:
   contents: read
+  actions: read
 concurrency:
   group: blind-verification-study
   cancel-in-progress: false
@@ -15,6 +16,7 @@ env:
   STUDY: experiments/blind-verification
   BASELINE: 1280fdd9053042a17be99af4b781fbba963d332a
   POPULATION: b186bbcf2d89ef40b97cd9fd65001795f6db79d7
+  PRIOR_BASELINE_RUN: '49137109320'
 
 jobs:
   prepare:
@@ -107,6 +109,14 @@ jobs:
         run: |
           tar --zstd -xf .build/study-toolchain/tools.tar.zst
           python3 tools/toolchain_cache.py validate
+      - name: Receive previously passing baseline evidence
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ env.PRIOR_BASELINE_RUN }}
+          name: blind-opaque-baseline-${{ matrix.block }}-${{ matrix.profile }}-${{ matrix.latency }}
+          path: .build/baseline-reuse
       - name: Run legal baseline workloads and registered proofs
         env:
           BLOCK: ${{ matrix.block }}
@@ -115,7 +125,8 @@ jobs:
         run: |
           options=(--block "$BLOCK" --profile "$PROFILE")
           if [[ "$LATENCY" != 0 ]]; then options+=(--latency "$LATENCY"); fi
-          python3 "$STUDY/study.py" baseline "${options[@]}" --output .build/blind
+          python3 "$STUDY/study.py" baseline "${options[@]}" --output .build/blind \
+            --reuse-baseline .build/baseline-reuse --reuse-run "$PRIOR_BASELINE_RUN"
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

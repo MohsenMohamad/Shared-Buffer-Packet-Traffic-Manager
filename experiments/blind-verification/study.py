@@ -46,7 +46,7 @@ INFRASTRUCTURE = {'CONFIG', 'DIRECTED_CONFIG', 'EMPTY_OBSERVATION', 'MONITOR_EDG
 WATCHDOG = {'DRAIN', 'QUEUE_DRAIN', 'SHUTDOWN_WATCHDOG'}
 BASE_BINDINGS = {
     'pools': 'tm_resource_pools', 'queues': 'tm_queues', 'scheduler': 'tm_scheduler',
-    'A': 'tm_memory_tx', 'B': 'tm_memory_tx_system', 'C': 'tm_memory_tx_pooled',
+    'modeled-queue': 'tm_scheduler_core', 'A': 'tm_memory_tx', 'B': 'tm_memory_tx_system', 'C': 'tm_memory_tx_pooled',
     'store': 'tm_payload_store',
 }
 
@@ -299,6 +299,17 @@ def observation_arguments(block, side, boundary, path, trial, directory):
     return options, [coverage, trace]
 
 
+def retain_observations(directory):
+    """Archive large observations after their registered replay consumers finish."""
+    for path in sorted(directory.iterdir()):
+        if path.suffix not in ('.hex', '.edges', '.dat', '.vcd') or path.stat().st_size < 65536:
+            continue
+        with path.open('rb') as raw, gzip.open(path.with_suffix(path.suffix + '.gz'), 'wb',
+                                               compresslevel=1) as archived:
+            shutil.copyfileobj(raw, archived)
+        path.unlink()
+
+
 def detector(line):
     pool = re.search(r'POOL_CHECK_FAILED\s+(\w+)\s+', line)
     if pool:
@@ -438,6 +449,7 @@ def simulation(row, registration, profile, latency, side, boundary, directory, i
             generate_candidate(directory / 'fixtures', POOL_PROFILES[profile])
         categories = set()
         complete = {}
+        replay_sources = {trial.replay for trial in trials if trial.replay is not None}
         for trial in trials:
             metadata = dict(name=trial.name, category=trial.category, seed=trial.seed)
             if trial.category in categories:
@@ -454,10 +466,18 @@ def simulation(row, registration, profile, latency, side, boundary, directory, i
                            'simulate', wall_limit, path)
             record = classify(evidence.output(step), step, marker, observations, side, trial.category)
             records.append(dict(metadata, **record, duration_seconds=step['duration_seconds'],
-                                evidence_sha256=step['output_sha256']))
+                                evidence_sha256=step['output_sha256'],
+                                observation_sha256={item.name: file_hash(item) for item in observations
+                                                    if item.is_file()}))
             complete[trial.name] = record['status']
+            if trial.name not in replay_sources:
+                retain_observations(path)
             if row.get('patch') and record['status'] == 'DETECTED':
                 categories.add(trial.category)
+        for name in sorted(replay_sources):
+            replay_path = directory / name
+            if replay_path.is_dir():
+                retain_observations(replay_path)
         statuses = {record['status'] for record in records}
         status = ('DETECTED' if 'DETECTED' in statuses else 'PASS' if statuses == {'PASS'}
                   else 'INCOMPLETE')
@@ -487,6 +507,22 @@ def run_case(args, row, profile, latency, side, boundary, formal=None):
     private = args.output / 'private' / identifier
     private.mkdir(parents=True)
     result_path = args.output / 'opaque' / (identifier + '.json')
+    if args.reuse_baseline:
+        previous = args.reuse_baseline / result_path.name
+        if previous.is_file():
+            prior = json.loads(previous.read_text())
+            baseline_tree = git(args.root, 'rev-parse', BASE + '^{tree}').decode().strip()
+            expected = (row['id'], row['block'], profile, latency, side, boundary, formal)
+            current = tuple(prior.get(field) for field in ('id', 'block', 'profile', 'latency',
+                                                           'environment', 'boundary', 'formal'))
+            if (current == expected and prior.get('effective_tree') == baseline_tree
+                    and prior['status'] == 'PASS' and prior.get('executions')
+                    and all(execution['status'] == 'PASS' for execution in prior['executions'])):
+                prior['baseline_evidence_run'] = args.reuse_run
+                prior['baseline_evidence_sha256'] = file_hash(previous)
+                save(result_path, prior)
+                print(identifier, 'PASS', 'reused baseline', flush=True)
+                return prior
     try:
         with isolated(args.root, row, private) as (source, registration):
             payload = dict(row=row, private=str(private), profile=profile, latency=latency,
@@ -509,12 +545,6 @@ def run_case(args, row, profile, latency, side, boundary, formal=None):
         result = dict(id=row['id'], block=row['block'], profile=profile, latency=latency,
                       environment=side, boundary=boundary, status='INVALID', formal=formal)
     save(result_path, result)
-    for trace in (private / 'run').glob('*/*.hex'):
-        if trace.stat().st_size < 65536:
-            continue
-        with trace.open('rb') as raw, gzip.open(trace.with_suffix('.hex.gz'), 'wb', compresslevel=1) as archived:
-            shutil.copyfileobj(raw, archived)
-        trace.unlink()
     print(identifier, result['status'], flush=True)
     return result
 
@@ -536,6 +566,8 @@ def main():
     p.add_argument('--shard', type=int)
     p.add_argument('--shards', type=int)
     p.add_argument('--gate', type=Path)
+    p.add_argument('--reuse-baseline', type=Path)
+    p.add_argument('--reuse-run', type=int)
     args = p.parse_args()
     resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
     if args.action == 'worker':
@@ -577,6 +609,9 @@ def main():
             'verilator', 'verilator_bin', 'verilator_coverage', 'yosys', 'yosys-abc',
             'yosys-smtbmc', 'sby', 'bitwuzla', 'z3', os.environ.get('CXX', 'g++'))}})
     outputs = []
+    if args.reuse_baseline or args.reuse_run:
+        if args.action != 'baseline' or not (args.reuse_baseline and args.reuse_run):
+            p.error('Provide both baseline evidence and its hosted run ID for baseline reuse')
     for row in rows:
         if args.block and row['block'] != args.block or args.id and row['id'] != args.id:
             continue
