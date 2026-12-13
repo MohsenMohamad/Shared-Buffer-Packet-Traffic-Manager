@@ -279,3 +279,40 @@ These are induction starts at DV `dbb504c`. The reset base cases passed at the r
 | Primary L=2, `a_cell_conservation` | At step 0 the active read and retired counts were both 12. Four charged entries came from an absent successor, which later became active with stale state. | Unreachable start with ownerless reservations. |
 
 An initial strengthened small L=2 induction trace then exposed a missing physical-bank relationship. The logical successor had 24 beats, but its physical bank held one beat. The mismatch became visible only on promotion, when the bank drove the active remaining count. The harness now asserts matching beat counts for both banks while occupied and relates each explicit chain root to the published first address.
+
+## Final hosted FP-TX evidence
+
+The required ownership matrix ran against RTL `582ba3cae05fa85efcd0ade827d56ef567bd11d2` with DV `3db1706631e01fe4b79655cf318db37a6ee07017` and combined tree `6f264fd6a8ebb85045410732b6fd8719d2713b9e`. Both small-profile proofs passed their base cases and temporal induction. The primary checks passed depth-28 BMC. The existing depth-17 composed checks and depth-96 composed overlap covers passed in all four configurations. [Hosted proof logs and traces](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/49103475334#artifacts)
+
+| Profile | RAM latency | Ownership and conservation | Ownership cover endpoint |
+| --- | ---: | --- | --- |
+| Small | 1 | Unbounded PASS, induction depth 4 | All 12 reached by step 30 |
+| Small | 2 | Unbounded PASS, induction depth 4 | All 12 reached by step 31 |
+| Primary | 1 | BMC PASS, depth 28 | All 11 reached by step 30 |
+| Primary | 2 | BMC PASS, depth 28 | All 11 reached by step 31 |
+
+| Witness | L=1 cover step | L=2 cover step |
+| --- | ---: | ---: |
+| Descending link lookup, small symbolic chain | 4 | 4 |
+| Successor prefetch and reset with work outstanding | 5 | 5 |
+| Same descriptor and address reused after reset with a different token | 6 | 6 |
+| Prefetched promotion, issue during promotion, and concurrent issue/capture/retirement | 13 | 14 |
+| Live-owner cell reuse and descriptor reuse with repeated tag | 14 | 15 |
+| Three completed lifetimes | 30 | 31 |
+
+The small-profile conservation mutation suppresses a physical slot release for an odd retired cell address. It fails `a_cell_conservation`. The ordering mutation selects the odd-class successor while the active owner still has unread cells. It fails `a_issue_order`. Both disposable overlays reached the intended assertion at both latencies. The even-address and even-class legal neighbors pass depth-18 BMC with their respective overlays. The unmutated ownership covers reach retirement and active issue with a populated successor under those legal conditions. [Mutation manifests and counterexamples](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/49103475334#artifacts)
+
+The workflow makes the small unbounded result mandatory and the primary bound explicit. Exploratory bounds and the previous inconclusive induction and PDR attempts retain their archived identities. The final gate requires successful campaign jobs, matching candidate and DV hashes, all 12 native reports and zero lost or unexplained native points. Gate checks rejected failed and skipped job states, missing and wrong-revision artifacts, incomplete configuration counts and failing native results. The SBY property selection also rejected a missing required assertion.
+
+### Final pooled reset and reuse
+
+Both latencies reached a bound successor and sampled its first read before reset. The directed case checks lane 1 in small and lanes 1, 2 and 3 in primary. The production allocator supplied descriptor 1 and first cell 3 before and after every reset. The reused frame has the same tag and a different payload. The live scoreboard checks cancellation, fresh data, retirement and recovery of every pool credit. All 26 original falling successor queue-ID points were hit, and the four affected campaigns retained every frozen native hit. [Pooled stimulus and independent native recounts](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/49103475334#artifacts)
+
+| Profile | RAM latency | Nonzero egresses witnessed | Newly hit | Lost | Unresolved |
+| --- | ---: | --- | ---: | ---: | ---: |
+| Small | 1 | 1 | 3 | 0 | 0 |
+| Small | 2 | 1 | 3 | 0 | 0 |
+| Primary | 1 | 1, 2, 3 | 10 | 0 | 0 |
+| Primary | 2 | 1, 2, 3 | 10 | 0 | 0 |
+
+The final native review passed across all 12 configurations. The independent runner merges agree for 892 legal databases. Their raw point universes match the frozen catalogs at DV `e82288a`. Every adjusted line, branch, expression and directional toggle obligation is covered. The native artifact retains the per-configuration raw and adjusted counts, input database digests, and correspondence. [Final native artifact](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/49103475334/artifacts/16672372375)
