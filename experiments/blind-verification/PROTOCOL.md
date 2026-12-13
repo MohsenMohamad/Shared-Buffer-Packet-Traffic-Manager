@@ -75,7 +75,8 @@ external assertions, embedded RTL assertions, DV assertions, and an existing
 functional watchdog as separate detector sources. Embedded RTL assertion
 termination censors that execution's checker. Coverage-only and unattributed
 failures, return codes, crashes, missing evidence and wall limits are not
-detections. Record the failing edge when provided by the bench and report
+detections. Missing, duplicate and mixed monitor records, no active physical
+checks, seed replay divergence and ambiguous no-work counts require diagnosis. Record the failing edge when provided by the bench and report
 unknown phase for combined tests where failure-phase evidence is absent.
 Complete every applicable test in a surviving category. After a named
 functional failure, stop that category within that configuration and record

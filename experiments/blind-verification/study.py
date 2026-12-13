@@ -42,7 +42,10 @@ INFRASTRUCTURE = {'CONFIG', 'DIRECTED_CONFIG', 'EMPTY_OBSERVATION', 'MONITOR_EDG
                   'QUEUE_SAMPLE_COUNT', 'QUEUE_COMPACT_ABI', 'REPLAY_OPEN', 'SIMULATOR_SEED',
                   'TRACE', 'TRACE_OPEN', 'TRACE_PATH', 'COVERAGE_PATH', 'COVERAGE_OPEN',
                   'COMMIT_TRACE_PATH', 'COMMIT_TRACE_OPEN', 'LENGTH_SWEEP_CONFIG',
-                  'MISSING_DETECTOR', 'MISSING_ASSERTION'}
+                  'MISSING_DETECTOR', 'MISSING_ASSERTION', 'NO_PHYSICAL_CHECKS',
+                  'COUNTS', 'MISSING_SAMPLE', 'NO_SAMPLE', 'DUPLICATE_SAMPLE',
+                  'MIXED_CYCLE', 'EDGE_SEQUENCE', 'OBSERVATION_DETECTOR',
+                  'REPLAY', 'SEED_REPLAY', 'TRACE_INPUT', 'STIMULUS_RANDOM'}
 WATCHDOG = {'DRAIN', 'QUEUE_DRAIN', 'SHUTDOWN_WATCHDOG'}
 BASE_BINDINGS = {
     'pools': 'tm_resource_pools', 'queues': 'tm_queues', 'scheduler': 'tm_scheduler',
@@ -343,10 +346,12 @@ def detector(line):
         return 'designer-scoreboard', message.split()[-1] if message else 'POOL_SMOKE'
     if name == 'QUEUE_DETECTOR':
         observed = re.search(r'\bobserved=([A-Z0-9_]+)', line)
-        return 'dv-scoreboard', observed[1] if observed else name
+        if not observed or observed[1] in INFRASTRUCTURE or observed[1] == 'SAMPLE':
+            return 'infrastructure', observed[1] if observed else name
+        return 'dv-scoreboard', observed[1]
     if name in COVERAGE or name.startswith(('COV_', 'COVERAGE_', 'NATIVE_TARGET')):
         return 'coverage', name
-    if name in INFRASTRUCTURE or name.startswith(('QUEUE_CAPTURE', 'POOL_CONFIG')):
+    if name in INFRASTRUCTURE or name.startswith(('QUEUE_CAPTURE', 'POOL_CONFIG', 'REPLAY_')):
         return 'infrastructure', name
     if name in WATCHDOG and any(p in path for p in ('test.svh', 'sequence.svh', 'bench.sv', 'queue_driver.svh')):
         return 'functional-watchdog', name
