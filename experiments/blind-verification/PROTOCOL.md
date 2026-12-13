@@ -154,3 +154,8 @@ The same rerun also normalizes the baseline Memory/TX composition adapter's
 unlabeled property at `memory_tx_candidate_adapter.sv:87`. Its source
 location and the native assertion message identify the registered check.
 An unrecognized simulator stop remains invalid.
+
+The recovery workflow divides old shards 1, 4 and 19 by mutant because
+their first-pass jobs ran substantially longer than the other shards.
+Each record retains its original shard and evidence lookup. The hosted
+parallelism, applicable workload matrix and per-command limits stay fixed.
