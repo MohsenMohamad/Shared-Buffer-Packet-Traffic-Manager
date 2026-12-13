@@ -1,0 +1,311 @@
+name: Blind RTL verification study
+on:
+  push:
+    branches: [study/blind-verification-effectiveness]
+    paths:
+      - .github/workflows/blind-verification.yml
+      - experiments/blind-verification/**
+permissions:
+  contents: read
+concurrency:
+  group: blind-verification-study
+  cancel-in-progress: false
+env:
+  CXX: g++-14
+  STUDY: experiments/blind-verification
+  BASELINE: 1280fdd9053042a17be99af4b781fbba963d332a
+  POPULATION: b186bbcf2d89ef40b97cd9fd65001795f6db79d7
+
+jobs:
+  prepare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    outputs:
+      pilot: ${{ steps.plan.outputs.pilot }}
+    steps:
+      - &checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - &fetch
+        name: Fetch only the frozen baseline and measurement commits
+        run: git fetch --quiet --no-tags --depth=1 origin "$BASELINE" "$POPULATION"
+      - &prerequisites
+        uses: ./.github/actions/native-prerequisites
+      - id: compatibility
+        run: python3 tools/toolchain_cache.py key --github-output "$GITHUB_OUTPUT"
+      - id: cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          key: ${{ steps.compatibility.outputs.key }}
+          path: |
+            .tools/
+            .deps/downloads/
+            .deps/src/uvm/
+            .deps/liberty.lib
+      - name: Prepare and validate the locked installation
+        env:
+          RESTORE_KEY: ${{ steps.cache.outputs.cache-matched-key }}
+        run: |
+          python3 tools/toolchain_cache.py prepare --jobs 2 --restored-key "$RESTORE_KEY"
+          make doctor
+          mkdir -p .build/study-toolchain
+          tar --zstd -cf .build/study-toolchain/tools.tar.zst .tools .deps/downloads .deps/src/uvm .deps/liberty.lib
+      - id: plan
+        name: Project and register the opaque population
+        run: |
+          python3 "$STUDY/study.py" plan --output .build/study-plan
+          printf 'pilot=%s\n' "$(jq -c '[.[][]|{id:.}]' .build/study-plan/pilot.json)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: blind-toolchain
+          path: .build/study-toolchain/tools.tar.zst
+          compression-level: 0
+          retention-days: 1
+          if-no-files-found: error
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: blind-plan-and-doctor
+          path: |
+            .build/study-plan/
+            .build/setup-cache/
+            .build/runs/doctor-*/
+          retention-days: 14
+          if-no-files-found: error
+
+  baseline:
+    needs: prepare
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      max-parallel: 12
+      matrix:
+        include:
+          - {block: pools, profile: primary, latency: 0}
+          - {block: pools, profile: small, latency: 0}
+          - {block: queues, profile: primary, latency: 0}
+          - {block: queues, profile: small, latency: 0}
+          - {block: scheduler, profile: primary, latency: 0}
+          - {block: scheduler, profile: small, latency: 0}
+          - {block: memory-tx, profile: primary, latency: 1}
+          - {block: memory-tx, profile: primary, latency: 2}
+          - {block: memory-tx, profile: small, latency: 1}
+          - {block: memory-tx, profile: small, latency: 2}
+    steps:
+      - *checkout
+      - *fetch
+      - *prerequisites
+      - &toolchain
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: blind-toolchain
+          path: .build/study-toolchain
+      - &validate
+        name: Validate the exact toolchain handoff
+        run: |
+          tar --zstd -xf .build/study-toolchain/tools.tar.zst
+          python3 tools/toolchain_cache.py validate
+      - name: Run legal baseline workloads and registered proofs
+        env:
+          BLOCK: ${{ matrix.block }}
+          PROFILE: ${{ matrix.profile }}
+          LATENCY: ${{ matrix.latency }}
+        run: |
+          options=(--block "$BLOCK" --profile "$PROFILE")
+          if [[ "$LATENCY" != 0 ]]; then options+=(--latency "$LATENCY"); fi
+          python3 "$STUDY/study.py" baseline "${options[@]}" --output .build/blind
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: blind-opaque-baseline-${{ matrix.block }}-${{ matrix.profile }}-${{ matrix.latency }}
+          path: .build/blind/opaque/
+          retention-days: 14
+          if-no-files-found: error
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: blind-private-baseline-${{ matrix.block }}-${{ matrix.profile }}-${{ matrix.latency }}
+          path: |
+            .build/blind/
+            !.build/blind/opaque/
+            !.build/blind/**/work/src/
+            !.build/blind/**/work/model/
+          retention-days: 14
+
+  baseline-gate:
+    needs: baseline
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    steps:
+      - *checkout
+      - *fetch
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: blind-opaque-baseline-*
+          path: .build/imports
+      - name: Require complete, clean baseline evidence
+        run: |
+          mkdir -p .build/results/opaque
+          find .build/imports -name '*.json' -exec cp -n {} .build/results/opaque/ \;
+          python3 "$STUDY/control.py" baseline --input .build/results --output .build/gate
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: {name: blind-baseline-gate, path: .build/gate/, retention-days: 14}
+
+  pilot:
+    needs: [prepare, baseline-gate]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        include: ${{ fromJSON(needs.prepare.outputs.pilot) }}
+    steps:
+      - *checkout
+      - *fetch
+      - *prerequisites
+      - *toolchain
+      - *validate
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: {name: blind-baseline-gate, path: .build/gate}
+      - name: Measure one opaque pilot mutant
+        env:
+          MUTANT_ID: ${{ matrix.id }}
+        run: python3 "$STUDY/study.py" pilot --id "$MUTANT_ID" --gate .build/gate/gate.json --output .build/blind
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: {name: 'blind-opaque-pilot-${{ matrix.id }}', path: .build/blind/opaque/, retention-days: 14, if-no-files-found: error}
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: blind-private-pilot-${{ matrix.id }}
+          path: |
+            .build/blind/
+            !.build/blind/opaque/
+          retention-days: 14
+
+  pilot-gate:
+    needs: pilot
+    if: ${{ !cancelled() && needs.pilot.result != 'skipped' }}
+    runs-on: ubuntu-24.04
+    steps:
+      - *checkout
+      - *fetch
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: {pattern: 'blind-opaque-pilot-*', path: .build/imports}
+      - name: Require valid measurements for the eight pilot mutants
+        run: |
+          mkdir -p .build/results/opaque
+          find .build/imports -name '*.json' -exec cp -n {} .build/results/opaque/ \;
+          python3 "$STUDY/control.py" pilot --input .build/results --output .build/gate
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: {name: blind-pilot-gate, path: .build/gate/, retention-days: 14}
+
+  simulation:
+    needs: pilot-gate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      max-parallel: 16
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31]
+    steps:
+      - *checkout
+      - *fetch
+      - *prerequisites
+      - *toolchain
+      - *validate
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: {name: blind-pilot-gate, path: .build/gate}
+      - name: Run both simulation environments
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: python3 "$STUDY/study.py" simulation --shard "$SHARD" --shards 32 --gate .build/gate/gate.json --output .build/blind
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: {name: 'blind-opaque-sim-${{ matrix.shard }}', path: .build/blind/opaque/, retention-days: 14, if-no-files-found: error}
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: blind-private-sim-${{ matrix.shard }}
+          path: |
+            .build/blind/
+            !.build/blind/opaque/
+          retention-days: 14
+
+  simulation-gate:
+    needs: [pilot-gate, simulation]
+    if: ${{ !cancelled() && needs.pilot-gate.result == 'success' }}
+    runs-on: ubuntu-24.04
+    outputs:
+      formal_matrix: ${{ steps.survivors.outputs.formal_matrix }}
+      formal_count: ${{ steps.survivors.outputs.formal_count }}
+    steps:
+      - *checkout
+      - *fetch
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: {pattern: 'blind-opaque-{pilot,sim}-*', path: .build/imports}
+      - id: survivors
+        name: Select only complete dual simulation survivors
+        run: |
+          mkdir -p .build/results/opaque
+          find .build/imports -name '*.json' -exec cp -n {} .build/results/opaque/ \;
+          python3 "$STUDY/control.py" simulation --input .build/results --output .build/gate
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: {name: blind-simulation-gate, path: .build/gate/, retention-days: 14}
+
+  formal:
+    needs: simulation-gate
+    if: ${{ needs.simulation-gate.outputs.formal_count != '0' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 330
+    strategy:
+      fail-fast: false
+      max-parallel: 12
+      matrix:
+        include: ${{ fromJSON(needs.simulation-gate.outputs.formal_matrix) }}
+    steps:
+      - *checkout
+      - *fetch
+      - *prerequisites
+      - *toolchain
+      - *validate
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: {name: blind-simulation-gate, path: .build/gate}
+      - name: Run existing proofs and covers on one survivor
+        env:
+          MUTANT_ID: ${{ matrix.id }}
+        run: python3 "$STUDY/study.py" formal --id "$MUTANT_ID" --gate .build/gate/gate.json --output .build/blind
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: {name: 'blind-opaque-formal-${{ matrix.id }}', path: .build/blind/opaque/, retention-days: 14, if-no-files-found: error}
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: blind-private-formal-${{ matrix.id }}
+          path: |
+            .build/blind/
+            !.build/blind/opaque/
+            !.build/blind/**/work/src/
+            !.build/blind/**/work/model/
+          retention-days: 14
+
+  freeze:
+    needs: [simulation-gate, formal]
+    if: ${{ !cancelled() && needs.simulation-gate.result == 'success' }}
+    runs-on: ubuntu-24.04
+    steps:
+      - *checkout
+      - *fetch
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: {pattern: 'blind-opaque-{pilot,sim,formal}-*', path: .build/imports}
+      - name: Publish the opaque result table and identities
+        run: |
+          mkdir -p .build/results/opaque
+          find .build/imports -name '*.json' -exec cp -n {} .build/results/opaque/ \;
+          python3 "$STUDY/control.py" freeze --input .build/results --output .build/freeze
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: {name: blind-frozen-results, path: .build/freeze/, retention-days: 14, if-no-files-found: error}
