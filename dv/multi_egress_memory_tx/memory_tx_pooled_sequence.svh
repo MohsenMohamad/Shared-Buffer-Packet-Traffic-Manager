@@ -216,8 +216,11 @@ class memory_tx_pooled_sequence extends memory_tx_sequence;
                 lengths[frame] = 64*count;
                 unreserved -= count;
             end
-            if (bus.sampled_pool.after_edge.reserved != 11'(capacity) ||
-                bus.sampled_pool.after_edge.descriptors != 0)
+            // The driver mailbox gets the pre-edge observation. The next
+            // idle sample sees the settled credit counts checked by UVM.
+            step();
+            if (bus.sampled_pool.before_edge.reserved != 11'(capacity) ||
+                bus.sampled_pool.before_edge.descriptors != 0)
                 `uvm_fatal("NATIVE_RESERVATION_PEAK", "Both pools must reach their reservation limits")
             for (int frame = 0; frame < descriptor_capacity; frame++) begin
                 allocate_frame(descriptors[frame], lengths[frame], frame+qid, first);
@@ -227,8 +230,9 @@ class memory_tx_pooled_sequence extends memory_tx_sequence;
                     publish_frame(descriptors[frame], first, qid/4, qid%4, lengths[frame],
                                   frame+qid, 16'(frame), (qid+frame)%ports);
             end
-            if (bus.sampled_pool.after_edge.cells != 0 ||
-                bus.sampled_pool.after_edge.held[qid] != 11'(capacity))
+            step();
+            if (bus.sampled_pool.before_edge.cells != 0 ||
+                bus.sampled_pool.before_edge.held[qid] != 11'(capacity))
                 `uvm_fatal("NATIVE_QUEUE_PEAK", "Queue must own every materialized cell")
             // Abort the highest ranked descriptor while the first published
             // frame retires. Its one-cell reservation is kept outside TX.
