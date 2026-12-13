@@ -59,6 +59,7 @@ jobs:
           name: blind-toolchain
           path: .build/study-toolchain/tools.tar.zst
           compression-level: 0
+          include-hidden-files: true
           retention-days: 1
           if-no-files-found: error
       - if: always()
@@ -69,6 +70,7 @@ jobs:
             .build/study-plan/
             .build/setup-cache/
             .build/runs/doctor-*/
+          include-hidden-files: true
           retention-days: 14
           if-no-files-found: error
 
@@ -119,6 +121,7 @@ jobs:
         with:
           name: blind-opaque-baseline-${{ matrix.block }}-${{ matrix.profile }}-${{ matrix.latency }}
           path: .build/blind/opaque/
+          include-hidden-files: true
           retention-days: 14
           if-no-files-found: error
       - if: always()
@@ -130,6 +133,7 @@ jobs:
             !.build/blind/opaque/
             !.build/blind/**/work/src/
             !.build/blind/**/work/model/
+          include-hidden-files: true
           retention-days: 14
 
   baseline-gate:
@@ -146,11 +150,11 @@ jobs:
       - name: Require complete, clean baseline evidence
         run: |
           mkdir -p .build/results/opaque
-          find .build/imports -name '*.json' -exec cp -n {} .build/results/opaque/ \;
+          find .build/imports -name '*.json' -exec cp --update=none-fail {} .build/results/opaque/ \;
           python3 "$STUDY/control.py" baseline --input .build/results --output .build/gate
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with: {name: blind-baseline-gate, path: .build/gate/, retention-days: 14}
+        with: {name: blind-baseline-gate, path: .build/gate/, retention-days: 14, include-hidden-files: true}
 
   pilot:
     needs: [prepare, baseline-gate]
@@ -175,7 +179,7 @@ jobs:
         run: python3 "$STUDY/study.py" pilot --id "$MUTANT_ID" --gate .build/gate/gate.json --output .build/blind
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with: {name: 'blind-opaque-pilot-${{ matrix.id }}', path: .build/blind/opaque/, retention-days: 14, if-no-files-found: error}
+        with: {name: 'blind-opaque-pilot-${{ matrix.id }}', path: .build/blind/opaque/, retention-days: 14, include-hidden-files: true, if-no-files-found: error}
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -183,6 +187,7 @@ jobs:
           path: |
             .build/blind/
             !.build/blind/opaque/
+          include-hidden-files: true
           retention-days: 14
 
   pilot-gate:
@@ -197,11 +202,11 @@ jobs:
       - name: Require valid measurements for the eight pilot mutants
         run: |
           mkdir -p .build/results/opaque
-          find .build/imports -name '*.json' -exec cp -n {} .build/results/opaque/ \;
+          find .build/imports -name '*.json' -exec cp --update=none-fail {} .build/results/opaque/ \;
           python3 "$STUDY/control.py" pilot --input .build/results --output .build/gate
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with: {name: blind-pilot-gate, path: .build/gate/, retention-days: 14}
+        with: {name: blind-pilot-gate, path: .build/gate/, retention-days: 14, include-hidden-files: true}
 
   simulation:
     needs: pilot-gate
@@ -226,7 +231,7 @@ jobs:
         run: python3 "$STUDY/study.py" simulation --shard "$SHARD" --shards 32 --gate .build/gate/gate.json --output .build/blind
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with: {name: 'blind-opaque-sim-${{ matrix.shard }}', path: .build/blind/opaque/, retention-days: 14, if-no-files-found: error}
+        with: {name: 'blind-opaque-sim-${{ matrix.shard }}', path: .build/blind/opaque/, retention-days: 14, include-hidden-files: true, if-no-files-found: error}
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -234,6 +239,7 @@ jobs:
           path: |
             .build/blind/
             !.build/blind/opaque/
+          include-hidden-files: true
           retention-days: 14
 
   simulation-gate:
@@ -252,10 +258,10 @@ jobs:
         name: Select only complete dual simulation survivors
         run: |
           mkdir -p .build/results/opaque
-          find .build/imports -name '*.json' -exec cp -n {} .build/results/opaque/ \;
+          find .build/imports -name '*.json' -exec cp --update=none-fail {} .build/results/opaque/ \;
           python3 "$STUDY/control.py" simulation --input .build/results --output .build/gate
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with: {name: blind-simulation-gate, path: .build/gate/, retention-days: 14}
+        with: {name: blind-simulation-gate, path: .build/gate/, retention-days: 14, include-hidden-files: true}
 
   formal:
     needs: simulation-gate
@@ -281,7 +287,7 @@ jobs:
         run: python3 "$STUDY/study.py" formal --id "$MUTANT_ID" --gate .build/gate/gate.json --output .build/blind
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with: {name: 'blind-opaque-formal-${{ matrix.id }}', path: .build/blind/opaque/, retention-days: 14, if-no-files-found: error}
+        with: {name: 'blind-opaque-formal-${{ matrix.id }}', path: .build/blind/opaque/, retention-days: 14, include-hidden-files: true, if-no-files-found: error}
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -291,6 +297,7 @@ jobs:
             !.build/blind/opaque/
             !.build/blind/**/work/src/
             !.build/blind/**/work/model/
+          include-hidden-files: true
           retention-days: 14
 
   freeze:
@@ -305,7 +312,7 @@ jobs:
       - name: Publish the opaque result table and identities
         run: |
           mkdir -p .build/results/opaque
-          find .build/imports -name '*.json' -exec cp -n {} .build/results/opaque/ \;
+          find .build/imports -name '*.json' -exec cp --update=none-fail {} .build/results/opaque/ \;
           python3 "$STUDY/control.py" freeze --input .build/results --output .build/freeze
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with: {name: blind-frozen-results, path: .build/freeze/, retention-days: 14, if-no-files-found: error}
+        with: {name: blind-frozen-results, path: .build/freeze/, retention-days: 14, include-hidden-files: true, if-no-files-found: error}

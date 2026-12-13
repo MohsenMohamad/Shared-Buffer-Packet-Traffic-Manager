@@ -7,6 +7,7 @@ from contextlib import contextmanager
 import csv
 from datetime import datetime
 from dataclasses import asdict
+import gzip
 import hashlib
 import importlib.util
 import io
@@ -474,11 +475,21 @@ def run_case(args, row, profile, latency, side, boundary, formal=None):
             if reply.returncode or not (private / 'result.json').is_file():
                 raise ValueError('Study worker failed; private worker log retained')
             result = json.loads((private / 'result.json').read_text())
+            captures = source / '.build/runs/failures'
+            if captures.is_dir():
+                shutil.copytree(captures, private / 'failure-captures')
+
     except (OSError, ValueError, subprocess.SubprocessError, KeyError) as exc:
         (private / 'infrastructure.txt').write_text(repr(exc) + '\n')
         result = dict(id=row['id'], block=row['block'], profile=profile, latency=latency,
                       environment=side, boundary=boundary, status='INVALID', formal=formal)
     save(result_path, result)
+    for trace in (private / 'run').glob('*/*.hex'):
+        if trace.stat().st_size < 65536:
+            continue
+        with trace.open('rb') as raw, gzip.open(trace.with_suffix('.hex.gz'), 'wb', compresslevel=1) as archived:
+            shutil.copyfileobj(raw, archived)
+        trace.unlink()
     print(identifier, result['status'], flush=True)
     return result
 
@@ -531,6 +542,11 @@ def main():
     if Path(os.environ['UVM_HOME']).resolve() != args.installation / '.deps/src/uvm':
         raise SystemExit('Prepared UVM source path differs from the installation root')
     stamp = args.installation / '.tools/setup.json'
+    setup = json.loads(stamp.read_text())
+    dependency_lock = json.loads(git(args.root, 'show', f'{BASE}:tools/dependencies.json'))
+    package_lock = json.loads(git(args.root, 'show', f'{BASE}:tools/packages.lock.json'))
+    if setup['sources'] != dependency_lock or setup['packages'] != package_lock['packages']:
+        raise SystemExit('Installation stamp differs from the frozen locks')
     save(args.output / 'toolchain.json', {'setup_sha256': file_hash(stamp),
         'tools': {name: file_hash(shutil.which(name)) for name in (
             'verilator', 'verilator_bin', 'verilator_coverage', 'yosys', 'yosys-abc',

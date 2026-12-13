@@ -108,3 +108,9 @@ Keep metadata and raw source-bearing evidence in separate artifacts.
 Commit the protocol and freeze digests before opening any measurement
 description, patch contents or mutant trace for diagnosis. Post-freeze
 diagnostics do not change blind result identities.
+
+Clean-baseline infrastructure corrections before the pilot normalized UVM
+completion records to their live report lines, supplied the registered pool
+proof capture inputs, and enabled hidden-path artifact collection. Large text
+observations are compressed after the last replay that consumes them. No
+selected workload, source, assertion, solver or outcome rule changed.

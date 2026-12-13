@@ -3,7 +3,6 @@
 from argparse import Namespace
 from datetime import datetime
 import json
-import os
 from pathlib import Path
 import re
 
@@ -77,7 +76,16 @@ def measure(args, identity):
             formal_plant=None, formal_neighbor=False, formal_depth=int(depth), timeout=int(wall),
         ), args.profile, args.latency)
     else:
-        run = Run(args.output / 'proof', args.profile)
+        if block == 'pools':
+            from multi_egress_pools import CANDIDATE_SET, CANDIDATE_DV, FORMAL_DV, PRODUCTION, SOURCES
+            source_paths = sorted(set([CANDIDATE_SET, *CANDIDATE_DV, *FORMAL_DV, *PRODUCTION, *SOURCES]))
+        else:
+            registry = sources(queue_set if block == 'queues' else sched_set)
+            source_paths = [*registry['sources'], *registry['headers']]
+            if block == 'queues':
+                from multi_egress_queues import FORMAL_HARNESS
+                source_paths.append(FORMAL_HARNESS)
+        run = Run(args.output / 'proof', args.profile, source_paths)
         run.provenance.update(identity)
         options = Namespace(formal_mode=job, timeout=limit, formal_solver=None, candidate_revision=BASE)
         if block == 'pools':
@@ -90,7 +98,7 @@ def measure(args, identity):
             pool(run, options, POOL_PROFILES[args.profile])
             run.finish()
         elif block == 'queues':
-            queue(run, options, sources(queue_set), [])
+            queue(run, options, sources(queue_set), source_paths)
         elif block == 'scheduler':
             scheduler(run, options, read('sources/' + sched_set + '.json'), sources(sched_set))
     results = [read_result(path, identity) for path in sorted(args.output.glob('*/*/manifest.json'))]
