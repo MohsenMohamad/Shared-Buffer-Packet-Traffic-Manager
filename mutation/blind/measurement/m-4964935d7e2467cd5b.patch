@@ -1,0 +1,8 @@
+diff --git a/rtl/multi_egress/tm_memory_tx_system.sv b/rtl/multi_egress/tm_memory_tx_system.sv
+--- a/rtl/multi_egress/tm_memory_tx_system.sv
++++ b/rtl/multi_egress/tm_memory_tx_system.sv
+@@ -62,3 +62,3 @@
+     tm_scheduler #(.PROFILE(PROFILE), .MEM_RD_LATENCY(MEM_RD_LATENCY)) scheduler (
+-        .clk, .rst_n, .run_enable(run_enable && initialized), .queue_config, .port_config,
++        .clk, .rst_n, .run_enable(run_enable || initialized), .queue_config, .port_config,
+         .tx_accept(accept), .publication, .published(), .head(), .active(), .depth(),

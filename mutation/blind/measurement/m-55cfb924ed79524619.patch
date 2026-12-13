@@ -1,0 +1,8 @@
+diff --git a/rtl/multi_egress/tm_memory_tx.sv b/rtl/multi_egress/tm_memory_tx.sv
+--- a/rtl/multi_egress/tm_memory_tx.sv
++++ b/rtl/multi_egress/tm_memory_tx.sv
+@@ -111,3 +111,3 @@
+             .clk, .rst_n, .issue(grant[lane]),
+-            .capture(capture.enable && capture.egress == tx_id_t'(lane)),
++            .capture(capture.enable && capture.egress == tx_id_t'((lane+1)%N_TX)),
+             .retire(cell_final[lane]), .capture_slot(capture.slot),

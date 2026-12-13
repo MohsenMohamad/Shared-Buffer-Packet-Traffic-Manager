@@ -1,0 +1,8 @@
+diff --git a/rtl/multi_egress/tm_drr_state.sv b/rtl/multi_egress/tm_drr_state.sv
+--- a/rtl/multi_egress/tm_drr_state.sv
++++ b/rtl/multi_egress/tm_drr_state.sv
+@@ -81,3 +81,3 @@
+                 next_open = 1'b0;
+-                next_deficit = '0;
++                next_deficit = deficit[cls];
+             end else if (visit_events[cls]) begin

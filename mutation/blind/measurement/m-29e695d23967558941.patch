@@ -1,0 +1,8 @@
+diff --git a/rtl/multi_egress/tm_drr_state.sv b/rtl/multi_egress/tm_drr_state.sv
+--- a/rtl/multi_egress/tm_drr_state.sv
++++ b/rtl/multi_egress/tm_drr_state.sv
+@@ -35,3 +35,3 @@
+     assign new_park = window && mode != PACKET_RR && !strict_wins &&
+-        current_valid && !eligible[cursor];
++        current_valid && !eligible[cursor + class_id_t'(1)];
+     assign retain_examined = dispatch && !drained;

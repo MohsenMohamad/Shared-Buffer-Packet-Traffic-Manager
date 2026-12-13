@@ -1,0 +1,8 @@
+diff --git a/rtl/multi_egress/tm_tx_returns.sv b/rtl/multi_egress/tm_tx_returns.sv
+--- a/rtl/multi_egress/tm_tx_returns.sv
++++ b/rtl/multi_egress/tm_tx_returns.sv
+@@ -17,3 +17,3 @@
+     for (genvar lane = 0; lane < N_TX; lane++) begin : g_lane
+-        assign tx_present[lane] = accepted_cell_final[lane];
++        assign tx_present[lane] = accepted_cell_final[lane] && !accept[lane].frame_final;
+         assign tx_final[lane] = accept[lane].frame_final;

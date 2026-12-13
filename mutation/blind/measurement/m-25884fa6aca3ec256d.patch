@@ -1,0 +1,8 @@
+diff --git a/rtl/multi_egress/tm_queues.sv b/rtl/multi_egress/tm_queues.sv
+--- a/rtl/multi_egress/tm_queues.sv
++++ b/rtl/multi_egress/tm_queues.sv
+@@ -67,3 +67,3 @@
+         .write_egress(publication_egress),
+-        .write_tail(queue_state[publication_qid].tail),
++        .write_tail(queue_state[publication_qid].head),
+         .write_successor(publication.desc), .lookup_head(selected_head), .successor

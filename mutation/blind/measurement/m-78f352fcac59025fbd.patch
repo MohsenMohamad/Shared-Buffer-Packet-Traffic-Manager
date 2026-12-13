@@ -1,0 +1,8 @@
+diff --git a/rtl/multi_egress/tm_queues.sv b/rtl/multi_egress/tm_queues.sv
+--- a/rtl/multi_egress/tm_queues.sv
++++ b/rtl/multi_egress/tm_queues.sv
+@@ -55,3 +55,3 @@
+             desc: selected_head[egress],
+-            metadata: head[selected_qid[egress]].metadata
++            metadata: head[{tx_id_t'(egress), class_id_t'(0)}].metadata
+         };

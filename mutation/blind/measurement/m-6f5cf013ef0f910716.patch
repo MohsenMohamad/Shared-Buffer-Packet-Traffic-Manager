@@ -1,0 +1,8 @@
+diff --git a/rtl/multi_egress/tm_class_select.sv b/rtl/multi_egress/tm_class_select.sv
+--- a/rtl/multi_egress/tm_class_select.sv
++++ b/rtl/multi_egress/tm_class_select.sv
+@@ -33,3 +33,3 @@
+                 examined = candidate;
+-                found = 1'b1;
++                found = 1'b0;
+             end

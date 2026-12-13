@@ -1,0 +1,8 @@
+diff --git a/rtl/multi_egress/tm_scheduler_core.sv b/rtl/multi_egress/tm_scheduler_core.sv
+--- a/rtl/multi_egress/tm_scheduler_core.sv
++++ b/rtl/multi_egress/tm_scheduler_core.sv
+@@ -68,3 +68,3 @@
+             assign quantum[cls] = queue_config[Q].quantum;
+-            assign eligible[cls] = active[Q] && head[Q].present &&
++            assign eligible[cls] = active[Q] || head[Q].present &&
+                 (!queue_config[Q].bucket.enabled ||

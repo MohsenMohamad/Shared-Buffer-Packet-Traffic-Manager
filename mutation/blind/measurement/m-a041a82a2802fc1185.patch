@@ -1,0 +1,8 @@
+diff --git a/rtl/multi_egress/tm_scheduler_core.sv b/rtl/multi_egress/tm_scheduler_core.sv
+--- a/rtl/multi_egress/tm_scheduler_core.sv
++++ b/rtl/multi_egress/tm_scheduler_core.sv
+@@ -72,3 +72,3 @@
+                 (!port_config[egress].bucket.enabled ||
+-                 head_length[cls] <= port_balance[egress][31:16]);
++                 head_length[cls] <= port_balance[egress][30:15]);
+             assign dispatched_here = binding[egress].present && dispatched_class == class_id_t'(cls);

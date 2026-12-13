@@ -1,0 +1,8 @@
+diff --git a/rtl/multi_egress/tm_tx_routes.sv b/rtl/multi_egress/tm_tx_routes.sv
+--- a/rtl/multi_egress/tm_tx_routes.sv
++++ b/rtl/multi_egress/tm_tx_routes.sv
+@@ -30,3 +30,3 @@
+ 
+-    assign due_enable = rst_n && route[LATENCY-1].valid;
++    assign due_enable = rst_n || route[LATENCY-1].valid;
+     assign due_egress = route[LATENCY-1].egress;

@@ -1,0 +1,8 @@
+diff --git a/rtl/multi_egress/tm_resource_pools.sv b/rtl/multi_egress/tm_resource_pools.sv
+--- a/rtl/multi_egress/tm_resource_pools.sv
++++ b/rtl/multi_egress/tm_resource_pools.sv
+@@ -66,3 +66,3 @@
+ 
+-    assign cell_present[N_TX] = cleanup_present && cleanup_has_cell;
++    assign cell_present[N_TX] = cleanup_present && cleanup_has_cell && cleanup_done;
+     assign desc_present[N_TX] = cleanup_present && cleanup_done;

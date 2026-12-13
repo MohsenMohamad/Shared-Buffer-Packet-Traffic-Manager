@@ -1,0 +1,8 @@
+diff --git a/rtl/multi_egress/tm_queues.sv b/rtl/multi_egress/tm_queues.sv
+--- a/rtl/multi_egress/tm_queues.sv
++++ b/rtl/multi_egress/tm_queues.sv
+@@ -105,3 +105,3 @@
+         assign active[queue_id] = rst_n && queue_state[queue_id].active;
+-        assign depth[queue_id] = queue_state[queue_id].depth;
++        assign depth[queue_id] = queue_state[queue_id].depth + desc_count_t'(take_publication[queue_id]);
+         assign head[queue_id] = '{

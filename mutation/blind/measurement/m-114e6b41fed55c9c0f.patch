@@ -1,0 +1,8 @@
+diff --git a/rtl/multi_egress/tm_tx_slots.sv b/rtl/multi_egress/tm_tx_slots.sv
+--- a/rtl/multi_egress/tm_tx_slots.sv
++++ b/rtl/multi_egress/tm_tx_slots.sv
+@@ -24,3 +24,3 @@
+     always_comb begin
+-        has_credit = 1'b0;
++        has_credit = 1'b1;
+         head_buffered = 1'b0;

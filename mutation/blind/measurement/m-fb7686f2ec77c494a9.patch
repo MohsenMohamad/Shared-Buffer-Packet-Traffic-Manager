@@ -1,0 +1,8 @@
+diff --git a/rtl/multi_egress/tm_tx_serializer.sv b/rtl/multi_egress/tm_tx_serializer.sv
+--- a/rtl/multi_egress/tm_tx_serializer.sv
++++ b/rtl/multi_egress/tm_tx_serializer.sv
+@@ -44,3 +44,3 @@
+     assign accept.frame_final = accept.beat && last;
+-    assign cell_final = accept.beat && (last || beat_index == beat_index_t'(CELL_BEATS-1));
++    assign cell_final = accept.beat && (last || beat_index == beat_index_t'(CELL_BEATS-2));
+ 

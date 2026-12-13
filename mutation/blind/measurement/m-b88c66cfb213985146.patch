@@ -1,0 +1,8 @@
+diff --git a/rtl/multi_egress/tm_scheduler_core.sv b/rtl/multi_egress/tm_scheduler_core.sv
+--- a/rtl/multi_egress/tm_scheduler_core.sv
++++ b/rtl/multi_egress/tm_scheduler_core.sv
+@@ -103,3 +103,3 @@
+             .clk, .rst_n, .running, .start, .config_value(port_config[egress].bucket),
+-            .charge(binding[egress].present), .length(binding[egress].metadata.length),
++            .charge(binding[egress].present && tx_accept[egress].beat), .length(binding[egress].metadata.length),
+             .balance(port_balance[egress])

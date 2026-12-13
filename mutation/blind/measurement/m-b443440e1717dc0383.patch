@@ -1,0 +1,8 @@
+diff --git a/rtl/multi_egress/tm_drr_state.sv b/rtl/multi_egress/tm_drr_state.sv
+--- a/rtl/multi_egress/tm_drr_state.sv
++++ b/rtl/multi_egress/tm_drr_state.sv
+@@ -47,3 +47,3 @@
+                 next_position = '{
+-                    retain_examined ? examined : examined + class_id_t'(1), retain_examined
++                    retain_examined ? cursor : examined + class_id_t'(1), retain_examined
+                 };

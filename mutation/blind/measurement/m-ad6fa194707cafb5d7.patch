@@ -1,0 +1,8 @@
+diff --git a/rtl/multi_egress/tm_tx_reader.sv b/rtl/multi_egress/tm_tx_reader.sv
+--- a/rtl/multi_egress/tm_tx_reader.sv
++++ b/rtl/multi_egress/tm_tx_reader.sv
+@@ -37,3 +37,3 @@
+     assign selected_count = active_unread ? active_owner.metadata.cells : next_owner.metadata.cells;
+-    assign eligible = enabled && has_credit && (active_unread ||
++    assign eligible = enabled || has_credit && (active_unread ||
+         (next_owner.present && selected.position < selected_count));

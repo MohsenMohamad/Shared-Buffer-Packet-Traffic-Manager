@@ -1,0 +1,8 @@
+diff --git a/rtl/multi_egress/tm_queue_merge.sv b/rtl/multi_egress/tm_queue_merge.sv
+--- a/rtl/multi_egress/tm_queue_merge.sv
++++ b/rtl/multi_egress/tm_queue_merge.sv
+@@ -15,3 +15,3 @@
+     assign last = old_state.depth == desc_count_t'(1);
+-    assign take_publication = append && (!old_state.active || (remove && last));
++    assign take_publication = append || (!old_state.active || (remove && last));
+     assign follow_successor = remove && !last;

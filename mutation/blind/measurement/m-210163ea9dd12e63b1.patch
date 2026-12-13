@@ -1,0 +1,8 @@
+diff --git a/rtl/multi_egress/tm_tx_reader.sv b/rtl/multi_egress/tm_tx_reader.sv
+--- a/rtl/multi_egress/tm_tx_reader.sv
++++ b/rtl/multi_egress/tm_tx_reader.sv
+@@ -38,3 +38,3 @@
+     assign eligible = enabled && has_credit && (active_unread ||
+-        (next_owner.present && selected.position < selected_count));
++        (next_owner.present && selected.position < selected_count && !active_owner.present));
+     assign selected_cell = '{

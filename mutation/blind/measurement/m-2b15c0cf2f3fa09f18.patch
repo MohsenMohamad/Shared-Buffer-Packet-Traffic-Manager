@@ -1,0 +1,8 @@
+diff --git a/rtl/multi_egress/tm_queues.sv b/rtl/multi_egress/tm_queues.sv
+--- a/rtl/multi_egress/tm_queues.sv
++++ b/rtl/multi_egress/tm_queues.sv
+@@ -39,3 +39,3 @@
+ 
+-    assign publish = rst_n && publication.present;
++    assign publish = rst_n || publication.present;
+     assign publication_qid = publication.qid;

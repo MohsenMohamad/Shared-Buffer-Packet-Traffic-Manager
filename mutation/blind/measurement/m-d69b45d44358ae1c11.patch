@@ -1,0 +1,8 @@
+diff --git a/rtl/multi_egress/tm_drr_state.sv b/rtl/multi_egress/tm_drr_state.sv
+--- a/rtl/multi_egress/tm_drr_state.sv
++++ b/rtl/multi_egress/tm_drr_state.sv
+@@ -43,3 +43,3 @@
+         if (window) begin
+-            if (dispatch && mode == PACKET_RR)
++            if (dispatch && mode != PACKET_RR)
+                 next_position = '{dispatched_class + class_id_t'(1), 1'b0};

@@ -1,0 +1,8 @@
+diff --git a/rtl/multi_egress/tm_tx_slots.sv b/rtl/multi_egress/tm_tx_slots.sv
+--- a/rtl/multi_egress/tm_tx_slots.sv
++++ b/rtl/multi_egress/tm_tx_slots.sv
+@@ -25,3 +25,3 @@
+         has_credit = 1'b0;
+-        head_buffered = 1'b0;
++        head_buffered = 1'b1;
+         issue_slot = '0;

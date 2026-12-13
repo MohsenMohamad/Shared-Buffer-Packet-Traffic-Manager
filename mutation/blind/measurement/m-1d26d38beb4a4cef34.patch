@@ -1,0 +1,8 @@
+diff --git a/rtl/multi_egress/tm_frame_slots.sv b/rtl/multi_egress/tm_frame_slots.sv
+--- a/rtl/multi_egress/tm_frame_slots.sv
++++ b/rtl/multi_egress/tm_frame_slots.sv
+@@ -27,3 +27,3 @@
+     assign remaining = beats[active_index];
+-    assign window = rst_n && running && !next_owner.present &&
++    assign window = rst_n && running && (!next_owner.present || accept.frame_final) &&
+         (!active_owner.present || remaining <= beat_count_t'(tm_multi_fixed::BIND_REMAINING_BEATS));

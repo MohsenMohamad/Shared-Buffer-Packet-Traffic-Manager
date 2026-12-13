@@ -1,0 +1,8 @@
+diff --git a/rtl/multi_egress/tm_class_select.sv b/rtl/multi_egress/tm_class_select.sv
+--- a/rtl/multi_egress/tm_class_select.sv
++++ b/rtl/multi_egress/tm_class_select.sv
+@@ -42,3 +42,3 @@
+     assign select_head.present = window &&
+-        (strict_wins || (found && (mode == PACKET_RR || fits_deficit[examined])));
++        (strict_wins || (found && (mode == PACKET_RR || fits_deficit[examined + class_id_t'(1)])));
+ endmodule

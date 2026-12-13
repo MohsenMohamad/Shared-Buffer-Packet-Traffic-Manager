@@ -1,0 +1,8 @@
+diff --git a/rtl/multi_egress/tm_cell_pool.sv b/rtl/multi_egress/tm_cell_pool.sv
+--- a/rtl/multi_egress/tm_cell_pool.sv
++++ b/rtl/multi_egress/tm_cell_pool.sv
+@@ -39,3 +39,3 @@
+             if (return_present[lane]) begin
+-                returned[return_cell[lane]] = 1'b1;
++                returned[return_cell[lane]] = 1'b0;
+                 return_count += DELTA_W'(1);

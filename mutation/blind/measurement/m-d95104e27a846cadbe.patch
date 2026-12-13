@@ -1,0 +1,8 @@
+diff --git a/rtl/multi_egress/tm_scheduler.sv b/rtl/multi_egress/tm_scheduler.sv
+--- a/rtl/multi_egress/tm_scheduler.sv
++++ b/rtl/multi_egress/tm_scheduler.sv
+@@ -42,3 +42,3 @@
+         enabled_publication = publication;
+-        enabled_publication.present = running && publication.present;
++        enabled_publication.present = running && publication.present && run_enable;
+     end

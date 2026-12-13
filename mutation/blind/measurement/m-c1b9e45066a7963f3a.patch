@@ -1,0 +1,8 @@
+diff --git a/rtl/multi_egress/tm_reservation_accounting.sv b/rtl/multi_egress/tm_reservation_accounting.sv
+--- a/rtl/multi_egress/tm_reservation_accounting.sv
++++ b/rtl/multi_egress/tm_reservation_accounting.sv
+@@ -41,3 +41,3 @@
+         for (int lane = 0; lane <= N_TX; lane++) released_sum += released_delta[lane];
+-        unreserved_next = delta_t'(unreserved) + released_sum - reserved_sum;
++        unreserved_next = delta_t'(unreserved) + released_sum - (released_sum == '0 ? reserved_sum : '0);
+     end

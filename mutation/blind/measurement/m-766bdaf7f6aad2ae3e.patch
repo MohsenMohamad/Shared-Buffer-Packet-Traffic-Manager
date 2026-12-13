@@ -1,0 +1,8 @@
+diff --git a/rtl/multi_egress/tm_tx_routes.sv b/rtl/multi_egress/tm_tx_routes.sv
+--- a/rtl/multi_egress/tm_tx_routes.sv
++++ b/rtl/multi_egress/tm_tx_routes.sv
+@@ -32,3 +32,3 @@
+     assign due_egress = route[LATENCY-1].egress;
+-    assign due_slot = route[LATENCY-1].slot;
++    assign due_slot = route[0].slot;
+ endmodule

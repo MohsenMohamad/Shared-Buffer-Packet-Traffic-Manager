@@ -1,0 +1,8 @@
+diff --git a/rtl/multi_egress/tm_cell_links.sv b/rtl/multi_egress/tm_cell_links.sv
+--- a/rtl/multi_egress/tm_cell_links.sv
++++ b/rtl/multi_egress/tm_cell_links.sv
+@@ -18,3 +18,3 @@
+         if (append.enable)
+-            successors[append.predecessor] <= append.successor;
++            successors[append.successor] <= append.predecessor;
+     end

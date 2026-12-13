@@ -1,0 +1,8 @@
+diff --git a/rtl/multi_egress/tm_frame_slots.sv b/rtl/multi_egress/tm_frame_slots.sv
+--- a/rtl/multi_egress/tm_frame_slots.sv
++++ b/rtl/multi_egress/tm_frame_slots.sv
+@@ -40,3 +40,3 @@
+             active_index <= '0;
+-        else if (retire && next_owner.present)
++        else if (retire && (next_owner.present || binding.present))
+             active_index <= ~active_index;

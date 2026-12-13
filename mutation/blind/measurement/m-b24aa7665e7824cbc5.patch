@@ -1,0 +1,8 @@
+diff --git a/rtl/multi_egress/tm_queue_merge.sv b/rtl/multi_egress/tm_queue_merge.sv
+--- a/rtl/multi_egress/tm_queue_merge.sv
++++ b/rtl/multi_egress/tm_queue_merge.sv
+@@ -16,3 +16,3 @@
+     assign take_publication = append && (!old_state.active || (remove && last));
+-    assign follow_successor = remove && !last;
++    assign follow_successor = remove && !last && !append;
+     assign append_link = append && old_state.active && !(remove && last);

@@ -1,0 +1,8 @@
+diff --git a/rtl/multi_egress/tm_token_bucket.sv b/rtl/multi_egress/tm_token_bucket.sv
+--- a/rtl/multi_egress/tm_token_bucket.sv
++++ b/rtl/multi_egress/tm_token_bucket.sv
+@@ -25,3 +25,3 @@
+         else if (start)
+-            balance <= config_value.enabled ? capacity : '0;
++            balance <= config_value.enabled ? balance_t'(config_value.rate) : '0;
+         else if (running && config_value.enabled)

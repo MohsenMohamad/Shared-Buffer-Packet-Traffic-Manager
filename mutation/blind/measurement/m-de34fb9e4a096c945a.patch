@@ -1,0 +1,8 @@
+diff --git a/rtl/multi_egress/tm_payload_banked.sv b/rtl/multi_egress/tm_payload_banked.sv
+--- a/rtl/multi_egress/tm_payload_banked.sv
++++ b/rtl/multi_egress/tm_payload_banked.sv
+@@ -23,3 +23,3 @@
+         always_ff @(posedge clk) begin
+-            if (write_command.enable && write_command.address[0] == 1'(bank))
++            if (write_command.enable && write_command.address[0] == (1'(bank) ^ 1'(write_command.address >> 1)))
+                 cells[row_t'(write_command.address >> 1)] <= write_command.data;

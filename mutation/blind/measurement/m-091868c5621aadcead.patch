@@ -1,0 +1,8 @@
+diff --git a/rtl/multi_egress/tm_tx_slots.sv b/rtl/multi_egress/tm_tx_slots.sv
+--- a/rtl/multi_egress/tm_tx_slots.sv
++++ b/rtl/multi_egress/tm_tx_slots.sv
+@@ -48,3 +48,3 @@
+             if (issue)
+-                insert <= {insert[DATA_SLOTS-2:0], insert[DATA_SLOTS-1]};
++                insert <= {insert[0], insert[DATA_SLOTS-1:1]};
+             if (retire)

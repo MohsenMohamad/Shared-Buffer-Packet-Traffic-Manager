@@ -1,0 +1,8 @@
+diff --git a/rtl/multi_egress/tm_payload_banked.sv b/rtl/multi_egress/tm_payload_banked.sv
+--- a/rtl/multi_egress/tm_payload_banked.sv
++++ b/rtl/multi_egress/tm_payload_banked.sv
+@@ -25,3 +25,3 @@
+                 cells[row_t'(write_command.address >> 1)] <= write_command.data;
+-            if (read_command.enable)
++            if (read_command.enable && !(write_command.enable && write_command.address[0] == 1'(bank)))
+                 bank_data[bank] <= cells[row_t'(read_command.address >> 1)];

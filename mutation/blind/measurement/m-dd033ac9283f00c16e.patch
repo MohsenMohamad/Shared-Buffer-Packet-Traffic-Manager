@@ -1,0 +1,8 @@
+diff --git a/rtl/multi_egress/tm_descriptor_pool.sv b/rtl/multi_egress/tm_descriptor_pool.sv
+--- a/rtl/multi_egress/tm_descriptor_pool.sv
++++ b/rtl/multi_egress/tm_descriptor_pool.sv
+@@ -45,3 +45,3 @@
+         for (int lane = 0; lane < N_RX; lane++)
+-            commit_count += DELTA_W'(reserve_commit[lane]);
++            commit_count = reserve_commit[lane] ? DELTA_W'(lane + 1) : commit_count;
+ 
