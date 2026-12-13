@@ -15,6 +15,7 @@ from uuid import uuid4
 
 from evidence import Case, IGNORED, ROOT, Run, completed, output, sha
 from formal_solver import DEFAULT_SOLVER, smtbmc_engine, verify_solver
+from memory_tx_native import coverage_disposition, coverage_fields, coverage_totals, native_points, tx_rtl
 from memory_tx_mutations import DETECTORS, create as create_plants
 from registry import read, sources
 
@@ -28,10 +29,9 @@ CANDIDATE_SEEDS = (*SEEDS, 263, 269, 277, 281, 293, 307, 317, 331, 347, 359, 373
 FORMAL_PLANTS = {'route-late': 'a_route', 'physical-slot': 'a_physical_enables',
                  'issue-full': 'a_credit', 'offer-late': 'a_presentation',
                  'stalled-return': 'a_return', 'early-descriptor': 'a_return'}
-CODE_COVERAGE = ('line', 'branch', 'expr', 'toggle_0_to_1', 'toggle_1_to_0')
 PROFILES = {'primary': 0, 'small': 1}
 TOOL_INPUTS = ('Makefile', 'tools/run.py', 'tools/registry.py', 'tools/evidence.py',
-               'tools/failure_capture.py', 'tools/multi_egress_memory_tx.py',
+               'tools/failure_capture.py', 'tools/multi_egress_memory_tx.py', 'tools/memory_tx_native.py',
                'tools/dependencies.json', 'tools/packages.lock.json')
 CONTRACTS = ('docs/implementation/memory-tx-boundary.md', 'docs/spec/payload-memory.md',
              'docs/spec/multi-egress-traffic-manager.md', 'docs/spec/multi-egress-interfaces.md',
@@ -65,13 +65,6 @@ def case(run, name):
     result = Case(run, name)
     result.data['source_capture_paths'] = run.provenance['source_identity_paths']
     return result
-
-
-def tx_rtl(path):
-    source = Path(path)
-    return ('/rtl/' in '/' + str(source) and
-            source.stem.startswith(('tm_memory_tx', 'tm_payload_', 'tm_cell_links',
-                                    'tm_read_arbiter', 'tm_tx_')))
 
 
 def code_coverage_configuration(build, registered, uvm=None):
@@ -128,6 +121,8 @@ def simulate(run, args, executable, name, parameters, marker, switches=(), keep_
     if args.action == CANDIDATE and result[0] == 'PASS':
         for artifact in ('physical_commits', 'sampled_edge_stream', 'simulator_coverage'):
             raw = Path(sim.data['artifacts'][artifact])
+            if artifact == 'simulator_coverage' and coverage_class == 'legal':
+                continue
             if raw.is_file() and (artifact != 'sampled_edge_stream' or not keep_trace):
                 compressed = raw.with_suffix(raw.suffix + '.gz')
                 with raw.open('rb') as source, gzip.open(compressed, 'wb', compresslevel=1) as dest:
@@ -485,56 +480,6 @@ def qualify_uvm_plants(run, args, executable, parameters, command, replacements,
             shutil.rmtree(modified_executable.parent)
 
 
-def coverage_fields(key):
-    return dict(field.split('\x02', 1) for field in key.split('\x01') if '\x02' in field)
-
-
-def coverage_disposition(point, parameters):
-    module = Path(point['f']).stem
-    if (module == 'tm_tx_routes' and parameters.get('latency') == 1 and
-            point['t'] == 'line' and point.get('l') == '26'):
-        return 'structurally-unreachable', 'No additional route stage exists at L=1.'
-    if point['t'] == 'toggle':
-        signal = re.sub(r':[01]->[01]$', '', point['o'])
-        if signal.endswith('.keep[0]'):
-            return 'constant', 'Every complete or partial beat has a valid first byte.'
-        if re.fullmatch(r'slot_control\[\d+\]\[\d+\]\.destination\[0\]', signal):
-            return 'constant', 'The slot control reports its elaborated bank index.'
-        if module == 'tm_tx_serializer' and re.fullmatch(r'(?:offer\.)?destination\[\d+\]', signal):
-            return 'constant', 'Each serializer is wired to its elaborated physical egress.'
-        length_bit = re.search(r'\.length\[(\d+)\]$', signal)
-        limit = 192 if parameters.get('profile') == 'small' else 1536
-        if length_bit and int(length_bit[1]) >= limit.bit_length():
-            return 'contract-constrained', f'Legal bound owners carry at most {limit} bytes.'
-        cells = (limit + 63) // 64
-        count_bit = re.search(r'(?:\.cells|\.position|^selected_count)\[(\d+)\]$', signal)
-        if count_bit and int(count_bit[1]) >= cells.bit_length():
-            return 'contract-constrained', f'Legal frame counts and the one-past-last traversal index are at most {cells}.'
-        qid = re.fullmatch(r'(binding|active_owner|next_owner)\[(\d+)\]\.qid\[(\d+)\]|'
-                           r'(?:tx_qid|retiring_qid|qid)\[(\d+)\]\[(\d+)\]', signal)
-        if qid:
-            lane = int(qid[2] or qid[4])
-            bit = int(qid[3] or qid[5])
-            if bit >= 2 and not (lane & (1 << (bit - 2))):
-                return 'contract-constrained', 'The upper queue ID bits encode the physical egress, with zero also allowed for empty owners.'
-            if bit >= 2 and qid[1] == 'binding' and parameters.get('stage') in ('B', 'C'):
-                return 'constant', 'The production queue binding retains its selected physical egress even when absent.'
-    return 'unresolved', 'No demonstrated exclusion or applicable production witness.'
-
-
-def coverage_totals(points):
-    counts = {kind: {'hit': 0, 'total': 0} for kind in CODE_COVERAGE}
-    for key, value in points.items():
-        fields = coverage_fields(key)
-        kind = fields['t']
-        if kind == 'toggle':
-            direction = '0_to_1' if fields['o'].endswith('0->1') else '1_to_0'
-            kind = f'toggle_{direction}'
-        counts[kind]['total'] += 1
-        counts[kind]['hit'] += int(value > 0)
-    return counts
-
-
 def publish_code_coverage(run):
     legacy, legal = {}, {}
     selected, excluded, missing = [], [], []
@@ -556,19 +501,11 @@ def publish_code_coverage(run):
         (selected if signoff else excluded).append(record)
         if signoff:
             parameters = item.data['parameters']
-        opener = gzip.open if coverage.endswith('.gz') else open
-        with opener(coverage, 'rt') as stream:
-            for line in stream:
-                if not line.startswith("C '"):
-                    continue
-                key, count = line[3:].rsplit("' ", 1)
-                fields = coverage_fields(key)
-                if tx_rtl(fields.get('f', '')) and fields.get('t') in ('line', 'branch', 'expr', 'toggle'):
-                    count = int(count)
-                    if item.data['test'] != 'directed-legal':
-                        legacy[key] = legacy.get(key, 0) + count
-                    if signoff:
-                        legal[key] = legal.get(key, 0) + count
+        for key, count in native_points(Path(coverage)).items():
+            if item.data['test'] != 'directed-legal':
+                legacy[key] = legacy.get(key, 0) + count
+            if signoff:
+                legal[key] = legal.get(key, 0) + count
     adjusted = legal.copy()
     unhit = []
     for key, value in sorted(legal.items()):
@@ -592,6 +529,35 @@ def publish_code_coverage(run):
     result = case(run, 'native-coverage-collection')
     result.data['parameters'] = parameters
     result.data['artifacts']['native_coverage_review'] = str(report)
+    reconciliation = result.path / 'native-reconciliation.json'
+    if legal and not missing:
+        merged = result.path / 'legal-native.dat'
+        step = result.execute(['verilator_coverage', '--write', str(merged),
+                               *(item['artifact'] for item in selected)], timeout=180, stem='merge')
+        independent = native_points(merged) if step['result'] == 'PASS' and merged.is_file() else {}
+        reconciliation.write_text(json.dumps({
+            'result': 'PASS' if independent == legal else 'FAIL', 'selected_cases': selected,
+            'counts': coverage_totals(independent), 'point_counts_equal': independent == legal,
+            'native_merge_sha256': sha(merged) if merged.is_file() else None,
+            'candidate_revision': run.provenance['candidate_revision'],
+            'dv_revision': run.provenance['dv_revision'],
+        }, indent=2) + '\n')
+        result.data['artifacts']['native_reconciliation'] = str(reconciliation)
+        if independent != legal:
+            result.finish('FAIL', 'Independent Verilator merge differs from legal native counters')
+            return
+        catalog = run.path / 'native-points.json.gz'
+        coverage_config = {item.data['coverage_configuration_sha256'] for item in run.cases
+                           if 'coverage_configuration_sha256' in item.data}
+        uvm_filter = next((item.data.get('coverage_configuration_sha256') for item in run.cases
+                           if item.data['test'] == 'uvm-build'), None)
+        with gzip.open(catalog, 'wt') as stream:
+            json.dump({'parameters': parameters, 'candidate_revision': run.provenance['candidate_revision'],
+                       'dv_revision': run.provenance['dv_revision'],
+                       'verilator_sha256': run.provenance['build_tool_identities']['verilator']['sha256'],
+                       'coverage_filters': sorted(coverage_config), 'uvm_filter': uvm_filter, 'points': legal,
+                       'unhit': unhit}, stream, separators=(',', ':'))
+        result.data['artifacts']['native_point_catalog'] = str(catalog)
     if not legal or missing:
         result.finish('TOOL_ERROR', 'Missing native database for legal production stimulus')
     else:

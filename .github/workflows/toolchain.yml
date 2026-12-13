@@ -6,6 +6,10 @@ on:
     branches: [main]
   workflow_dispatch:
     inputs:
+      memory_tx_native_baseline:
+        description: Prior run ID for a coverage-only A/B/C qualification
+        required: false
+        type: string
       pool_candidate_revision:
         description: Full pool RTL commit SHA for independent qualification
         required: false
@@ -130,6 +134,7 @@ jobs:
           if-no-files-found: error
   capability:
     needs: prepare
+    if: ${{ !inputs.memory_tx_native_baseline }}
     name: capability-${{ matrix.gate }}
     runs-on: ubuntu-24.04
     timeout-minutes: ${{ matrix.gate == 'scheduler-small' && 180 || startsWith(matrix.gate, 'scheduler-formal-') && 90 || 45 }}
@@ -296,6 +301,7 @@ jobs:
           if-no-files-found: error
   pool-preparation:
     needs: prepare
+    if: ${{ !inputs.memory_tx_native_baseline }}
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     env:
@@ -352,6 +358,7 @@ jobs:
           if-no-files-found: error
   queue-qualification:
     needs: prepare
+    if: ${{ !inputs.memory_tx_native_baseline }}
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     env:
@@ -467,7 +474,7 @@ jobs:
       matrix:
         profile: [small, primary]
         latency: [1, 2]
-        boundary: [A, B, C, formal, partitions, mutations]
+        boundary: ${{ fromJSON(inputs.memory_tx_native_baseline && '["A","B","C"]' || '["A","B","C","formal","partitions","mutations"]') }}
     env:
       CXX: g++-14
       RTL_REVISION: 582ba3cae05fa85efcd0ade827d56ef567bd11d2
@@ -564,10 +571,44 @@ jobs:
             .build/runs/**/manifest.json
             .build/runs/**/summary.json
             .build/runs/**/code-coverage.json
+            .build/runs/**/native-reconciliation.json
+            .build/runs/**/native-points.json.gz
             .build/runs/**/sv-coverage-closure/simulation.stdout
             .build/runs/**/pooled-*/simulation.stdout
             .build/runs/**/directed/simulation.stdout
             .build/runs/**/directed-legal/simulation.stdout
+          include-hidden-files: true
+          retention-days: 14
+          if-no-files-found: error
+  memory-tx-native-review:
+    needs: [repository, memory-tx-qualification]
+    if: ${{ inputs.memory_tx_native_baseline }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: memory-tx-manifests-*
+          path: .build/native-current
+          merge-multiple: true
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: memory-tx-manifests-*
+          path: .build/native-baseline
+          merge-multiple: true
+          run-id: ${{ inputs.memory_tx_native_baseline }}
+          github-token: ${{ github.token }}
+      - name: Reconcile native point dispositions
+        run: python3 tools/memory_tx_native_audit.py .build/native-baseline .build/native-current .build/native-review/summary.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: memory-tx-native-review-${{ github.sha }}
+          path: .build/native-review/
           include-hidden-files: true
           retention-days: 14
           if-no-files-found: error
@@ -596,7 +637,7 @@ jobs:
         run: echo "Diagnostic and result artifacts are preserved."
   full-ci-summary:
     name: full-ci-summary
-    if: ${{ always() }}
+    if: ${{ always() && !inputs.memory_tx_native_baseline }}
     needs: [repository, policy, prepare, capability, pool-preparation, queue-qualification, memory-tx-qualification]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
