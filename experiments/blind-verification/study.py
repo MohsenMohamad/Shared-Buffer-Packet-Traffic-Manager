@@ -47,6 +47,10 @@ INFRASTRUCTURE = {'CONFIG', 'DIRECTED_CONFIG', 'EMPTY_OBSERVATION', 'MONITOR_EDG
                   'MIXED_CYCLE', 'EDGE_SEQUENCE', 'OBSERVATION_DETECTOR',
                   'REPLAY', 'SEED_REPLAY', 'TRACE_INPUT', 'STIMULUS_RANDOM'}
 WATCHDOG = {'DRAIN', 'QUEUE_DRAIN', 'SHUTDOWN_WATCHDOG'}
+POOL_ASSERTION_FILES = {'tm_cell_pool.sv', 'tm_descriptor_pool.sv', 'tm_reservation_accounting.sv',
+                        'tm_resource_pools.sv'}
+DESIGNER_ASSERTION_FILES = {'tm_drr_assertions.sv', 'tm_scheduler_assertions.sv',
+                            'tm_memory_tx_assertions.sv'}
 BASE_BINDINGS = {
     'pools': 'tm_resource_pools', 'queues': 'tm_queues', 'scheduler': 'tm_scheduler',
     'modeled-queue': 'tm_scheduler_core', 'A': 'tm_memory_tx', 'B': 'tm_memory_tx_system', 'C': 'tm_memory_tx_pooled',
@@ -320,10 +324,11 @@ def detector(line):
     assertion = re.search(r'([^\s:]+\.svh?):\d+[^\n]*Assertion failed in ([^:\s]+)', line)
     if assertion:
         path, hierarchy = assertion.groups()
-        if path.startswith('rtl/') or '/rtl/' in path:
+        filename = Path(path).name
+        if path.startswith('rtl/') or '/rtl/' in path or filename in POOL_ASSERTION_FILES | {'tm_queues.sv'}:
             label = re.search(r'\bPOOL_ASSERT ([a-zA-Z0-9_]+)', line)
             return 'embedded-rtl-assertion', label[1] if label else hierarchy.split('.')[-1]
-        if '_assertions.sv' in path and 'designer/' in path:
+        if filename in DESIGNER_ASSERTION_FILES:
             return 'designer-assertion', hierarchy.split('.')[-1]
         if path.endswith('memory_tx_bench.sv') and 'MEM-09:' in line:
             return 'dv-assertion', 'MEM-09'
@@ -335,6 +340,10 @@ def detector(line):
     if not fatal:
         return None
     path, name = fatal.groups()
+    if name == 'POOL_ASSERT' and Path(path).name in POOL_ASSERTION_FILES:
+        label = re.search(r'\bPOOL_ASSERT ([a-zA-Z0-9_]+)', line)
+        if label:
+            return 'embedded-rtl-assertion', label[1]
     if name == 'POOL_SMOKE' and path.endswith('tm_pool_smoke_pkg.sv'):
         message = line.split('[POOL_SMOKE]', 1)[1].strip()
         if message.startswith('expected ') or message.startswith(('missing scenario', 'open replay')):
@@ -505,6 +514,29 @@ def worker(args):
                       args.boundary, args.output, args.installation, args.jobs)
 
 
+def adopt_record(previous, result_path, row, profile, latency, side, boundary, formal,
+                 effective_tree, run_id, accepted):
+    """Retain complete evidence for the same source tree and configuration."""
+    if not previous.is_file():
+        return None
+    prior = json.loads(previous.read_text())
+    expected = (row['id'], row['block'], profile, latency, side, boundary, formal)
+    identity = ('id', 'block', 'profile', 'latency', 'environment', 'boundary', 'formal')
+    if tuple(prior.get(field) for field in identity) != expected:
+        return None
+    if prior.get('effective_tree') != effective_tree or prior['status'] not in accepted:
+        return None
+    executions = prior.get('executions', [])
+    if prior['status'] != 'NOT_APPLICABLE' and (
+            not executions or any(test['status'] not in {'PASS', 'DETECTED', 'STOPPED_AFTER_DETECTION'}
+                                  for test in executions)):
+        return None
+    prior['reused_evidence_run'] = run_id
+    prior['reused_evidence_sha256'] = file_hash(previous)
+    save(result_path, prior)
+    return prior
+
+
 def run_case(args, row, profile, latency, side, boundary, formal=None):
     identifier = '--'.join((row['id'], side, profile, str(latency or 0), boundary))
     if formal:
@@ -513,23 +545,21 @@ def run_case(args, row, profile, latency, side, boundary, formal=None):
     private.mkdir(parents=True)
     result_path = args.output / 'opaque' / (identifier + '.json')
     if args.reuse_baseline:
-        previous = args.reuse_baseline / result_path.name
-        if previous.is_file():
-            prior = json.loads(previous.read_text())
-            baseline_tree = git(args.root, 'rev-parse', BASE + '^{tree}').decode().strip()
-            expected = (row['id'], row['block'], profile, latency, side, boundary, formal)
-            current = tuple(prior.get(field) for field in ('id', 'block', 'profile', 'latency',
-                                                           'environment', 'boundary', 'formal'))
-            if (current == expected and prior.get('effective_tree') == baseline_tree
-                    and prior['status'] == 'PASS' and prior.get('executions')
-                    and all(execution['status'] == 'PASS' for execution in prior['executions'])):
-                prior['baseline_evidence_run'] = args.reuse_run
-                prior['baseline_evidence_sha256'] = file_hash(previous)
-                save(result_path, prior)
-                print(identifier, 'PASS', 'reused baseline', flush=True)
-                return prior
+        baseline_tree = git(args.root, 'rev-parse', BASE + '^{tree}').decode().strip()
+        inherited = adopt_record(args.reuse_baseline / result_path.name, result_path, row, profile,
+                                 latency, side, boundary, formal, baseline_tree, args.reuse_run, {'PASS'})
+        if inherited:
+            print(identifier, 'PASS', 'reused baseline', flush=True)
+            return inherited
     try:
         with isolated(args.root, row, private) as (source, registration):
+            if args.reuse_pilot:
+                inherited = adopt_record(args.reuse_pilot / result_path.name, result_path, row, profile,
+                                         latency, side, boundary, formal, registration['effective_tree'],
+                                         args.reuse_run, COMPLETE)
+                if inherited:
+                    print(identifier, inherited['status'], 'reused pilot', flush=True)
+                    return inherited
             payload = dict(row=row, private=str(private), profile=profile, latency=latency,
                            side=side, boundary=boundary, output=str(private / 'run'), jobs=args.jobs,
                            installation=str(args.installation), formal=formal)
@@ -572,6 +602,7 @@ def main():
     p.add_argument('--shards', type=int)
     p.add_argument('--gate', type=Path)
     p.add_argument('--reuse-baseline', type=Path)
+    p.add_argument('--reuse-pilot', type=Path)
     p.add_argument('--reuse-run', type=int)
     args = p.parse_args()
     resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
@@ -614,9 +645,11 @@ def main():
             'verilator', 'verilator_bin', 'verilator_coverage', 'yosys', 'yosys-abc',
             'yosys-smtbmc', 'sby', 'bitwuzla', 'z3', os.environ.get('CXX', 'g++'))}})
     outputs = []
-    if args.reuse_baseline or args.reuse_run:
-        if args.action != 'baseline' or not (args.reuse_baseline and args.reuse_run):
-            p.error('Provide both baseline evidence and its hosted run ID for baseline reuse')
+    if args.reuse_baseline or args.reuse_pilot or args.reuse_run:
+        permitted = ((args.action == 'baseline' and args.reuse_baseline and not args.reuse_pilot)
+                     or (args.action == 'pilot' and args.reuse_pilot and not args.reuse_baseline))
+        if not permitted or not args.reuse_run:
+            p.error('Select the corresponding evidence directory and hosted run ID for reuse')
     for row in rows:
         if args.block and row['block'] != args.block or args.id and row['id'] != args.id:
             continue

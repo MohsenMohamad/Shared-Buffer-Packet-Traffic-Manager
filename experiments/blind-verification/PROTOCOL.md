@@ -132,3 +132,11 @@ The study registration corrects both conditions. The next baseline run
 reruns those affected records and retains individually passing records from
 run 49137109320 whose baseline tree, configuration and workloads match.
 Adopted records point to the prior evidence run and record SHA-256.
+
+The pilot produced an unattributed `POOL_ASSERT` record where Verilator
+reported a source basename. The study parser recognizes the registered pool,
+queue and designer assertion basenames and the frozen pool assertion labels.
+Affected configurations are rerun. Passing baselines and complete pilot
+records from run 49138397460 can be adopted by record digest and exact
+effective tree after reapplying the patch in isolation. The stimulus,
+stopping rules and functional verdict criteria remain the same.
