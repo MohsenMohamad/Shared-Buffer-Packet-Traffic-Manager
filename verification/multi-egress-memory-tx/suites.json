@@ -7,6 +7,8 @@
   },
   "candidate": {
     "requirements": ["MEM-08", "MEM-09"],
-    "source_set": null
+    "profiles": ["primary", "small"],
+    "read_latencies": [1, 2],
+    "source_set": "multi-egress-memory-tx-candidate"
   }
 }

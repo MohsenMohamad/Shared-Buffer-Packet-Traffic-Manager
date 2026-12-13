@@ -8,7 +8,8 @@ import subprocess
 
 # Only orientation/prose documents are cosmetic. Never allow all docs or *.md.
 COSMETIC = frozenset(('README.md',))
-REQUIRED = ('repository', 'policy', 'prepare', 'capability', 'pool-preparation', 'queue-qualification')
+REQUIRED = ('repository', 'policy', 'prepare', 'capability', 'pool-preparation',
+            'queue-qualification', 'memory-tx-qualification')
 
 
 def complete_paths(event, root, *, include_deletions=True):
@@ -29,6 +30,10 @@ def complete_paths(event, root, *, include_deletions=True):
 
 
 def decision(name, event, paths=None, complete=False):
+    if name == 'workflow_dispatch':
+        inputs = event.get('inputs', {})
+        if inputs.get('memory_tx_native_baseline') and inputs.get('memory_tx_native_source'):
+            return False, 'native coverage archive review requested'
     if name in ('push', 'workflow_dispatch'):
         return True, 'main push or manual request'
     if name != 'pull_request':

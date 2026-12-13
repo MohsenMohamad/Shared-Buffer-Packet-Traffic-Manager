@@ -18,9 +18,14 @@ class memory_tx_sequence extends uvm_sequence #(uvm_sequence_item);
     ram_pins_t ram_policy;
     virtual memory_tx_bus bus;
     int ports, capacity, max_length, latency;
+    int stage;
     int active_edges;
+    int minimum_edges = 4096;
     int unsigned seed;
     bit directed;
+    bit length_sweep;
+    string plant_witness;
+    bit plant_neighbor;
     drive_t pins;
     binding_t prepared[MAX_PORTS][2];
 
@@ -52,7 +57,8 @@ class memory_tx_sequence extends uvm_sequence #(uvm_sequence_item);
             if (agents.ram != null) ram_actor.send(memory_item);
         join
         extra_pins = '0;
-        if (pins.reset_n && pins.initialized && pins.running) active_edges++;
+        if (bus.sampled.caller.reset_n && bus.sampled.caller.initialized &&
+            bus.sampled.caller.running) active_edges++;
         pins.binding = '0;
         pins.write_cell = '0;
         pins.cleanup = '0;
@@ -60,14 +66,22 @@ class memory_tx_sequence extends uvm_sequence #(uvm_sequence_item);
         pins.finish = 0;
     endtask
 
-    task automatic restart();
+    task automatic restart(bit cover_native_policy = 0);
         pins = '0;
         repeat (2) step();
         pins.reset_n = 1;
         step();
         pins.initialized = 1;
         step();
+        if (cover_native_policy) begin
+            extra_pins.idle_policy = 1;
+            step();
+            extra_pins.idle_policy = 2;
+            step();
+            step();
+        end
         pins.running = 1;
+        if (stage >= 2) step();
     endtask
 
     function automatic cell_id_t address_at(int desc, int position);
@@ -103,6 +117,23 @@ class memory_tx_sequence extends uvm_sequence #(uvm_sequence_item);
         step();
     endtask
 
+    task automatic commit_bindings();
+        binding_t [MAX_PORTS-1:0] requested;
+        logic [MAX_PORTS-1:0] sink_ready;
+        if (stage >= 2) begin
+            requested = pins.binding;
+            sink_ready = pins.ready;
+            pins.ready = '0;
+            for (int lane = 0; lane < ports; lane++) begin
+                if (!requested[lane].present) continue;
+                extra_pins.publication = requested[lane];
+                step();
+            end
+            pins.ready = sink_ready;
+        end
+        step();
+    endtask
+
     task automatic drain_owners();
         pins.ready = '1;
         step();
@@ -115,11 +146,11 @@ class memory_tx_sequence extends uvm_sequence #(uvm_sequence_item);
         while (int'(bus.stream.remaining_after[port_id]) != beats) step();
     endtask
 
-    task automatic frame_witness(int length, bit stall_final);
+    task automatic frame_witness(int length, bit stall_final, int key = 0);
         pins.ready = 0;
-        load_frame(0, 0, length, 0);
+        load_frame(0, 0, length, key);
         pins.binding[0] = prepared[0][0];
-        step();
+        commit_bindings();
         repeat (latency + 3) step();
         until_remaining(0, 1);
         if (stall_final) begin
@@ -148,7 +179,7 @@ class memory_tx_sequence extends uvm_sequence #(uvm_sequence_item);
                     end
                     for (int port_id = 0; port_id < ports; port_id++)
                         if (mask[port_id]) pins.binding[port_id] = prepared[port_id][0];
-                    step();
+                    commit_bindings();
                     repeat (ports + latency + 2) step();
                     pins.ready = 4'(mask);
                     drain_owners();
@@ -164,7 +195,7 @@ class memory_tx_sequence extends uvm_sequence #(uvm_sequence_item);
         load_frame(0, 0, length, 7);
         load_frame(0, 1, 192, 7);
         pins.binding[0] = prepared[0][0];
-        step();
+        commit_bindings();
         if (ports == 4) begin
             repeat (10) step();
             until_remaining(0, (length + 7) / 8 - 8);
@@ -177,7 +208,7 @@ class memory_tx_sequence extends uvm_sequence #(uvm_sequence_item);
         end
         pins.ready = '0;
         pins.binding[0] = prepared[0][1];
-        step();
+        commit_bindings();
         repeat (10) step();
         until_remaining(0, 1);
         pins.ready = '0;
@@ -192,13 +223,13 @@ class memory_tx_sequence extends uvm_sequence #(uvm_sequence_item);
         load_frame(0, 0, 60, 2);
         load_frame(0, 1, 64, 3);
         pins.binding[0] = prepared[0][0];
-        step();
+        commit_bindings();
         until_remaining(0, 1);
         pins.ready = '0;
         repeat (2) step();
         pins.ready[0] = 1;
         pins.binding[0] = prepared[0][1];
-        step();
+        commit_bindings();
         drain_owners();
     endtask
 
@@ -213,7 +244,7 @@ class memory_tx_sequence extends uvm_sequence #(uvm_sequence_item);
                 if (phase == 7 || (phase == 3 && ports == 2))
                     load_frame(0, 1, 192, 1);
                 pins.binding[0] = prepared[0][0];
-                step();
+                commit_bindings();
                 case (phase)
                     1: step();
                     2: repeat (latency+1) step();
@@ -222,7 +253,7 @@ class memory_tx_sequence extends uvm_sequence #(uvm_sequence_item);
                             until_remaining(0, 16);
                             pins.ready = '0;
                             pins.binding[0] = prepared[0][1];
-                            step();
+                            commit_bindings();
                         end
                         repeat (10) step();
                     end
@@ -235,7 +266,7 @@ class memory_tx_sequence extends uvm_sequence #(uvm_sequence_item);
                     7: begin
                         until_remaining(0, 1);
                         pins.binding[0] = prepared[0][1];
-                        step();
+                        commit_bindings();
                     end
                     default: ;
                 endcase
@@ -247,13 +278,61 @@ class memory_tx_sequence extends uvm_sequence #(uvm_sequence_item);
                     load_frame(1, 0, 65, 80 + phase, 0, 16'h0f01);
                     pins.binding[1] = prepared[1][0];
                 end
-                step();
+                commit_bindings();
                 drain_owners();
             end
         end
     endtask
 
     `include "memory_tx_directed.svh"
+
+    task automatic plant_frame(int lane, int length, int key, bit always_ready,
+                               bit hold_final, bit cancel_read, bit tag_trigger);
+        pins.ready = '0;
+        load_frame(lane, 0, length, key, 0, tag_trigger ? 16'h5a31 : 16'h5a30);
+        pins.binding[lane] = prepared[lane][0];
+        commit_bindings();
+        if (cancel_read) begin
+            step();
+            restart();
+        end else begin
+            if (!always_ready) repeat (latency+4) step();
+            if (hold_final) begin
+                until_remaining(lane, 1);
+                pins.ready[lane] = 0;
+                repeat (3) step();
+            end
+        end
+        drain_owners();
+    endtask
+
+    task automatic exercise_plant();
+        bit target;
+        target = !plant_neighbor;
+        $display("TX_PLANT_WITNESS name=%s neighbor=%0b", plant_witness, plant_neighbor);
+        case (plant_witness)
+            "winner": if (target) idle_rotation(); else plant_frame(0, 60, 0, 1, 0, 0, 0);
+            "cursor-gap": plant_frame(target ? 0 : ports-1, 60, 0, 1, 0, 0, 0);
+            "binding-edge", "offer-late", "offer-early", "last-beat":
+                plant_frame(0, 60, 0, 1, 0, 0, target);
+            "route-early", "route-late", "capture-slot", "capture-bubble":
+                plant_frame(target ? 0 : 1, 60, 0, 1, 0, 0, 0);
+            "physical-slot": plant_frame(0, 60, target ? 1 : 0, 1, 0, 0, 0);
+            "issue-full", "retire-credit":
+                if (target) full_and_handoff(); else plant_frame(0, 64, 0, 1, 0, 0, 0);
+            "final-link", "early-descriptor":
+                plant_frame(0, target ? 65 : 64, 0, 1, 0, 0, 0);
+            "final-keep": plant_frame(0, target ? 60 : 64, 0, 1, 0, 0, 0);
+            "stall-valid": plant_frame(0, 60, 0, !target, 0, 0, 0);
+            "stalled-return": plant_frame(0, 60, 0, !target, target, 0, 0);
+            "stale-reset": begin
+                plant_frame(0, 60, 0, 1, 0, target, 0);
+                if (plant_neighbor) restart();
+                plant_frame(0, 60, 2, 1, 0, 0, 0);
+            end
+            default: `uvm_fatal("INVALID_PLANT_WITNESS", plant_witness)
+        endcase
+    endtask
 
     task automatic run_directed();
         for (int length = 60; length <= 73; length++) begin
@@ -276,8 +355,48 @@ class memory_tx_sequence extends uvm_sequence #(uvm_sequence_item);
         idle_rotation();
     endtask
 
+    task automatic native_cleanup_overlap();
+        cell_id_t first, second, tx_address;
+        desc_id_t scratch;
+        scratch = desc_id_t'(2*ports);
+        for (int bit_index = 0; (1 << bit_index) < capacity; bit_index++) begin
+            int lane;
+            lane = bit_index % ports;
+            first = cell_id_t'(1 << bit_index);
+            second = cell_id_t'(capacity-1) ^ first;
+            tx_address = '0;
+            pins.ready = '0;
+            pins.write_cell = '{1, first, payload(bit_index, 0), scratch, 5'd0, 1'b0, '0};
+            step();
+            pins.write_cell = '{1, second, payload(bit_index, 1), scratch, 5'd1, 1'b1, first};
+            step();
+            pins.write_cell = '{1, tx_address, payload(255-bit_index, 0), 8'(lane), 5'd0, 1'b0, '0};
+            step();
+            pins.binding[lane] = '{1, 8'(lane), tx_address, 5'd1,
+                '{2'((lane+1)%ports), 2'(lane), 2'(bit_index), 16'd64, 16'(bit_index), 2'd1, 1'b0}};
+            commit_bindings();
+            until_remaining(lane, 1);
+            pins.abort_lookup = '{1, first, '0};
+            pins.cleanup = '{1, 0, first, scratch, 4'd0};
+            step();
+            if (!bus.sampled.stream.accept[lane].frame_final)
+                `uvm_fatal("NATIVE_CLEANUP_OVERLAP", "Cleanup did not coincide with an accepted TX final")
+            pins.cleanup = '{1, 1, second, scratch, 4'd0};
+            step();
+            drain_owners();
+        end
+        $display("TX_NATIVE_WITNESS cleanup_address_and_tx_final");
+    endtask
+
     virtual task exercise();
-        run_directed();
+        if (plant_witness != "") exercise_plant();
+        else if (length_sweep) begin
+            for (int length = 60; length <= max_length; length++)
+                frame_witness(length, 1, length);
+        end else begin
+            run_directed();
+            if ($test$plusargs("TX_NATIVE_CLOSURE")) native_cleanup_overlap();
+        end
         drain_owners();
     endtask
 
@@ -293,7 +412,7 @@ class memory_tx_sequence extends uvm_sequence #(uvm_sequence_item);
         reset_actor.set_sequencer(agents.reset_agent);
         if (agents.ram != null) ram_actor.set_sequencer(agents.ram);
         active_edges = 0;
-        restart();
+        restart(stage == 2 && $test$plusargs("TX_NATIVE_TARGETS"));
         exercise();
         pins.finish = 1;
         step();

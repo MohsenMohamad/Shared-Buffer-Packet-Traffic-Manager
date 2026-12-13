@@ -31,6 +31,11 @@ class PolicyTests(unittest.TestCase):
             ('unrelated label', 'pull_request', dict(self.event('labeled', labels=['full-ci']), label=dict(name='bug')), ['rtl/tm.sv'], True, False),
             ('main', 'push', {}, None, False, True),
             ('manual', 'workflow_dispatch', {}, None, False, True),
+            ('native matrix', 'workflow_dispatch',
+             dict(inputs=dict(memory_tx_native_baseline='100')), None, False, True),
+            ('native archive review', 'workflow_dispatch',
+             dict(inputs=dict(memory_tx_native_baseline='100', memory_tx_native_source='200')),
+             None, False, False),
             ('truncated file list', 'pull_request', self.event(), ['README.md'], False, True),
             ('empty file list', 'pull_request', self.event(), [], True, True),
         )
@@ -132,7 +137,8 @@ class PolicyTests(unittest.TestCase):
         self.assertIn("group: ${{ github.event.action == 'labeled' && github.event.label.name != 'full-ci' && format('label-{0}-', github.run_id) || '' }}ci-", workflow)
         self.assertIn("needs: policy\n    if: ${{ needs.policy.outputs.full == 'true' }}", workflow)
         self.assertIn('fetch-depth: 0', workflow.split('  policy:')[1].split('  prepare:')[0])
-        self.assertIn('needs: [repository, policy, prepare, capability, pool-preparation, queue-qualification]', workflow)
+        self.assertIn('needs: [' + ', '.join((*REQUIRED, 'memory-tx-final-gate')) + ']', workflow)
+        self.assertIn('test "$MEMORY_TX_FINAL_RESULT" = success', workflow)
         self.assertIn('CI_SUMMARY_NEEDS: ${{ toJSON(needs) }}', workflow)
         light = (ROOT / '.github/workflows/repository.yml').read_text()
         self.assertIn('fetch-depth: 0', light.split('  python-unit-syntax:')[0])

@@ -44,3 +44,143 @@ Reproduce from the DV branch using the [qualification commands](results/multi-eg
 | 2026-12-11 | Scoped light check | verification-defect | Failure-capture unit tests | The local file-list selector also filtered disposable repositories. The all-registered-formal audit scanned implementation text after freeze and reported only its verdict. | Limit the selector to the preparation worktree and omit the all-source audit from the local projection. The scoped rerun passed 75 tests. |
 | 2026-12-11 | Return-lane coverage stimulus | verification-defect | Pinned Verilator width check | The directed sparse-lane case assigned a four-bit value to the integer lane mask | Use an integer-width literal and rerun all profiles and latencies. |
 | 2026-12-12 | Continuous traffic randomization | verification-defect | Pinned Verilator width check | The randomization result is an integer and the check takes a bit | Compare results explicitly to one or zero. The native capability probe and directed smoke passed. |
+
+## Memory and TX qualification findings
+
+The small L=1 composed directed case stopped at edge 2099 with `BINDING`
+against candidate `582ba3c` and DV `59a783d`. The idle-rotation witness
+requested RUN and wrote descriptor 0's cell 0 on the same edge. The write
+was gated while RUN was committing, leaving a later publication without a
+stored cell. Descriptor 2's write on a subsequent RUN-active edge
+committed. The composed stimulus now leaves the RUN transition edge empty.
+[RUN control](spec/multi-egress-interfaces.md#global-words)
+
+The composed small L=1 directed run at DV `4db9539` reached drain and
+reset/reuse coverage, then failed `MISSING_TRIGGER_BAD_WINNER` and
+`MISSING_IDLE_CURSOR`. Scalar publication staggered the two empty-lane
+bindings. The corrected stimulus queues successors behind two 17-beat
+owners and opens both binding windows on one accepted-beat edge. The small
+L=1 directed run passed at DV `4fa2b5f` with all 28 event detectors.
+[Publication and binding](spec/multi-egress-interfaces.md#queue-and-binding-records)
+
+The disposable simulation overlay at DV `9157f92` placed a bare conditional
+under the route reset branch, attaching the shift path to the inner
+conditional. The primary L=1 run reported `CAPTURE_EDGE` at edge 8 across
+unrelated plants. The reset branch now groups its update and a dormant
+overlay run gates the plants. This was a verification defect. [Fixed latency and routing](spec/payload-memory.md#fixed-latency-and-routing)
+
+The isolated runner originally deleted its checkout-local failure capture
+directory at worktree removal. Case manifests, commands, traces and logs
+were retained in the outer run directory. The runner now copies the capture
+directory into the permanent ignored run storage before removing the worktree.
+
+The original mixed-length service generator limited each destination to three
+live frames and selected from synthetic offered descriptors, with randomized
+traffic classes and descriptor-interleaved writes. It already published on
+the edge after final write. The classified replay attributes every idle edge
+before changing that model. The dense class-0 experiment uses per-ingress
+staging and rotating writes and delivers every measured beat at both
+latencies. This is a scoped workload-model limitation. [Service evidence](results/multi-egress-memory-tx-qualification.md)
+
+Two follow-up fixture compile failures were verification defects. The initial
+balanced drain check at `17a65a8` used an invalid zero literal. The focused
+mutation fixture at `bf33f48` used the reserved SV identifier `tagged`. The
+repairs are `eadd292` and `d09a1e1`. The latter revision's primary L=2 stage B
+mutation run `ef1e6404` then hit all 19 named detectors, but short clean and
+neighbor cases reached shutdown before the independent serializer witness
+completed. The fixture now waits for both checks under the shutdown watchdog.
+All 19 triples passed locally at `eb285f4` (case `d3565462`) and all four
+hosted A/B primary configurations passed at `13705dd`.
+
+The focused composed FP-TX model cannot schedule a cell retirement alongside
+both an issue and a capture in the observed depth-48 runs with one 65-byte
+frame per lane. The other focused covers reached. The slot partition reaches
+that triple overlap. General composition remains unresolved. Early serializer
+induction failures were repaired with explicit frame shape and idle-position
+invariants. The full-width serializer proof then passed at `6d1e680`.
+
+The initial route wiring induction needed a one-hot insert-token invariant.
+The first full-width primary L=2 rerun timed out with a 48-step base case
+and a 180-second wall limit. The same property set passed unbounded in every
+configuration with a 12-step induction depth at `13705dd`, including the
+physical payload and cell-reference writes.
+
+The final native coverage audit found 588 open stage-C directional toggle
+points. The pooled fixture limits frame ownership and address/rank turnover
+more than the A/B campaigns. The archived A/B aggregate also includes
+coverage from the expected write-oracle negatives. The remaining coverage
+review is open. [Native coverage review](../dv/multi_egress_memory_tx/qualification-boundaries.md#coverage-scope)
+
+### Memory/TX ownership and coverage follow-up
+
+The two-cell focused composed exchange is unreachable because every read
+issues by the seventh edge after the first issue and the first cell
+retirement needs eight accepted beats after RAM visibility. The turnover
+harness preserves the predicate and supplies an independently stalled older
+owner and a three-cell successor through production queues and RAM.
+
+The first stage-C prefetch stimulus on `79c3c40` ended with
+`POOL_PREFETCH_LOOKUP_AND_RESET` in small L=2. The 192-byte active frame had
+already retired a cell before the scheduler's 16-beat successor window.
+The corrected small stimulus holds a 129-byte frame, then replays the
+maximum-length check independently after reset. The original failure files
+are preserved with case `e65ca7b8`.
+
+The native aggregate previously selected every PASS case, including expected
+negative simulations. The runner now requires a legal candidate case
+classification and keeps separate case provenance for the older selection.
+
+The 2026-12-13 hosted follow-up at `dbb504c` reached the original exchange
+predicate in all four production-composed configurations. The selected
+ownership partition passed bounded checks through depth 28 primary and 36
+small. Unbounded induction remained inconclusive on physical-head ownership
+or conservation of occupied cells, and ABC PDR reached its wall limit.
+The older primary exploratory cover runs and the initial small L=2
+ownership BMC timed out under shorter local limits. These outcomes remain
+separate from the passing cover and BMC cases in the follow-up artifacts.
+
+The new pooled workload exercised all applicable native control points
+and added 2,976 directional toggle hits. The review keeps a stimulus-only
+explanation open. There are 17,780 unresolved toggle points across A/B/C.
+[Follow-up qualification](results/multi-egress-memory-tx-qualification.md)
+
+### TM17 native coverage follow-up
+
+The first TM17 pooled rerun lost one previously observed small L=2 falling
+transition on `tm_tx_slots.cell_ref[2].address[2]`. The archived raw
+database attributed the hit to seed 17. The rerun inserted the policy-pin
+witness before the frozen pooled traffic and at its recovery reset. TM17
+moved that witness to the start of the new deterministic section, after
+the original seed traffic drains. The corrected hosted small L=2 case
+restored the transition with the original three seeds.
+[First execution](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/49067604621) · [Corrected execution](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/49068216203)
+
+### Directed native closure findings
+
+The small L=2 compile at DV `1797fcb` used a nonexistent `cell_final`
+member of the reduced TX acceptance observation (case `a5423c35`). The
+witness now uses the sampled cell return, which the live scoreboard checks
+against expected retirement.
+
+The small L=2 range case at DV `ddc8e37` failed `NATIVE_RESERVATION_PEAK`
+(case `6a23fb3f`). The driver's sampled pool mailbox contains only the
+pre-edge record. Its `after_edge` field is populated separately in the
+scoreboard monitor. The previous directed pool-fill guard also referenced
+that mailbox field. The new peak witness takes an idle sample and reads the
+settled pre-edge credits. The independent scoreboard checks the true
+post-edge counts after every update. The corrected range case passed in all
+four hosted configurations.
+[Hosted retest](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/49093394862)
+
+### FP-TX induction and reset follow-up
+
+The archived ownership induction traces start with unreachable model state.
+Small L=1 (case `7e2822dd`) counted four reads for an absent successor.
+Small L=2 (case `085b4839`) let an outstanding entry name a cell the active
+owner had not issued, and admitted six cells for a 185-byte frame. The
+strengthened diagnostic (case `2117ac70`) exposed a separate missing
+physical-bank invariant. The active remaining count only revealed the
+successor bank's inconsistent beat count after promotion. The proof now
+checks both banks, complete owner shape and every issued entry against its
+owner, position, slot and response age. These are verification findings.
+[Archived induction traces](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/49063306602#artifacts)
