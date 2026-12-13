@@ -102,6 +102,10 @@ def baseline_rows(root):
             report['dv_revision'] = manifest['dv_revision']
             report['uvm_filter'] = build['coverage_configuration_sha256']
             report['verilator_sha256'] = build['build_tool_identities']['verilator']['sha256']
+            catalog = path.parent / 'native-points.json.gz'
+            if catalog.is_file():
+                with gzip.open(catalog, 'rt') as stream:
+                    report['native_points'] = json.load(stream)
             rows[key] = report
     if rows.keys() != CONFIGS:
         raise ValueError('Required A/B/C baseline reports are missing')
@@ -116,10 +120,18 @@ def archived_catalog(prior, current):
     for field in ('candidate_revision', 'uvm_filter', 'verilator_sha256'):
         if prior[field] != current[field]:
             raise ValueError(f'Archived and current {field} differ for {current["parameters"]}')
-    # Compact archives retain every miss. Reconstruct the archived hit mask
-    # against the current native universe and reconcile each original total.
     misses = {point_key(point) for point in prior['unhit']}
-    points = {key: int(point_key(coverage_fields(key)) not in misses) for key in current['points']}
+    if saved := prior.get('native_points'):
+        if (not compatible(saved, dict(current, dv_revision=prior['dv_revision'])) or
+                saved['points'].keys() != current['points'].keys()):
+            raise ValueError(f'Archived native keys or provenance differ for {current["parameters"]}')
+        points = saved['points']
+        if {point_key(coverage_fields(key)) for key, value in points.items() if not value} != misses:
+            raise ValueError(f'Archived native misses disagree for {current["parameters"]}')
+    else:
+        # Early compact archives contain every zero. Reconstruct their hit mask
+        # against the current native universe and reconcile each original total.
+        points = {key: int(point_key(coverage_fields(key)) not in misses) for key in current['points']}
     if coverage_totals(points) != prior['denominators']:
         raise ValueError(f'Archived point universe differs for {current["parameters"]}')
     return dict(current, dv_revision=prior['dv_revision'], unhit=prior['unhit'], points=points)
