@@ -14,21 +14,28 @@ module memory_tx_ownership_formal #(
 `define TM_MULTI_ANSI_TYPES
 `include "tm_payload_types.svh"
 `undef TM_MULTI_ANSI_TYPES
+    ,
+    parameter int MUTATION_NEIGHBOR = 0
 )(
     input logic clk, rst_n, ready, request_binding, grant_opportunity, data_token, select_lifetime,
     input logic [15:0] length,
     input desc_id_t descriptor,
     input cell_id_t first_address,
-    input class_id_t traffic_class
+    input class_id_t traffic_class,
+    input cell_id_t [(PROFILE == 1 ? (MAX_FRAME_BYTES+63)/64 : 1)-1:0] offered_addresses
 );
     import tm_scheduler_pkg::*;
     import tm_memory_tx_pkg::*;
     localparam int AGE_W = $clog2(MEM_RD_LATENCY+1);
+    localparam int FRAME_CELLS = (MAX_FRAME_BYTES+63)/64;
+    localparam int EXPLICIT_CELLS = PROFILE == 1 ? FRAME_CELLS : 1;
+    typedef cell_id_t [EXPLICIT_CELLS-1:0] chain_t;
     typedef struct packed {
         queue_binding_t record;
         beat_count_t beats;
         cell_count_t read_count, retired;
         logic watched, token;
+        chain_t chain;
     } owner_t;
     typedef struct packed {
         tx_cell_t cell_ref;
@@ -42,6 +49,7 @@ module memory_tx_ownership_formal #(
     owner_t active, successor, active_after, successor_after, requested, read_owner;
     entry_t [DATA_SLOTS-1:0] ordered;
     logic [2:0] occupied;
+    logic [DATA_SLOTS-1:0] physically_owned;
     logic model_issue, model_eligible, model_take, model_final, model_retire, model_bind;
     logic has_active_reads, has_successor_reads;
     logic credit, reader_eligible, lookup, head_buffered, head_token, cell_final;
@@ -57,11 +65,32 @@ module memory_tx_ownership_formal #(
     data_slot_t selected_slot, due_slot, oldest_slot;
     tx_accept_t feedback;
     egress_t offer;
+    logic cell_return, descriptor_return;
+    cell_id_t returned_cell;
+    qid_t returned_queue;
+    desc_id_t returned_descriptor;
     cell_count_t input_cells;
     beat_count_t input_beats, beats_sent;
     typedef logic [$bits(cell_id_t):0] address_edge_t;
     address_edge_t new_end, active_begin, active_end;
     cell_id_t link_data;
+    chain_t offered_chain;
+    logic legal_chain;
+    typedef logic [$bits(cell_count_t)+1:0] credit_count_t;
+    credit_count_t active_pending;
+
+    function automatic cell_id_t address_of(owner_t owner, cell_count_t position);
+        if (PROFILE == 1) return owner.chain[position];
+        return owner.record.metadata.first_cell + cell_id_t'(position);
+    endfunction
+
+    function automatic beat_count_t frame_beats(logic [15:0] bytes);
+        return beat_count_t'((int'(bytes)+7)/8);
+    endfunction
+
+    function automatic cell_count_t frame_cells(logic [15:0] bytes);
+        return cell_count_t'((int'(bytes)+63)/64);
+    endfunction
 
     function automatic data_slot_t wrap_slot(logic [3:0] ordinal);
         return ordinal >= 4'(DATA_SLOTS) ? data_slot_t'(ordinal-4'(DATA_SLOTS)) : data_slot_t'(ordinal);
@@ -75,29 +104,63 @@ module memory_tx_ownership_formal #(
         sampled_issue <= model_issue;
     end
 
-    assign input_cells = cell_count_t'((int'(length)+63)/64);
-    assign input_beats = beat_count_t'((int'(length)+7)/8);
+    assign input_cells = frame_cells(length);
+    assign input_beats = frame_beats(length);
     assign new_end = address_edge_t'(first_address) + address_edge_t'(input_cells);
     assign active_begin = address_edge_t'(active.record.metadata.first_cell) + address_edge_t'(active.retired);
     assign active_end = address_edge_t'(active.record.metadata.first_cell) + address_edge_t'(active.record.metadata.cells);
+
+    always_comb begin
+        offered_chain = offered_addresses;
+        offered_chain[0] = first_address;
+        // RX publishes only fully committed chains. Already retired cells
+        // may be reused, but no new chain aliases a pre-edge live cell.
+        legal_chain = 1;
+        if (PROFILE == 1) begin
+            for (int cell = 0; cell < EXPLICIT_CELLS; cell++) begin
+                if (cell < int'(input_cells)) begin
+                    for (int peer = 0; peer < EXPLICIT_CELLS; peer++) begin
+                        if (peer < cell && offered_chain[cell] == offered_chain[peer])
+                            legal_chain = 0;
+                        if (active.record.present && peer >= int'(active.retired) &&
+                            peer < int'(active.record.metadata.cells) &&
+                            offered_chain[cell] == active.chain[peer])
+                            legal_chain = 0;
+                    end
+                end
+            end
+        end else
+            legal_chain = new_end <= address_edge_t'(N_CELL) &&
+                (!active.record.present || new_end <= active_begin || address_edge_t'(first_address) >= active_end);
+    end
     assign model_bind = rst_n && request_binding && !successor.record.present &&
-        length >= 60 && length <= 16'(MAX_FRAME_BYTES) && new_end <= address_edge_t'(N_CELL) &&
+        length >= 60 && length <= 16'(MAX_FRAME_BYTES) && legal_chain &&
         (!active.record.present || (active.beats <= beat_count_t'(tm_multi_fixed::BIND_REMAINING_BEATS) &&
-            descriptor != active.record.desc && (new_end <= active_begin || address_edge_t'(first_address) >= active_end)));
+            descriptor != active.record.desc));
     assign binding = '{model_bind, qid_t'(traffic_class), descriptor,
         '{'0, 16'h5a40, first_address, input_cells, length, '0, 1'b0}};
-    assign requested = '{binding, input_beats, '0, '0, select_lifetime && !selected, data_token};
+    assign requested = '{binding, input_beats, '0, '0, select_lifetime && !selected, data_token, offered_chain};
     assign has_active_reads = active.record.present && active.read_count < active.record.metadata.cells;
     assign has_successor_reads = successor.record.present && successor.read_count < successor.record.metadata.cells;
     assign read_owner = has_active_reads ? active : successor;
-    assign expected_ref = '{read_owner.record.metadata.first_cell + cell_id_t'(read_owner.read_count),
+    assign expected_ref = '{address_of(read_owner, read_owner.read_count),
                             read_owner.record.desc, read_owner.read_count};
-    assign link_data = expected_ref.address + cell_id_t'(1);
+    // The independent RX contract supplies the stored successor of the
+    // committed nonfinal cell. Check the physical lookup address separately.
+    assign link_data = address_of(read_owner, read_owner.read_count + 1'b1);
     assign model_issue = rst_n && occupied < DATA_SLOTS && (has_active_reads || has_successor_reads) && grant_opportunity;
     assign model_eligible = rst_n && active.record.present && occupied != 0 && ordered[0].wait_edges == 0;
     assign model_take = model_eligible && ready;
     assign model_final = model_take && active.beats == 1;
-    assign beats_sent = beat_count_t'((int'(active.record.metadata.length)+7)/8) - active.beats;
+    assign beats_sent = frame_beats(active.record.metadata.length) - active.beats;
+    assign active_pending = credit_count_t'(active.read_count) - credit_count_t'(active.retired);
+
+    always @(posedge clk) if (model_bind) begin
+        if (MUTATION_NEIGHBOR == 1)
+            for (int cell = 0; cell < EXPLICIT_CELLS; cell++)
+                if (cell < int'(input_cells)) assume (!offered_chain[cell][0]);
+        if (MUTATION_NEIGHBOR == 2) assume (!traffic_class[0]);
+    end
     assign model_retire = model_take && (model_final || beats_sent[2:0] == 7);
 
     always_comb begin
@@ -183,6 +246,12 @@ module memory_tx_ownership_formal #(
         .payload({CELL_W{head_token}}), .metadata(actual_active.metadata), .traffic_class(class_id_t'(actual_active.qid)),
         .destination('0), .remaining, .offer, .accept(feedback), .cell_final
     );
+    tm_tx_returns #(.N_TX(1), .cell_id_t(cell_id_t), .qid_t(qid_t), .desc_id_t(desc_id_t)) returns (
+        .accepted_cell_final(cell_final), .accept(feedback), .cell_address(physical_head.address),
+        .qid(actual_active.qid), .desc(physical_head.desc), .tx_present(cell_return),
+        .tx_final(descriptor_return), .tx_cell(returned_cell), .tx_qid(returned_queue),
+        .tx_desc(returned_descriptor)
+    );
 
     always @(posedge clk) if (reset_samples == 2) begin
         a_reset: assert (rst_n || (!due && !offer.valid && !feedback.beat && !cell_final));
@@ -190,8 +259,16 @@ module memory_tx_ownership_formal #(
             a_ring_bounds: assert (occupied <= DATA_SLOTS && oldest_slot < DATA_SLOTS);
             a_ring_tokens: assert (slots.consume == (DATA_SLOTS'(1) << oldest_slot) &&
                 slots.insert == (DATA_SLOTS'(1) << wrap_slot(4'(oldest_slot)+4'(occupied))));
-            a_cell_conservation: assert (int'(occupied) ==
-                int'(active.read_count)-int'(active.retired)+int'(successor.read_count));
+            a_cell_conservation: assert (credit_count_t'(occupied) ==
+                active_pending + credit_count_t'(successor.read_count) &&
+                int'(occupied) == $countones(physically_owned));
+            a_owner_absence: assert ((!active.record.present ? active == '0 : 1'b1) &&
+                (!successor.record.present ? successor == '0 : 1'b1));
+            a_owner_separation: assert (!successor.record.present ||
+                (active.record.present && active.record.desc != successor.record.desc &&
+                 (successor.read_count == 0 || active.read_count == active.record.metadata.cells)));
+            a_lifetime_selection: assert ((!active.watched || selected) && (!successor.watched || selected) &&
+                !(active.watched && successor.watched));
             a_owner_progress: assert (active.retired <= active.read_count &&
                 active.read_count <= active.record.metadata.cells &&
                 successor.read_count <= successor.record.metadata.cells && successor.retired == 0 &&
@@ -205,22 +282,35 @@ module memory_tx_ownership_formal #(
                 (!active.record.present || (actual_active == active.record && remaining == active.beats)) &&
                 (!successor.record.present || actual_successor == successor.record));
             a_issue: assert (reader_eligible == (occupied < DATA_SLOTS && (has_active_reads || has_successor_reads)) &&
-                (!model_issue || (read_ref == expected_ref && lookup ==
+                (!model_issue || (lookup ==
                     (read_owner.read_count + 1'b1 < read_owner.record.metadata.cells))));
+            a_issue_order: assert (!model_issue || read_ref == expected_ref);
             a_credit: assert (credit == (occupied < DATA_SLOTS) &&
                 (!model_issue || selected_slot == wrap_slot(4'(oldest_slot)+4'(occupied))));
             a_presentation: assert (offer.valid == model_eligible);
             a_head_owner: assert (!model_eligible || (physical_head == ordered[0].cell_ref &&
                 physical_head.desc == active.record.desc && physical_head.position == active.retired &&
-                physical_head.address == active.record.metadata.first_cell + cell_id_t'(active.retired) &&
+                physical_head.address == address_of(active, active.retired) &&
                 active.watched == ordered[0].watched && active.token == ordered[0].token &&
                 offer.beat.data == {DATA_W{active.token}}));
             a_returns: assert (feedback.beat == model_take && feedback.frame_final == model_final && cell_final == model_retire);
+            a_return_lifetime: assert (cell_return == model_retire && descriptor_return == model_final &&
+                (!cell_return || (returned_cell == address_of(active, active.retired) &&
+                 returned_queue == active.record.qid && returned_descriptor == active.record.desc)));
+            a_promotion_issue: assert (!(model_final && model_issue) ||
+                (!has_active_reads && successor.record.present));
             c_successor_prefetch: cover (model_issue && !has_active_reads && active.record.present && successor.watched);
             c_prefetched_promotion: cover (model_final && successor.record.present && successor.read_count != 0);
             c_address_reuse: cover (model_bind && active.watched && active.record.present && active.retired != 0 &&
                 first_address == active.record.metadata.first_cell);
             c_descriptor_reuse: cover (retired_seen && model_bind && descriptor == previous_desc && data_token != previous_token);
+            c_promotion_while_issuing: cover (model_final && successor.record.present && model_issue);
+            c_concurrent_issue_capture_retire: cover (model_issue && due && model_retire);
+            c_conservation_neighbor: cover (model_retire && !physical_head.address[0]);
+            c_ordering_neighbor: cover (model_issue && has_active_reads && successor.record.present &&
+                !successor.record.qid[0]);
+            if (PROFILE == 1)
+                c_fragmented_lookup: cover (model_issue && lookup && link_data < expected_ref.address);
         end
         c_reset_outstanding: cover (!rst_n && sampled_issue);
     end
@@ -231,20 +321,72 @@ module memory_tx_ownership_formal #(
         wire cell_count_t position = owner.read_count == owner.record.metadata.cells && owner.read_count != 0 ?
             owner.read_count-1'b1 : owner.read_count;
         always @(posedge clk) if (reset_samples == 2 && rst_n && owner.record.present) begin
+            a_frame_shape: assert (owner.record.metadata.length >= 60 &&
+                owner.record.metadata.length <= 16'(MAX_FRAME_BYTES) &&
+                owner.record.metadata.cells == frame_cells(owner.record.metadata.length) &&
+                owner.beats != 0 && owner.beats <= frame_beats(owner.record.metadata.length) &&
+                owner.retired < owner.record.metadata.cells);
+            a_successor_unretired: assert (role == 0 ||
+                (owner.retired == 0 && owner.beats == frame_beats(owner.record.metadata.length)));
             a_walk_count: assert (reader.traversal[bank].position == owner.read_count);
             a_walk_address: assert (reader.traversal[bank].address ==
-                owner.record.metadata.first_cell + cell_id_t'(position));
+                address_of(owner, position));
         end
     end
 
     for (genvar slot = 0; slot < DATA_SLOTS; slot++) begin : g_ledger
         wire [2:0] position = wrap_slot(4'(slot+DATA_SLOTS)-4'(oldest_slot));
+        wire is_active = credit_count_t'(slot) < active_pending;
+        wire owner_t owner = is_active ? active : successor;
+        wire cell_count_t ordinal = is_active ? active.retired + cell_count_t'(slot) :
+            cell_count_t'(credit_count_t'(slot) - active_pending);
+        assign physically_owned[slot] = slots.state[slot] != FREE;
         always @(posedge clk) if (reset_samples == 2 && rst_n) begin
+            a_entry_owner: assert (slot >= occupied || (owner.record.present && ordinal < owner.read_count &&
+                ordered[slot].cell_ref == {address_of(owner, ordinal), owner.record.desc, ordinal} &&
+                ordered[slot].watched == owner.watched && ordered[slot].token == owner.token));
+            a_entry_age: assert (slot >= occupied || ordered[slot].wait_edges <= AGE_W'(MEM_RD_LATENCY));
             a_slot_lifetime: assert (slots.state[slot] == (position >= occupied ? FREE :
                 ordered[position].wait_edges == 0 ? BUFFERED : OUTSTANDING));
             a_slot_identity: assert (position >= occupied || slots.cell_ref[slot] == ordered[position].cell_ref);
             a_slot_payload: assert (position >= occupied || ordered[position].wait_edges != 0 ||
                 slots.payload[slot] == ordered[position].token);
         end
+        if (slot != 0) begin : g_age_order
+            always @(posedge clk) if (reset_samples == 2 && rst_n)
+                a_entry_age_order: assert (slot >= occupied || ordered[slot-1].wait_edges == 0 ||
+                    ordered[slot-1].wait_edges < ordered[slot].wait_edges);
+        end
+    end
+
+    if (PROFILE == 1) begin : g_fragments
+        for (genvar i = 0; i < EXPLICIT_CELLS; i++) begin : g_cell
+            for (genvar j = 0; j < EXPLICIT_CELLS; j++) begin : g_peer
+                always @(posedge clk) if (reset_samples == 2 && rst_n) begin
+                    a_chain_separation: assert (!(successor.record.present && i >= active.retired &&
+                        i < active.record.metadata.cells && j < successor.record.metadata.cells) ||
+                        active.chain[i] != successor.chain[j]);
+                    if (j < i) begin
+                        a_active_chain_unique: assert (!active.record.present || i >= active.record.metadata.cells ||
+                            active.chain[i] != active.chain[j]);
+                        a_successor_chain_unique: assert (!successor.record.present ||
+                            i >= successor.record.metadata.cells || successor.chain[i] != successor.chain[j]);
+                    end
+                end
+            end
+        end
+    end
+
+    for (genvar stage = 0; stage < MEM_RD_LATENCY; stage++) begin : g_response
+        localparam int WAIT = MEM_RD_LATENCY-stage;
+        wire [DATA_SLOTS-1:0] match_age;
+        for (genvar entry = 0; entry < DATA_SLOTS; entry++) begin : g_entry
+            assign match_age[entry] = entry < occupied && ordered[entry].wait_edges == AGE_W'(WAIT);
+            always @(posedge clk) if (reset_samples == 2 && rst_n && match_age[entry])
+                a_response_owner: assert (routes.route[stage].slot == wrap_slot(4'(oldest_slot)+4'(entry)) &&
+                    token_pipe[stage] == ordered[entry].token);
+        end
+        always @(posedge clk) if (reset_samples == 2 && rst_n)
+            a_response_valid: assert (routes.route[stage].valid == (|match_age));
     end
 endmodule
