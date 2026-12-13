@@ -73,6 +73,13 @@ class memory_tx_sequence extends uvm_sequence #(uvm_sequence_item);
         step();
         pins.initialized = 1;
         step();
+        if (stage >= 2 && $test$plusargs("TX_NATIVE_TARGETS")) begin
+            extra_pins.idle_policy = 1;
+            step();
+            extra_pins.idle_policy = 2;
+            step();
+            step();
+        end
         pins.running = 1;
         if (stage >= 2) step();
     endtask

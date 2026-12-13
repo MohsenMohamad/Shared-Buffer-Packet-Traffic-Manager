@@ -55,6 +55,39 @@ module memory_tx_candidate_adapter #(
     tm_scheduler_pkg::queue_schedule_t [N_Q-1:0] queue_config;
     tm_scheduler_pkg::port_schedule_t [N_TX-1:0] port_config;
 
+    if (STAGE >= 2) begin : g_policy
+        tm_scheduler_pkg::bucket_config_t bucket;
+        tm_scheduler_pkg::quantum_t quantum;
+        tm_multi_fixed::schedule_mode_t mode;
+        class_id_t strict_class;
+        always_comb begin
+            bucket = '0;
+            quantum = tm_scheduler_pkg::quantum_t'(MAX_FRAME_BYTES);
+            mode = tm_multi_fixed::PACKET_RR;
+            strict_class = '0;
+            case (bus.idle_policy)
+                1: begin
+                    quantum = 13'd4095;
+                    bucket = '{1, 20'h7ffff, 16'hffff};
+                    mode = tm_multi_fixed::STRICT_DRR;
+                    strict_class = '1;
+                end
+                2: begin
+                    quantum = 13'd4096;
+                    bucket = '{1, 20'h80000, 16'(MAX_FRAME_BYTES)};
+                    mode = tm_multi_fixed::PURE_DRR;
+                end
+                default: ;
+            endcase
+        end
+        for (genvar qid = 0; qid < N_Q; qid++)
+            assign queue_config[qid] = '{quantum, bucket};
+        for (genvar lane = 0; lane < N_TX; lane++)
+            assign port_config[lane] = '{mode, strict_class, bucket};
+        assert property (@(posedge bus.clk) bus.idle_policy != 0 |->
+            !bus.running && !running && !bus.publication.present && !bus.write_cell.present);
+    end
+
 
     function automatic queue_binding_t queue_record(binding_t record);
         if (!record.present) return '0;
@@ -162,12 +195,6 @@ module memory_tx_candidate_adapter #(
         `undef TX_CONTROLLER
     end else if (STAGE == 2) begin : g_composed
         assign publication = queue_record(bus.publication);
-        for (genvar qid = 0; qid < N_Q; qid++) begin : g_queue_policy
-            assign queue_config[qid] = '{tm_scheduler_pkg::quantum_t'(MAX_FRAME_BYTES), '0};
-        end
-        for (genvar lane = 0; lane < N_TX; lane++) begin : g_schedule
-            assign port_config[lane] = '{mode: tm_multi_fixed::PACKET_RR, strict_class: '0, bucket: '0};
-        end
         tm_memory_tx_system #(.PROFILE(PROFILE), .MEM_RD_LATENCY(MEM_RD_LATENCY)) system (
             .clk(bus.clk), .rst_n(bus.reset_n), .initialized(bus.initialized), .run_enable(bus.running),
             .queue_config, .port_config, .publication, .egress_ready(bus.ready[N_TX-1:0]),

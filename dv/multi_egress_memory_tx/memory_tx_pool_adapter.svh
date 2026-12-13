@@ -10,12 +10,6 @@ cell_count_t [N_Q-1:0] held;
 memory_tx_model_pkg::return_t cleanup_at_pool;
 
 assign publication = queue_record(bus.publication);
-for (genvar qid = 0; qid < N_Q; qid++) begin : g_queue_policy
-    assign queue_config[qid] = '{tm_scheduler_pkg::quantum_t'(MAX_FRAME_BYTES), '0};
-end
-for (genvar lane = 0; lane < N_TX; lane++) begin : g_schedule
-    assign port_config[lane] = '{mode: tm_multi_fixed::PACKET_RR, strict_class: '0, bucket: '0};
-end
 for (genvar lane = 0; lane < N_RX; lane++) begin : g_reservation
     assign reserve_commit[lane] = bus.pool_requests.reserve[lane];
     assign reserve_cells[lane] = cell_count_t'(bus.pool_requests.cells[lane]);

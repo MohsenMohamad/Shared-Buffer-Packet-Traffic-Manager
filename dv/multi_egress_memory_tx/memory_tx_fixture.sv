@@ -21,6 +21,7 @@ interface memory_tx_bus(input logic clk);
     write_t write_cell;
     binding_t [MAX_PORTS-1:0] arrivals;
     logic [MAX_PORTS-1:0] service_staged;
+    logic [1:0] idle_policy;
     binding_t publication;
     logic [6:0] write_valid_bytes;
     write_fault_t write_fault;

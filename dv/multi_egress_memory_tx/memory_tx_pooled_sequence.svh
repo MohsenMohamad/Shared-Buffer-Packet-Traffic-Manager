@@ -21,10 +21,10 @@ class memory_tx_pooled_sequence extends memory_tx_sequence;
     endtask
 
     task automatic publish_frame(desc_id_t desc, cell_id_t first, int lane,
-                                 int traffic_class, int length, int key);
+                                 int traffic_class, int length, int key, logic [15:0] tag = 16'h5a40);
         extra_pins.publication = '{1, desc, first, 5'((length+63)/64),
             '{2'((lane+1)%ports), 2'(lane), 2'(traffic_class), 16'(length),
-              16'h5a40, 2'(key), 1'(key >> 2)}};
+              tag, 2'(key), 1'(key >> 2)}};
         step();
     endtask
 
@@ -108,6 +108,50 @@ class memory_tx_pooled_sequence extends memory_tx_sequence;
                 drain_owners();
             end
         end
+    endtask
+
+    task automatic pooled_native_targets();
+        desc_id_t desc;
+        cell_id_t first;
+        int allocated, frame_cells, frames, length, key;
+        for (int lane = 0; lane < ports; lane++) begin
+            pins.ready = '0;
+            reserve_frame(lane, 65, 1);
+            step();
+            desc = bus.sampled_pool.grant_desc[lane];
+            allocate_frame(desc, 65, 0, first);
+            publish_frame(desc, first, lane, 1, 65, 0, 16'h0000);
+            reserve_frame(lane, 129, 2);
+            step();
+            desc = bus.sampled_pool.grant_desc[lane];
+            allocate_frame(desc, 129, 255, first);
+            publish_frame(desc, first, lane, 2, 129, 7, 16'hffff);
+            repeat (latency+6) step();
+            drain_owners();
+        end
+
+        // Queue complete frames on a stalled egress. Early short frames drive
+        // descriptor rank; the remaining capacity drives cell address bits.
+        pins.ready = '0;
+        allocated = 0;
+        frames = 0;
+        while (allocated < capacity) begin
+            frame_cells = frames < (ports == 4 ? 129 : 4) ? 1 : (max_length+63)/64;
+            if (frame_cells > capacity-allocated) frame_cells = capacity-allocated;
+            length = frame_cells * 64;
+            key = (frames % 2 == 0) ? 0 : 255;
+            reserve_frame(0, length, 3);
+            step();
+            desc = bus.sampled_pool.grant_desc[0];
+            allocate_frame(desc, length, key, first);
+            publish_frame(desc, first, 0, 3, length, key, 16'(frames));
+            allocated += frame_cells;
+            frames++;
+        end
+        if (bus.sampled_pool.after_edge.cells != 0)
+            `uvm_fatal("POOL_NATIVE_FULL", "Native turnover sequence did not occupy all cells")
+        $display("TX_NATIVE_POOL cells=%0d frames=%0d", allocated, frames);
+        drain_owners();
     endtask
 
     task automatic early_reuse();
@@ -215,5 +259,6 @@ class memory_tx_pooled_sequence extends memory_tx_sequence;
         pooled_prefetch();
         pooled_cancel_and_reuse();
         pooled_metadata();
+        if ($test$plusargs("TX_NATIVE_TARGETS")) pooled_native_targets();
     endtask
 endclass
