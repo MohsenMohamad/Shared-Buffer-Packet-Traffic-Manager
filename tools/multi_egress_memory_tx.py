@@ -158,7 +158,7 @@ def execute_suite(run, args, executable, parameters):
             scenario(run, args, executable, parameters, None, seed, f'pooled-{seed}',
                      (f'+verilator+seed+{seed}', f'+TX_SEED={seed}',
                       *(('+TX_NATIVE_TARGETS',) if seed == 17 else ())))
-        for witness in ('range', 'ordering'):
+        for witness in ('range', 'ordering', 'reset-successor'):
             scenario(run, args, executable, parameters, None, 17, f'pooled-native-{witness}',
                      ('+verilator+seed+17', '+TX_SEED=17', f'+TX_NATIVE_CLOSURE={witness}'))
         return

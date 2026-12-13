@@ -378,6 +378,39 @@ class memory_tx_pooled_sequence extends memory_tx_sequence;
         end
     endtask
 
+    task automatic pooled_reset_live_successor();
+        desc_id_t active_desc, old_desc, new_desc;
+        cell_id_t old_first, new_first;
+        for (int lane = 1; lane < ports; lane++) begin
+            restart();
+            send_native(lane, lane, 1, 129, 0, active_desc);
+            send_native(lane, lane, 2, 65, 17, old_desc);
+            until_remaining(lane, 16);
+            pins.ready = '0;
+            do step(); while (!(bus.sampled.memory.issue.present &&
+                                int'(bus.sampled.memory.issue.egress_id) == lane &&
+                                bus.sampled.memory.issue.desc == old_desc));
+            if (!bus.sampled.caller.active_owner[lane].present ||
+                bus.sampled.caller.active_owner[lane].desc != active_desc ||
+                !bus.sampled.caller.next_owner[lane].present ||
+                bus.sampled.caller.next_owner[lane].desc != old_desc ||
+                bus.sampled.memory.issue.position != 0)
+                `uvm_fatal("LIVE_SUCCESSOR_RESET", "Expected first read of the bound successor before reset")
+            old_first = bus.sampled.memory.issue.address;
+            // Cancel before the next response edge, including the L=1 case.
+            restart();
+            send_native(lane, lane, 1, 129, 206, active_desc);
+            reserve_native(lane, 4*lane+2, 2, new_desc);
+            allocate_frame(new_desc, 65, 238, new_first);
+            if (new_desc != old_desc || new_first != old_first)
+                `uvm_fatal("LIVE_SUCCESSOR_REUSE", "Real allocator must reuse the cancelled descriptor and first cell")
+            publish_frame(new_desc, new_first, lane, 2, 65, 238, 16'd17, lane);
+            drain_owners();
+            $display("TX_NATIVE_WITNESS reset_live_successor lane=%0d descriptor=%0d first_cell=%0d latency=%0d",
+                     lane, new_desc, new_first, latency);
+        end
+    endtask
+
     task automatic early_reuse();
         desc_id_t old_desc, new_desc;
         cell_id_t first, tail, next_first;
@@ -490,6 +523,7 @@ class memory_tx_pooled_sequence extends memory_tx_sequence;
         case (native_witness)
             "range": pooled_native_ranges();
             "ordering": pooled_native_ordering();
+            "reset-successor": pooled_reset_live_successor();
             "": ;
             default: `uvm_fatal("NATIVE_WITNESS", "Unknown pooled native closure sequence")
         endcase
