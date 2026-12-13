@@ -36,13 +36,14 @@ ID = re.compile(r'm-[0-9a-f]{18}\Z')
 COMPLETE = {'PASS', 'DETECTED', 'NOT_APPLICABLE'}
 COVERAGE = {'CAMPAIGN', 'DIRECTED_TRIGGER', 'MANDATORY_BIN', 'MISSING_TRIGGERS',
             'SEED_ACTIVITY', 'SEED_DISTINCT', 'SHORT_SEED', 'WITNESS',
-            'QUEUE_ACTIVITY_FLOOR', 'QUEUE_COVERAGE', 'NEXT_EDGE_REUSE_NEIGHBOR'}
+            'QUEUE_ACTIVITY_FLOOR', 'QUEUE_COVERAGE', 'STORE_COVERAGE', 'NEXT_EDGE_REUSE_NEIGHBOR'}
 INFRASTRUCTURE = {'CONFIG', 'DIRECTED_CONFIG', 'EMPTY_OBSERVATION', 'MONITOR_EDGE_COUNT',
-                  'POOL_CONFIG', 'POOL_SELECTION', 'REPLAY_OPEN', 'SIMULATOR_SEED',
+                  'POOL_CONFIG', 'POOL_SELECTION', 'QUEUE_CONFIG', 'QUEUE_SELECTION',
+                  'QUEUE_SAMPLE_COUNT', 'QUEUE_COMPACT_ABI', 'REPLAY_OPEN', 'SIMULATOR_SEED',
                   'TRACE', 'TRACE_OPEN', 'TRACE_PATH', 'COVERAGE_PATH', 'COVERAGE_OPEN',
                   'COMMIT_TRACE_PATH', 'COMMIT_TRACE_OPEN', 'LENGTH_SWEEP_CONFIG',
                   'MISSING_DETECTOR', 'MISSING_ASSERTION'}
-WATCHDOG = {'DRAIN', 'SHUTDOWN_WATCHDOG'}
+WATCHDOG = {'DRAIN', 'QUEUE_DRAIN', 'SHUTDOWN_WATCHDOG'}
 BASE_BINDINGS = {
     'pools': 'tm_resource_pools', 'queues': 'tm_queues', 'scheduler': 'tm_scheduler',
     'A': 'tm_memory_tx', 'B': 'tm_memory_tx_system', 'C': 'tm_memory_tx_pooled',
@@ -272,7 +273,11 @@ def observation_arguments(block, side, boundary, path, trial, directory):
     options += [f'+verilator+coverage+file+{coverage}']
     if block == 'pools':
         options += [f'+FIXTURES={directory / "fixtures"}', f'+EVIDENCE_DIR={path}']
-        return options, [path / 'bins.txt', path / 'witnesses.txt', coverage]
+        if trial.name == 'seed-17-and-replay':
+            trace_names = ('seed-17', 'replay-17')
+        else:
+            trace_names = (trial.name,)
+        return options, [path / 'bins.txt', coverage, *(path / (name + '.edges') for name in trace_names)]
     trace = path / 'observed.hex'
     if block == 'queues':
         options += [f'+QUEUE_CAPTURE={trace}']
@@ -302,7 +307,8 @@ def detector(line):
     if assertion:
         path, hierarchy = assertion.groups()
         if path.startswith('rtl/') or '/rtl/' in path:
-            return 'embedded-rtl-assertion', hierarchy.split('.')[-1]
+            label = re.search(r'\bPOOL_ASSERT ([a-zA-Z0-9_]+)', line)
+            return 'embedded-rtl-assertion', label[1] if label else hierarchy.split('.')[-1]
         if '_assertions.sv' in path and 'designer/' in path:
             return 'designer-assertion', hierarchy.split('.')[-1]
         if ('dv/' in path and re.search(r'(?:assertions|probe)\.svh?$', path)):
@@ -313,11 +319,23 @@ def detector(line):
     if not fatal:
         return None
     path, name = fatal.groups()
+    if name == 'POOL_SMOKE' and path.endswith('tm_pool_smoke_pkg.sv'):
+        message = line.split('[POOL_SMOKE]', 1)[1].strip()
+        if message.startswith('expected ') or message.startswith(('missing scenario', 'open replay')):
+            return 'infrastructure', 'pool-internal-self-check'
+        if message == 'drain_progress':
+            return 'functional-watchdog', message
+        if message in {'random_active_or_completion', 'edge_was_not_scored'}:
+            return 'coverage' if message.startswith('random') else 'infrastructure', message
+        return 'designer-scoreboard', message.split()[-1] if message else 'POOL_SMOKE'
+    if name == 'QUEUE_DETECTOR':
+        observed = re.search(r'\bobserved=([A-Z0-9_]+)', line)
+        return 'dv-scoreboard', observed[1] if observed else name
     if name in COVERAGE or name.startswith(('COV_', 'COVERAGE_', 'NATIVE_TARGET')):
         return 'coverage', name
     if name in INFRASTRUCTURE or name.startswith(('QUEUE_CAPTURE', 'POOL_CONFIG')):
         return 'infrastructure', name
-    if name in WATCHDOG and ('test.svh' in path or 'sequence.svh' in path or 'bench.sv' in path):
+    if name in WATCHDOG and any(p in path for p in ('test.svh', 'sequence.svh', 'bench.sv', 'queue_driver.svh')):
         return 'functional-watchdog', name
     if 'scoreboard.svh' in path or 'smoke_model.svh' in path:
         side = 'designer' if 'designer/' in path or '_smoke_' in path else 'dv'
@@ -344,7 +362,7 @@ def classify(log, step, marker, artifacts, side, workload):
                 checked = 'CENSORED'
             else:
                 checked = 'DETECTED' if kind == side + '-scoreboard' else 'UNKNOWN'
-            edge = re.search(r'\bedge[= ](\d+)', line, re.I)
+            edge = re.search(r'\b(?:edge|cycle)[= ](\d+)', line, re.I)
             return dict(status=status, detector_source=kind, detector=name, edge=int(edge[1]) if edge else None,
                         checker=checked, observed_phase=workload if workload != 'combined' else 'unknown')
     if step['result'] != 'PASS' or re.search(r'UVM_(?:ERROR|FATAL)\s*(?:@|:.*[1-9])', log):
@@ -354,7 +372,10 @@ def classify(log, step, marker, artifacts, side, workload):
         return dict(status='INVALID', reason='Completion record missing or ambiguous')
     if any(not file.is_file() or not file.stat().st_size for file in artifacts):
         return dict(status='INVALID', reason='Missing checked observation evidence')
-    return dict(status='PASS', checker='COMPLETED')
+    stats = defaultdict(int)
+    for name, value in re.findall(r'\b(edges|activity|samples|read_checks|slot_edges|publications|bindings|frames)=(\d+)\b', log):
+        stats[name] += int(value)
+    return dict(status='PASS', checker='COMPLETED', checked_counts=dict(stats))
 
 
 def simulation(row, registration, profile, latency, side, boundary, directory, installation, jobs):
