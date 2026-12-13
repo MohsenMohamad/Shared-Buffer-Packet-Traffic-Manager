@@ -171,3 +171,16 @@ settled pre-edge credits. The independent scoreboard checks the true
 post-edge counts after every update. The corrected range case passed in all
 four hosted configurations.
 [Hosted retest](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/49093394862)
+
+### FP-TX induction and reset follow-up
+
+The archived ownership induction traces start with unreachable model state.
+Small L=1 (case `7e2822dd`) counted four reads for an absent successor.
+Small L=2 (case `085b4839`) let an outstanding entry name a cell the active
+owner had not issued, and admitted six cells for a 185-byte frame. The
+strengthened diagnostic (case `2117ac70`) exposed a separate missing
+physical-bank invariant. The active remaining count only revealed the
+successor bank's inconsistent beat count after promotion. The proof now
+checks both banks, complete owner shape and every issued entry against its
+owner, position, slot and response age. These are verification findings.
+[Archived induction traces](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/49063306602#artifacts)
