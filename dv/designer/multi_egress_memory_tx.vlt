@@ -1,0 +1,13 @@
+`verilator_config
+// Fixed geometry and encodings are also shared by RX, admission and CSR.
+lint_off -rule UNUSEDPARAM -file "*/tm_multi_fixed.sv" -match "*'MIN_FRAME_BYTES'*"
+lint_off -rule UNUSEDPARAM -file "*/tm_multi_fixed.sv" -match "*'RX_CAPTURE_DEPTH'*"
+lint_off -rule UNUSEDPARAM -file "*/tm_multi_fixed.sv" -match "*'RX_STAGING_CELLS'*"
+lint_off -rule UNUSEDPARAM -file "*/tm_multi_fixed.sv" -match "*'RX_DISPOSITION_DEPTH'*"
+lint_off -rule UNUSEDPARAM -file "*/tm_multi_fixed.sv" -match "*'MIN_QUANTUM'*"
+lint_off -rule UNUSEDPARAM -file "*/tm_multi_fixed.sv" -match "*'MAX_ALPHA'*"
+lint_off -rule UNUSEDPARAM -file "*/tm_multi_fixed.sv" -match "*'ALPHA_FRACTION_BITS'*"
+lint_off -rule UNUSEDPARAM -file "*/tm_multi_fixed.sv" -match "*'MAX_RATE'*"
+// The storage-only lint top has no scheduler.
+lint_off -rule UNUSEDPARAM -file "*/tm_multi_fixed.sv" -match "*'BIND_REMAINING_BEATS'*"
+lint_off -rule UNUSEDPARAM -file "*/tm_multi_fixed.sv" -match "*'RATE_FRACTION_BITS'*"
