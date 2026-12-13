@@ -149,3 +149,8 @@ affected configurations. Completed compatible records from run 49145542561
 can be carried forward by exact source tree, configuration and artifact
 digest. Formal evidence is eligible for reuse only when the corrected
 simulation gate still selects the same survivor.
+
+The same rerun also normalizes the baseline Memory/TX composition adapter's
+unlabeled property at `memory_tx_candidate_adapter.sv:87`. Its source
+location and the native assertion message identify the registered check.
+An unrecognized simulator stop remains invalid.

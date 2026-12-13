@@ -51,6 +51,8 @@ POOL_ASSERTION_FILES = {'tm_cell_pool.sv', 'tm_descriptor_pool.sv', 'tm_reservat
                         'tm_resource_pools.sv'}
 DESIGNER_ASSERTION_FILES = {'tm_drr_assertions.sv', 'tm_scheduler_assertions.sv',
                             'tm_memory_tx_assertions.sv'}
+# The frozen adapter has one property without a SystemVerilog label.
+UNLABELED_DV_ASSERTIONS = {('memory_tx_candidate_adapter.sv', '87')}
 BASE_BINDINGS = {
     'pools': 'tm_resource_pools', 'queues': 'tm_queues', 'scheduler': 'tm_scheduler',
     'modeled-queue': 'tm_scheduler_core', 'A': 'tm_memory_tx', 'B': 'tm_memory_tx_system', 'C': 'tm_memory_tx_pooled',
@@ -321,9 +323,9 @@ def detector(line):
     pool = re.search(r'POOL_CHECK_FAILED\s+(\w+)\s+', line)
     if pool:
         return 'dv-scoreboard', pool[1]
-    assertion = re.search(r'([^\s:]+\.svh?):\d+[^\n]*Assertion failed in ([^:\s]+)', line)
+    assertion = re.search(r'([^\s:]+\.svh?):(\d+)[^\n]*Assertion failed in ([^:\s]+)', line)
     if assertion:
-        path, hierarchy = assertion.groups()
+        path, source_line, hierarchy = assertion.groups()
         filename = Path(path).name
         if filename == 'memory_tx_serializer.sv':
             if 'Serializer witness mismatch at beat ' in line:
@@ -339,6 +341,8 @@ def detector(line):
             return 'designer-assertion', hierarchy.split('.')[-1]
         if path.endswith('memory_tx_bench.sv') and 'MEM-09:' in line:
             return 'dv-assertion', 'MEM-09'
+        if (filename, source_line) in UNLABELED_DV_ASSERTIONS and "'assert' failed" in line:
+            return 'dv-assertion', f'{filename}:{source_line}'
         if ('dv/' in path and re.search(r'(?:assertions|probe)\.svh?$', path)):
             return 'dv-assertion', hierarchy.split('.')[-1]
     fatal = re.search(r'UVM_(?:FATAL|ERROR)\s+(\S+\.svh?)\(\d+\)\s*@[^\n]*?\[([^\]]+)\]', line)
