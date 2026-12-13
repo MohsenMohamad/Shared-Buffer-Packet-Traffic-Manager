@@ -208,3 +208,53 @@ The review artifact gives all 103 families in descending point count, with exact
 | 8 | `tm_memory_tx_system.next_owner[].metadata.first_cell[]` | 120 | The system sees the same successor path. Check the allocated first cell at both observations. |
 | 9 | `tm_memory_tx.active_owner[].metadata.first_cell[]` | 98 | High-address traffic is concentrated on one destination. Rotate the stalled destination and check high and low addresses after binding and promotion. |
 | 10 | `tm_memory_tx_system.active_owner[].metadata.first_cell[]` | 98 | Apply the same lane rotation and check the promoted owner address at the system output. |
+
+## Directed native closure round
+
+The base RTL is `582ba3cae05fa85efcd0ade827d56ef567bd11d2`. The frozen regression and its original coverage stay archived at DV `47d8302003de55f9d047ff85227fe7df36dbbc95`. The original pooled seeds 17, 31 and 53 retain their sequences. The two added C cases use deterministic stimulus. At A and B, the extra cleanup sequence extends the legal directed case. Stage A supplies the controller's legal caller records. Stage B exercises the composed queue, scheduler and link RAM. Stage C obtains every descriptor and cell from the production allocator. [Frozen hosted evidence](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/49068216203)
+
+| Directed sequence | Functional hazard | Live checker |
+| --- | --- | --- |
+| A/B complementary cleanup addresses during a TX final | A cleanup lookup can select the wrong link or interfere with the accepted destination return. | `check_caller` validates the abort owner and link. `check_read`, `check_stream` and the return comparison validate TX. |
+| C staged full reservations, materialization and rotation over each lane and class | Reservation credit can disappear between grant and materialization. TX and a high-rank abort can double-release credit or the wrong address or descriptor. | `check_pool` compares the independent allocator ledger before and after each edge. `check_stream` checks packet bytes, ordering and retirement. `finish_pool` checks complete recovery. |
+| C partial materialization for every reserve count and ingress | Aborting a frame with unused reservations can leak credits or return the wrong count. | `check_pool` compares the released reservation to the independent owner's remaining credit and checks the resulting per-queue and global credits. |
+| C successor lengths around beat and cell boundaries on every lane | A successor might become active early, inherit stale metadata, traverse the wrong length or retire with a wrong final keep. | `check_caller`, the physical frame commit check, `check_read` and `check_stream` check the owners, RAM and offers. |
+| C high-address owners with low addresses still occupied, followed by fragmented cleanup | Reused slots or links can select the wrong high-address cell during promotion. A concurrent abort can corrupt a TX return or its payload. | `check_read`, the physical slot commit check, `check_caller`, `check_stream` and `check_pool` compare ownership, payload, traversal, retirement and the merged credit delta. |
+| C small-profile link rewrite through allocator blockers | A rewritten predecessor can reuse a stale successor or read a returned cell. | `check_caller` and the physical write/link check validate the committed chain. `check_read` and `check_stream` compare the actual link walk and delivered data. |
+
+The added boundary assertions compare binding, active and successor records, remaining beats and egress records at both the system and controller pins during the new cases. The live scoreboard independently checks the transaction against the ordered-owner model.
+
+Three additional rules leave earlier dispositions in place. B/C reader binding queue-ID bits above the class encode the fixed egress from `tm_queues.selected_qid`, including on absent bindings. C abort completion releases at most the original frame reservation of 24 cells in primary or three in small. Small C first-free allocation can give address 15 to a final cell. Allocating address 15 requires every smaller address occupied and consumes the last physical cell. A predecessor would still need an unmaterialized reservation, so that table entry has no legal append. Neighboring class bits, reachable release bits, and address 14 retain their original scoring.
+
+### Hosted directed closure results
+
+**COVERAGE HOLD.** All 12 campaigns passed with DV `e82288a4ed9b0aaa5af6cfae78c7f570f0f33df8` and combined tree `ae928279afb3d177893d0bb064ea659f9bb06076`. Each runner independently merged its selected raw legal databases with Verilator before compression. The 12 aggregates cover 888 legal databases and reconcile point for point. The raw point universe matches the frozen coverage baseline exactly. The run added 5,520 hits and lost zero. The three new rules explain 64 previous misses, including 12 fixed binding bits, 36 abort credit bits and 16 final-address link counters. [Hosted run](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/49093394862)
+
+A and B reached zero unresolved points. C retains 26 falling toggles across three families. All adjusted line, branch and expression obligations are covered. Each of the 26 has a hit on the corresponding B counter. The pooled reset obligation stays at C and receives zero cross-boundary credit. [Native correspondence and point-level audit](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/49093394862/artifacts/16668620774)
+
+The native denominators below show raw hit/total and the adjusted count when an exclusion changes the denominator. New and lost compare native hits with the frozen catalog regardless of disposition. The eight A/B runs retained all expected event detectors, all 18 reset/reuse bins, and full combined and random-only functional closure. They passed 800 workload cases, 40 cold replays, eight all-length sweeps and four composed stress cases. All 12 original pooled seed executions and all eight deterministic pooled executions passed.
+
+| Stage | Profile | L | Line | Branch | Expression | 0→1 | 1→0 | New | Lost | Open |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| A | primary | 1 | 24/25 → 24/24 | 38/38 | 129/129 | 6,756/7,121 → 6,756/6,756 | 6,743/7,121 → 6,743/6,743 | 32 | 0 | 0 |
+| A | primary | 2 | 25/25 | 38/38 | 129/129 | 6,762/7,127 → 6,762/6,762 | 6,749/7,127 → 6,749/6,749 | 32 | 0 | 0 |
+| A | small | 1 | 24/25 → 24/24 | 38/38 | 124/124 | 4,234/4,430 → 4,234/4,234 | 4,228/4,430 → 4,228/4,228 | 12 | 0 | 0 |
+| A | small | 2 | 25/25 | 38/38 | 124/124 | 4,239/4,435 → 4,239/4,239 | 4,233/4,435 → 4,233/4,233 | 12 | 0 | 0 |
+| B | primary | 1 | 27/28 → 27/27 | 48/48 | 129/129 | 11,104/11,662 → 11,104/11,104 | 11,069/11,662 → 11,069/11,069 | 80 | 0 | 0 |
+| B | primary | 2 | 30/30 | 52/52 | 139/139 | 11,112/11,670 → 11,112/11,112 | 11,077/11,670 → 11,077/11,077 | 80 | 0 | 0 |
+| B | small | 1 | 27/28 → 27/27 | 48/48 | 124/124 | 8,005/8,304 → 8,005/8,005 | 7,991/8,304 → 7,991/7,991 | 30 | 0 | 0 |
+| B | small | 2 | 30/30 | 52/52 | 134/134 | 8,012/8,311 → 8,012/8,012 | 7,998/8,311 → 7,998/7,998 | 30 | 0 | 0 |
+| C | primary | 1 | 26/27 → 26/26 | 44/44 | 129/129 | 11,750/12,377 → 11,750/11,750 | 11,697/12,377 → 11,697/11,707 | 2214 | 0 | 10 |
+| C | primary | 2 | 28/28 | 46/46 | 134/134 | 11,757/12,384 → 11,757/11,757 | 11,704/12,384 → 11,704/11,714 | 2206 | 0 | 10 |
+| C | small | 1 | 26/27 → 26/26 | 44/44 | 124/124 | 8,368/8,709 → 8,368/8,368 | 8,348/8,709 → 8,348/8,351 | 396 | 0 | 3 |
+| C | small | 2 | 28/28 | 46/46 | 129/129 | 8,374/8,715 → 8,374/8,374 | 8,354/8,715 → 8,354/8,357 | 396 | 0 | 3 |
+
+### Directed closure ranking
+
+All 26 remaining pooled points are falling toggles of the upper successor queue-ID bits. A valid slot stores the physical destination in those bits. Retirement clears presence and retains the raw queue ID. The added successor sequences run after the existing reset witness, so reset never clears a populated successor on the nonzero lanes in these cases. The proposed case is **Reset with a live nonzero-egress successor**. Bind the successor, reset with its RAM read outstanding, then allocate and deliver a new frame with different data. Check cancellation, slot ownership, payload and credit recovery in the existing scoreboard.
+
+| Rank | Field | Exact points | Why it stays open and disposition |
+| ---: | --- | ---: | --- |
+| 1 | `tm_memory_tx.next_owner[].qid[]` | 10 | The controller retains the raw upper queue-ID bits through promotion. **(a)** Reset with a live nonzero-egress successor. |
+| 2 | `tm_memory_tx_system.next_owner[].qid[]` | 10 | The system output carries that same retained record. **(a)** Check this observation in the same reset sequence. |
+| 3 | `tm_tx_reader.next_owner.qid[]` | 6 | The reader sees the same bits through its per-egress local record. **(a)** Check cancellation and the subsequent read lifetime in the same reset sequence. |

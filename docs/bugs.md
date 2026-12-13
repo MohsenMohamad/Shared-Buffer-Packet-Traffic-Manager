@@ -154,3 +154,20 @@ moved that witness to the start of the new deterministic section, after
 the original seed traffic drains. The corrected hosted small L=2 case
 restored the transition with the original three seeds.
 [First execution](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/49067604621) · [Corrected execution](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/49068216203)
+
+### Directed native closure findings
+
+The small L=2 compile at DV `1797fcb` used a nonexistent `cell_final`
+member of the reduced TX acceptance observation (case `a5423c35`). The
+witness now uses the sampled cell return, which the live scoreboard checks
+against expected retirement.
+
+The small L=2 range case at DV `ddc8e37` failed `NATIVE_RESERVATION_PEAK`
+(case `6a23fb3f`). The driver's sampled pool mailbox contains only the
+pre-edge record. Its `after_edge` field is populated separately in the
+scoreboard monitor. The previous directed pool-fill guard also referenced
+that mailbox field. The new peak witness takes an idle sample and reads the
+settled pre-edge credits. The independent scoreboard checks the true
+post-edge counts after every update. The corrected range case passed in all
+four hosted configurations.
+[Hosted retest](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/49093394862)
