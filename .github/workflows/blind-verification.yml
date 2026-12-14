@@ -16,7 +16,7 @@ env:
   STUDY: experiments/blind-verification
   BASELINE: 1280fdd9053042a17be99af4b781fbba963d332a
   POPULATION: b186bbcf2d89ef40b97cd9fd65001795f6db79d7
-  PRIOR_RUN: '49145542561'
+  PRIOR_RUN: '49181381292'
 
 jobs:
   prepare:
@@ -84,7 +84,7 @@ jobs:
                   for profile, latency in configurations:
                       suffix = f'-{profile}-{latency}' if profile else ''
                       jobs.append(dict(shard=shard, mutant=ident, profile=profile, latency=latency,
-                                       fresh=shard == 1, artifact=f'{shard}-{ident}{suffix}'))
+                                       fresh=False, artifact=f'{shard}-{ident}{suffix}'))
           with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
               output.write('shards=' + json.dumps(jobs, separators=(',', ':')) + '\n')
           PYCODE
@@ -293,7 +293,7 @@ jobs:
         with:
           github-token: ${{ github.token }}
           run-id: ${{ env.PRIOR_RUN }}
-          name: blind-opaque-sim-${{ matrix.shard }}
+          name: blind-opaque-sim-${{ matrix.artifact }}
           path: .build/sim-reuse
       - name: Run both simulation environments
         env:
@@ -308,7 +308,7 @@ jobs:
           if [[ -n "$MEASURE_PROFILE" ]]; then options+=(--profile "$MEASURE_PROFILE"); fi
           if [[ "$MEASURE_LATENCY" != 0 ]]; then options+=(--latency "$MEASURE_LATENCY"); fi
           if [[ "$FRESH_EVIDENCE" != true ]]; then
-            options+=(--reuse-simulation .build/sim-reuse --reuse-run "$PRIOR_RUN")
+            options+=(--reuse-simulation .build/sim-reuse --reuse-run "$PRIOR_RUN" --retry-detector RESET)
           fi
           python3 "$STUDY/study.py" simulation --shard "$SHARD" --shards 32 --gate .build/gate/gate.json \
             --output .build/blind "${options[@]}"

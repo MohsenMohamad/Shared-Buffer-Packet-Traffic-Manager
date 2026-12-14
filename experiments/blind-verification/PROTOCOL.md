@@ -165,3 +165,9 @@ Shard 1 reached its five-hour hosted job limit. GitHub retained 73 of its
 recovery matrix reruns all 76 configurations to preserve the supporting
 evidence. Memory/TX jobs in this shard are divided further by profile and
 latency. This changes only the grouping of the original invocations.
+
+The recovery run also exposed the frozen designer Memory/TX reset check's
+`RESET` report from the driver file. The parser recognizes this existing live
+behavioral check. The attribution rerun uses run 49181381292 and repeats
+configurations with unattributed `RESET` reports. Other unresolved
+simulation terminations retain their invalid status and supporting evidence.

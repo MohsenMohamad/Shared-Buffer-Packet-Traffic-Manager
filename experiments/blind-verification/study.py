@@ -355,6 +355,8 @@ def detector(line):
         label = re.search(r'\bPOOL_ASSERT ([a-zA-Z0-9_]+)', line)
         if label:
             return 'embedded-rtl-assertion', label[1]
+    if name == 'RESET' and Path(path).name == 'tm_memory_tx_smoke_test.svh':
+        return 'designer-scoreboard', name
     if name == 'POOL_SMOKE' and path.endswith('tm_pool_smoke_pkg.sv'):
         message = line.split('[POOL_SMOKE]', 1)[1].strip()
         if message.startswith('expected ') or message.startswith(('missing scenario', 'open replay')):
@@ -532,7 +534,7 @@ def worker(args):
 
 
 def adopt_record(previous, result_path, row, profile, latency, side, boundary, formal,
-                 effective_tree, run_id, accepted):
+                 effective_tree, run_id, accepted, retry_detectors=()):
     """Retain complete evidence for the same source tree and configuration."""
     if not previous.is_file():
         return None
@@ -541,10 +543,16 @@ def adopt_record(previous, result_path, row, profile, latency, side, boundary, f
     identity = ('id', 'block', 'profile', 'latency', 'environment', 'boundary', 'formal')
     if tuple(prior.get(field) for field in identity) != expected:
         return None
-    if prior.get('effective_tree') != effective_tree or prior['status'] not in accepted:
-        return None
     executions = prior.get('executions', [])
     execution_states = {'PASS', 'DETECTED', 'STOPPED_AFTER_DETECTION'}
+    if retry_detectors:
+        if any(test['status'] == 'INVALID' and test.get('detector') in retry_detectors
+               for test in executions):
+            return None
+        accepted = accepted | {'INCOMPLETE'}
+        execution_states.update({'INVALID', 'TIMEOUT', 'COVERAGE_ONLY', 'NOT_RUN'})
+    if prior.get('effective_tree') != effective_tree or prior['status'] not in accepted:
+        return None
     if formal:
         execution_states.update({'NOT_APPLICABLE', 'INCONCLUSIVE', 'TIMEOUT'})
     if prior['status'] != 'NOT_APPLICABLE' and (
@@ -577,7 +585,7 @@ def run_case(args, row, profile, latency, side, boundary, formal=None):
                 accepted = COMPLETE | {'INCONCLUSIVE', 'TIMEOUT'} if formal else COMPLETE
                 inherited = adopt_record(reuse / result_path.name, result_path, row, profile,
                                          latency, side, boundary, formal, registration['effective_tree'],
-                                         args.reuse_run, accepted)
+                                         args.reuse_run, accepted, args.retry_detector)
                 if inherited:
                     print(identifier, inherited['status'], 'reused measurement', flush=True)
                     return inherited
@@ -627,6 +635,7 @@ def main():
     p.add_argument('--reuse-simulation', type=Path)
     p.add_argument('--reuse-formal', type=Path)
     p.add_argument('--reuse-run', type=int)
+    p.add_argument('--retry-detector', action='append', default=[])
     args = p.parse_args()
     resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
     if args.action == 'worker':
@@ -673,6 +682,8 @@ def main():
                      if getattr(args, 'reuse_' + phase) is not None}
     if (reuse_options or args.reuse_run) and (set(reuse_options) != {args.action} or not args.reuse_run):
         p.error('Select the corresponding evidence directory and hosted run ID for reuse')
+    if args.retry_detector and (args.action != 'simulation' or not args.reuse_simulation):
+        p.error('Selective attribution correction requires prior simulation evidence')
     for row in rows:
         if args.block and row['block'] != args.block or args.id and row['id'] != args.id:
             continue
