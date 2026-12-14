@@ -107,7 +107,26 @@ Check the TX and abort lookups independently when they coincide.
 Use the [passive ingress adapter](ingress.md#passive-observation) to
 distinguish the old candidate set, actual grants, requests, destination
 writes and settled state. Check absences against independent eligibility
-even on an otherwise empty edge. Keep any legal alternatives explicit.
+even on an otherwise empty edge. Require ready below two on active edges
+and every eligible service. Check both allowed outcomes at full FIFO or
+staging, including the guaranteed pop or accepted write for exchange.
+Check order, occupancy and the held offer or head if exchange is declined.
+Check prefix classification before staging space, discard bypass, held
+headers with no batch effects and continued scanning of later ports.
+
+Check both abort-prefix outcomes, including write cursor advance,
+allocation, append when required, invalidation and resulting k. Check
+independent write and cleanup rotation through gaps and idle RUN changes.
+Require one cyclic grant on each active edge with old cleanup work. Apply both
+[cleanup witnesses](ingress.md#cleanup-witnesses) and check deferral
+against worst legal intervening contention at the decision edge. Check
+the original deadlines, independent drain, physical returns, retained
+ownership, exactly-once release and ordered status.
+
+Qualify the checks for each legal alternative. An implementation can
+consistently choose one, including immediate completion throughout.
+Distinguish structural component preconditions from production coverage.
+Claim composed reachability only with an observed trace or reached cover.
 
 ### TX presentation and arbitration
 

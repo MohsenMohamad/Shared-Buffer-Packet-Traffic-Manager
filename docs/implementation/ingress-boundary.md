@@ -1,8 +1,8 @@
 # Ingress boundary for TM18–TM20
 
-**Decision required before TM18.** Review [A–C](../decisions/0013-ingress-edges.md)
-against the [edge and connection contract](../spec/ingress.md). Resolve the
-proposals there and refresh the projection before freezing expectations.
+[Decision 0013](../decisions/0013-ingress-edges.md) accepts A–C.
+The [edge and connection contract](../spec/ingress.md) defines behavior.
+Use the [public projection](#tm18-public-projection) for TM18.
 Use the [separate RTL handoff](ingress-handoff.md) for TM19.
 
 ## Qualification responsibilities
@@ -44,7 +44,14 @@ Separate drain fairness from safety. Identify each abstraction and caller
 assumption and discharge it in composition. Require reachable covers for
 full capacity, concurrent grants and returns, abort recovery and reset.
 Keep unbounded, bounded, reachability and inconclusive results distinct.
-Do not infer reachability of every structural capacity case from its rule.
+TM18 must cover the [ingress observation obligations](../spec/verification.md#ingress-observation),
+including both [cleanup witnesses](../spec/ingress.md#cleanup-witnesses).
+Distinguish mandatory service from optional exchanges, prefix cancellation
+from commitment and immediate completion from safe one-grant deferral.
+Require the effects of the choice actually made. Qualify all alternatives
+at component level without requiring one implementation to exercise them
+all. Count a structural case as reached in production only with trace or
+cover evidence from that composition.
 
 ## Execution boundary
 
@@ -83,20 +90,20 @@ tree without original Git history. Record the pinned revision, selected
 ranges and SHA-256 of each extracted input. Withhold any mismatch until
 the contract owner revalidates it. No implicit glob, include or link grants
 additional access. The mapping and execution sections above are public
-instructions. The decision review and RTL handoff are outside the inputs.
+instructions. The decision record and RTL handoff are outside the inputs.
 
 | Public input | Allowed lines | Reviewed Git blob ID |
 | --- | --- | --- |
-| `docs/spec/ingress.md` | 1-8,13-319 | `fcbba0602ed9a8e72b0d539062a2390ecd01fdb0` |
-| `docs/spec/multi-egress-traffic-manager.md` | 1-9,15-363,366-376,383-431 | `5b234c3807a9b1d900ece8a7f5c4d2f09de30740` |
+| `docs/spec/ingress.md` | all | `3065cf0b533cb8e6066acfd03063183e75ffc5d4` |
+| `docs/spec/multi-egress-traffic-manager.md` | 1-9,15-364,367-377,384-432 | `19cc93929718737db14ac622ae4b18c9704e3287` |
 | `docs/spec/multi-egress-interfaces.md` | 1-75,83-193,209-226,234-245 | `0fff3c4a1caa6038193a83cfbce2185079b5adb0` |
 | `docs/spec/payload-memory.md` | all | `4cfd112fb6eade4e83e29c90dd23d6ef2edb3b87` |
-| `docs/spec/verification.md` | 1-126,133-156,166-167,169-173 | `aaa242db523de07f998c53dae81501be0a44daaa` |
+| `docs/spec/verification.md` | 1-145,152-175,185-186,188-192 | `2d018c81986ba7e2c6fa3fb8703b07d6fcafe879` |
 | `docs/spec/formal.md` | 1-69,87-91 | `c0b91fbe605107ec2e1cf01330c114f31a27d649` |
 | `docs/spec/reset-timing.md` | 1-55 | `f73cc5fce1f3a68350f80e2ec8c0afb665fc23d6` |
 | `docs/spec/implementation.md` | 1-26 | `eabab80f76cf34918607eff56a4bc8edb552a696` |
 | `docs/spec/automation.md` | 1-18,41-45,62-100 | `e05632b0f65447d98b1ddefeae4607dcf01f9586` |
-| `verification/requirements.json` | all | `d74b1a45d480cd88ace1d54ba0c05dd6ae74ddf3` |
+| `verification/requirements.json` | all | `c7d7d0d37f7ee23e8c2edae8245640c2250a8963` |
 
 Use the traffic workloads directly, including the independent generator,
 window and drain accounting. No study or historical replay is an input.

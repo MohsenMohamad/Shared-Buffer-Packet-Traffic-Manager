@@ -9,7 +9,7 @@
     {
       "id": "IF-02",
       "name": "Independent ingress capture",
-      "requirement": "Keep a registered two-beat capture FIFO per input. Service only the old head, first visible on the following edge. Preserve order across full exchanges. One input can fill or stall independently of the others."
+      "requirement": "Keep an independent registered two-beat FIFO per ingress. On active edges assert ready below two and service every structurally eligible old head. At full, ready is optional only with a guaranteed pop and otherwise low. Preserve order, next-edge capture visibility and freedom from external combinational feedthrough under either choice."
     },
     {
       "id": "IF-03",
@@ -74,7 +74,7 @@
     {
       "id": "ADM-06",
       "name": "DROP-only admission",
-      "requirement": "At eligible header service reserve atomically if the request fits. Otherwise reject once, consume no reservation and drain through the serviced frame boundary. Continue evaluating later eligible ingress heads."
+      "requirement": "Evaluate each otherwise eligible header against the rotating prefix before testing staging space. Reject once and drain on failure. Rejects, drain discards and immediate format aborts need no new slot. Hold a fitting well-framed header without space, consuming no resources or decision position. At four cells including assembly, exchange for an accepted local old write is optional. Reserve atomically on grant. Continue scanning later ports."
     },
     {
       "id": "ADM-07",
@@ -84,7 +84,7 @@
     {
       "id": "MEM-01",
       "name": "Cell ownership",
-      "requirement": "Pick one pre-edge-free physical cell per write; accept each legal distinct normal or cleanup return once."
+      "requirement": "Grant the first old completed head in rotating ingress order on every active edge with work. Start at zero, advance past each grant and hold through gaps and idle RUN transitions. Allocate one old-free physical cell per accepted write from an old reservation. Accept each legal distinct normal or cleanup return once."
     },
     {
       "id": "MEM-02",
@@ -184,7 +184,7 @@
     {
       "id": "FMT-02",
       "name": "Malformed suffix",
-      "requirement": "Abort a malformed frame while retaining any permitted staged write from before the abort mark. Discard unwritten staging of that frame."
+      "requirement": "On abort, a granted old prefix of that frame may cancel before offer with no allocation or commit with the matching write and any required append. Advance write priority either way. Include only committed cells in cleanup and discard only the affected unwritten staging."
     },
     {
       "id": "FMT-03",
@@ -204,7 +204,7 @@
     {
       "id": "FMT-06",
       "name": "Abort cleanup",
-      "requirement": "Use the dedicated cleanup lane. Reclaim physical cells without releasing queue credit early. Release the full reservation and descriptor once at completion independently of drain. Grant within four edges while pending and finish within 4*max(1,k) edges after marking in both profiles, including a coincident committed prefix write in assigned count k."
+      "requirement": "Grant one pre-edge pending abort per active edge with work in independent cyclic ingress order. Start at zero, advance past each grant and hold through gaps and idle RUN changes. In both profiles grant within four edges while pending and finish within 4*max(1,k) edges after marking, counting any coincident committed prefix in k. Complete on last reclaim or first zero-cell grant, or defer once to the next grant only if all legal contention preserves the deadlines. Reclaim physical cells once. Retain ownership of the descriptor and full reservation until releasing both exactly once at completion independently of drain."
     },
     {
       "id": "RST-01",

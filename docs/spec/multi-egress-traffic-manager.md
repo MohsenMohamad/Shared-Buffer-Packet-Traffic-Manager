@@ -168,21 +168,22 @@ completes. A recycled ID may serve a different already-reserved frame.
 
 ## Datapath and ordered events
 
-- **Beat service.** Each ingress may capture and service one beat per edge.
-  Registered capture visibility starts at the next edge. Captured beats go to
-  that ingress's assembly; cells are staged in ingress order, including across
+- **Beat service.** Each active ingress must service its eligible old head.
+  Follow [ready and staging rules](ingress.md#service-and-space). Capture
+  is visible next edge. Stage cells in ingress order, including across
   frame boundaries. Local capacity includes partial assembly. A local staging
   pop may exchange with a push on the same edge. A good final beat closes
   assembly and the ingress may service the next header before the final write
   or publication. Each staged cell carries its owning receive context.
 - **Cell write.** Write at most one complete 512-bit cell per edge, selected
   by work-conserving rotating ingress arbitration over staged cells visible at
-  the start of the edge. Advance the cursor past the granted port. Assign
-  the physical address and extend its frame's link on that edge. The memory
+  the start of the edge. Advance past the grant. On acceptance assign
+  the physical address and extend its frame's chain on that edge. The memory
   ports are independent and ownership forbids same-address read/write. A
   pre-edge write grant for a valid prefix may complete when a later beat marks
-  its frame aborted. Include that cell in cleanup and invalidate all unwritten
-  staging of that frame before the next arbitration.
+  its frame aborted, or cancel before offer. Count only committed cells in
+  cleanup. Invalidate that frame's unwritten staging before the next
+  arbitration.
 - **Publication.** The edge after a good final cell write publishes its
   descriptor and emits the enqueue event. One registered publication slot can
   pop and take the next final write on the same edge. A final write cannot
@@ -204,11 +205,11 @@ completes. A recycled ID may serve a different already-reserved frame.
 - **Retirement and cleanup.** Retire a cell only on acceptance of its last
   valid beat and retire a descriptor only on acceptance of the final frame
   beat. Up to four egresses may return a cell and descriptor on the same edge.
-  A dedicated rotating abort service can return one further cell and finish
-  at most one abort per edge, independently of TX. Start cleanup no earlier
-  than the edge after abort marking. It may finish on the edge of its last
-  abort-cell return, or on its first grant for zero cells. Cell credit and
-  descriptor return atomically at cleanup completion.
+  Grant one old pending abort per active edge independently of TX.
+  [Cleanup](ingress.md#abort-traversal) begins competing one edge after
+  marking. Finish at last reclaim or first zero-cell grant, or defer once
+  to a guaranteed on-time next grant. Return full reservation credit and
+  descriptor atomically at completion.
 
 | Control or storage resource | Primary candidate service and organization |
 | --- | --- |

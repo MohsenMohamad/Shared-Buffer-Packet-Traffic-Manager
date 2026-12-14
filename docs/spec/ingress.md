@@ -6,10 +6,6 @@ and [raw observations](verification.md#raw-edge-observations).
 An edge consumes old state and sampled inputs. An update at `t` first
 contributes old state at `t+1`. Local reset overrides every action.
 
-**Review status.** A, B and C below are proposed edge rules pending
-maintainer approval. Use the [decision record](../decisions/0013-ingress-edges.md)
-to review the alternatives. Keep these choices open until resolved.
-
 ## Connections
 
 `N_RX/N_TX/N_Q` are 4/4/16 in primary and 2/2/8 in small. Use the profile
@@ -94,7 +90,7 @@ frame or imply an error. Continue servicing queued beats during input gaps.
 An unaccepted offer holds valid and the entire record through capture or
 reset. It creates no repeated capture, decision or status.
 
-**A · proposed readiness and service.** On an active edge assert ready
+**A · Readiness and service.** On an active edge assert ready
 whenever occupancy is below two. At two, allow ready only for a guaranteed
 old-head pop. Permit either full exchange or ready low on that pop. With
 no pop at full, or inactive, ready is low. Derive ready entirely from
@@ -105,7 +101,9 @@ is the sole exception. A full exchange consumes the old head, retains
 the old second entry and puts the new beat last. Apply
 `count' = count + capture − service`. Never overwrite an unserved head.
 
-Under A, service each structurally eligible old head on the active edge.
+Service every structurally eligible old head on every active edge,
+including when full exchange is declined. Both choices must meet the
+[balanced rate](multi-egress-traffic-manager.md#traffic-workloads).
 A blocked head remains immutable. There is no extra arbitration or retry
 edge. Use these per-ingress rules in parallel.
 
@@ -119,18 +117,26 @@ edge. Use these per-ingress rules in parallel.
 | Good payload for an existing partial cell | Service into that cell even at four occupied slots. |
 | Good payload starting a cell | Require space under the staging rule below. |
 
-**B · proposed staging eligibility.** Count completed unwritten cells plus
+**B · Staging eligibility.** Count completed unwritten cells plus
 one for a nonempty partial assembly, maximum four per ingress. Opening a
 cell consumes one slot. Filling or closing it consumes no additional slot.
 A cell closed at `t` first competes at `t+1` if oldest. At four allow a new cell
 only in exchange for an accepted old write on that ingress. Such exchange
 is optional. Without exchange hold a beat that needs a new cell. Discards
-need no slot, including a header rejection or a grant with immediate format
-abort. Evaluate the hypothetical prefix result before applying this space
-test. A held fitting header makes no decision and consumes nothing. Recompute
-from current resources on eventual service. Never postpone a rejection to
-wait for credit. A completed final beat frees the assembly role for the
-next edge even while its staged data remains live.
+need no slot, including drain, a header rejection or a grant with immediate
+format abort.
+
+For each otherwise eligible header evaluate the hypothetical result against
+the current rotating prefix **before** testing staging space. Service a
+reject even at full staging. A granted malformed first beat reserves and
+marks abort on this same edge. Hold a fitting well-framed header if no slot
+is available. It consumes no status slot, decision lane, rank or resources
+and cannot advance the cursor. Continue the scan with the unchanged prefix.
+Reevaluate a held header on each subsequent eligible scan. Only actual
+decisions enter the batch. Never postpone a rejection to wait for credit.
+
+A completed final beat frees the assembly role for the next edge even
+while its staged data remains live.
 
 Preserve independent receive information for each live frame. Associate
 each staged cell with its descriptor, qid, position and final flag. Keep
@@ -245,12 +251,14 @@ before, with or after cleanup. A rejected frame needs only drain. If both
 ends are required, first permit a new header on the edge after the later
 end. Neither status readiness nor resource release waits for drain.
 
-**C · proposed arbitration detail.** Reset write and independent cleanup
-priority to physical ingress 0. Hold each cursor on no grant. On every
-active edge with old pending cleanup, grant one, the first pending port
-cyclically from the cleanup cursor. Advance past it even on completion
-without a cell. New marks wait until the following edge. Do not couple
-selection to TX returns, ready, publication or RAM read service.
+**C · Arbitration and cleanup.** Reset the independent write and cleanup
+cursors to physical ingress 0. Each holds through no-grant gaps and idle
+RUN changes and advances past its own granted ingress, modulo N_RX.
+On every active edge with pre-edge cleanup work grant exactly one port,
+the first pending ingress cyclically from the cleanup cursor. Advance
+even for a zero-cell grant or a deferred completion. Without old work
+there is no grant. New marks wait until the following edge. Selection
+is independent of drain, TX returns, ready, publication and RAM service.
 
 Each grant with assigned cells returns the current head exactly once.
 For more than one remaining, enable the abort lookup on the reclaimed
@@ -259,9 +267,15 @@ head. No lookup on a last or absent cell. Ignore stale link words.
 TX independently samples its own old successor on a nonfinal read issue.
 Both lookups and one append can coincide on distinct chains.
 
-Completion may coincide with last reclaim or the first grant for k=0.
-Under proposed C, if deferred, keep the owner pending and finish on
-its next grant within the original deadlines. No repeated deferral.
+Completing on the last reclaim or the first grant for k=0 is always legal.
+Defer only if the next grant for this owner is guaranteed to meet the
+original deadlines **under all legal intervening contention**, including
+new marks. An eventual timely grant on one favorable trace is insufficient.
+Otherwise complete immediately. If deferred, keep the context pending,
+retain its descriptor and full reservation and leave its status unready.
+Finish on its very next grant without another physical return. Never defer
+twice. Drain continues independently.
+
 Observe the arbitration grant separately. Assert `cleanup_present` exactly
 for a grant returning a cell or completing cleanup. Assert has-cell only
 for a physical return and done only for completion. Completion alone
@@ -281,6 +295,27 @@ a missing TLAST or stalled sinks. Deferral cannot extend either deadline.
 Small has **no tighter contractual deadline**. An every-edge cyclic scan
 can serve two contenders faster. Check its order separately from the
 published bounds.
+
+### Cleanup witnesses
+
+These are required FMT-06 checks under the stated component preconditions.
+Establish production reachability separately.
+
+- **No margin.** In primary, mark four zero-cell aborts at m with cleanup
+  priority zero. Grant ingresses 0, 1, 2, 3 at m+1, m+2, m+3, m+4
+  respectively. Each must complete on its grant. Even the first deferred
+  owner could return no earlier than m+5 because the other three must be
+  served first. All four share deadline m+4. Observe four separate done
+  actions, each releasing its own descriptor and full reservation once,
+  with no lookup or physical return.
+- **Sufficient margin.** In small, mark one zero-cell abort at m with no
+  other pending work. Its first grant at m+1 can complete immediately or
+  defer. At most one other ingress can intervene before its next grant,
+  so completion is guaranteed by m+3, within m+4. If deferred, observe
+  the grant at m+1 with no pool action. Require done at m+2 if uncontested
+  or m+3 if the other ingress takes m+2. Only done releases the descriptor
+  and all n credits and readies FRAME_ERROR for ordered emission. A missing
+  TLAST cannot delay any of these grants or releases.
 
 ## Passive observation
 
