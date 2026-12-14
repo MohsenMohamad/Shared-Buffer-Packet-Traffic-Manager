@@ -31,4 +31,7 @@ The legal-only recount used 892 databases in 12 configurations. Against pre-merg
 
 ## Open items
 
-The merged-source qualification has zero open gates. PR #51 remains unmerged.
+The merged-source qualification has zero open gates. [PR #51](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/pull/51)
+merged at `1280fdd9053042a17be99af4b781fbba963d332a`. Live ingress and
+cleanup composition, end-to-end throughput, raw reset release and integrated
+timing remain separate integration gates.

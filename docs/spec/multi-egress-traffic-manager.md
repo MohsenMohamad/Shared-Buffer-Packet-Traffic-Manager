@@ -37,9 +37,8 @@ sources offer dense streams with successive packets starting on the next beat,
 each sink is always ready, shaping is disabled, admission has adequate capacity
 and packet RR supplies work-conserving selection. All frames in the test must
 commit and deliver exactly once across warm-up, measurement and drain. The
-[acceptance runs and accounting](../results/multi-egress-datapath-feasibility.md#workloads-and-reproduction)
-define the input sequences and reporting. Mixed destinations, shaping, downstream
-stalls and incast have separate checks.
+[workloads](#traffic-workloads) define the input sequences and reporting.
+The [ingress contract](ingress.md) details service and ownership transitions.
 
 ## Streams and framing
 
@@ -75,10 +74,10 @@ The registered ingress FIFO may capture a first beat before admission. First
 payload service requires a successful whole-frame reservation on the same or an
 earlier edge. Header rejection services the beat as discard and allocates
 nothing. A format-aborted frame stops new assembly and enters cleanup. Drain
-and cleanup run independently, and the next frame on that ingress needs both
-to complete. A missing future `TLAST` holds just that ingress in drain until
-reset or a boundary arrives. Cleanup can release its entire reservation before
-that boundary.
+and cleanup run independently. Both must finish before the next header
+can be serviced. Capture can continue into free FIFO entries. A missing
+future `TLAST` holds just that ingress in drain until reset or a boundary
+arrives. Cleanup can release its entire reservation before that boundary.
 
 Each ingress emits an unbackpressured disposition pulse with original route,
 class, length and tag. Records are allocated in ingress header-service order
@@ -133,7 +132,7 @@ descriptor allocation may pick any unique pre-edge-free ID.
 | --- | --- |
 | Fits at eligible service | Reserve all requested cell credit and one descriptor atomically. Service the first beat on this edge. |
 | Fails at eligible service | Reject once with the reason below. Consume no reservation. Service the first beat as discard and drain that frame through its serviced `TLAST`. |
-| Ineligible for structural service | Keep the capture and ready/valid rules. Header service requires the pre-edge capture head, completed prior drain and cleanup where applicable, and a disposition slot available after that edge's pop. Other structural ready/valid constraints continue to apply. |
+| Ineligible for structural service | Keep the capture and ready/valid rules. Header service requires the pre-edge capture head, completed prior drain and cleanup where applicable, and a disposition slot available after that edge's pop. Apply the [staging rule](ingress.md#service-and-space) before committing a decision. |
 
 Admission uses DROP only. A return on the reject edge can make credit available
 on the next edge. The rejected frame stays rejected through drain.
@@ -143,8 +142,8 @@ impossible `QUEUE_LIMIT`, `NO_DESCRIPTOR`, `NO_CELLS`, then temporary
 `QUEUE_LIMIT`. Classify a request as permanently impossible if its queue
 test fails with all queues empty, full shared capacity and free descriptors.
 Use the configured static limits or dynamic minima and alpha in that test.
-A legal header with a malformed first beat can reserve and abort on the
-same edge without materializing a cell.
+If admission grants a legal header with a malformed first beat, reserve
+and mark abort on that same edge without materializing a cell for it.
 
 At every edge let `A_phys` be assigned physical cells and `R` be physically
 free but reserved cells. Enforce
@@ -380,3 +379,53 @@ actual actions along with packet and bus handshakes. It reconstructs frame
 identity, ownership and edge ordering for verification. See
 [fixture compatibility](../implementation/multi-egress-contract-migration.md#scoped-compatibility)
 for replay inputs.
+
+## Traffic workloads
+
+Use the published capacities and default depths at each fixed latency, 1
+and 2. Start each run empty. Edge 0 is the first running capture edge.
+Use DROP, static limits equal to the cell pool, packet RR, no shaping,
+class 0, all sinks ready and destination `(ingress+1) mod N_TX` unless
+specified otherwise. Start all inputs together. Offer valid legal frames
+without gaps, hold through stalls and start the next frame immediately.
+Advance each sequence by frame, never by clock.
+
+- **PERF-01.** In primary run four aligned sequences at each latency.
+  Repeat 60 alone, 65 alone, 1,536 alone and the cycle
+  `60,65,1536,64,129,1518,61,513` starting at index zero on every port.
+  Warm up on edges 0–2047. On every edge 2048–11263 require a capture
+  on each ingress and a transfer on each egress (9,216 each direction
+  per port). Require every offered frame to commit and deliver exactly
+  once through drain, including warm-up and tails.
+- **Supplemental permutations.** Also offset the mixed cycle by ingress
+  index. For independent lengths use one Python `random.Random(104729+i)`
+  per ingress `i`, one `choice((60,64,65,72,129,1536))` per new frame.
+  Track first-cell availability at handoffs. Replay small with its two
+  ports and pool sizes, constants 60, 65 and 192, aligned mixture
+  `60,65,192,64,129,190,61,113` and independent choices replacing 1536
+  by 192. Report rate and drops separately from the primary gate.
+- **PERF-02.** Rotate the destination each frame per source, starting at
+  its permutation destination. Separately stall sink 0 at edge offsets
+  32–63 inclusive modulo 256 on the aligned mixture and check unaffected
+  ports under available capacity. For primary incast send all to sink 0,
+  class equal to ingress, repeated 60 and separately 1,536. Account for
+  descriptor and cell scarcity under DROP. Measure queue, port and dual
+  shaping separately with fractional refill, stalls, saturation and strict
+  competition. Record rates, capacities, traffic and ready schedules.
+  Check binding budgets and delivery burst allowances. These cases have
+  no general fixed-permutation rate requirement.
+
+For concurrent service checks, also run primary aligned 60-byte frames.
+Hold each sink at its first final beat until all have reached it and edge
+64 or later, then release together. Check simultaneous final returns
+and available dispatches. Separately, with repeated 1,536-byte frames,
+use a bad keep at beat 130 (one-based) of every eighth frame on inputs
+0 and 1. Drain through TLAST and check cleanup while other inputs progress.
+
+Use the same window for comparisons. At cutoff finish any already offered
+frame, including a held first beat, issue no new frames, restore sink
+progress and drain. Report per-port accepted beats, useful bytes by keep,
+TLASTs, publications, deliveries, blocked and ready-idle edges, dispositions,
+drops and peak occupancy. Reconcile complete frames, bytes, ordering,
+reservations, physical IDs and full recovery over the whole run. Window
+frame boundaries can differ between interfaces.

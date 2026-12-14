@@ -96,7 +96,9 @@ is a separate integrated acceptance test.
 
 One append and both lookups can occur on the same edge for distinct live
 chains. A first-cell write has no predecessor to update. A last-cell issue
-does not consume a link. A standalone TX caller may supply the link lookup.
+does not consume a link. Cleanup samples its independent next address only
+when reclaiming a nonlast assigned cell. A standalone TX caller may supply
+the link lookup. See [abort traversal](ingress.md#abort-traversal).
 
 ## Reset and restart
 

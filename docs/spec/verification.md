@@ -102,6 +102,13 @@ Integrated checking must establish those actions at their actual boundaries.
 For composed storage, observe actual append and lookup addresses and data.
 Check the TX and abort lookups independently when they coincide.
 
+### Ingress observation
+
+Use the [passive ingress adapter](ingress.md#passive-observation) to
+distinguish the old candidate set, actual grants, requests, destination
+writes and settled state. Check absences against independent eligibility
+even on an otherwise empty edge. Keep any legal alternatives explicit.
+
 ### TX presentation and arbitration
 
 Check `MEM-08` from pre-edge read eligibility and actual read grants.

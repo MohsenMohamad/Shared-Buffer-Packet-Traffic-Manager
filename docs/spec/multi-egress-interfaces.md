@@ -3,7 +3,8 @@
 The [behavior contract](multi-egress-traffic-manager.md) defines packet and
 control behavior. This document defines production records and the register
 map. The [payload memory](payload-memory.md) and [observation contract](verification.md#raw-edge-observations)
-define the remaining boundaries.
+define the remaining boundaries. See [ingress connections](ingress.md#connections)
+for policy inputs, reservation lanes and RX commit signals.
 
 ## Profiles and encodings
 

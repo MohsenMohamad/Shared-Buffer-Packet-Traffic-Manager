@@ -19,9 +19,9 @@ strict priority, token-bucket shaping, ECN metadata and AXI4-Lite control.
 
 ## Status
 
-Pool replay is integrated and the cycle model met the balanced throughput target.
-Compact queue records, untagged memory, production reset release and CSR ABI 2
-are specified for upcoming stages. [Current evidence and gates](docs/status.md)
+Pools, compact queues, scheduling and untagged Memory/TX have merged with
+component qualification. Ingress integration, production reset release,
+CSR ABI 2 and end-to-end acceptance remain open. [Current evidence and gates](docs/status.md)
 
 ## Run the available checks
 
