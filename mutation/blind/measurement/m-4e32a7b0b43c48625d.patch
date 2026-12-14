@@ -1,0 +1,8 @@
+diff --git a/rtl/multi_egress/tm_reservation_accounting.sv b/rtl/multi_egress/tm_reservation_accounting.sv
+--- a/rtl/multi_egress/tm_reservation_accounting.sv
++++ b/rtl/multi_egress/tm_reservation_accounting.sv
+@@ -97,3 +97,3 @@
+             for (int lane = 0; lane < N_RX; lane++)
+-                if (reserve_qid[lane] == qid_t'(queue_index)) reserved_sum += reserved_delta[lane];
++                if (reserve_qid[lane] != qid_t'(queue_index)) reserved_sum += reserved_delta[lane];
+             for (int lane = 0; lane <= N_TX; lane++)

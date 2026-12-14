@@ -1,0 +1,8 @@
+diff --git a/rtl/multi_egress/tm_memory_tx.sv b/rtl/multi_egress/tm_memory_tx.sv
+--- a/rtl/multi_egress/tm_memory_tx.sv
++++ b/rtl/multi_egress/tm_memory_tx.sv
+@@ -80,3 +80,3 @@
+     end
+-    assign ram_read = '{enable: issue.enable, address: issue.cell_ref.address};
++    assign ram_read = '{enable: issue.enable, address: issue.cell_ref.address ^ cell_id_t'(1)};
+     assign tx_lookup = '{enable: |lookup, address: issue.cell_ref.address};

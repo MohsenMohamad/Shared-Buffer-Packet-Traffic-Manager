@@ -1,0 +1,8 @@
+diff --git a/rtl/multi_egress/tm_token_bucket.sv b/rtl/multi_egress/tm_token_bucket.sv
+--- a/rtl/multi_egress/tm_token_bucket.sv
++++ b/rtl/multi_egress/tm_token_bucket.sv
+@@ -16,3 +16,3 @@
+     assign capacity = {config_value.capacity, {RATE_FRACTION_BITS{1'b0}}};
+-    assign debit = charge && config_value.enabled;
++    assign debit = charge || config_value.enabled;
+     assign after_refill = wide_balance_t'(balance) -

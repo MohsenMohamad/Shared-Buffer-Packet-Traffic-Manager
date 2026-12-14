@@ -1,0 +1,8 @@
+diff --git a/rtl/multi_egress/tm_tx_slots.sv b/rtl/multi_egress/tm_tx_slots.sv
+--- a/rtl/multi_egress/tm_tx_slots.sv
++++ b/rtl/multi_egress/tm_tx_slots.sv
+@@ -35,3 +35,3 @@
+             if (consume[slot]) begin
+-                head_buffered = state[slot] == BUFFERED;
++                head_buffered = state[slot] == BUFFERED || (capture && capture_slot == data_slot_t'(slot));
+                 head_cell |= cell_ref[slot];

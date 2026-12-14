@@ -1,0 +1,8 @@
+diff --git a/rtl/multi_egress/tm_drr_state.sv b/rtl/multi_egress/tm_drr_state.sv
+--- a/rtl/multi_egress/tm_drr_state.sv
++++ b/rtl/multi_egress/tm_drr_state.sv
+@@ -85,3 +85,3 @@
+                 next_deficit = (quantum_events[cls] ? deficit_t'(credit) : deficit[cls]) -
+-                    (debit_events[cls] ? deficit_t'(head_length[cls]) : deficit_t'(0));
++                    (debit_events[cls] ? deficit_t'((head_length[cls] / 16'd8) * 16'd8) : deficit_t'(0));
+             end

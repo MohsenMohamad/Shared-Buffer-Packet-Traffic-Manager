@@ -1,0 +1,8 @@
+diff --git a/rtl/multi_egress/tm_queue_links.sv b/rtl/multi_egress/tm_queue_links.sv
+--- a/rtl/multi_egress/tm_queue_links.sv
++++ b/rtl/multi_egress/tm_queue_links.sv
+@@ -20,3 +20,3 @@
+ 
+-        assign successor[egress] = next_link[lookup_head[egress]];
++        assign successor[egress] = next_link[lookup_head[egress] ^ desc_id_t'(1)];
+     end

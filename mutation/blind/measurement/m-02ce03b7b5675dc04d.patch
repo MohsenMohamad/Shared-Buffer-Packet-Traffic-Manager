@@ -1,0 +1,8 @@
+diff --git a/rtl/multi_egress/tm_read_arbiter.sv b/rtl/multi_egress/tm_read_arbiter.sv
+--- a/rtl/multi_egress/tm_read_arbiter.sv
++++ b/rtl/multi_egress/tm_read_arbiter.sv
+@@ -31,3 +31,3 @@
+                 if (grant[lane])
+-                    cursor <= tx_id_t'((lane + 1) % N_TX);
++                    cursor <= tx_id_t'(lane % N_TX);
+             end

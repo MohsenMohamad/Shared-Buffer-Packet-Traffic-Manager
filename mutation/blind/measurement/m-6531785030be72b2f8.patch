@@ -1,0 +1,8 @@
+diff --git a/rtl/multi_egress/tm_tx_routes.sv b/rtl/multi_egress/tm_tx_routes.sv
+--- a/rtl/multi_egress/tm_tx_routes.sv
++++ b/rtl/multi_egress/tm_tx_routes.sv
+@@ -24,3 +24,3 @@
+         else begin
+-            route[0] <= '{valid: issue_enable, egress: issue_egress, slot: issue_slot};
++            route[0] <= '{valid: issue_enable || route[0].valid, egress: issue_egress, slot: issue_slot};
+             for (int stage = 1; stage < LATENCY; stage++)

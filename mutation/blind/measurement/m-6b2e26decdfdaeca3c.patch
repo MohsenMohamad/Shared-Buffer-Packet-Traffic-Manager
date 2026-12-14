@@ -1,0 +1,8 @@
+diff --git a/rtl/multi_egress/tm_descriptor_pool.sv b/rtl/multi_egress/tm_descriptor_pool.sv
+--- a/rtl/multi_egress/tm_descriptor_pool.sv
++++ b/rtl/multi_egress/tm_descriptor_pool.sv
+@@ -49,3 +49,3 @@
+         for (int rank = 0; rank < N_RX; rank++)
+-            if (DELTA_W'(rank) < commit_count) taken |= rank_mask[rank];
++            if (DELTA_W'(rank) <= commit_count) taken |= rank_mask[rank];
+ 

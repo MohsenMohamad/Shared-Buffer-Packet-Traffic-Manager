@@ -1,0 +1,8 @@
+diff --git a/rtl/multi_egress/tm_drr_state.sv b/rtl/multi_egress/tm_drr_state.sv
+--- a/rtl/multi_egress/tm_drr_state.sv
++++ b/rtl/multi_egress/tm_drr_state.sv
+@@ -73,3 +73,3 @@
+         assign credit = credit_t'(deficit[cls]) +
+-            (visit_open[cls] ? credit_t'(0) : credit_t'(quantum[cls]));
++            ((visit_open[cls] && current_valid && cursor == CLASS) ? credit_t'(0) : credit_t'(quantum[cls]));
+         assign fits_deficit[cls] = 16'(credit) >= head_length[cls];

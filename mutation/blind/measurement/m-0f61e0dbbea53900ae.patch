@@ -1,0 +1,8 @@
+diff --git a/rtl/multi_egress/tm_memory_tx.sv b/rtl/multi_egress/tm_memory_tx.sv
+--- a/rtl/multi_egress/tm_memory_tx.sv
++++ b/rtl/multi_egress/tm_memory_tx.sv
+@@ -119,3 +119,3 @@
+         // the pre-edge active metadata and frame-final boundary.
+-        assign beat_eligible = enabled && active_owner[lane].present && head_buffered[lane];
++        assign beat_eligible = enabled && active_owner[lane].present && head_buffered[(lane+1)%N_TX];
+ 

@@ -1,0 +1,8 @@
+diff --git a/rtl/multi_egress/tm_tx_reader.sv b/rtl/multi_egress/tm_tx_reader.sv
+--- a/rtl/multi_egress/tm_tx_reader.sv
++++ b/rtl/multi_egress/tm_tx_reader.sv
+@@ -44,3 +44,3 @@
+     };
+-    assign lookup = issue && selected.position + cell_count_t'(1) < selected_count;
++    assign lookup = issue && selected.position + cell_count_t'(1) < selected_count - cell_count_t'(1);
+ 

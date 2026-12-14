@@ -1,0 +1,8 @@
+diff --git a/rtl/multi_egress/tm_descriptor_pool.sv b/rtl/multi_egress/tm_descriptor_pool.sv
+--- a/rtl/multi_egress/tm_descriptor_pool.sv
++++ b/rtl/multi_egress/tm_descriptor_pool.sv
+@@ -34,3 +34,3 @@
+         if (rank + 1 < N_RX) begin : g_next_rank
+-            assign rank_bits[rank+1] = rank_bits[rank] & ~rank_mask[rank];
++            assign rank_bits[rank+1] = rank_bits[0] & ~rank_mask[rank];
+         end

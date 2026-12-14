@@ -1,0 +1,8 @@
+diff --git a/rtl/multi_egress/tm_scheduler_core.sv b/rtl/multi_egress/tm_scheduler_core.sv
+--- a/rtl/multi_egress/tm_scheduler_core.sv
++++ b/rtl/multi_egress/tm_scheduler_core.sv
+@@ -73,3 +73,3 @@
+                  head_length[cls] <= port_balance[egress][31:16]);
+-            assign dispatched_here = binding[egress].present && dispatched_class == class_id_t'(cls);
++            assign dispatched_here = binding[egress].present && dispatched_class == class_id_t'((cls+1)%N_CLASS);
+ 

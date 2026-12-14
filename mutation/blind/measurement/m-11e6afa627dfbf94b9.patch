@@ -1,0 +1,8 @@
+diff --git a/rtl/multi_egress/tm_memory_tx_system.sv b/rtl/multi_egress/tm_memory_tx_system.sv
+--- a/rtl/multi_egress/tm_memory_tx_system.sv
++++ b/rtl/multi_egress/tm_memory_tx_system.sv
+@@ -55,3 +55,3 @@
+         for (genvar slot = 0; slot < FRAME_SLOTS; slot++) begin : g_slot
+-            assign binding_write[lane][slot] = slot_control[lane][slot].write;
++            assign binding_write[lane][slot] = slot_control[lane][slot].write && !slot_control[lane][slot].clear;
+         end

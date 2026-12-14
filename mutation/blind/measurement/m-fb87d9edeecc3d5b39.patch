@@ -1,0 +1,8 @@
+diff --git a/rtl/multi_egress/tm_frame_slots.sv b/rtl/multi_egress/tm_frame_slots.sv
+--- a/rtl/multi_egress/tm_frame_slots.sv
++++ b/rtl/multi_egress/tm_frame_slots.sv
+@@ -64,3 +64,3 @@
+                 beats[slot] <= '0;
+-            end else if (take_beat && active_index == INDEX) begin
++            end else if (take_beat && (active_index == INDEX || next_owner.present)) begin
+                 beats[slot] <= beats[slot] - beat_count_t'(1);

@@ -1,0 +1,8 @@
+diff --git a/rtl/multi_egress/tm_pool_first_free.sv b/rtl/multi_egress/tm_pool_first_free.sv
+--- a/rtl/multi_egress/tm_pool_first_free.sv
++++ b/rtl/multi_egress/tm_pool_first_free.sv
+@@ -31,3 +31,3 @@
+ 
+-        selected = ID_W'(group_id * GROUP_SIZE) | offset;
++        selected = ID_W'(group_id * GROUP_SIZE) | (offset & ID_W'(GROUP_SIZE/2-1));
+     end

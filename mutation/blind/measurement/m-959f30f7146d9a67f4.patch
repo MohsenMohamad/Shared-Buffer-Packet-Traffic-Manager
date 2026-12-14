@@ -1,0 +1,8 @@
+diff --git a/rtl/multi_egress/tm_drr_state.sv b/rtl/multi_egress/tm_drr_state.sv
+--- a/rtl/multi_egress/tm_drr_state.sv
++++ b/rtl/multi_egress/tm_drr_state.sv
+@@ -83,3 +83,3 @@
+             end else if (visit_events[cls]) begin
+-                next_open = debit_events[cls];
++                next_open = quantum_events[cls] || debit_events[cls];
+                 next_deficit = (quantum_events[cls] ? deficit_t'(credit) : deficit[cls]) -

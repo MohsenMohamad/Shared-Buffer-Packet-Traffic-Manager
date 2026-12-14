@@ -1,0 +1,8 @@
+diff --git a/rtl/multi_egress/tm_frame_slots.sv b/rtl/multi_egress/tm_frame_slots.sv
+--- a/rtl/multi_egress/tm_frame_slots.sv
++++ b/rtl/multi_egress/tm_frame_slots.sv
+@@ -48,3 +48,3 @@
+             clear: retire && active_index == INDEX,
+-            write: binding.present && destination == INDEX,
++            write: binding.present && destination != INDEX,
+             destination: INDEX

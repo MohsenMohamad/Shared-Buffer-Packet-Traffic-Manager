@@ -1,0 +1,8 @@
+diff --git a/rtl/multi_egress/tm_queues.sv b/rtl/multi_egress/tm_queues.sv
+--- a/rtl/multi_egress/tm_queues.sv
++++ b/rtl/multi_egress/tm_queues.sv
+@@ -101,3 +101,3 @@
+             else if (append || remove)
+-                queue_state[queue_id] <= next_state[queue_id];
++                queue_state[queue_id] <= (remove && append && queue_state[queue_id].depth > desc_count_t'(1)) ? queue_state[queue_id] : next_state[queue_id];
+         end

@@ -1,0 +1,8 @@
+diff --git a/rtl/multi_egress/tm_descriptor_pool.sv b/rtl/multi_egress/tm_descriptor_pool.sv
+--- a/rtl/multi_egress/tm_descriptor_pool.sv
++++ b/rtl/multi_egress/tm_descriptor_pool.sv
+@@ -54,3 +54,3 @@
+                 returned[return_desc[lane]] = 1'b1;
+-                return_count += DELTA_W'(1);
++                return_count = DELTA_W'(1);
+             end

@@ -1,0 +1,8 @@
+diff --git a/rtl/multi_egress/tm_queue_merge.sv b/rtl/multi_egress/tm_queue_merge.sv
+--- a/rtl/multi_egress/tm_queue_merge.sv
++++ b/rtl/multi_egress/tm_queue_merge.sv
+@@ -21,3 +21,3 @@
+         next_state = old_state;
+-        next_state.active = append || (old_state.active && !(remove && last));
++        next_state.active = append && (old_state.active && !(remove && last));
+         case ({append, remove})

@@ -1,0 +1,8 @@
+diff --git a/rtl/multi_egress/tm_resource_pools.sv b/rtl/multi_egress/tm_resource_pools.sv
+--- a/rtl/multi_egress/tm_resource_pools.sv
++++ b/rtl/multi_egress/tm_resource_pools.sv
+@@ -54,3 +54,3 @@
+     // grants and returns do not enter this eligibility path.
+-    assign reserved_free = free_cells - unreserved;
++    assign reserved_free = free_cells - unreserved + cell_count_t'(write_accept);
+ 

@@ -1,0 +1,8 @@
+diff --git a/rtl/multi_egress/tm_resource_pools.sv b/rtl/multi_egress/tm_resource_pools.sv
+--- a/rtl/multi_egress/tm_resource_pools.sv
++++ b/rtl/multi_egress/tm_resource_pools.sv
+@@ -49,3 +49,3 @@
+         if (!rst_n) ready <= 1'b0;
+-        else ready <= 1'b1;
++        else ready <= 1'b0;
+     end

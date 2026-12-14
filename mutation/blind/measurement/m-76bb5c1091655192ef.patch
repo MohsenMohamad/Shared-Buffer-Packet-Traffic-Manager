@@ -1,0 +1,8 @@
+diff --git a/rtl/multi_egress/tm_scheduler_core.sv b/rtl/multi_egress/tm_scheduler_core.sv
+--- a/rtl/multi_egress/tm_scheduler_core.sv
++++ b/rtl/multi_egress/tm_scheduler_core.sv
+@@ -70,3 +70,3 @@
+                 (!queue_config[Q].bucket.enabled ||
+-                 head_length[cls] <= queue_balance[Q][31:16]) &&
++                 head_length[cls] <= queue_balance[FIRST + ((cls+1)%N_CLASS)][31:16]) &&
+                 (!port_config[egress].bucket.enabled ||

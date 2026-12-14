@@ -1,0 +1,8 @@
+diff --git a/rtl/multi_egress/tm_token_bucket.sv b/rtl/multi_egress/tm_token_bucket.sv
+--- a/rtl/multi_egress/tm_token_bucket.sv
++++ b/rtl/multi_egress/tm_token_bucket.sv
+@@ -27,3 +27,3 @@
+         else if (running && config_value.enabled)
+-            balance <= after_refill >= wide_balance_t'(capacity) ? capacity : balance_t'(after_refill);
++            balance <= after_refill >= wide_balance_t'(capacity) ? balance : balance_t'(after_refill);
+     end

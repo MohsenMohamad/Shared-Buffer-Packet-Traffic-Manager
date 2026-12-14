@@ -1,0 +1,8 @@
+diff --git a/rtl/multi_egress/tm_frame_slots.sv b/rtl/multi_egress/tm_frame_slots.sv
+--- a/rtl/multi_egress/tm_frame_slots.sv
++++ b/rtl/multi_egress/tm_frame_slots.sv
+@@ -35,3 +35,3 @@
+     // into the active role by changing the index, without rewriting its slot.
+-    assign destination = !active_owner.present || retire ? active_index : ~active_index;
++    assign destination = active_owner.present || retire ? active_index : ~active_index;
+ 

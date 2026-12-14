@@ -1,0 +1,8 @@
+diff --git a/rtl/multi_egress/tm_tx_slots.sv b/rtl/multi_egress/tm_tx_slots.sv
+--- a/rtl/multi_egress/tm_tx_slots.sv
++++ b/rtl/multi_egress/tm_tx_slots.sv
+@@ -58,3 +58,3 @@
+         assign capture_here = capture && capture_slot == data_slot_t'(slot);
+-        assign retire_here = retire && consume[slot];
++        assign retire_here = retire || consume[slot];
+ 

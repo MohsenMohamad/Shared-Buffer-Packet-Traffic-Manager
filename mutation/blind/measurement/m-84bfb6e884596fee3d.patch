@@ -1,0 +1,8 @@
+diff --git a/rtl/multi_egress/tm_token_bucket.sv b/rtl/multi_egress/tm_token_bucket.sv
+--- a/rtl/multi_egress/tm_token_bucket.sv
++++ b/rtl/multi_egress/tm_token_bucket.sv
+@@ -18,3 +18,3 @@
+     assign after_refill = wide_balance_t'(balance) -
+-        (debit ? {1'b0, length, {RATE_FRACTION_BITS{1'b0}}} : wide_balance_t'(0)) +
++        (debit ? {2'b00, length, {(RATE_FRACTION_BITS-1){1'b0}}} : wide_balance_t'(0)) +
+         wide_balance_t'(config_value.rate);

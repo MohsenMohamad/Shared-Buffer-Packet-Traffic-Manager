@@ -1,0 +1,8 @@
+diff --git a/rtl/multi_egress/tm_memory_tx.sv b/rtl/multi_egress/tm_memory_tx.sv
+--- a/rtl/multi_egress/tm_memory_tx.sv
++++ b/rtl/multi_egress/tm_memory_tx.sv
+@@ -54,3 +54,3 @@
+ 
+-    assign enabled = rst_n && initialized && running;
++    assign enabled = rst_n && initialized || running;
+ 

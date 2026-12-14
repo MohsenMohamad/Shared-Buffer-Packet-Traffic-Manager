@@ -1,0 +1,8 @@
+diff --git a/rtl/multi_egress/tm_queue_head_cache.sv b/rtl/multi_egress/tm_queue_head_cache.sv
+--- a/rtl/multi_egress/tm_queue_head_cache.sv
++++ b/rtl/multi_egress/tm_queue_head_cache.sv
+@@ -31,3 +31,3 @@
+             else if (follow_successor[queue_id])
+-                cached[queue_id] <= refill_metadata[queue_id / N_CLASS];
++                cached[queue_id] <= refill_metadata[queue_id % N_TX];
+         end

@@ -1,0 +1,8 @@
+diff --git a/rtl/multi_egress/tm_tx_serializer.sv b/rtl/multi_egress/tm_tx_serializer.sv
+--- a/rtl/multi_egress/tm_tx_serializer.sv
++++ b/rtl/multi_egress/tm_tx_serializer.sv
+@@ -49,3 +49,3 @@
+         for (int byte_id = 0; byte_id < BEAT_BYTES; byte_id++)
+-            keep_mask[byte_id] = !final_beat || tail == '0 || byte_id < int'(tail);
++            keep_mask[byte_id] = !final_beat || tail == '0 && byte_id < int'(tail);
+     endfunction

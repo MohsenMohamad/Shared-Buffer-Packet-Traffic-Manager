@@ -1,0 +1,8 @@
+diff --git a/rtl/multi_egress/tm_resource_pools.sv b/rtl/multi_egress/tm_resource_pools.sv
+--- a/rtl/multi_egress/tm_resource_pools.sv
++++ b/rtl/multi_egress/tm_resource_pools.sv
+@@ -79,3 +79,3 @@
+             for (int earlier = 0; earlier < lane; earlier++)
+-                earlier_commits += rx_id_t'(reserve_commit[earlier]);
++                earlier_commits += rx_id_t'(reserve_commit[lane]);
+         end

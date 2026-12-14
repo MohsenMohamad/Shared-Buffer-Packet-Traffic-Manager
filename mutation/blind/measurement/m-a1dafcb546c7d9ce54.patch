@@ -1,0 +1,8 @@
+diff --git a/rtl/multi_egress/tm_memory_tx.sv b/rtl/multi_egress/tm_memory_tx.sv
+--- a/rtl/multi_egress/tm_memory_tx.sv
++++ b/rtl/multi_egress/tm_memory_tx.sv
+@@ -134,3 +134,3 @@
+         assign retiring_address[lane] = head_cell.address;
+-        assign retiring_qid[lane] = active_owner[lane].qid;
++        assign retiring_qid[lane] = binding[lane].present ? binding[lane].qid : active_owner[lane].qid;
+         assign retiring_desc[lane] = head_cell.desc;

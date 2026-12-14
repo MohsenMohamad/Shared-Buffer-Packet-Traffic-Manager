@@ -1,0 +1,8 @@
+diff --git a/rtl/multi_egress/tm_queues.sv b/rtl/multi_egress/tm_queues.sv
+--- a/rtl/multi_egress/tm_queues.sv
++++ b/rtl/multi_egress/tm_queues.sv
+@@ -50,3 +50,3 @@
+         assign selected_head[egress] = queue_state[selected_qid[egress]].head;
+-        assign pop[egress] = select_head[egress].present && head[selected_qid[egress]].present;
++        assign pop[egress] = select_head[egress].present || head[selected_qid[egress]].present;
+         assign binding[egress] = '{

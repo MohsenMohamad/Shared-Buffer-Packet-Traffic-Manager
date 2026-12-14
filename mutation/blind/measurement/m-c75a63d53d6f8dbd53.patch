@@ -1,0 +1,8 @@
+diff --git a/rtl/multi_egress/tm_payload_store.sv b/rtl/multi_egress/tm_payload_store.sv
+--- a/rtl/multi_egress/tm_payload_store.sv
++++ b/rtl/multi_egress/tm_payload_store.sv
+@@ -17,3 +17,3 @@
+ 
+-    if (READ_LATENCY == 1) begin : g_flat
++    if (READ_LATENCY == 2) begin : g_flat
+         tm_payload_flat #(

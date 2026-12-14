@@ -1,0 +1,8 @@
+diff --git a/rtl/multi_egress/tm_queue_links.sv b/rtl/multi_egress/tm_queue_links.sv
+--- a/rtl/multi_egress/tm_queue_links.sv
++++ b/rtl/multi_egress/tm_queue_links.sv
+@@ -16,3 +16,3 @@
+         always_ff @(posedge clk) begin
+-            if (write_link && write_egress == tx_id_t'(egress))
++            if (write_link && write_egress != tx_id_t'(egress))
+                 next_link[write_tail] <= write_successor;

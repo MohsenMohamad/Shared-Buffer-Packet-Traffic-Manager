@@ -1,0 +1,8 @@
+diff --git a/rtl/multi_egress/tm_memory_tx.sv b/rtl/multi_egress/tm_memory_tx.sv
+--- a/rtl/multi_egress/tm_memory_tx.sv
++++ b/rtl/multi_egress/tm_memory_tx.sv
+@@ -135,3 +135,3 @@
+         assign retiring_qid[lane] = active_owner[lane].qid;
+-        assign retiring_desc[lane] = head_cell.desc;
++        assign retiring_desc[lane] = active_owner[lane].present && next_owner[lane].present ? next_owner[lane].desc : head_cell.desc;
+     end

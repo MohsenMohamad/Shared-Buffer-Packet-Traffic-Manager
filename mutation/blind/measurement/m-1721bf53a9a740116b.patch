@@ -1,0 +1,8 @@
+diff --git a/rtl/multi_egress/tm_tx_reader.sv b/rtl/multi_egress/tm_tx_reader.sv
+--- a/rtl/multi_egress/tm_tx_reader.sv
++++ b/rtl/multi_egress/tm_tx_reader.sv
+@@ -34,3 +34,3 @@
+         traversal[active_index].position < active_owner.metadata.cells;
+-    assign read_index = active_unread ? active_index : ~active_index;
++    assign read_index = (active_unread && !next_owner.present) ? active_index : ~active_index;
+     assign selected = traversal[read_index];

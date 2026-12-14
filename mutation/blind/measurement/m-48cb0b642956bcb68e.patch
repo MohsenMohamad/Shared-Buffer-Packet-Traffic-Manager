@@ -1,0 +1,8 @@
+diff --git a/rtl/multi_egress/tm_drr_state.sv b/rtl/multi_egress/tm_drr_state.sv
+--- a/rtl/multi_egress/tm_drr_state.sv
++++ b/rtl/multi_egress/tm_drr_state.sv
+@@ -69,3 +69,3 @@
+         assign visit_events[cls] = attempt && examined == CLASS;
+-        assign quantum_events[cls] = visit_events[cls] && !visit_open[cls];
++        assign quantum_events[cls] = visit_events[cls] || !visit_open[cls];
+         assign debit_events[cls] = visit_events[cls] && dispatch;

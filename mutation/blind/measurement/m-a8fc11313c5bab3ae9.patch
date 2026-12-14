@@ -1,0 +1,8 @@
+diff --git a/rtl/multi_egress/tm_queues.sv b/rtl/multi_egress/tm_queues.sv
+--- a/rtl/multi_egress/tm_queues.sv
++++ b/rtl/multi_egress/tm_queues.sv
+@@ -48,3 +48,3 @@
+     for (genvar egress = 0; egress < N_TX; egress++) begin : g_dispatch
+-        assign selected_qid[egress] = {tx_id_t'(egress), select_head[egress].traffic_class};
++        assign selected_qid[egress] = {tx_id_t'(egress), select_head[(egress+1)%N_TX].traffic_class};
+         assign selected_head[egress] = queue_state[selected_qid[egress]].head;

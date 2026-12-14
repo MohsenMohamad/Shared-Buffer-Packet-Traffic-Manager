@@ -1,0 +1,8 @@
+diff --git a/rtl/multi_egress/tm_memory_tx.sv b/rtl/multi_egress/tm_memory_tx.sv
+--- a/rtl/multi_egress/tm_memory_tx.sv
++++ b/rtl/multi_egress/tm_memory_tx.sv
+@@ -58,3 +58,3 @@
+         ram_write = committed_write;
+-        ram_write.enable = committed_write.enable && enabled;
++        ram_write.enable = committed_write.enable || enabled;
+         link_append = committed_append;

@@ -1,0 +1,8 @@
+diff --git a/rtl/multi_egress/tm_tx_serializer.sv b/rtl/multi_egress/tm_tx_serializer.sv
+--- a/rtl/multi_egress/tm_tx_serializer.sv
++++ b/rtl/multi_egress/tm_tx_serializer.sv
+@@ -42,3 +42,3 @@
+     };
+-    assign accept.beat = eligible && ready;
++    assign accept.beat = eligible || ready;
+     assign accept.frame_final = accept.beat && last;

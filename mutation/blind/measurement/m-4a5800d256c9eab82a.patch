@@ -1,0 +1,8 @@
+diff --git a/rtl/multi_egress/tm_payload_flat.sv b/rtl/multi_egress/tm_payload_flat.sv
+--- a/rtl/multi_egress/tm_payload_flat.sv
++++ b/rtl/multi_egress/tm_payload_flat.sv
+@@ -17,3 +17,3 @@
+         if (read_command.enable)
+-            read_data <= cells[read_command.address];
++            read_data <= cells[read_command.address & ~($bits(read_command.address)'(1))];
+     end

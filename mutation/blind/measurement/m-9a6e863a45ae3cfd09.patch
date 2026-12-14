@@ -1,0 +1,8 @@
+diff --git a/rtl/multi_egress/tm_class_select.sv b/rtl/multi_egress/tm_class_select.sv
+--- a/rtl/multi_egress/tm_class_select.sv
++++ b/rtl/multi_egress/tm_class_select.sv
+@@ -38,3 +38,3 @@
+ 
+-    assign strict_wins = mode == STRICT_DRR && eligible[strict_class];
++    assign strict_wins = mode == STRICT_DRR && eligible[strict_class] && fits_deficit[strict_class];
+     assign drr_attempt = window && !strict_wins && found && mode != PACKET_RR;

@@ -1,0 +1,8 @@
+diff --git a/rtl/multi_egress/tm_pool_first_free.sv b/rtl/multi_egress/tm_pool_first_free.sv
+--- a/rtl/multi_egress/tm_pool_first_free.sv
++++ b/rtl/multi_egress/tm_pool_first_free.sv
+@@ -14,3 +14,3 @@
+     for (genvar group_index = 0; group_index < GROUPS; group_index++) begin : g_nonempty
+-        assign nonempty[group_index] = |available[group_index*GROUP_SIZE +: GROUP_SIZE];
++        assign nonempty[group_index] = &available[group_index*GROUP_SIZE +: GROUP_SIZE];
+     end
