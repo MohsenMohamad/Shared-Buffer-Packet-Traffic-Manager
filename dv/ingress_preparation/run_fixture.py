@@ -90,6 +90,8 @@ def requested_fixtures(args, root):
         yield profile, "cleanup", "skip_cleanup", None
         if profile == 0:
             yield profile, "cleanup", "late_cleanup", None
+            yield profile, "isolated_immediate", None, None
+            yield profile, "isolated_defer", None, None
 
 
 def run_preparation(args):
@@ -150,7 +152,7 @@ def main():
     parser.add_argument("route", choices=("fixture", "candidate"))
     parser.add_argument("--candidate-revision")
     parser.add_argument("--profile", action="append", type=int, choices=(0, 1))
-    parser.add_argument("--scenario", choices=("rotation", "cleanup", "defer", "epoch"))
+    parser.add_argument("--scenario", choices=("rotation", "cleanup", "defer", "epoch", "isolated_immediate", "isolated_defer"))
     parser.add_argument("--fault")
     parser.add_argument("--replay", type=Path)
     args = parser.parse_args()

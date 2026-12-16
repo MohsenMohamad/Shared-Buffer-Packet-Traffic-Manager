@@ -10,10 +10,11 @@ package ingress_fixture_pkg;
         state_t prior;
         policy_t policy;
         bit [DESCS-1:0] occupied;
-        bit cleanup_case, defer_cleanup;
+        bit cleanup_case, defer_cleanup, isolated_cleanup;
         logic [7:0] byte_salt;
 
-        function new(int profile, bit cleanup_case = 0, bit defer_cleanup = 0);
+        function new(int profile, bit cleanup_case = 0, bit defer_cleanup = 0,
+                     bit isolated_cleanup = 0);
             prior = '0;
             policy = '0;
             number = 0;
@@ -26,6 +27,7 @@ package ingress_fixture_pkg;
             end
             this.cleanup_case = cleanup_case;
             this.defer_cleanup = defer_cleanup;
+            this.isolated_cleanup = isolated_cleanup;
             byte_salt = 0;
         endfunction
 
@@ -190,7 +192,7 @@ package ingress_fixture_pkg;
         function void zero_cleanup(ref edge_t item);
             ingress_t malformed, last;
             int unsigned contenders, complete_at;
-            contenders = ports == 4 ? 4 : 1;
+            contenders = (ports == 4 && !isolated_cleanup) ? 4 : 1;
             malformed = '0;
             malformed.valid = 1;
             malformed.metadata = '{16'd60, 8'd0, 8'd0, 16'h55, 2'b00};
@@ -228,12 +230,41 @@ package ingress_fixture_pkg;
                     occupied[i] = 1;
                 end
             end
-            if (ports == 2 && defer_cleanup && number == 7) begin
+            if (isolated_cleanup && ports == 4 && number == 7) begin
+                for (int i = 1; i < ports; i++) begin
+                    item.offered[i] = bad_route();
+                    item.capture[i] = 1;
+                    item.settled.capture_depth[i] = 1;
+                end
+            end
+            if (isolated_cleanup && ports == 4 && number == 8) begin
+                for (int i = 1; i < ports; i++) begin
+                    item.popped[i] = bad_route();
+                    item.pop[i] = 1;
+                    item.first[i] = 1;
+                    item.discard[i] = 1;
+                    item.status_insert[i] = 1;
+                    item.decision[i-1] = '{1, i, item.popped[i].metadata, 0, 0, 0, 2'd1, BAD_ROUTE};
+                    item.settled.capture_depth[i] = 0;
+                    item.settled.status_depth[i] = 1;
+                    item.settled.status_tail[i] = 1;
+                end
+                item.settled.admit_cursor = 2;
+            end
+            if (isolated_cleanup && ports == 4 && number == 9) begin
+                for (int i = 1; i < ports; i++) begin
+                    item.pulse[i] = '{1, BAD_ROUTE, 16'd0, 8'd255, 8'd0, 16'd7};
+                    item.status_pop[i] = 1;
+                    item.settled.status_depth[i] = 0;
+                    item.settled.status_head[i] = 1;
+                end
+            end
+            if (defer_cleanup && number == 7) begin
                 item.cleanup_grant = 1;
                 item.settled.cleanup_cursor = 1;
             end
             for (int i = 0; i < contenders; i++) begin
-                complete_at = 7 + i + int'(ports == 2 && defer_cleanup);
+                complete_at = 7 + i + int'(defer_cleanup);
                 if (number == complete_at) begin
                     item.cleanup_grant = 1;
                     item.cleanup_ingress = i;

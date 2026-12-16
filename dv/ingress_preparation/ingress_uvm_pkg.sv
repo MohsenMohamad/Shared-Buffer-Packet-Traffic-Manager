@@ -163,8 +163,8 @@ package ingress_uvm_pkg;
                 `uvm_info("TM18_BINS", "rotation 6/6", UVM_NONE)
             end else begin
                 if (reset_samples != 1 || !last_drain ||
-                    cleanup_release != (cfg.profile == SMALL ? 1 : 4) ||
-                    cleanup_only != (cfg.scenario == "defer" ? 1 : 0))
+                    cleanup_release != ((cfg.profile == SMALL || cfg.scenario != "cleanup") ? 1 : 4) ||
+                    cleanup_only != (cfg.scenario inside {"defer", "isolated_defer"} ? 1 : 0))
                     `uvm_fatal("MISSING_BIN", "Required cleanup witness multiplicity did not close")
                 `uvm_info("TM18_BINS", $sformatf("cleanup done=%0d defer=%0d", cleanup_release,
                           cleanup_only), UVM_NONE)
@@ -351,7 +351,9 @@ package ingress_uvm_pkg;
                 end
                 return;
             end
-            fixture_source = new(cfg.profile, cfg.scenario != "rotation", cfg.scenario == "defer");
+            fixture_source = new(cfg.profile, cfg.scenario != "rotation",
+                                 cfg.scenario inside {"defer", "isolated_defer"},
+                                 cfg.scenario inside {"isolated_defer", "isolated_immediate"});
             bound = cfg.scenario == "rotation" ? 21 : 15;
             if (cfg.fault == "nonempty")
                 bound = 17;
@@ -417,7 +419,7 @@ package ingress_uvm_pkg;
             void'($value$plusargs("replay=%s", cfg.replay_path));
             if (!(cfg.profile inside {PRIMARY, SMALL}))
                 `uvm_fatal("PROFILE", "Use primary (0) or small (1)")
-            if (!(cfg.scenario inside {"rotation", "cleanup", "defer", "epoch"}) ||
+            if (!(cfg.scenario inside {"rotation", "cleanup", "defer", "epoch", "isolated_defer", "isolated_immediate"}) ||
                 (cfg.scenario == "defer" && cfg.profile != SMALL))
                 `uvm_fatal("SCENARIO", cfg.scenario)
             configure_fault();
