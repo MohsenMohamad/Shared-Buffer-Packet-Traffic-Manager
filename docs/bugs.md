@@ -205,3 +205,33 @@ immediate completion for four simultaneous zero-cell marks. The recorded
 failing sample digest is
 `e6606e887904089e3ad9eeb65173d88be38d45a6650ff7c4316e5c9ec83c3b67`.
 See [the ingress contract](spec/ingress.md#abort-traversal).
+
+## Independent cleanup prediction rejected a legal two-cell-limit trace
+
+[FMT-06](spec/ingress.md#abort-traversal) bounds the original abort
+deadline over all legal intervening contention. The pre-revision checker
+speculatively granted future competitors resources from an empty pool.
+On a legally established two-cell static queue limit, it rejected an
+isolated first deferral with `CLEANUP_ACTION` at edge 7 even though the
+queued competitor had to reject on the following edge. The original
+sample SHA-256 is
+`8383d712e4a6d63e6d0986cb571c48b0b359fa4dccfb3904bb3cc9422cc606d7`.
+
+The simulation checker now uses the known pending set for immediate
+inevitability and checks actual state at the completion deadline. The
+two-cell replay drains. The legal operations under a four-cell limit
+create successive new contenders and the deliberately deferred owner
+raises `CLEANUP_BOUND` at edge 10. The earlier isolated deferral failure
+and four-mark immediate detector remain preserved. TM20 formal owns
+the guarantee against every permitted future.
+
+## Directed storage preload preceded an eligible ingress write
+
+[Registered capture and assembly](spec/ingress.md#service-and-space) and
+[old-state writer selection](spec/ingress.md#write-and-publication) require
+eight service beats to close the first 64-byte cell. When its first beat
+is captured at phase 0, service begins at phase 1 and closes at phase 8.
+Its first possible write is phase 9. The directed storage fixture's
+phase-8 command is explicitly scoped as an abstract downstream RAM
+preload. The observed ingress bytes remain its independent content
+reference. This fixture supplies no ingress write-timing evidence.
