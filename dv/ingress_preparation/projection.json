@@ -1,0 +1,221 @@
+{
+  "main": "8405a5b196d5d8ab932d26791fcc757e070aef30",
+  "files": [
+    {
+      "path": "docs/spec/ingress.md",
+      "lines": "all",
+      "blob": "3065cf0b533cb8e6066acfd03063183e75ffc5d4",
+      "projected_sha256": "9ad5b437bf954b09585e611aa66c8d2ba43049f3ab87b4797b970208573c0503"
+    },
+    {
+      "path": "docs/spec/multi-egress-traffic-manager.md",
+      "lines": "1-9,15-364,367-377,384-432",
+      "blob": "19cc93929718737db14ac622ae4b18c9704e3287",
+      "projected_sha256": "86d90f2f0fb0438fa8ac54580c2b6ef669b9e2f0fe087aeb4a3a7b1d7f8befda"
+    },
+    {
+      "path": "docs/spec/multi-egress-interfaces.md",
+      "lines": "1-75,83-193,209-226,234-245",
+      "blob": "0fff3c4a1caa6038193a83cfbce2185079b5adb0",
+      "projected_sha256": "4834bb842b9ee646e2f0c14613e2cc04d5c3d0644bbefe5a923b1237a9974317"
+    },
+    {
+      "path": "docs/spec/payload-memory.md",
+      "lines": "all",
+      "blob": "4cfd112fb6eade4e83e29c90dd23d6ef2edb3b87",
+      "projected_sha256": "dd370fd2c40ada5ccb8003c3a3eca7561265ee86e806a545c38e12aea5e77e3e"
+    },
+    {
+      "path": "docs/spec/verification.md",
+      "lines": "1-145,152-175,185-186,188-192",
+      "blob": "2d018c81986ba7e2c6fa3fb8703b07d6fcafe879",
+      "projected_sha256": "ae2df27f8dfb5475f090a373fcaaef4ab7d7c7ea5a2ce8f6e925cf9e623312b8"
+    },
+    {
+      "path": "docs/spec/formal.md",
+      "lines": "1-69,87-91",
+      "blob": "c0b91fbe605107ec2e1cf01330c114f31a27d649",
+      "projected_sha256": "4a731fc12530551acdfe686d54ed758df454258ae06f5a586e1f232d0e65888d"
+    },
+    {
+      "path": "docs/spec/reset-timing.md",
+      "lines": "1-55",
+      "blob": "f73cc5fce1f3a68350f80e2ec8c0afb665fc23d6",
+      "projected_sha256": "e3f1aa57acb6187628800c018c6a471554ad9f97073f23a2dc8319de16203847"
+    },
+    {
+      "path": "docs/spec/implementation.md",
+      "lines": "1-26",
+      "blob": "eabab80f76cf34918607eff56a4bc8edb552a696",
+      "projected_sha256": "750f3777197b1ae7edfba902168abca13bacc642c583ab1c862a8370cd7b99a0"
+    },
+    {
+      "path": "docs/spec/automation.md",
+      "lines": "1-18,41-45,62-100",
+      "blob": "e05632b0f65447d98b1ddefeae4607dcf01f9586",
+      "projected_sha256": "6281aea0b0435babf1db17c244a3503d38585605e60ab19f2e548bce49e69678"
+    },
+    {
+      "path": "verification/requirements.json",
+      "lines": "all",
+      "blob": "c7d7d0d37f7ee23e8c2edae8245640c2250a8963",
+      "projected_sha256": "26f249f7110b7b951d7490376bb04c0c4cc1cc873b0a897c6292f81b9da65524"
+    },
+    {
+      "path": "rtl/include/multi_egress/tm_multi_fixed.sv",
+      "lines": "1-28,35-65",
+      "blob": "4cee07b3c7d87b81e667ee4d79e61ebdaabde611",
+      "projected_sha256": "6788741121b1fd9f10252212aaa15f7c42ee52b96528192e697c1c9f95251782"
+    },
+    {
+      "path": "rtl/include/multi_egress/tm_multi_parameters.svh",
+      "lines": "all",
+      "blob": "c4ab5a5fcdf9ea71a346f0d4b103a7d597dcac5a",
+      "projected_sha256": "b80e1f00dc60008dcb4a4384367b3f07ab394068636adedae0a129482f9af869"
+    },
+    {
+      "path": "rtl/include/multi_egress/tm_multi_types.svh",
+      "lines": "1-27,184",
+      "blob": "13ebb8c819090ecc7d9d42577fe458e735ba080d",
+      "projected_sha256": "fbd34fe110bb14ca7385beb30db6a727c45bcdc964a851173545fc4ce697d0bf"
+    },
+    {
+      "path": "rtl/include/multi_egress/tm_multi_queue_types.svh",
+      "lines": "all",
+      "blob": "f307ef2339eff496eb8008e47b8610d67a4b86de",
+      "projected_sha256": "a32bbbd7298361dc291577bc20ca67ec54a4611bf49b8058f845b07642007a20"
+    },
+    {
+      "path": "rtl/include/multi_egress/tm_scheduler_types.svh",
+      "lines": "all",
+      "blob": "32255fdf5fb8398bc3092e574045919a1ed3be82",
+      "projected_sha256": "ec48eee2f45e113c5d436afda42636a27724cbd17334845dbffb3b5ec183989e"
+    },
+    {
+      "path": "rtl/include/multi_egress/tm_payload_ports.svh",
+      "lines": "all",
+      "blob": "256082c6b65cc3fd180894807413eb32f353f3f3",
+      "projected_sha256": "10ec5552d76bc26e3abeca01307340ea1e6ada6870e84789f1b0b063c38d1489"
+    },
+    {
+      "path": "rtl/include/multi_egress/tm_payload_types.svh",
+      "lines": "1-6,9-49",
+      "blob": "5d39ac12b8bc6af752d8fab2e5769fdb6f24a64e",
+      "projected_sha256": "098857eef168193542b783980ae9d318107344c7dda178162877e3acbf12dd61"
+    },
+    {
+      "path": "rtl/multi_egress/tm_memory_tx_pkg.sv",
+      "lines": "all",
+      "blob": "7dcac841844554246476628af141f6b2a7f1f9bd",
+      "projected_sha256": "b9ab643054eff4f18c37e69204d37e451aa7b4cbb07c3c4d71d56d9be472d754"
+    },
+    {
+      "path": "rtl/multi_egress/tm_scheduler_pkg.sv",
+      "lines": "all",
+      "blob": "5854eba01f5b9bc62ec499ddce4910b51a8bcc34",
+      "projected_sha256": "e213fbd73eae03b2a01a0558d5577906ce13f13e153d00085c533303b9228473"
+    },
+    {
+      "path": "rtl/multi_egress/tm_queue_pkg.sv",
+      "lines": "all",
+      "blob": "4f354839188c23a093e5763712f8b24425ff4102",
+      "projected_sha256": "b2c1d55a1d289a52990699268eea0be6b3dedea64d62122e3f3b2fee9e717cf2"
+    },
+    {
+      "path": "rtl/multi_egress/tm_resource_pools.sv",
+      "lines": "2-39",
+      "blob": "edaa25e0d3b0ed036f52e44a12309f84728ea63d",
+      "projected_sha256": "5617520437de630bd483a0c39050e9f4e8165cb21949a91953936d9287f4d9f5"
+    },
+    {
+      "path": "rtl/multi_egress/tm_memory_tx_pooled.sv",
+      "lines": "3-51",
+      "blob": "5210c28ff23e515be89fc4b47de00e99a63db6a2",
+      "projected_sha256": "412a95504bcbff26d9dacb4262361fb1728f1fbd9742f25abba82c4eb5996b42"
+    },
+    {
+      "path": "rtl/multi_egress/tm_memory_tx_system.sv",
+      "lines": "3-43",
+      "blob": "16f5375e7a4ea9b46fe00c1495f0c603d49aabbb",
+      "projected_sha256": "54ade8669589764e27d33515a2811cacb0d1263ef81f1dae516be4c37d1d10cd"
+    },
+    {
+      "path": "rtl/multi_egress/tm_scheduler.sv",
+      "lines": "2-37",
+      "blob": "e97457e5a0c4d8a412068ae74cdb99eed1bdcaf7",
+      "projected_sha256": "aecc5ab4f149865b64cdd64969327ef044790f58a42ea9447b7c7ba016d9af56"
+    },
+    {
+      "path": "AGENTS.md",
+      "lines": "all",
+      "blob": "ed0733a6da57ae6da94e38f23008c32af6f29851",
+      "projected_sha256": "957efd0de081da5b30b7f3ff91508c1cbf9d6218c3c1833d15ef93fa3fa9a1c0"
+    },
+    {
+      "path": "dv/AGENTS.md",
+      "lines": "all",
+      "blob": "9cbe2bbe186ae169492e350923f46e7f99231732",
+      "projected_sha256": "09a25b107b8201b927ca4bc03a752339c3b6145b77c950c0c74b510adadfa4f5"
+    },
+    {
+      "path": "formal/AGENTS.md",
+      "lines": "all",
+      "blob": "c4c3ecd253d5a6f3a961c100ef02e042821990f4",
+      "projected_sha256": "a3d66fc74208c79ec8cbf8c356ffa3b86bb33e25aa66b49231791294dbf2364e"
+    },
+    {
+      "path": "tools/AGENTS.md",
+      "lines": "all",
+      "blob": "51d106d4d0e1a5deecbaef9121e3a01bcc65ddf5",
+      "projected_sha256": "52401f02228e530f47b982bfbdb4f32119deb07860157f02de7e8083ce91828a"
+    },
+    {
+      "path": ".gitignore",
+      "lines": "all",
+      "blob": "232f2f88614d645c45a709e58544ad6baf47fc89",
+      "projected_sha256": "9c9123e639e711d37483a3a6307957d213c2e5de6205daeed3bb20d17e4a388d"
+    },
+    {
+      "path": "tools/doctor.py",
+      "lines": "all",
+      "blob": "154887594072e3eac341cd72c2f5a5731eaa689e",
+      "projected_sha256": "fe878985e7974e11fe4cbec2b4f0b51250e46ba0e94fb7758e2ed0617784410c"
+    },
+    {
+      "path": "tools/evidence.py",
+      "lines": "all",
+      "blob": "7d28d83ee3d5083a1e7f11c5a031cd4b45be2779",
+      "projected_sha256": "7afb8f4053b22f71f7bbd6231182960ca4afd3061c2438755454c7a91648210c"
+    },
+    {
+      "path": "tools/failure_capture.py",
+      "lines": "all",
+      "blob": "0271922afb24ad09d84d65ee57cb6f42407e1a0b",
+      "projected_sha256": "775ad43d727e9e44b218194a6fc7cf6de06167165219e1e10e86e63ad53a9d9e"
+    },
+    {
+      "path": "tools/setup_toolchain.py",
+      "lines": "all",
+      "blob": "89a18f18241ce9fc9a45a9b324d775b8d295cd03",
+      "projected_sha256": "9de5e34b99de0935f619c27d0c08503f090200e10a7f04735481d1a27ee87ae8"
+    },
+    {
+      "path": "tools/dependencies.json",
+      "lines": "all",
+      "blob": "94bb3df435b6f4ef314e369f3b91575a37b9cde4",
+      "projected_sha256": "84d1d2acbbcc8b523a6bdf6d35713812c8e797b81963852192db20bf83a41359"
+    },
+    {
+      "path": "tools/packages.lock.json",
+      "lines": "all",
+      "blob": "96298dcfde31ad592ae103a362f3be238657a1d4",
+      "projected_sha256": "f45c16d9bdabf0f57cd7927292c576e195e69a9a6a855148f2ad1cbdfb7649fc"
+    },
+    {
+      "path": "docs/implementation/ingress-boundary.md",
+      "lines": "all",
+      "blob": "a5391458db10b64a651255ecf4d542ea014b5726",
+      "projected_sha256": "4196aff5d52864856b6745928045fe8d78af22d286b5673dc8fb91868dfb6a99"
+    }
+  ]
+}
