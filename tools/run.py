@@ -10,6 +10,14 @@ import shutil
 import sys
 import uuid
 
+
+# This independent route must select only projected imports before the
+# repository-wide capability dispatcher imports its ordinary helpers.
+if __name__ == '__main__' and len(sys.argv) > 1 and sys.argv[1] in (
+        'multi-egress-ingress-preparation', 'multi-egress-ingress-candidate'):
+    runner = Path(__file__).resolve().parents[1] / 'dv/ingress_preparation/run_preparation.py'
+    os.execv(sys.executable, [sys.executable, str(runner), *sys.argv[1:]])
+
 from evidence import Case, IGNORED, ROOT, Run, completed, output, utc
 from frontend import read_sources
 from formal_solver import SMT_SOLVERS, smtbmc_engine, verify_solver

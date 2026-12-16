@@ -13,6 +13,7 @@ module ingress_signal_fixture(ingress_stream_if stream, ingress_trace_if trace);
         if ($value$plusargs("workload=%s", workload_name)) begin
             void'($value$plusargs("profile=%d", profile));
             endpoint = new(profile);
+            endpoint.cancel_prefix = workload_name == "abort_cancel";
         end
     end
 

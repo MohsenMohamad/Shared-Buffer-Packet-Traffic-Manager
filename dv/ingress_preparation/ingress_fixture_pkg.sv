@@ -12,9 +12,10 @@ package ingress_fixture_pkg;
         bit [DESCS-1:0] occupied;
         bit cleanup_case, defer_cleanup, isolated_cleanup;
         logic [7:0] byte_salt;
+        int competitor_capture;
 
         function new(int profile, bit cleanup_case = 0, bit defer_cleanup = 0,
-                     bit isolated_cleanup = 0);
+                     bit isolated_cleanup = 0, input int competitor_capture = 0);
             prior = '0;
             policy = '0;
             number = 0;
@@ -29,6 +30,7 @@ package ingress_fixture_pkg;
             this.defer_cleanup = defer_cleanup;
             this.isolated_cleanup = isolated_cleanup;
             byte_salt = 0;
+            this.competitor_capture = competitor_capture;
         endfunction
 
         function ingress_t payload(int unsigned beat_number);
@@ -230,14 +232,14 @@ package ingress_fixture_pkg;
                     occupied[i] = 1;
                 end
             end
-            if (isolated_cleanup && ports == 4 && number == 7) begin
+            if (isolated_cleanup && competitor_capture == 0 && ports == 4 && number == 7) begin
                 for (int i = 1; i < ports; i++) begin
                     item.offered[i] = bad_route();
                     item.capture[i] = 1;
                     item.settled.capture_depth[i] = 1;
                 end
             end
-            if (isolated_cleanup && ports == 4 && number == 8) begin
+            if (isolated_cleanup && competitor_capture == 0 && ports == 4 && number == 8) begin
                 for (int i = 1; i < ports; i++) begin
                     item.popped[i] = bad_route();
                     item.pop[i] = 1;
@@ -251,7 +253,7 @@ package ingress_fixture_pkg;
                 end
                 item.settled.admit_cursor = 2;
             end
-            if (isolated_cleanup && ports == 4 && number == 9) begin
+            if (isolated_cleanup && competitor_capture == 0 && ports == 4 && number == 9) begin
                 for (int i = 1; i < ports; i++) begin
                     item.pulse[i] = '{1, BAD_ROUTE, 16'd0, 8'd255, 8'd0, 16'd7};
                     item.status_pop[i] = 1;
@@ -264,7 +266,7 @@ package ingress_fixture_pkg;
                 item.settled.cleanup_cursor = 1;
             end
             for (int i = 0; i < contenders; i++) begin
-                complete_at = 7 + i + int'(defer_cleanup);
+                complete_at = 7 + i + int'(defer_cleanup) + int'(competitor_capture == 6);
                 if (number == complete_at) begin
                     item.cleanup_grant = 1;
                     item.cleanup_ingress = i;
@@ -300,6 +302,79 @@ package ingress_fixture_pkg;
             end
         endfunction
 
+        function void arriving_abort(ref edge_t item);
+            ingress_t header;
+            int unsigned compete, d;
+            if (competitor_capture == 0)
+                return;
+            header = '0;
+            header.valid = 1;
+            header.metadata = '{16'd60, 8'd0, 8'd0, 16'h55, 2'b00};
+            compete = 32'(competitor_capture + 2);
+            d = 1;
+            if (number == competitor_capture) begin
+                item.offered[1] = header;
+                item.capture[1] = 1;
+                item.settled.capture_depth[1] = 1;
+            end
+            if (number == competitor_capture + 1) begin
+                item.pop[1] = 1;
+                item.popped[1] = header;
+                item.first[1] = 1;
+                item.discard[1] = 1;
+                item.status_insert[1] = 1;
+                item.decision[0] = '{1, 1, header.metadata, 1, 0, 1, 2'd0, COMMITTED};
+                item.reserve[0] = '{1, 0, 1, d};
+                item.installed_owner[1] = item.reserve[0];
+                item.abort_mark[1] = '{1, d, 0, 1, 0, 0};
+                item.invalidate[1] = 1;
+                item.settled.capture_depth[1] = 0;
+                item.settled.status_depth[1] = 1;
+                item.settled.status_tail[1] = 1;
+                item.settled.draining[1] = 1;
+                item.settled.cleanup_pending[1] = 1;
+                item.settled.admit_cursor = 2;
+                item.settled.pool.unreserved--;
+                item.settled.pool.reserved_free++;
+                item.settled.pool.free_desc--;
+                item.settled.pool.held[0]++;
+                occupied[d] = 1;
+            end
+            if (number == compete) begin
+                item.cleanup_grant = 1;
+                item.cleanup_ingress = 1;
+                item.cleanup = '{1, 0, 1, 0, d, 0, 1};
+                item.pool_return[ports] = item.cleanup;
+                item.settled.cleanup_cursor = 2;
+                item.settled.cleanup_pending[1] = 0;
+                item.status_ready_write[1][0] = 1;
+                item.settled.pool.unreserved++;
+                item.settled.pool.reserved_free--;
+                item.settled.pool.free_desc++;
+                item.settled.pool.held[0]--;
+                occupied[d] = 0;
+            end
+            if (number == compete + 1) begin
+                item.status_pop[1] = 1;
+                item.pulse[1] = '{1, FRAME_ERROR, 16'd60, 8'd0, 8'd0, 16'h55};
+                item.settled.status_head[1] = 1;
+                item.settled.status_depth[1] = 0;
+            end
+            header.beat.last = 1;
+            if (number == 12) begin
+                item.offered[1] = header;
+                item.capture[1] = 1;
+                item.settled.capture_depth[1] = 1;
+            end
+            if (number == 13) begin
+                item.popped[1] = header;
+                item.pop[1] = 1;
+                item.discard[1] = 1;
+                item.settled.capture_depth[1] = 0;
+                item.settled.draining[1] = 0;
+            end
+        endfunction
+
         function edge_t next_edge();
             edge_t item;
             item = '0;
@@ -328,9 +403,10 @@ package ingress_fixture_pkg;
                 for (int i = 0; i < ports; i++)
                     item.ready[i] = 1;
                 old_free_ranks(item, !cleanup_case);
-                if (cleanup_case)
+                if (cleanup_case) begin
                     zero_cleanup(item);
-                else
+                    arriving_abort(item);
+                end else
                     rotated_batch(item);
             end
             prior = item.settled;

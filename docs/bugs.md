@@ -184,3 +184,24 @@ successor bank's inconsistent beat count after promotion. The proof now
 checks both banks, complete owner shape and every issued entry against its
 owner, position, slot and response age. These are verification findings.
 [Archived induction traces](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/49063306602#artifacts)
+
+## Independent ingress checker assumed an unconditional full cleanup rotation
+
+FMT-06 permits deferring completion only when the next grant meets the
+original deadline under all legal intervening contention. The frozen checker
+treated four edges as the required margin on every primary grant, even when
+the other ingress lanes had no pending cleanup and no serviced aborts.
+
+In the isolated primary witness, ingress 0 marks at edge 6 and defers at
+edge 7. Competitors capture new headers on edge 7. The earliest competing
+mark is edge 8, so none can contend before edge 9. Ingress 0 necessarily
+receives its second grant on edge 8, before the edge-10 deadline. The old
+checker reported `CLEANUP_ACTION` at edge 7. The immediate-completion
+neighbor passed.
+
+The checker now bounds intervening arbitration using pending and same-edge
+marks and the earliest service of captured or future input. It still requires
+immediate completion for four simultaneous zero-cell marks. The recorded
+failing sample digest is
+`e6606e887904089e3ad9eeb65173d88be38d45a6650ff7c4316e5c9ec83c3b67`.
+See [the ingress contract](spec/ingress.md#abort-traversal).

@@ -237,6 +237,12 @@ class ingress_workload extends uvm_sequence #(ingress_stream_step);
                 default: packet_source.fault_at = (packet_source.length - 1) / 8;
             endcase
         end
+        if (workload_name inside {"abort_cancel", "abort_commit"}) begin
+            packet_source.length = 129;
+            packet_source.header.length = 129;
+            packet_source.fault_at = 8;
+            packet_source.corruption = 1;
+        end
         if (shape.fault_selector == 15 && workload_name == "malformed")
             packet_source.header.destination = 8'hff;
         return packet_source;
@@ -267,9 +273,43 @@ class ingress_workload extends uvm_sequence #(ingress_stream_step);
         end
     endtask
 
+    task length_sweep();
+        int next_length[PORTS];
+        bit all_offered;
+        for (int p = 0; p < ports; p++)
+            next_length[p] = 60 + p;
+        for (int edge_number = 0; edge_number < 65536; edge_number++) begin
+            for (int p = 0; p < ports; p++) begin
+                if (sending[p] == null && next_length[p] <= max_frame) begin
+                    sending[p] = new;
+                    sending[p].length = next_length[p];
+                    sending[p].header = '{16'(next_length[p]), 8'(p), 8'd0, 16'd3, 2'b01};
+                    sending[p].data_seed = 32'hde187d33 ^ (32'(next_length[p]) << 12);
+                    sending[p].fault_at = -1;
+                    next_length[p] += ports;
+                end
+            end
+            cycle(edge_number, 0);
+            all_offered = 1;
+            for (int p = 0; p < ports; p++)
+                all_offered &= sending[p] == null && next_length[p] > max_frame;
+            if (all_offered && idle_seen) begin
+                drive(1, 0, 0, '1);
+                return;
+            end
+        end
+        `uvm_fatal("LENGTH_SWEEP_DRAIN", "Length sweep did not complete")
+    endtask
+
     task body();
         bit no_source_work;
         restart();
+        if (workload_name == "length_sweep") begin
+            length_sweep();
+            return;
+        end
+        if (workload_name inside {"abort_cancel", "abort_commit"})
+            active_budget = 256;
         for (int i = 0; i < active_budget; i++) begin
             if (workload_name == "reset_reuse" && (i inside {733, 1829, 3079}))
                 restart();
@@ -293,6 +333,8 @@ class ingress_workload_counts extends uvm_subscriber #(sampled_edge);
     `uvm_component_utils(ingress_workload_counts)
     int active_edges, frames, grants, rejects, aborts, statuses, resets, max_reserved;
     bit [PORTS-1:0] mid_frame;
+    bit published_length[1537];
+    int abort_prefix_cancel, abort_prefix_commit;
 
     function new(string name, uvm_component parent);
         super.new(name, parent);
@@ -317,8 +359,36 @@ class ingress_workload_counts extends uvm_subscriber #(sampled_edge);
             aborts += int'(observed.abort_mark[p].present);
             statuses += int'(observed.pulse[p].valid);
         end
+        if (observed.write_grant.present &&
+            observed.abort_mark[observed.write_grant.ingress_port].present &&
+            observed.abort_mark[observed.write_grant.ingress_port].descriptor == observed.write_grant.descriptor) begin
+            if (observed.write_grant.canceled)
+                abort_prefix_cancel++;
+            else if (observed.write_accept)
+                abort_prefix_commit++;
+        end
+        if (observed.publication.present && int'(observed.publication.length) <= 1536)
+            published_length[int'(observed.publication.length)] = 1;
         if (int'(observed.settled.pool.reserved_free) > max_reserved)
             max_reserved = int'(observed.settled.pool.reserved_free);
+    endfunction
+
+    function void verify_abort_prefix(bit canceled);
+        if ((canceled && (abort_prefix_cancel == 0 || abort_prefix_commit != 0)) ||
+            (!canceled && (abort_prefix_commit == 0 || abort_prefix_cancel != 0)) ||
+            statuses != grants + rejects)
+            `uvm_fatal("ABORT_PREFIX_BIN", "Missing checked write/abort choice or final disposition")
+        `uvm_info("TM18_ABORT_PREFIX", $sformatf("canceled=%0d committed=%0d",
+                  abort_prefix_cancel, abort_prefix_commit), UVM_NONE)
+    endfunction
+
+    function void verify_length_sweep(int max_frame);
+        for (int length = 60; length <= max_frame; length++)
+            if (!published_length[length])
+                `uvm_fatal("LENGTH_SWEEP_BIN", $sformatf("No checked publication for length %0d", length))
+        if (frames != max_frame - 59 || grants != frames || statuses != frames || rejects != 0 || aborts != 0)
+            `uvm_fatal("LENGTH_SWEEP_ACCOUNTING", "Length sweep did not reconcile all frames")
+        `uvm_info("TM18_LENGTH_SWEEP", $sformatf("checked %0d published lengths end to end", frames), UVM_NONE)
     endfunction
 
     function void verify(int budget, int canceled_statuses);

@@ -36,7 +36,7 @@ package ingress_live_fixture_pkg;
         fixture_frame frames[DESCS];
         bit busy_address[CELLS];
         pool_t available;
-        bit initialized, running;
+        bit initialized, running, cancel_prefix;
         int admit_start, write_start, cleanup_start, publish_next;
         int address_hint, descriptor_hint;
         longint unsigned sample_number;
@@ -352,7 +352,7 @@ package ingress_live_fixture_pkg;
             publish_next = -1;
         endfunction
 
-        function void write_cell(ref edge_t wire_values, input int port);
+        function void write_cell(ref edge_t wire_values, input int port, input int aborting[PORTS]);
             int address, last_addr, d;
             buffered_word_t word;
             fixture_frame frame;
@@ -361,6 +361,11 @@ package ingress_live_fixture_pkg;
             word = stream[port].words.pop_front();
             d = word.descriptor;
             frame = frames[d];
+            write_start = (port + 1) % ports;
+            if (cancel_prefix && aborting[port] == d) begin
+                wire_values.write_grant = '{1, port, d, word.position, word.final_cell, 1};
+                return;
+            end
             address = address_hint;
             while (busy_address[address])
                 address = (address + cells - 1) % cells;
@@ -386,7 +391,6 @@ package ingress_live_fixture_pkg;
                 publish_next = d;
                 wire_values.final_record = packet_info(d);
             end
-            write_start = (port + 1) % ports;
         endfunction
 
         function void cleanup_old(ref edge_t wire_values, input int p);
@@ -495,7 +499,7 @@ package ingress_live_fixture_pkg;
                 end
                 publish_old(wire_values);
                 service(wire_values, aborting);
-                write_cell(wire_values, writer);
+                write_cell(wire_values, writer, aborting);
                 cleanup_old(wire_values, cleaner);
                 for (int p = 0; p < ports; p++) begin
                     wire_values.ready[p] = stream[p].capture_fifo.size() < RX_CAPTURE_DEPTH;

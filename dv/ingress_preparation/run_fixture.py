@@ -101,6 +101,8 @@ def requested_fixtures(args, root):
             yield profile, "cleanup", "late_cleanup", None
             yield profile, "isolated_immediate", None, None
             yield profile, "isolated_defer", None, None
+            yield profile, "arrival_defer", None, None
+            yield profile, "prior_arrival_defer", None, None
 
 
 def run_preparation(args):
@@ -167,6 +169,12 @@ def run_preparation(args):
                     print(line, flush=True)
         case.finish(verdict, reason, parameters={"scenario": scenario, "profile": profile, "fault": fault},
                     artifacts={"observations": str(trace)})
+    if not (args.workload or args.scenario or args.fault or args.replay):
+        run_storage(run, args, Case, completed, output)
+        for profile in args.profile:
+            for workload in ("length_sweep", "abort_cancel", "abort_commit"):
+                witness = Case(run, f"p{profile}-{workload}", seed=17)
+                workload_pair(None, binary, witness, None, profile, workload, 17)
     if not args.directed_only and not (args.scenario or args.fault or args.replay):
         jobs = []
         workloads = [args.workload] if args.workload else WORKLOADS
@@ -176,13 +184,47 @@ def run_preparation(args):
                 for seed in seeds:
                     name = f"p{profile}-{workload}-{seed}"
                     case = Case(run, name, seed=seed)
-                    replay = Case(run, f"{name}-replay", seed=seed) if seed == 17 else None
+                    replay = Case(run, f"{name}-replay", seed=seed) if seed == 17 and workload in WORKLOADS else None
                     jobs.append((case, replay, profile, workload, seed))
         with ThreadPoolExecutor(max_workers=args.jobs) as workers:
             tasks = [workers.submit(workload_pair, args.reuse_run, binary, *job) for job in jobs]
             for task in tasks:
                 task.result()
     return run.finish()
+
+
+def run_storage(run, args, Case, completed, output):
+    build = Case(run, "storage-build")
+    obj = build.path / "obj"
+    binary = obj / "Vingress_storage_top"
+    sources = ["rtl/include/multi_egress/tm_multi_fixed.sv", f"{DV}/ingress_raw_pkg.sv",
+               f"{DV}/ingress_storage_top.sv"]
+    build_step = build.execute(
+        ["verilator", "--binary", "--timing", "--assert", "--timescale", "1ns/1ps",
+         "--top-module", "ingress_storage_top", "--Mdir", obj, "-j", str(args.jobs),
+         "-MAKEFLAGS", "OPT_FAST=-O0", *sources],
+        timeout=300,
+    )
+    if build_step["result"] != "PASS" or not binary.is_file():
+        result = build_step["result"] if build_step["result"] != "PASS" else "FAIL"
+        build.finish(result, build_step["first_failure"] or "Missing storage fixture binary")
+        return
+    build.finish("PASS", source_set=sources, artifacts={"binary_sha256": digest(binary)})
+    for profile in args.profile:
+        for latency in (1, 2):
+            for fault in (None, "wrong_slot", "missing_final", "stale_capture"):
+                tag = f"p{profile}-storage-l{latency}" + (f"-{fault}" if fault else "")
+                case = Case(run, tag)
+                argv = [str(binary), f"+profile={profile}", f"+latency={latency}"]
+                if fault:
+                    argv.append(f"+storage_fault={fault}")
+                simulation = case.execute(argv, timeout=30)
+                result, reason = completed(simulation, "TM18_STORAGE_PASS")
+                if result == "PASS":
+                    for line in output(simulation).splitlines():
+                        if line.startswith(("TM18_STORAGE_BINS", "TM18_STORAGE_DETECTOR")):
+                            print(line, flush=True)
+                case.finish(result, reason, parameters={"profile": profile, "latency": latency, "fault": fault})
 
 
 def validated_checkpoint(root, sources, current, versions):
@@ -228,7 +270,7 @@ def workload_pair(reuse, binary, baseline, replay, profile, workload, seed):
         trace = case.path / "sample.hex"
         origin = reuse / case.path.name if reuse else None
         reused = False
-        if origin and (origin / "manifest.json").is_file() and (origin / "sample.hex").is_file():
+        if origin and (not cold or finished[0][4].get("verified_checkpoint_manifest")) and (origin / "manifest.json").is_file() and (origin / "sample.hex").is_file():
             past = json.loads((origin / "manifest.json").read_text())
             if past["result"] == "PASS" and past["parameters"] == params:
                 shutil.copyfile(origin / "sample.hex", trace)
@@ -236,8 +278,7 @@ def workload_pair(reuse, binary, baseline, replay, profile, workload, seed):
                     shutil.copyfile(origin / f"step0.{extension}", case.path / f"step0.{extension}")
                 case.data["steps"] = past["steps"]
                 artifacts = {"verified_checkpoint_manifest": str(origin / "manifest.json")}
-                if not cold or finished[0][4].get("verified_checkpoint_manifest"):
-                    reused = True
+                reused = True
         if reused:
             verdict, reason = "PASS", None
         elif cold and finished[0][1] != "PASS":
@@ -253,7 +294,7 @@ def workload_pair(reuse, binary, baseline, replay, profile, workload, seed):
             artifacts = {}
             if verdict == "PASS":
                 for line in output(simulation).splitlines():
-                    if " [TM18_WORKLOAD]" in line or " [TM18_REPLAY_EXACT]" in line:
+                    if " [TM18_WORKLOAD]" in line or " [TM18_REPLAY_EXACT]" in line or " [TM18_LENGTH_SWEEP]" in line or " [TM18_ABORT_PREFIX]" in line:
                         print(line, flush=True)
             if verdict == "PASS" and (not trace.is_file() or not trace.stat().st_size):
                 verdict, reason = "FAIL", "Missing live observation trace"
@@ -267,7 +308,7 @@ def main():
     parser.add_argument("route", choices=("fixture", "candidate"))
     parser.add_argument("--candidate-revision")
     parser.add_argument("--jobs", type=int, default=4, choices=range(1, 17))
-    parser.add_argument("--workload", choices=WORKLOADS)
+    parser.add_argument("--workload", choices=(*WORKLOADS, "length_sweep", "abort_cancel", "abort_commit"))
     parser.add_argument("--seed", type=int, choices=SEEDS)
     parser.add_argument("--directed-only", action="store_true")
     parser.add_argument("--reuse-run", type=lambda path: Path(path).resolve())

@@ -163,9 +163,15 @@ package ingress_uvm_pkg;
                     `uvm_fatal("MISSING_BIN", "Required rotation fixture bin did not close")
                 `uvm_info("TM18_BINS", "rotation 6/6", UVM_NONE)
             end else begin
+                int expected_releases;
+                case (cfg.scenario)
+                    "cleanup": expected_releases = cfg.profile == SMALL ? 1 : 4;
+                    "arrival_defer", "prior_arrival_defer": expected_releases = 2;
+                    default: expected_releases = 1;
+                endcase
                 if (reset_samples != 1 || !last_drain ||
-                    cleanup_release != ((cfg.profile == SMALL || cfg.scenario != "cleanup") ? 1 : 4) ||
-                    cleanup_only != (cfg.scenario inside {"defer", "isolated_defer"} ? 1 : 0))
+                    cleanup_release != expected_releases ||
+                    cleanup_only != (cfg.scenario inside {"defer", "isolated_defer", "arrival_defer", "prior_arrival_defer"} ? 1 : 0))
                     `uvm_fatal("MISSING_BIN", "Required cleanup witness multiplicity did not close")
                 `uvm_info("TM18_BINS", $sformatf("cleanup done=%0d defer=%0d", cleanup_release,
                           cleanup_only), UVM_NONE)
@@ -353,8 +359,10 @@ package ingress_uvm_pkg;
                 return;
             end
             fixture_source = new(cfg.profile, cfg.scenario != "rotation",
-                                 cfg.scenario inside {"defer", "isolated_defer"},
-                                 cfg.scenario inside {"isolated_defer", "isolated_immediate"});
+                                 cfg.scenario inside {"defer", "isolated_defer", "arrival_defer", "prior_arrival_defer"},
+                                 cfg.scenario != "cleanup",
+                                 cfg.scenario == "arrival_defer" ? 7 :
+                                 cfg.scenario == "prior_arrival_defer" ? 6 : 0);
             bound = cfg.scenario == "rotation" ? 21 : 15;
             if (cfg.fault == "nonempty")
                 bound = 17;
@@ -424,11 +432,13 @@ package ingress_uvm_pkg;
             void'($value$plusargs("replay=%s", cfg.replay_path));
             if (!(cfg.profile inside {PRIMARY, SMALL}))
                 `uvm_fatal("PROFILE", "Use primary (0) or small (1)")
-            if (!(cfg.scenario inside {"rotation", "cleanup", "defer", "epoch", "isolated_defer", "isolated_immediate"}) ||
+            if (!(cfg.scenario inside {"rotation", "cleanup", "defer", "epoch", "isolated_defer", "isolated_immediate",
+                                       "arrival_defer", "prior_arrival_defer"}) ||
                 (cfg.scenario == "defer" && cfg.profile != SMALL))
                 `uvm_fatal("SCENARIO", cfg.scenario)
             if (cfg.workload_name != "") begin
-                if (!(cfg.workload_name inside {"mixed", "scarcity", "malformed", "contention", "reset_reuse"}))
+                if (!(cfg.workload_name inside {"mixed", "scarcity", "malformed", "contention", "reset_reuse", "length_sweep",
+                                                    "abort_cancel", "abort_commit"}))
                     `uvm_fatal("WORKLOAD", cfg.workload_name)
                 cfg.active = 0;
                 live_agent = ingress_stream_agent::type_id::create("streams", this);
@@ -462,7 +472,12 @@ package ingress_uvm_pkg;
                 virtual_sequence.workload_name = cfg.workload_name;
                 virtual_sequence.start(live_agent.control);
                 scoreboard.verify();
-                workload_counts.verify(virtual_sequence.active_budget, scoreboard.oracle.canceled_statuses);
+                if (cfg.workload_name == "length_sweep")
+                    workload_counts.verify_length_sweep(virtual_sequence.max_frame);
+                else if (cfg.workload_name inside {"abort_cancel", "abort_commit"})
+                    workload_counts.verify_abort_prefix(cfg.workload_name == "abort_cancel");
+                else
+                    workload_counts.verify(virtual_sequence.active_budget, scoreboard.oracle.canceled_statuses);
                 `uvm_info("TM18_WORKLOAD_PASS", "Checked live workload drained", UVM_NONE)
                 phase.drop_objection(this);
                 return;

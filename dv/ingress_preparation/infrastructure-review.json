@@ -1,0 +1,165 @@
+{
+  "schema_version": 1,
+  "base": "8405a5b196d5d8ab932d26791fcc757e070aef30",
+  "freeze": "6abf05aebdeaba6140496a92c2dae546dd1f9d08",
+  "trusted_integration_excerpts": [
+    {
+      "path": "Makefile",
+      "blob": "2c4828bfca08cbedf81f9935c62baa600f2bb5ed",
+      "ranges": [
+        [
+          1,
+          3
+        ],
+        [
+          24,
+          26
+        ]
+      ],
+      "sha256": "8d455942ff280481b0caf7ca873755c1807f84100d2cccdf35ffccb3221ed286"
+    },
+    {
+      "path": "tools/run.py",
+      "blob": "870fa3c8b27f93bcb72ba7168833a16b50d98be3",
+      "ranges": [
+        [
+          1,
+          15
+        ],
+        [
+          343,
+          348
+        ],
+        [
+          437,
+          438
+        ]
+      ],
+      "sha256": "b76c1f600cd4dbcc86b7d07fdef6f3547546435d03dcc2a091547135a72bbbc7"
+    },
+    {
+      "path": "docs/implementation/plan.md",
+      "blob": "b5991dd82135818d2bbb1417e05ec4d30017916d",
+      "ranges": [
+        [
+          26,
+          26
+        ],
+        [
+          150,
+          154
+        ],
+        [
+          157,
+          165
+        ],
+        [
+          167,
+          173
+        ]
+      ],
+      "sha256": "a30518e8a472788c1d78b2561a6d7d0315c1a9b4c222662a3f81eeea9f628bce"
+    },
+    {
+      "path": ".github/workflows/toolchain.yml",
+      "blob": "98cd3c24bb7de842ac285dfe474d235b67912186",
+      "ranges": [
+        [
+          1,
+          8
+        ],
+        [
+          35,
+          143
+        ],
+        [
+          200,
+          210
+        ],
+        [
+          721,
+          731
+        ],
+        [
+          744,
+          761
+        ]
+      ],
+      "sha256": "c0201ba15b1e0b7ed95cc01dd15194bb1f042f2938963bbef847762ff95b9f9c"
+    },
+    {
+      "path": ".github/workflows/repository.yml",
+      "blob": "73bc4908c51cae1274c9180440dab6d4a90d4fec",
+      "ranges": [
+        [
+          1,
+          10
+        ],
+        [
+          17,
+          21
+        ]
+      ],
+      "sha256": "35b1db4491af6a9caf1bf4b1d45231339066ae4fff991cca377cea09b8ac0405"
+    },
+    {
+      "path": ".github/actions/native-prerequisites/action.yml",
+      "blob": "b5e989db37cb4ebc365c3ea0345d78f57638e594",
+      "ranges": [
+        [
+          1,
+          21
+        ]
+      ],
+      "sha256": "243cf1efac7f5c3418b037fbac2c26246ce946e3f5750822d8d91b4c0ed1429b"
+    },
+    {
+      "path": "tests/toolchain/uvm_smoke.sv",
+      "blob": "b981d5add978924306c44a9df7ddb267bd7750be",
+      "ranges": [
+        [
+          32,
+          34
+        ],
+        [
+          158,
+          160
+        ],
+        [
+          187,
+          187
+        ]
+      ],
+      "sha256": "89334ed960a4d0e206b91a9e5ecfee93eee7733c50f0374611c37bb185309042"
+    }
+  ],
+  "intent": "Infrastructure excerpts only. Plan obligations were reviewed after the original expectation freeze.",
+  "trusted_entry": [
+    "Makefile",
+    "tools/run.py",
+    "dv/ingress_preparation/run_preparation.py"
+  ],
+  "staging_imports": [
+    "standard library",
+    "projected tools/setup_toolchain.py"
+  ],
+  "native_projection": [
+    "projected tools/doctor.py",
+    "projected tools/evidence.py",
+    "projected tools/failure_capture.py",
+    "stamped UVM source tree",
+    "rtl/include/multi_egress/tm_multi_fixed.sv",
+    "new dv/ingress_preparation/*.sv and two verified .svh files"
+  ],
+  "trusted_ci_only": [
+    ".github/actions/native-prerequisites/action.yml",
+    "tools/ci_policy.py",
+    "tools/toolchain_cache.py",
+    "untouched upstream full-CI jobs and repository checks"
+  ],
+  "trusted_inputs_blob_ids": {
+    "tools/ci_policy.py": "8b67adbdc7b658ad9e41829c53e47b8f3d2ac8ed",
+    "tools/toolchain_cache.py": "a2be9172dc7d8e02a82b9f2f78073aa317fbd64d",
+    "docs/bugs.md": "fdeb914f62498324b6e09e3d099630db1422721d"
+  }
+}
