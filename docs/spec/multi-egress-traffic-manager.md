@@ -37,9 +37,8 @@ sources offer dense streams with successive packets starting on the next beat,
 each sink is always ready, shaping is disabled, admission has adequate capacity
 and packet RR supplies work-conserving selection. All frames in the test must
 commit and deliver exactly once across warm-up, measurement and drain. The
-[acceptance runs and accounting](../results/multi-egress-datapath-feasibility.md#workloads-and-reproduction)
-define the input sequences and reporting. Mixed destinations, shaping, downstream
-stalls and incast have separate checks.
+[workloads](#traffic-workloads) define the input sequences and reporting.
+The [ingress contract](ingress.md) details service and ownership transitions.
 
 ## Streams and framing
 
@@ -75,10 +74,10 @@ The registered ingress FIFO may capture a first beat before admission. First
 payload service requires a successful whole-frame reservation on the same or an
 earlier edge. Header rejection services the beat as discard and allocates
 nothing. A format-aborted frame stops new assembly and enters cleanup. Drain
-and cleanup run independently, and the next frame on that ingress needs both
-to complete. A missing future `TLAST` holds just that ingress in drain until
-reset or a boundary arrives. Cleanup can release its entire reservation before
-that boundary.
+and cleanup run independently. Both must finish before the next header
+can be serviced. Capture can continue into free FIFO entries. A missing
+future `TLAST` holds just that ingress in drain until reset or a boundary
+arrives. Cleanup can release its entire reservation before that boundary.
 
 Each ingress emits an unbackpressured disposition pulse with original route,
 class, length and tag. Records are allocated in ingress header-service order
@@ -133,7 +132,7 @@ descriptor allocation may pick any unique pre-edge-free ID.
 | --- | --- |
 | Fits at eligible service | Reserve all requested cell credit and one descriptor atomically. Service the first beat on this edge. |
 | Fails at eligible service | Reject once with the reason below. Consume no reservation. Service the first beat as discard and drain that frame through its serviced `TLAST`. |
-| Ineligible for structural service | Keep the capture and ready/valid rules. Header service requires the pre-edge capture head, completed prior drain and cleanup where applicable, and a disposition slot available after that edge's pop. Other structural ready/valid constraints continue to apply. |
+| Ineligible for structural service | Keep the capture and ready/valid rules. Header service requires the pre-edge capture head, completed prior drain and cleanup where applicable, and a disposition slot available after that edge's pop. Apply the [staging rule](ingress.md#service-and-space) before committing a decision. |
 
 Admission uses DROP only. A return on the reject edge can make credit available
 on the next edge. The rejected frame stays rejected through drain.
@@ -143,8 +142,8 @@ impossible `QUEUE_LIMIT`, `NO_DESCRIPTOR`, `NO_CELLS`, then temporary
 `QUEUE_LIMIT`. Classify a request as permanently impossible if its queue
 test fails with all queues empty, full shared capacity and free descriptors.
 Use the configured static limits or dynamic minima and alpha in that test.
-A legal header with a malformed first beat can reserve and abort on the
-same edge without materializing a cell.
+If admission grants a legal header with a malformed first beat, reserve
+and mark abort on that same edge without materializing a cell for it.
 
 At every edge let `A_phys` be assigned physical cells and `R` be physically
 free but reserved cells. Enforce
@@ -169,21 +168,22 @@ completes. A recycled ID may serve a different already-reserved frame.
 
 ## Datapath and ordered events
 
-- **Beat service.** Each ingress may capture and service one beat per edge.
-  Registered capture visibility starts at the next edge. Captured beats go to
-  that ingress's assembly; cells are staged in ingress order, including across
+- **Beat service.** Each active ingress must service its eligible old head.
+  Follow [ready and staging rules](ingress.md#service-and-space). Capture
+  is visible next edge. Stage cells in ingress order, including across
   frame boundaries. Local capacity includes partial assembly. A local staging
   pop may exchange with a push on the same edge. A good final beat closes
   assembly and the ingress may service the next header before the final write
   or publication. Each staged cell carries its owning receive context.
 - **Cell write.** Write at most one complete 512-bit cell per edge, selected
   by work-conserving rotating ingress arbitration over staged cells visible at
-  the start of the edge. Advance the cursor past the granted port. Assign
-  the physical address and extend its frame's link on that edge. The memory
+  the start of the edge. Advance past the grant. On acceptance assign
+  the physical address and extend its frame's chain on that edge. The memory
   ports are independent and ownership forbids same-address read/write. A
   pre-edge write grant for a valid prefix may complete when a later beat marks
-  its frame aborted. Include that cell in cleanup and invalidate all unwritten
-  staging of that frame before the next arbitration.
+  its frame aborted, or cancel before offer. Count only committed cells in
+  cleanup. Invalidate that frame's unwritten staging before the next
+  arbitration.
 - **Publication.** The edge after a good final cell write publishes its
   descriptor and emits the enqueue event. One registered publication slot can
   pop and take the next final write on the same edge. A final write cannot
@@ -205,11 +205,11 @@ completes. A recycled ID may serve a different already-reserved frame.
 - **Retirement and cleanup.** Retire a cell only on acceptance of its last
   valid beat and retire a descriptor only on acceptance of the final frame
   beat. Up to four egresses may return a cell and descriptor on the same edge.
-  A dedicated rotating abort service can return one further cell and finish
-  at most one abort per edge, independently of TX. Start cleanup no earlier
-  than the edge after abort marking. It may finish on the edge of its last
-  abort-cell return, or on its first grant for zero cells. Cell credit and
-  descriptor return atomically at cleanup completion.
+  Grant one old pending abort per active edge independently of TX.
+  [Cleanup](ingress.md#abort-traversal) begins competing one edge after
+  marking. Finish at last reclaim or first zero-cell grant, or defer once
+  to a guaranteed on-time next grant. Return full reservation credit and
+  descriptor atomically at completion.
 
 | Control or storage resource | Primary candidate service and organization |
 | --- | --- |
@@ -380,3 +380,53 @@ actual actions along with packet and bus handshakes. It reconstructs frame
 identity, ownership and edge ordering for verification. See
 [fixture compatibility](../implementation/multi-egress-contract-migration.md#scoped-compatibility)
 for replay inputs.
+
+## Traffic workloads
+
+Use the published capacities and default depths at each fixed latency, 1
+and 2. Start each run empty. Edge 0 is the first running capture edge.
+Use DROP, static limits equal to the cell pool, packet RR, no shaping,
+class 0, all sinks ready and destination `(ingress+1) mod N_TX` unless
+specified otherwise. Start all inputs together. Offer valid legal frames
+without gaps, hold through stalls and start the next frame immediately.
+Advance each sequence by frame, never by clock.
+
+- **PERF-01.** In primary run four aligned sequences at each latency.
+  Repeat 60 alone, 65 alone, 1,536 alone and the cycle
+  `60,65,1536,64,129,1518,61,513` starting at index zero on every port.
+  Warm up on edges 0–2047. On every edge 2048–11263 require a capture
+  on each ingress and a transfer on each egress (9,216 each direction
+  per port). Require every offered frame to commit and deliver exactly
+  once through drain, including warm-up and tails.
+- **Supplemental permutations.** Also offset the mixed cycle by ingress
+  index. For independent lengths use one Python `random.Random(104729+i)`
+  per ingress `i`, one `choice((60,64,65,72,129,1536))` per new frame.
+  Track first-cell availability at handoffs. Replay small with its two
+  ports and pool sizes, constants 60, 65 and 192, aligned mixture
+  `60,65,192,64,129,190,61,113` and independent choices replacing 1536
+  by 192. Report rate and drops separately from the primary gate.
+- **PERF-02.** Rotate the destination each frame per source, starting at
+  its permutation destination. Separately stall sink 0 at edge offsets
+  32–63 inclusive modulo 256 on the aligned mixture and check unaffected
+  ports under available capacity. For primary incast send all to sink 0,
+  class equal to ingress, repeated 60 and separately 1,536. Account for
+  descriptor and cell scarcity under DROP. Measure queue, port and dual
+  shaping separately with fractional refill, stalls, saturation and strict
+  competition. Record rates, capacities, traffic and ready schedules.
+  Check binding budgets and delivery burst allowances. These cases have
+  no general fixed-permutation rate requirement.
+
+For concurrent service checks, also run primary aligned 60-byte frames.
+Hold each sink at its first final beat until all have reached it and edge
+64 or later, then release together. Check simultaneous final returns
+and available dispatches. Separately, with repeated 1,536-byte frames,
+use a bad keep at beat 130 (one-based) of every eighth frame on inputs
+0 and 1. Drain through TLAST and check cleanup while other inputs progress.
+
+Use the same window for comparisons. At cutoff finish any already offered
+frame, including a held first beat, issue no new frames, restore sink
+progress and drain. Report per-port accepted beats, useful bytes by keep,
+TLASTs, publications, deliveries, blocked and ready-idle edges, dispositions,
+drops and peak occupancy. Reconcile complete frames, bytes, ordering,
+reservations, physical IDs and full recovery over the whole run. Window
+frame boundaries can differ between interfaces.

@@ -9,7 +9,7 @@
     {
       "id": "IF-02",
       "name": "Independent ingress capture",
-      "requirement": "Keep a registered two-beat capture FIFO per input. Captured entries become serviceable on the following edge. One input can fill or stall independently of the others."
+      "requirement": "Keep an independent registered two-beat FIFO per ingress. On active edges assert ready below two and service every structurally eligible old head. At full, ready is optional only with a guaranteed pop and otherwise low. Preserve order, next-edge capture visibility and freedom from external combinational feedthrough under either choice."
     },
     {
       "id": "IF-03",
@@ -74,17 +74,17 @@
     {
       "id": "ADM-06",
       "name": "DROP-only admission",
-      "requirement": "At eligible header service reserve atomically if the request fits. Otherwise reject once, consume no reservation and drain through the serviced frame boundary. Continue evaluating later eligible ingress heads."
+      "requirement": "Evaluate each otherwise eligible header against the rotating prefix before testing staging space. Reject once and drain on failure. Rejects, drain discards and immediate format aborts need no new slot. Hold a fitting well-framed header without space, consuming no resources or decision position. At four cells including assembly, exchange for an accepted local old write is optional. Reserve atomically on grant. Continue scanning later ports."
     },
     {
       "id": "ADM-07",
       "name": "Admission rotation",
-      "requirement": "Advance from the first serviced decision in the batch. Retain the cursor on an empty batch."
+      "requirement": "Start at ingress zero after reset. Advance past the first serviced decision, including a rejection. Hold on an empty batch and through legal idle RUN and policy changes."
     },
     {
       "id": "MEM-01",
       "name": "Cell ownership",
-      "requirement": "Pick one pre-edge-free physical cell per write; accept each legal distinct normal or cleanup return once."
+      "requirement": "Grant the first old completed head in rotating ingress order on every active edge with work. Start at zero, advance past each grant and hold through gaps and idle RUN transitions. Allocate one old-free physical cell per accepted write from an old reservation. Accept each legal distinct normal or cleanup return once."
     },
     {
       "id": "MEM-02",
@@ -179,22 +179,22 @@
     {
       "id": "FMT-01",
       "name": "First beat",
-      "requirement": "Check framing before assembly. A valid header with malformed first beat may reserve and abort on one edge with no cell write."
+      "requirement": "Check framing before assembly. If granted, a malformed first beat reserves and marks abort on the same edge with no cell write for that frame. A rejection keeps its header disposition."
     },
     {
       "id": "FMT-02",
       "name": "Malformed suffix",
-      "requirement": "Abort a malformed frame while retaining any permitted staged write from before the abort mark. Discard unwritten staging of that frame."
+      "requirement": "On abort, a granted old prefix of that frame may cancel before offer with no allocation or commit with the matching write and any required append. Advance write priority either way. Include only committed cells in cleanup and discard only the affected unwritten staging."
     },
     {
       "id": "FMT-03",
       "name": "Drain boundary",
-      "requirement": "Drain the malformed or rejected frame under the published resynchronization rules. Accept a new frame only when the applicable drain and cleanup conditions are met."
+      "requirement": "Drain the malformed or rejected frame under the published resynchronization rules. Capture across a received TLAST as FIFO space permits. Block new header service until prior drain and any cleanup have both completed."
     },
     {
       "id": "FMT-04",
       "name": "Disposition",
-      "requirement": "Produce the specified terminal disposition per frame in ingress order, including committed, rejection and format-error outcomes."
+      "requirement": "Allocate one of eight ordered records per ingress at header service, using capacity after pop. Emit the ready old head without backpressure. Reject, publication or cleanup completion makes its record ready for the next edge independently of drain."
     },
     {
       "id": "FMT-05",
@@ -204,7 +204,7 @@
     {
       "id": "FMT-06",
       "name": "Abort cleanup",
-      "requirement": "Use the dedicated cleanup lane. Reclaim physical cells without releasing queue credit early. Release remaining credit and the descriptor once at completion."
+      "requirement": "Grant one pre-edge pending abort per active edge with work in independent cyclic ingress order. Start at zero, advance past each grant and hold through gaps and idle RUN changes. In both profiles grant within four edges while pending and finish within 4*max(1,k) edges after marking, counting any coincident committed prefix in k. Complete on last reclaim or first zero-cell grant, or defer once to the next grant only if all legal contention preserves the deadlines. Reclaim physical cells once. Retain ownership of the descriptor and full reservation until releasing both exactly once at completion independently of drain."
     },
     {
       "id": "RST-01",

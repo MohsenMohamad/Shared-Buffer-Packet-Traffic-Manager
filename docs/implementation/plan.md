@@ -23,7 +23,7 @@ mixture. Queue/control realization and independent hardware acceptance are open.
 | Scheduler | Qualify per-egress byte DRR, packet round robin, strict priority, shaping visits, token buckets and successor binding. |
 | Memory and TX | Qualify untagged RAM substitution and both composed stores. Check shared read selection, first-eligible-edge presentation, six data slots per egress, scheduler acceptance feedback, actual slot writes, local reset and simultaneous returns. Use the [public preparation inputs](memory-tx-boundary.md). |
 | Registers | Qualify decoupled AW/W, ABI discovery, reserved bits and snapshots. Count simultaneous datapath events coherently. |
-| Ingress and admission | Check framing, DROP-only prefix decisions, protected capacity, independent drain and dedicated cleanup. |
+| Ingress and admission | Use the [TM18–TM20 boundary](ingress-boundary.md) for framing, DROP-only decisions, reservation, publication and cleanup. |
 | Timing | Implement the production release boundary. Measure reset and the actual selection and consumer paths at both geometry sizes before architecture freeze. |
 
 ### Public declarations and queue/control prerequisite

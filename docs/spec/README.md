@@ -7,6 +7,7 @@ behavior and interface contracts govern implementation. The
 | Document | Authority |
 | --- | --- |
 | [Traffic manager](multi-egress-traffic-manager.md) | Profiles, framing, resource ownership, scheduling and performance |
+| [Ingress](ingress.md) | Capture, admission, RX publication, cleanup and pool connections |
 | [Interfaces](multi-egress-interfaces.md) | Packet and queue records, register map and CSR ABI |
 | [Payload memory](payload-memory.md) | Read/write ABI, return routing and reset |
 | [Verification](verification.md) | Observer identity, raw actions, independence and coverage |
