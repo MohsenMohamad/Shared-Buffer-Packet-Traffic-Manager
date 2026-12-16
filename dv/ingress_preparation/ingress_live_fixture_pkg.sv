@@ -40,6 +40,9 @@ package ingress_live_fixture_pkg;
         int admit_start, write_start, cleanup_start, publish_next;
         int address_hint, descriptor_hint;
         longint unsigned sample_number;
+        // Directed fixture control. The disabled sentinel leaves the
+        // continuously generated component traffic unchanged.
+        longint unsigned defer_cleanup_edge = '1;
 
         function new(int profile);
             ports = profile == SMALL ? 2 : 4;
@@ -414,8 +417,9 @@ package ingress_live_fixture_pkg;
                 if (frame.addresses.size() != 0)
                     wire_values.cleanup_lookup = '{1, address, frame.addresses[0]};
             end
-            done = frame.addresses.size() == 0;
-            wire_values.cleanup = '{1, has_cell, done, address, d, frame.qid, done ? frame.cells : 0};
+            done = frame.addresses.size() == 0 && wire_values.pre_edge != defer_cleanup_edge;
+            wire_values.cleanup = '{has_cell || done, has_cell, done, address, d,
+                                    frame.qid, done ? frame.cells : 0};
             wire_values.pool_return[ports] = wire_values.cleanup;
             if (done) begin
                 complete_status(wire_values, frame, FRAME_ERROR);
