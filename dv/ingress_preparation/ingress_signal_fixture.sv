@@ -22,8 +22,10 @@ module ingress_signal_fixture(ingress_stream_if stream, ingress_trace_if trace);
     always @(stream.request_id) begin
         edge_t observation;
         if (endpoint != null && stream.request_id != 0) begin
+            stream.sampled_run_enable = stream.external_control ? stream.external_run_enable : stream.run_enable;
+            stream.sampled_policy = stream.external_control ? stream.external_policy : stream.policy;
             observation = endpoint.advance(stream.rst_n, stream.reset_assertion,
-                                           stream.run_enable, stream.policy,
+                                           stream.sampled_run_enable, stream.sampled_policy,
                                            stream.ingress, stream.retire_ready);
             trace.pins = observation;
             trace.pins.settled = '0;

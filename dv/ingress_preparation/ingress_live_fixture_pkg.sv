@@ -37,6 +37,7 @@ package ingress_live_fixture_pkg;
         bit busy_address[CELLS];
         pool_t available;
         bit initialized, running, cancel_prefix;
+        bit allow_full_capture_exchange = 1;
         int admit_start, write_start, cleanup_start, publish_next;
         int address_hint, descriptor_hint;
         longint unsigned sample_number;
@@ -506,7 +507,8 @@ package ingress_live_fixture_pkg;
                 write_cell(wire_values, writer, aborting);
                 cleanup_old(wire_values, cleaner);
                 for (int p = 0; p < ports; p++) begin
-                    wire_values.ready[p] = stream[p].capture_fifo.size() < RX_CAPTURE_DEPTH;
+                    wire_values.ready[p] = int'(wire_values.old.capture_depth[p]) < RX_CAPTURE_DEPTH ||
+                                          (allow_full_capture_exchange && wire_values.pop[p]);
                     if (wire_values.ready[p] && offered[p].valid) begin
                         wire_values.capture[p] = 1;
                         stream[p].capture_fifo.push_back(offered[p]);

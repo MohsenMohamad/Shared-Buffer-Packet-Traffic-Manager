@@ -190,6 +190,18 @@ package ingress_uvm_pkg;
         endfunction
     endclass
 
+    class wrong_retirement_delta extends ingress_oracle;
+        function new(int profile);
+            super.new(profile);
+        endfunction
+
+        virtual function void retire_component(edge_t e, bit [DESCS-1:0] old_published);
+            super.retire_component(e, old_published);
+            if (e.pre_edge == 18 && e.pool_return[0].has_cell && !e.pool_return[0].done)
+                owner[e.pool_return[0].descriptor].retired--;
+        endfunction
+    endclass
+
     class ingress_scoreboard extends uvm_subscriber #(sampled_edge);
         `uvm_component_utils(ingress_scoreboard)
         ingress_oracle oracle;
@@ -206,10 +218,14 @@ package ingress_uvm_pkg;
 
         function void start_of_simulation_phase(uvm_phase phase);
             removed_rank_detector test_only;
+            wrong_retirement_delta bad_model;
             super.start_of_simulation_phase(phase);
             if (cfg.fault == "disable_rank") begin
                 test_only = new(cfg.profile);
                 oracle = test_only;
+            end else if (cfg.fault == "wrong_model_delta") begin
+                bad_model = new(cfg.profile);
+                oracle = bad_model;
             end else
                 oracle = new(cfg.profile);
             if (cfg.replay_path != "") begin
@@ -318,6 +334,7 @@ package ingress_uvm_pkg;
                 end
                 "stale_reset": raw.ram_write.present = 1;
                 "skip_cleanup": raw.cleanup_grant = 0;
+                "phantom_cleanup": raw.cleanup_grant = 1;
                 "late_cleanup": begin
                     raw.cleanup = '0;
                     raw.pool_return[4] = '0;
@@ -380,6 +397,8 @@ package ingress_uvm_pkg;
     endclass
 
     `include "ingress_policy_witnesses.svh"
+    `include "ingress_agents.svh"
+    `include "ingress_e2e_agents.svh"
     `include "ingress_workloads.svh"
 
     class ingress_test extends uvm_test;
@@ -409,9 +428,11 @@ package ingress_uvm_pkg;
                 "bad_mark": begin cfg.expected_alarm = "PUBLICATION"; cfg.alarm_edge = 16; end
                 "bad_publish_time": begin cfg.expected_alarm = "PUBLICATION"; cfg.alarm_edge = 15; end
                 "phantom_grant": begin cfg.expected_alarm = "WRITE_GRANT"; cfg.alarm_edge = 5; end
+                "wrong_model_delta": begin cfg.expected_alarm = "SETTLED_POOL"; cfg.alarm_edge = 18; end
                 "double_release": begin cfg.expected_alarm = "RETURN_OWNER"; cfg.alarm_edge = 19; end
                 "status_reorder": begin cfg.expected_alarm = "STATUS_ORDER"; cfg.alarm_edge = 6; end
                 "stale_reset": begin cfg.expected_alarm = "RESET_STALE_ACTION"; cfg.alarm_edge = 0; end
+                "phantom_cleanup": begin cfg.expected_alarm = "CLEANUP_GRANT"; cfg.alarm_edge = 5; end
                 "skip_cleanup": begin cfg.expected_alarm = "CLEANUP_GRANT"; cfg.alarm_edge = 7; end
                 "late_cleanup": begin cfg.expected_alarm = "CLEANUP_ACTION"; cfg.alarm_edge = 7; end
                 "nonempty": cfg.expected_alarm = "NONEMPTY_SHUTDOWN";
@@ -442,6 +463,10 @@ package ingress_uvm_pkg;
                     `uvm_fatal("WORKLOAD", cfg.workload_name)
                 cfg.active = 0;
                 live_agent = ingress_stream_agent::type_id::create("streams", this);
+                live_agent.cfg = new;
+                live_agent.cfg.ports = cfg.profile == SMALL ? 2 : 4;
+                live_agent.cfg.capacity = cfg.profile == SMALL ? 16 : 1024;
+                live_agent.cfg.external_control = $test$plusargs("passive_control");
                 workload_counts = ingress_workload_counts::type_id::create("counts", this);
             end
             configure_fault();

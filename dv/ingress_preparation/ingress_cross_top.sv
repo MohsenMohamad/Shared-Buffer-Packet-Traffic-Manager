@@ -49,6 +49,11 @@ module ingress_cross_top;
             cover_hit(random_suite, "admission",
                       $sformatf("%0d,%0d,%0d,%0b,%0b", code, d != 0, room_state(decision, u),
                                 cell_return, desc_return));
+            cover_hit(random_suite, "prefix_resources",
+                      $sformatf("%0d,%0d,%0b,%0d,%0b,%0d,%0b,%0b", code, j,
+                                edge_record.old.pool.free_desc != 0,
+                                room_state(decision, int'(edge_record.old.pool.unreserved)),
+                                d != 0, room_state(decision, u), cell_return, desc_return));
             cover_hit(random_suite, "rotation",
                       $sformatf("%0d,%0d,%0d,%0d", edge_record.old.admit_cursor,
                                 j, code, decisions > 1));
@@ -64,14 +69,17 @@ module ingress_cross_top;
                 increment_shared = prior + int'(decision.demand) - minimum;
                 if (prior > minimum)
                     increment_shared -= prior - minimum;
-                if (increment_shared > 0) begin
-                    shared_after = u - protected_now - increment_shared;
-                    product = int'(edge_record.policy.alpha[qid]) * shared_after;
-                    cover_hit(random_suite, "dynamic",
-                              $sformatf("%0d,%0d,%0d,%0d", prior < minimum,
-                                        int'(edge_record.policy.alpha[qid]),
-                                        shared_after < 0 ? 2 : int'(product % 256 != 0), code));
-                end
+                if (increment_shared < 0)
+                    increment_shared = 0;
+                shared_after = u - protected_now - increment_shared;
+                product = int'(edge_record.policy.alpha[qid]) * shared_after;
+                cover_hit(random_suite, "dynamic",
+                          $sformatf("%0b,%0b,%0d,%0d,%0d,%0d", prior < minimum,
+                                    prior + int'(decision.demand) > minimum,
+                                    int'(edge_record.policy.alpha[qid]),
+                                    shared_after < 0 ? -1 : int'(shared_after > 0),
+                                    increment_shared == 0 || shared_after < 0 ? 2 :
+                                    int'(product % 256 != 0), code));
             end
             if (edge_record.reserve[j].present) begin
                 u -= int'(edge_record.reserve[j].cells);
@@ -90,6 +98,11 @@ module ingress_cross_top;
                           $sformatf("%0d,%0b,%0b", edge_record.old.stage_depth[p],
                                     edge_record.assembly_write[p], edge_record.write_accept &&
                                     edge_record.write_grant.ingress_port == p));
+            if (edge_record.status_ready_write[p] != 0)
+                cover_hit(random_suite, "status_completion",
+                          $sformatf("%0d,%0d,%0b,%0b", edge_record.old.status_depth[p],
+                                    $countones(edge_record.status_ready_write[p]),
+                                    edge_record.status_insert[p], edge_record.status_pop[p]));
             if (edge_record.status_insert[p] || edge_record.status_pop[p])
                 cover_hit(random_suite, "status",
                           $sformatf("%0d,%0b,%0b,%0b", edge_record.old.status_depth[p],
@@ -119,9 +132,12 @@ module ingress_cross_top;
             for (int j = 0; j < width_ports; j++)
                 if (edge_record.reserve[j].present && edge_record.reserve[j].qid == qid)
                     affected |= 1;
-            for (int p = 0; p <= width_ports; p++)
-                if (edge_record.pool_return[p].present && edge_record.pool_return[p].qid == qid)
+            for (int p = 0; p <= width_ports; p++) begin
+                if (edge_record.pool_return[p].present && edge_record.pool_return[p].qid == qid &&
+                    (p < width_ports ? edge_record.pool_return[p].has_cell :
+                     edge_record.pool_return[p].done))
                     affected |= 2;
+            end
             h = int'(edge_record.old.pool.held[qid]);
             threshold = int'(edge_record.policy.threshold[qid]);
             threshold_relation = h < threshold ? 0 : h == threshold ? 1 : 2;
@@ -131,12 +147,106 @@ module ingress_cross_top;
         end
     endtask
 
+    typedef struct packed {
+        bit live_cell;
+        int unsigned descriptor, valid_bytes;
+        logic [15:0] tag_value;
+        logic [511:0] word;
+    } checked_cell_t;
+
+    typedef struct packed {
+        bit pending, completed;
+        int phase, assigned, prefix_choice;
+    } abort_observation_t;
+
+    task automatic sample_abort_lifetime(edge_t e, bit random_suite,
+                                         ref int bytes_in[PORTS],
+                                         ref int lengths[PORTS],
+                                         ref abort_observation_t pending[PORTS]);
+        for (int p = 0; p < width_ports; p++) begin
+            if (e.first[p]) begin
+                bytes_in[p] = 0;
+                lengths[p] = int'(e.popped[p].metadata.length);
+            end
+            if (e.abort_mark[p].present) begin
+                pending[p].pending = 1;
+                pending[p].completed = 0;
+                pending[p].phase = e.first[p] ? 0 : bytes_in[p] >= lengths[p] - 8 ? 3 :
+                                   bytes_in[p] % 64 == 0 ? 2 : 1;
+                pending[p].assigned = int'(e.abort_mark[p].assigned_cells);
+                if (pending[p].assigned > 1)
+                    pending[p].assigned = 2;
+                pending[p].prefix_choice = 0;
+                if (e.write_grant.present && e.write_grant.ingress_port == p &&
+                    e.write_grant.descriptor == e.abort_mark[p].descriptor)
+                    pending[p].prefix_choice = e.write_grant.canceled ? 1 : 2;
+            end
+            if (e.assembly_write[p])
+                bytes_in[p] += $countones(e.popped[p].beat.keep);
+            if (pending[p].pending) begin
+                bit completion, drained;
+                completion = e.cleanup_grant && e.cleanup_ingress == p && e.cleanup.done;
+                drained = !e.settled.draining[p];
+                if ((completion || pending[p].completed) && drained) begin
+                    int order;
+                    order = pending[p].completed ? 2 : e.old.draining[p] ? 1 : 0;
+                    cover_hit(random_suite, "abort_lifetime",
+                              $sformatf("%0d,%0d,%0d,%0d", pending[p].phase,
+                                        pending[p].assigned, pending[p].prefix_choice, order));
+                    pending[p] = '0;
+                end else if (completion)
+                    pending[p].completed = 1;
+            end
+        end
+    endtask
+
+    task automatic sample_cell_reuse(edge_t e, bit random_suite, string reset_phase,
+                                      ref int lengths[DESCS], ref logic [15:0] tags[DESCS],
+                                      ref checked_cell_t cells_live[CELLS],
+                                      ref checked_cell_t cells_before_reset[CELLS]);
+        for (int j = 0; j < width_ports; j++) begin
+            if (e.reserve[j].present) begin
+                lengths[e.reserve[j].descriptor] = int'(e.decision[j].header.length);
+                tags[e.reserve[j].descriptor] = e.decision[j].header.tag_value;
+            end
+        end
+        if (e.ram_write.present) begin
+            checked_cell_t fresh, former;
+            int a, d, useful;
+            bit changed;
+            a = int'(e.ram_write.address);
+            d = int'(e.write_grant.descriptor);
+            useful = lengths[d] - 64 * int'(e.write_grant.position);
+            fresh = '{1, d, useful < 64 ? useful : 64, tags[d], e.ram_write.data};
+            former = cells_before_reset[a];
+            if (former.live_cell && former.descriptor == fresh.descriptor &&
+                former.tag_value == fresh.tag_value) begin
+                for (int b = 0; b < 64; b++)
+                    if (b < fresh.valid_bytes && b < former.valid_bytes &&
+                        fresh.word[b*8+:8] != former.word[b*8+:8])
+                        changed = 1;
+                if (changed) begin
+                    cover_hit(random_suite, "reset_reuse", "identity_changed_bytes");
+                    cover_hit(random_suite, "reset_phase_reuse", reset_phase);
+                end
+            end
+            cells_live[a] = fresh;
+        end
+        for (int p = 0; p <= width_ports; p++)
+            if (e.pool_return[p].has_cell)
+                cells_live[e.pool_return[p].cell_id] = '0;
+    endtask
+
     task automatic scan(string trace, bit random_suite);
         ingress_oracle reference;
         edge_t edge_record;
         state_t last_settled;
-        string line, alarm;
+        string line, alarm, reset_phase;
         int input_file, count;
+        int bytes_in[PORTS], lengths_in[PORTS], lengths[DESCS];
+        logic [15:0] tags[DESCS];
+        abort_observation_t pending_abort[PORTS];
+        checked_cell_t cells_live[CELLS], cells_before_reset[CELLS];
         input_file = $fopen(trace, "r");
         if (input_file == 0)
             $fatal(1, "Cannot open trace %s", trace);
@@ -148,13 +258,25 @@ module ingress_cross_top;
             if (alarm != "")
                 $fatal(1, "Coverage replay rejected %s edge %0d, %s", trace, edge_record.pre_edge, alarm);
             if (edge_record.reset_assertion) begin
-                cover_hit(random_suite, "reset_phase",
-                          $sformatf("%0b,%0b,%0b,%0b,%0b,%0b",
-                                    last_settled.publication_pending, |last_settled.capture_depth,
-                                    |last_settled.stage_depth, |last_settled.status_depth,
-                                    |last_settled.draining, |last_settled.cleanup_pending));
+                reset_phase = $sformatf("%0b,%0b,%0b,%0b,%0b,%0b",
+                    last_settled.publication_pending, |last_settled.capture_depth,
+                    |last_settled.stage_depth, |last_settled.status_depth,
+                    |last_settled.draining, |last_settled.cleanup_pending);
+                cover_hit(random_suite, "reset_phase", reset_phase);
+                cells_before_reset = cells_live;
+                cells_live = '{default:'0};
+                pending_abort = '{default:'0};
+                bytes_in = '{default:0};
+                lengths_in = '{default:0};
+                lengths = '{default:0};
+                tags = '{default:'0};
             end
             sample_checked(edge_record, random_suite);
+            if (edge_record.rst_n && edge_record.old.initialized && edge_record.old.running) begin
+                sample_abort_lifetime(edge_record, random_suite, bytes_in, lengths_in, pending_abort);
+                sample_cell_reuse(edge_record, random_suite, reset_phase, lengths, tags,
+                                  cells_live, cells_before_reset);
+            end
             last_settled = edge_record.settled;
             count++;
         end
@@ -164,9 +286,47 @@ module ingress_cross_top;
         snapshots[random_suite]++;
     endtask
 
+    task automatic require_measured_subset();
+        string d[$], r[$], combined[$];
+        int misses;
+        // Derived from the explicit header, rotation, cleanup and epoch
+        // witnesses in freeze.md and closure-obligations.md. Other cross
+        // partitions remain open and cannot inherit these denominators.
+        d = '{"capture 0,1,0,1", "capture 1,1,1,1", "capture 1,0,1,1",
+              "admission 1,1,2,0,0", "admission 0,1,1,0,0",
+              "cleanup 0,0,1,1", "cleanup 0,1,1,1", "resource_overlap 1,0,0,0",
+              "resource_overlap 0,1,0,0", "resource_overlap 0,0,1,0",
+              "capture 2,1,1,1", "capture 2,0,1,0"};
+        if (profile == PRIMARY) begin
+            d.push_back("status_completion 8,2,0,0");
+            d.push_back("status 8,1,1,0");
+        end
+        r = '{"capture 2,1,1,1", "admission 5,1,0,1,0", "admission 0,1,1,0,0"};
+        combined = '{"reset_reuse identity_changed_bytes"};
+        foreach (d[i])
+            if (directed_hits.exists(d[i]) == 0) begin
+                misses++;
+                $display("MISSING_DIRECTED %s", d[i]);
+            end
+        foreach (r[i])
+            if (random_hits.exists(r[i]) == 0) begin
+                misses++;
+                $display("MISSING_RANDOM_REQUIRED %s", r[i]);
+            end
+        foreach (combined[i])
+            if (directed_hits.exists(combined[i]) == 0 && random_hits.exists(combined[i]) == 0) begin
+                misses++;
+                $display("MISSING_COMBINED %s", combined[i]);
+            end
+        $display("TM18_COMPONENT_DENOMINATORS profile=%0d directed=%0d random_required=%0d combined=%0d missing=%0d",
+                 profile, d.size(), r.size(), combined.size(), misses);
+        if (misses != 0)
+            $fatal(1, "Required measured component subset is incomplete");
+    endtask
+
     initial begin
         string list_path, trace, line, key;
-        int trace_list, kind, combined, random_only;
+        int trace_list, kind, combined, random_increment;
         if (!$value$plusargs("list=%s", list_path) || !$value$plusargs("profile=%d", profile))
             $fatal(1, "Select profile and trace list");
         width_ports = profile == SMALL ? 2 : 4;
@@ -189,11 +349,12 @@ module ingress_cross_top;
             $display("RANDOM %s", key);
             if (directed_hits.exists(key) == 0) begin
                 combined++;
-                random_only++;
+                random_increment++;
             end
         end
-        $display("TM18_COMPONENT_HIT_COUNTS profile=%0d directed_traces=%0d random_traces=%0d directed=%0d random=%0d random_only=%0d combined=%0d",
-                 profile, snapshots[0], snapshots[1], directed_hits.num(), random_hits.num(), random_only, combined);
+        $display("TM18_COMPONENT_HIT_COUNTS profile=%0d directed_traces=%0d random_traces=%0d directed=%0d random=%0d random_increment=%0d combined=%0d",
+                 profile, snapshots[0], snapshots[1], directed_hits.num(), random_hits.num(), random_increment, combined);
+        require_measured_subset();
         $finish;
     end
 endmodule

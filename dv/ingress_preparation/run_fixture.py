@@ -18,6 +18,8 @@ DV = "dv/ingress_preparation"
 PROJECTED_MAIN = "8405a5b196d5d8ab932d26791fcc757e070aef30"
 DV_SOURCES = (
     "ingress_raw_pkg.sv",
+    "ingress_e2e_pkg.sv",
+    "ingress_packet_observe_if.sv",
     "ingress_policy_pkg.sv",
     "ingress_oracle_pkg.sv",
     "ingress_fixture_pkg.sv",
@@ -35,7 +37,7 @@ ROTATION_FAULTS = (
     "missing_sample", "duplicate_sample", "mixed_edge", "wrong_prefix",
     "wrong_cursor", "duplicate_rank", "bypass", "bad_data", "bad_link",
     "bad_mark", "bad_publish_time", "phantom_grant", "double_release",
-    "status_reorder", "stale_reset", "nonempty", "disable_rank",
+    "status_reorder", "stale_reset", "nonempty", "disable_rank", "wrong_model_delta", "phantom_cleanup",
 )
 
 
@@ -175,6 +177,9 @@ def run_preparation(args):
             for workload in ("length_sweep", "abort_cancel", "abort_commit"):
                 witness = Case(run, f"p{profile}-{workload}", seed=17)
                 workload_pair(None, binary, witness, None, profile, workload, 17)
+                if profile == 1 and workload == "length_sweep" and witness.data["result"] == "PASS":
+                    run_passive_control(run, binary, witness, Case, completed, output)
+        run_extra_witnesses(run, args, Case, completed, output)
     if not args.directed_only and not (args.scenario or args.fault or args.replay):
         jobs = []
         workloads = [args.workload] if args.workload else WORKLOADS
@@ -193,6 +198,96 @@ def run_preparation(args):
         if not (args.workload or args.seed):
             run_cross_observations(run, args, Case, completed, output)
     return run.finish()
+
+
+def run_passive_control(run, binary, active, Case, completed, output):
+    case = Case(run, "p1-passive-control", seed=17)
+    replay_input = case.path / "active-control.hex"
+    trace = case.path / "sample.hex"
+    with gzip.open(active.data["artifacts"]["observations"], "rb") as prior:
+        with replay_input.open("wb") as unsealed:
+            shutil.copyfileobj(prior, unsealed)
+    step = case.execute([str(binary), "+profile=1", "+workload=length_sweep",
+                         "+verilator+seed+17", "+passive_control", f"+replay={replay_input}",
+                         f"+record={trace}"], timeout=180)
+    result, reason = completed(step, "TM18_REPLAY_EXACT")
+    replay_input.unlink()
+    if result == "PASS":
+        for line in output(step).splitlines():
+            if " [TM18_REPLAY_EXACT]" in line:
+                print(line, flush=True)
+    case.finish(result, reason, parameters={"profile": 1, "cold_replay": True},
+                artifacts=seal(trace))
+
+
+def run_extra_witnesses(run, args, Case, completed, output):
+    rows = []
+    oracle = ("ingress_policy_pkg.sv", "ingress_oracle_pkg.sv", "ingress_live_fixture_pkg.sv")
+    if 0 in args.profile:
+        rows.append(("ingress_cleanup_pair_top", oracle, "TM18_CLEANUP_PAIR_PASS", (
+            ("p0-cleanup-limit-2", 0, None, ["+limit=2"]),
+            ("p0-cleanup-limit-4", 0, "deadline", ["+limit=4"]),
+        ), "observations"))
+    resource_cases = [("p1-" + name, 1, None, ["+witness=" + name])
+                      for name in ("dynamic_fit", "dynamic_scarce", "last_descriptor") if 1 in args.profile]
+    if 0 in args.profile:
+        resource_cases.extend(("p0-" + name, 0, None, ["+witness=" + name])
+                              for name in ("last_cell", "status_capacity"))
+    for profile in args.profile:
+        for name in ("capture_exchange", "capture_decline"):
+            resource_cases.append((f"p{profile}-{name}", profile, None,
+                                   [f"+witness={name}", f"+profile={profile}"]))
+        for fault in ("link", "owner"):
+            resource_cases.append((f"p{profile}-cleanup-{fault}", profile, f"wrong_{fault}",
+                                   ["+witness=capture_exchange", f"+profile={profile}",
+                                    f"+cleanup_fault={fault}"]))
+    rows.append(("ingress_resource_top", oracle, "TM18_RESOURCE_PASS", resource_cases, "observations"))
+    packet_cases = []
+    packet_faults = ("early_bind", "reorder", "binding_meta", "missing_bind", "metadata", "misroute",
+                     "hold", "bad_data", "duplicate", "early_last", "missing_last", "premature_reuse",
+                     "drop", "stale_reset", "post_reset", "missing_trigger")
+    for profile in args.profile:
+        for fault in (None, *packet_faults):
+            tag = f"p{profile}-packet" + (f"-{fault}" if fault else "")
+            options = [f"+profile={profile}"]
+            if fault:
+                options.append(f"+fault={fault}")
+            packet_cases.append((tag, profile, fault, options))
+    rows.append(("ingress_e2e_top", ("ingress_e2e_pkg.sv",),
+                 "TM18_E2E_PASS", packet_cases, "packet_observations"))
+
+    for top, packages, success, cases, trace_key in rows:
+        build = Case(run, top + "-build")
+        obj = build.path / "obj"
+        binary = obj / ("V" + top)
+        sources = ["rtl/include/multi_egress/tm_multi_fixed.sv", f"{DV}/ingress_raw_pkg.sv",
+                   *(f"{DV}/{name}" for name in packages), f"{DV}/{top}.sv"]
+        step = build.execute(
+            ["verilator", "--binary", "--timing", "--assert", "--timescale", "1ns/1ps",
+             "--top-module", top, "--Mdir", obj, "-j", str(args.jobs),
+             "-MAKEFLAGS", "OPT_FAST=-O0", *sources],
+            timeout=300)
+        if step["result"] != "PASS" or not binary.is_file():
+            result = step["result"] if step["result"] != "PASS" else "FAIL"
+            build.finish(result, step["first_failure"] or "Missing witness binary")
+            continue
+        build.finish("PASS", source_set=sources, artifacts={"binary_sha256": digest(binary)})
+        for name, profile, fault, options in cases:
+            case = Case(run, name)
+            trace = case.path / "sample.hex"
+            step = case.execute([str(binary), *options, f"+record={trace}"], timeout=120)
+            result, reason = completed(step, success)
+            if result == "PASS" and (not trace.is_file() or trace.stat().st_size == 0):
+                result, reason = "FAIL", "Missing witness trace"
+            if result == "PASS":
+                for line in output(step).splitlines():
+                    if line.startswith("TM18_"):
+                        print(line, flush=True)
+            artifacts = seal(trace)
+            if trace_key != "observations" and artifacts:
+                artifacts[trace_key] = artifacts.pop("observations")
+            case.finish(result, reason, parameters={"profile": profile, "fault": fault},
+                        artifacts=artifacts)
 
 
 def run_storage(run, args, Case, completed, output):
@@ -260,7 +355,7 @@ def run_cross_observations(run, args, Case, completed, output):
                                index, case.path, profile], timeout=600)
         verdict, reason = completed(result, "TM18_COMPONENT_HIT_COUNTS")
         for line in output(result).splitlines():
-            if line.startswith("TM18_COMPONENT_HIT_COUNTS"):
+            if line.startswith(("TM18_COMPONENT_HIT_COUNTS", "TM18_COMPONENT_DENOMINATORS")):
                 print(line, flush=True)
         case.finish(verdict, reason, parameters={"profile": profile}, artifacts={"index": str(index)})
 

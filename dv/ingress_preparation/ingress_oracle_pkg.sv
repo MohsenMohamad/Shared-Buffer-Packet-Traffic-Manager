@@ -393,7 +393,7 @@ package ingress_oracle_pkg;
                   (!wanted.done || actual.released == wanted.released), detector);
         endfunction
 
-        function void retire_component(edge_t e, bit [DESCS-1:0] old_published);
+        virtual function void retire_component(edge_t e, bit [DESCS-1:0] old_published);
             // TX is a legal component caller. Composition must derive these
             // returns from accepted output and independently checked bindings.
             for (int p = 0; p < lanes; p++) begin

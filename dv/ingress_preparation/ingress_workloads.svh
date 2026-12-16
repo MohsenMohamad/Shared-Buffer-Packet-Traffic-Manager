@@ -1,84 +1,3 @@
-class ingress_stream_step extends uvm_sequence_item;
-    `uvm_object_utils(ingress_stream_step)
-    ingress_t [PORTS-1:0] ingress;
-    policy_t policy;
-    bit reset_assertion, rst_n, running;
-    bit [PORTS-1:0] retire_ready, captured;
-    bit drained;
-
-    function new(string name = "ingress_stream_step");
-        super.new(name);
-    endfunction
-endclass
-
-class ingress_stream_driver extends uvm_driver #(ingress_stream_step);
-    `uvm_component_utils(ingress_stream_driver)
-    virtual ingress_stream_if signals;
-
-    function new(string name, uvm_component parent);
-        super.new(name, parent);
-    endfunction
-
-    task run_phase(uvm_phase phase);
-        ingress_stream_step step;
-        forever begin
-            seq_item_port.get_next_item(step);
-            signals.ingress = step.ingress;
-            signals.policy = step.policy;
-            signals.retire_ready = step.retire_ready;
-            signals.reset_assertion = step.reset_assertion;
-            signals.rst_n = step.rst_n;
-            signals.run_enable = step.running;
-            signals.request_id++;
-            wait (signals.answered_id == signals.request_id);
-            for (int p = 0; p < PORTS; p++)
-                step.captured[p] = signals.ready[p] && signals.ingress[p].valid;
-            step.drained = signals.drained;
-            seq_item_port.item_done();
-        end
-    endtask
-endclass
-
-class ingress_virtual_sequencer extends uvm_sequencer #(ingress_stream_step);
-    `uvm_component_utils(ingress_virtual_sequencer)
-    uvm_sequencer #(ingress_stream_step) source_steps;
-
-    function new(string name, uvm_component parent);
-        super.new(name, parent);
-    endfunction
-endclass
-
-class ingress_stream_agent extends uvm_agent;
-    `uvm_component_utils(ingress_stream_agent)
-    ingress_stream_driver driver;
-    ingress_virtual_sequencer control;
-    uvm_sequencer #(ingress_stream_step) source_steps;
-    virtual ingress_stream_if stream_signals;
-
-    function new(string name, uvm_component parent);
-        super.new(name, parent);
-    endfunction
-
-    function void build_phase(uvm_phase phase);
-        super.build_phase(phase);
-        if (get_is_active() == UVM_ACTIVE) begin
-            if (!uvm_config_db #(virtual ingress_stream_if)::get(this, "", "streams", stream_signals))
-                `uvm_fatal("NO_STREAMS", "A live ingress interface is required")
-            driver = ingress_stream_driver::type_id::create("source", this);
-            driver.signals = stream_signals;
-            source_steps = new("source_steps", this);
-            control = ingress_virtual_sequencer::type_id::create("control", this);
-            control.source_steps = source_steps;
-        end
-    endfunction
-
-    function void connect_phase(uvm_phase phase);
-        super.connect_phase(phase);
-        if (get_is_active() == UVM_ACTIVE)
-            driver.seq_item_port.connect(source_steps.seq_item_export);
-    endfunction
-endclass
-
 class ingress_random_frame extends uvm_object;
     `uvm_object_utils(ingress_random_frame)
     int maximum_bytes;
@@ -130,7 +49,7 @@ class ingress_source_packet;
     endfunction
 endclass
 
-class ingress_workload extends uvm_sequence #(ingress_stream_step);
+class ingress_workload extends uvm_sequence #(ingress_clock_step);
     `uvm_object_utils(ingress_workload)
     `uvm_declare_p_sequencer(ingress_virtual_sequencer)
     int ports, capacity, max_frame, active_budget = 4096;
@@ -146,15 +65,44 @@ class ingress_workload extends uvm_sequence #(ingress_stream_step);
     endfunction
 
     task drive(bit rst_n, bit run_enable, bit reset_assertion, bit [PORTS-1:0] tx_ready);
-        ingress_stream_step step;
+        ingress_source_item source;
+        ingress_control_item control_item;
+        ingress_local_reset_item reset_item;
+        ingress_sink_item sink_item;
+        ingress_clock_step step;
+
+        source = new;
+        start_item(source, -1, p_sequencer.sources);
+        source.offered = offers;
+        finish_item(source);
+
+        control_item = new;
+        control_item.policy = current_policy;
+        control_item.run_enable = run_enable;
+        if (p_sequencer.controls != null) begin
+            start_item(control_item, -1, p_sequencer.controls);
+            finish_item(control_item);
+        end else begin
+            // The external fixture side drives this interface in the
+            // passive control test. The agent only observes resolved pins.
+            control_item.validate(p_sequencer.cfg);
+            p_sequencer.cfg.signals.external_policy = current_policy;
+            p_sequencer.cfg.signals.external_run_enable = run_enable;
+        end
+
+        reset_item = new;
+        start_item(reset_item, -1, p_sequencer.resets);
+        reset_item.rst_n = rst_n;
+        reset_item.reset_assertion = reset_assertion;
+        finish_item(reset_item);
+
+        sink_item = new;
+        start_item(sink_item, -1, p_sequencer.sinks);
+        sink_item.retire_ready = tx_ready;
+        finish_item(sink_item);
+
         step = new;
-        start_item(step, -1, p_sequencer.source_steps);
-        step.ingress = offers;
-        step.policy = current_policy;
-        step.rst_n = rst_n;
-        step.running = run_enable;
-        step.reset_assertion = reset_assertion;
-        step.retire_ready = tx_ready;
+        start_item(step, -1, p_sequencer.clock_steps);
         finish_item(step);
         accepted = step.captured;
         idle_seen = step.drained;
@@ -172,17 +120,23 @@ class ingress_workload extends uvm_sequence #(ingress_stream_step);
 
     task configure();
         current_policy = defaults();
+        if (workload_name == "length_sweep")
+            return;
         current_policy.dynamic_policy = workload_name == "mixed" ||
                                         (workload_name == "reset_reuse" && $urandom_range(1) != 0);
         for (int q = 0; q < ports * CLASS_COUNT; q++) begin
             current_policy.ecn_enable[q] = 1;
             current_policy.threshold[q] = 11'($urandom_range(capacity < 8 ? capacity : 8, 1));
             current_policy.minimum[q] = 11'($urandom_range(1));
-            case ($urandom_range(3))
-                0: current_policy.alpha[q] = 64;
-                1: current_policy.alpha[q] = 256;
-                2: current_policy.alpha[q] = 257;
-                3: current_policy.alpha[q] = 4096;
+            case ($urandom_range(7))
+                0: current_policy.alpha[q] = 0;
+                1: current_policy.alpha[q] = 1;
+                2: current_policy.alpha[q] = 64;
+                3: current_policy.alpha[q] = 255;
+                4: current_policy.alpha[q] = 256;
+                5: current_policy.alpha[q] = 257;
+                6: current_policy.alpha[q] = 512;
+                7: current_policy.alpha[q] = 4096;
             endcase
         end
     endtask

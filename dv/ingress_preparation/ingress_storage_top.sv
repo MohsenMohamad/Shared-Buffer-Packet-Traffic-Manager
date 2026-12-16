@@ -97,6 +97,10 @@ module ingress_storage_top;
                     if (offered.beat.keep[b])
                         ingress_bytes.push_back(offered.beat.data[b*8 +: 8]);
             end
+            // Directed downstream boundary: these are independent RAM
+            // preload commands. The earlier observed ingress beats define
+            // data only. They do not imply a registered ingress service
+            // or eligible ingress write at these phases.
             if (phase inside {8, 9}) begin
                 cell_index = phase - 8;
                 pins.write_pin.present = 1;
