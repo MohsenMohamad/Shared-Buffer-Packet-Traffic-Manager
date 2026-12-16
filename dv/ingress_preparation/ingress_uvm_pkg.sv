@@ -25,6 +25,7 @@ package ingress_uvm_pkg;
         bit active = 1;
         string scenario = "rotation";
         string fault;
+        string workload_name;
         string save_path, replay_path;
         string expected_alarm;
         longint unsigned alarm_edge;
@@ -371,12 +372,15 @@ package ingress_uvm_pkg;
     endclass
 
     `include "ingress_policy_witnesses.svh"
+    `include "ingress_workloads.svh"
 
     class ingress_test extends uvm_test;
         `uvm_component_utils(ingress_test)
         ingress_trace_agent agent;
         ingress_scoreboard scoreboard;
         ingress_checked_bins coverage;
+        ingress_stream_agent live_agent;
+        ingress_workload_counts workload_counts;
         ingress_test_config cfg;
 
         function new(string name, uvm_component parent);
@@ -415,6 +419,7 @@ package ingress_uvm_pkg;
             void'($value$plusargs("profile=%d", cfg.profile));
             void'($value$plusargs("scenario=%s", cfg.scenario));
             void'($value$plusargs("fault=%s", cfg.fault));
+            void'($value$plusargs("workload=%s", cfg.workload_name));
             void'($value$plusargs("record=%s", cfg.save_path));
             void'($value$plusargs("replay=%s", cfg.replay_path));
             if (!(cfg.profile inside {PRIMARY, SMALL}))
@@ -422,6 +427,13 @@ package ingress_uvm_pkg;
             if (!(cfg.scenario inside {"rotation", "cleanup", "defer", "epoch", "isolated_defer", "isolated_immediate"}) ||
                 (cfg.scenario == "defer" && cfg.profile != SMALL))
                 `uvm_fatal("SCENARIO", cfg.scenario)
+            if (cfg.workload_name != "") begin
+                if (!(cfg.workload_name inside {"mixed", "scarcity", "malformed", "contention", "reset_reuse"}))
+                    `uvm_fatal("WORKLOAD", cfg.workload_name)
+                cfg.active = 0;
+                live_agent = ingress_stream_agent::type_id::create("streams", this);
+                workload_counts = ingress_workload_counts::type_id::create("counts", this);
+            end
             configure_fault();
             agent = ingress_trace_agent::type_id::create("agent", this);
             agent.cfg = cfg;
@@ -434,11 +446,27 @@ package ingress_uvm_pkg;
             super.connect_phase(phase);
             agent.monitor.samples.connect(scoreboard.analysis_export);
             scoreboard.checked.connect(coverage.analysis_export);
+            if (workload_counts != null)
+                scoreboard.checked.connect(workload_counts.analysis_export);
         endfunction
 
         task run_phase(uvm_phase phase);
             ingress_fixture_sequence sequence_driver;
+            ingress_workload virtual_sequence;
             phase.raise_objection(this);
+            if (live_agent != null) begin
+                virtual_sequence = new;
+                virtual_sequence.ports = cfg.profile == SMALL ? 2 : 4;
+                virtual_sequence.capacity = cfg.profile == SMALL ? 16 : 1024;
+                virtual_sequence.max_frame = cfg.profile == SMALL ? 192 : 1536;
+                virtual_sequence.workload_name = cfg.workload_name;
+                virtual_sequence.start(live_agent.control);
+                scoreboard.verify();
+                workload_counts.verify(virtual_sequence.active_budget, scoreboard.oracle.canceled_statuses);
+                `uvm_info("TM18_WORKLOAD_PASS", "Checked live workload drained", UVM_NONE)
+                phase.drop_objection(this);
+                return;
+            end
             if (cfg.expected_alarm == "" && cfg.scenario == "rotation")
                 ingress_policy_witnesses::run(cfg.profile);
             sequence_driver = new;

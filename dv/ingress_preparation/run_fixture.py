@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
 """Run the TM18 sealed SV fixtures from an already validated public projection."""
 import argparse
+from concurrent.futures import ThreadPoolExecutor
+import gzip
 from datetime import datetime, timezone
 import hashlib
 import json
 import os
+import shutil
 from pathlib import Path
 import sys
 
@@ -18,10 +21,16 @@ DV_SOURCES = (
     "ingress_policy_pkg.sv",
     "ingress_oracle_pkg.sv",
     "ingress_fixture_pkg.sv",
+    "ingress_live_fixture_pkg.sv",
+    "ingress_stream_if.sv",
     "ingress_trace_if.sv",
+    "ingress_signal_fixture.sv",
     "ingress_uvm_pkg.sv",
     "ingress_fixture_top.sv",
 )
+WORKLOADS = ("mixed", "scarcity", "malformed", "contention", "reset_reuse")
+SEEDS = (17, 31, 53, 71, 97, 131, 193, 257)
+
 ROTATION_FAULTS = (
     "missing_sample", "duplicate_sample", "mixed_edge", "wrong_prefix",
     "wrong_cursor", "duplicate_rank", "bypass", "bad_data", "bad_link",
@@ -103,7 +112,7 @@ def run_preparation(args):
 
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
     run = Run(ROOT / ".build/runs" / f"tm18-fixture-{stamp}", "component", source_paths=paths)
-    run.scope = "Independent TM18 sealed fixtures. Full preparation and production remain open."
+    run.scope = "TM18 directed fixtures and latency-independent live component workloads"
     versions = ROOT / ".build/runs/tm18-doctor/versions/manifest.json"
     run.versions.update(json.loads(versions.read_text())["tool_versions"])
     build = Case(run, "build")
@@ -111,20 +120,34 @@ def run_preparation(args):
     hardware_declarations = "rtl/include/multi_egress/tm_multi_fixed.sv"
     sources = [str(uvm / "uvm_pkg.sv"), hardware_declarations,
                *(f"{DV}/{source}" for source in DV_SOURCES)]
-    obj = build.path / "obj"
-    binary = obj / "Vingress_fixture_top"
-    step = build.execute(
-        ["verilator", "--binary", "--timing", "--assert", "--timescale", "1ns/1ps",
-         "--top-module", "ingress_fixture_top", "--Mdir", obj, "-j", "4", "-MAKEFLAGS", "OPT_FAST=-O0", "-DUVM_NO_DPI",
-         f"-I{uvm}", f"-I{DV}", *sources],
-        timeout=600,
-    )
-    if step["result"] != "PASS" or not binary.is_file():
-        build.finish(step["result"] if step["result"] != "PASS" else "FAIL",
-                     step["first_failure"] or "Missing fixture binary")
-        return run.finish()
-    build.finish("PASS", source_set=sources)
-    for profile, scenario, fault, replay in requested_fixtures(args, run.path):
+    if args.reuse_run is not None:
+        prior_build = validated_checkpoint(args.reuse_run, sources, run.provenance, run.versions)
+        binary = args.reuse_run / "build/obj/Vingress_fixture_top"
+        build.finish("PASS", source_set=sources, artifacts={
+            "source_manifest": str(args.reuse_run / "build/manifest.json"),
+            "source_revision": prior_build["source_revision"],
+            "native_binary": str(binary),
+            "binary_sha256": digest(binary),
+        })
+    else:
+        obj = build.path / "obj"
+        binary = obj / "Vingress_fixture_top"
+        step = build.execute(
+            ["verilator", "--binary", "--timing", "--assert", "--timescale", "1ns/1ps",
+             "--top-module", "ingress_fixture_top", "--Mdir", obj, "-j", str(args.jobs),
+             "-MAKEFLAGS", "OPT_FAST=-O0", "-DUVM_NO_DPI",
+             f"-I{uvm}", f"-I{DV}", *sources],
+            timeout=600,
+        )
+        if step["result"] != "PASS" or not binary.is_file():
+            build.finish(step["result"] if step["result"] != "PASS" else "FAIL",
+                         step["first_failure"] or "Missing fixture binary")
+            return run.finish()
+        build.finish("PASS", source_set=sources, artifacts={
+            "native_binary": str(binary),
+            "binary_sha256": digest(binary),
+        })
+    for profile, scenario, fault, replay in (() if args.workload else requested_fixtures(args, run.path)):
         name = f"p{profile}-{scenario}" + (f"-{fault}" if fault else "-replay" if replay else "")
         case = Case(run, name, seed=17)
         trace = case.path / "sample.hex"
@@ -144,13 +167,110 @@ def run_preparation(args):
                     print(line, flush=True)
         case.finish(verdict, reason, parameters={"scenario": scenario, "profile": profile, "fault": fault},
                     artifacts={"observations": str(trace)})
+    if not args.directed_only and not (args.scenario or args.fault or args.replay):
+        jobs = []
+        workloads = [args.workload] if args.workload else WORKLOADS
+        seeds = [args.seed] if args.seed else SEEDS
+        for profile in args.profile:
+            for workload in workloads:
+                for seed in seeds:
+                    name = f"p{profile}-{workload}-{seed}"
+                    case = Case(run, name, seed=seed)
+                    replay = Case(run, f"{name}-replay", seed=seed) if seed == 17 else None
+                    jobs.append((case, replay, profile, workload, seed))
+        with ThreadPoolExecutor(max_workers=args.jobs) as workers:
+            tasks = [workers.submit(workload_pair, args.reuse_run, binary, *job) for job in jobs]
+            for task in tasks:
+                task.result()
     return run.finish()
+
+
+def validated_checkpoint(root, sources, current, versions):
+    if not root.is_relative_to(ROOT / ".build/runs"):
+        raise ValueError("Checkpoint must come from this isolated projection")
+    prior = json.loads((root / "build/manifest.json").read_text())
+    if (prior["result"] != "PASS" or prior["source_set"] != sources or
+            prior["dependency_digests"] != current["dependency_digests"] or
+            prior["tool_versions"].get("verilator") != versions.get("verilator")):
+        raise ValueError("Checkpoint build sources or tools differ")
+    for path, sha in current["source_digests"].items():
+        if path.endswith((".sv", ".svh")) and sha != prior["source_digests"].get(path):
+            raise ValueError(f"Compiled input differs at {path}")
+    binary = root / "build/obj/Vingress_fixture_top"
+    signature = prior.get("artifacts", {}).get("binary_sha256")
+    if not binary.is_file() or (signature and digest(binary) != signature):
+        raise ValueError("Checkpoint executable is unavailable or changed")
+    return prior
+
+
+def seal(trace):
+    if not trace.is_file():
+        return {}
+    sealed = trace.with_suffix(".hex.gz")
+    identity = digest(trace)
+    with trace.open("rb") as source, sealed.open("wb") as target:
+        with gzip.GzipFile(fileobj=target, mode="wb", mtime=0) as compressor:
+            shutil.copyfileobj(source, compressor)
+    trace.unlink()
+    return {"observations": str(sealed), "observation_sha256": identity}
+
+
+def workload_pair(reuse, binary, baseline, replay, profile, workload, seed):
+    from evidence import completed, output
+
+    ref = baseline.path / "sample.hex"
+    scheduled = [(baseline, False)]
+    if replay:
+        scheduled.append((replay, True))
+    finished = []
+    for case, cold in scheduled:
+        params = {"profile": profile, "workload": workload, "seed": seed, "cold_replay": cold}
+        trace = case.path / "sample.hex"
+        origin = reuse / case.path.name if reuse else None
+        reused = False
+        if origin and (origin / "manifest.json").is_file() and (origin / "sample.hex").is_file():
+            past = json.loads((origin / "manifest.json").read_text())
+            if past["result"] == "PASS" and past["parameters"] == params:
+                shutil.copyfile(origin / "sample.hex", trace)
+                for extension in ("stdout", "stderr"):
+                    shutil.copyfile(origin / f"step0.{extension}", case.path / f"step0.{extension}")
+                case.data["steps"] = past["steps"]
+                artifacts = {"verified_checkpoint_manifest": str(origin / "manifest.json")}
+                if not cold or finished[0][4].get("verified_checkpoint_manifest"):
+                    reused = True
+        if reused:
+            verdict, reason = "PASS", None
+        elif cold and finished[0][1] != "PASS":
+            verdict, reason = "NOT_RUN", "Baseline did not complete"
+            artifacts = {}
+        else:
+            argv = [str(binary), f"+profile={profile}", f"+workload={workload}",
+                    f"+verilator+seed+{seed}", f"+record={trace}"]
+            if cold:
+                argv.append(f"+replay={ref}")
+            simulation = case.execute(argv, timeout=180)
+            verdict, reason = completed(simulation, "TM18_WORKLOAD_PASS")
+            artifacts = {}
+            if verdict == "PASS":
+                for line in output(simulation).splitlines():
+                    if " [TM18_WORKLOAD]" in line or " [TM18_REPLAY_EXACT]" in line:
+                        print(line, flush=True)
+            if verdict == "PASS" and (not trace.is_file() or not trace.stat().st_size):
+                verdict, reason = "FAIL", "Missing live observation trace"
+        finished.append((case, verdict, reason, params, artifacts, trace))
+    for case, verdict, reason, params, artifacts, trace in finished:
+        case.finish(verdict, reason, parameters=params, artifacts={**artifacts, **seal(trace)})
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("route", choices=("fixture", "candidate"))
     parser.add_argument("--candidate-revision")
+    parser.add_argument("--jobs", type=int, default=4, choices=range(1, 17))
+    parser.add_argument("--workload", choices=WORKLOADS)
+    parser.add_argument("--seed", type=int, choices=SEEDS)
+    parser.add_argument("--directed-only", action="store_true")
+    parser.add_argument("--reuse-run", type=lambda path: Path(path).resolve())
     parser.add_argument("--profile", action="append", type=int, choices=(0, 1))
     parser.add_argument("--scenario", choices=("rotation", "cleanup", "defer", "epoch", "isolated_immediate", "isolated_defer"))
     parser.add_argument("--fault")
