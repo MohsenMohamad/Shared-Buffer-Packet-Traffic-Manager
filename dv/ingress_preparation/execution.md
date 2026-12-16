@@ -1,70 +1,75 @@
 # TM18 execution record
 
-**HOLD.** Scoped doctor passed. The directed component fixture campaign passed
-46 cases in primary and small, plus one build. The unbound candidate command
-reported NOT_RUN and exited 64. Hardware, production proof and DUT coverage
-are NOT_RUN.
+**HOLD.** Scoped doctor, the local component campaign, exact replay, and
+selected directed storage fixtures passed. Production execution, binding,
+DUT coverage and formal proof results remain NOT_RUN.
 
-| Executed check | Result |
-| --- | --- |
-| Reviewed projection | 36 inputs matched all reviewed blobs |
-| Scoped doctor | Five capability cases passed on the pinned toolchain |
-| Rotation, immediate cleanup, deferral and epoch reuse | Seven clean directed runs |
-| Exact cold replay | 21 raw samples matched in live SV for each profile at seed 17 |
-| Admission arithmetic and legal length sweep | 1,477 primary and 133 small lengths checked in live SV |
-| Detector qualification | 35 fault cases reached the named first alarm and two detector-removal cases reported the intended miss |
-| Standalone candidate | NOT_RUN, exit 64 |
+## Component campaign
 
-## Identities and reproduction
+Each row has eight seeds (17, 31, 53, 71, 97, 131, 193, 257) and complete
+drain. Cold seed-17 replay passed for each row in live SV. Counts below
+exclude replay. Peak is reserved-free cells and resets include startup.
 
-- Main `8405a5b196d5d8ab932d26791fcc757e070aef30`
-- Oracle freeze `6abf05aebdeaba6140496a92c2dae546dd1f9d08`
-- Executed branch source `da056768d5996e3234b7fa966b8997a78f72c562`
-- Isolated fixture snapshot `10c34053207d836f2797f09eb9174bd5294f9138`
-- Run `tm18-fixture-20261216T141834115139Z`, summary SHA-256
-  `513a3b18a6492b04ae77a4b103b9ab94036c7b61487681522013d0955f04d0ae`
-- Scoped doctor `tm18-doctor`, summary SHA-256
-  `be6fb089ce3a18fb981943afd457e63be6f0fb919a2348c22d31ef192f70c043`
+| Profile | Workload | RUN edges per seed | Frames | Grants | Rejects | Aborts | Peak | Resets |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Primary | mixed | 4,200–4,302 | 1,806 | 1,806 | 0 | 109 | 93 | 8 |
+| Primary | scarcity | 5,009–5,109 | 1,806 | 1,782 | 24 | 107 | 93 | 8 |
+| Primary | malformed | 4,199–4,288 | 2,104 | 1,975 | 129 | 1,357 | 87 | 8 |
+| Primary | contention | 4,200–4,302 | 1,806 | 1,806 | 0 | 109 | 93 | 8 |
+| Primary | reset_reuse | 4,169–4,314 | 1,823 | 1,823 | 0 | 112 | 82 | 32 |
+| Small | mixed | 4,104–4,119 | 4,176 | 3,680 | 496 | 183 | 7 | 8 |
+| Small | scarcity | 4,107–4,119 | 4,173 | 1,589 | 2,584 | 78 | 7 | 8 |
+| Small | malformed | 4,104–4,126 | 4,613 | 4,327 | 286 | 2,758 | 6 | 8 |
+| Small | contention | 4,107–4,119 | 4,174 | 4,174 | 0 | 207 | 7 | 8 |
+| Small | reset_reuse | 4,105–4,122 | 4,207 | 4,002 | 201 | 177 | 7 | 32 |
 
-Source selection is the reviewed fixed declaration package, stamped UVM
-2020.3.2 and the explicit DV sources in the fixture runner. Verilator 5.054
-ran the sealed fixtures in two-state simulation. The projection manifest
-contains the remaining approved inputs and their hashes. No target or
-dependency RTL body or retained checker entered the expectation workspace.
+Status reconciliation included 95 canceled statuses on primary and 50 on
+small. Results are from run `tm18-fixture-20261216T151948107299Z` at
+`448251c79247df31e668f48e8efad2c8acbf2689`.
+Summary SHA-256
+`c6eb2b95d1e260b95e2bc098b117ea39e91abc91c4725ff5f5af5f5c7c25269c`.
 
-Run doctor from the projection with the installed and relocated locked
-environment selected. The scoped target uses the repository capability
-function and the normal evidence gate.
+## Directed evidence
 
-```sh
-make -f - doctor <<'MAKE'
-.PHONY: doctor
-doctor:
-	python3 -B -c 'import sys; sys.path.insert(0,"tools"); from doctor import qualify; from evidence import Run; r=Run(".build/runs/tm18-doctor"); qualify(r); sys.exit(r.finish())'
-MAKE
-python3 dv/ingress_preparation/run_fixture.py fixture
-python3 dv/ingress_preparation/run_fixture.py candidate --candidate-revision "$rtl"
-```
+The original primary isolated-deferral witness failed at edge 7 with
+`CLEANUP_ACTION`. Its immediate neighbor passed. The correction accepts
+both forms and checks four competing marks and arrivals that first become
+eligible before or after the second grant. See [the bug record](../../docs/bugs.md#independent-ingress-checker-assumed-an-unconditional-full-cleanup-rotation).
 
-Raw observations, manifests and command logs are under `.build/runs` in
-the projection. The retained initial doctor failure was a tool-environment
-error caused by omitting SBY's installed Click search path. Its corrected
-run used the staged installed path. A fixture build failure from a reserved
-SV identifier was classified as a verification defect and retained before
-renaming the identifier. The rank-removal hook changes only the qualification
-subclass. Width casts preserve the frozen arithmetic and comparisons.
+The registered campaign checks all legal captured lengths through publication
+and status, both old-prefix write choices, and the four primary/small × L=1/2
+storage configurations. The storage detector pairs target wrong routing,
+omitted eligible final offers and stale capture. The unbound candidate
+handler reports NOT_RUN and exits 64, which Make reports as nonzero.
 
-## Open gates
+The registered directed run `tm18-fixture-20261216T152858346696Z` at
+`66b0fa407cf3ec33863354cd5899db6d5cf7fb1d` passed 72 fixtures and two
+builds. The length sweeps checked 1,477 primary and 133 small publications.
+Primary checked 39 committed and 39 canceled abort prefixes. Small checked
+22 of each. Detector qualification has the prior 37 component cases and
+12 storage negatives across the four profile/latency combinations.
 
-- Export reviewed sections of `Makefile`, `tools/run.py` and their transitive
-  suite, source-list and provenance paths for runner registration. Export
-  the TM18 rows of `docs/implementation/plan.md` and the P07 constrained
-  random capability pattern. These paths have no approved projection entry.
-- Define a hosted projection-only job and a ruling for the requested full CI
-  route. The existing full route includes dependency simulation and related
-  evidence, so it did not execute these fixtures under the public projection.
-- Finish the signal-level agents, continuous workloads at frozen budgets,
-  reachable bin denominators, all detector pairs and allowed cleanup
-  alternatives. Extend the raw binding for composed TX, storage and lookup
-  observations. The current cleanup model uses the full-ring contention
-  bound for safe deferral.
+| Profile | Directed cross hits | Random-only hits | Combined hits |
+| --- | ---: | ---: | ---: |
+| Primary | 31 | 138 | 169 |
+| Small | 24 | 156 | 180 |
+
+These counts come from positive SV replay of the component traces only.
+The earlier local execution record and its traces remain preserved at
+`8be2a16357419094e5b819bbcbb69c46f066c6d2` and in the attached projection.
+
+## Source and remaining scope
+
+Main `8405a5b196d5d8ab932d26791fcc757e070aef30`, original freeze
+`6abf05aebdeaba6140496a92c2dae546dd1f9d08`, and cleanup correction
+`417e0bd1f41adf25c782affdfd6c4f7fa746c5bc`.
+The [public inputs](projection.json), [reviewed infrastructure](infrastructure-review.json)
+and both coverage refinements pin the permitted boundaries. The registered
+runner retains command logs and checked observations under `.build/runs`.
+Hosted results use the projection job's artifact source identity.
+
+Remaining work includes complete reachable cross denominators and closure,
+the rest of the frozen directed witnesses and detector pairs, full
+storage-connected workloads and hazard coverage, and the remaining
+signal-agent composition. Cleanup deferral uses a reachable-time upper
+bound; future resource or staging restrictions can still tighten it.

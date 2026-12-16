@@ -757,7 +757,7 @@ jobs:
             .build/ingress-candidate.txt
             .build/tm18-projections/*/source-identity.json
             .build/tm18-projections/*/.build/runs/
-            !.build/tm18-projections/*/.build/runs/*/build/obj/**
+            !.build/tm18-projections/*/.build/runs/*/*/obj/**
           include-hidden-files: true
           retention-days: 14
           if-no-files-found: error

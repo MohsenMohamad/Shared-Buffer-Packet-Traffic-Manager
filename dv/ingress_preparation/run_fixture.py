@@ -190,6 +190,8 @@ def run_preparation(args):
             tasks = [workers.submit(workload_pair, args.reuse_run, binary, *job) for job in jobs]
             for task in tasks:
                 task.result()
+        if not (args.workload or args.seed):
+            run_cross_observations(run, args, Case, completed, output)
     return run.finish()
 
 
@@ -225,6 +227,42 @@ def run_storage(run, args, Case, completed, output):
                         if line.startswith(("TM18_STORAGE_BINS", "TM18_STORAGE_DETECTOR")):
                             print(line, flush=True)
                 case.finish(result, reason, parameters={"profile": profile, "latency": latency, "fault": fault})
+
+
+def run_cross_observations(run, args, Case, completed, output):
+    inputs = {profile: [] for profile in args.profile}
+    for case in run.cases:
+        data = case.data
+        params = data.get("parameters", {})
+        sample = data["artifacts"].get("observations")
+        if (data["result"] == "PASS" and sample and not params.get("fault") and
+                not params.get("cold_replay") and not data["test"].endswith("-replay")):
+            inputs[params["profile"]].append({"observations": sample,
+                                             "random": params.get("workload") in WORKLOADS})
+    build = Case(run, "component-cross-build")
+    obj = build.path / "obj"
+    binary = obj / "Vingress_cross_top"
+    sources = ["rtl/include/multi_egress/tm_multi_fixed.sv", f"{DV}/ingress_raw_pkg.sv",
+               f"{DV}/ingress_policy_pkg.sv", f"{DV}/ingress_oracle_pkg.sv", f"{DV}/ingress_cross_top.sv"]
+    step = build.execute(
+        ["verilator", "--binary", "--assert", "--top-module", "ingress_cross_top", "--Mdir", obj,
+         "-j", str(args.jobs), "-MAKEFLAGS", "OPT_FAST=-O0", *sources], timeout=300)
+    if step["result"] != "PASS" or not binary.is_file():
+        result = step["result"] if step["result"] != "PASS" else "FAIL"
+        build.finish(result, step["first_failure"] or "Missing cross-observation reader")
+        return
+    build.finish("PASS", source_set=sources, artifacts={"binary_sha256": digest(binary)})
+    for profile, records in inputs.items():
+        case = Case(run, f"p{profile}-component-cross-observations")
+        index = case.path / "trace-index.json"
+        index.write_text(json.dumps(records, indent=2) + "\n")
+        result = case.execute([sys.executable, "-B", HERE / "coverage_stream.py", binary,
+                               index, case.path, profile], timeout=600)
+        verdict, reason = completed(result, "TM18_COMPONENT_HIT_COUNTS")
+        for line in output(result).splitlines():
+            if line.startswith("TM18_COMPONENT_HIT_COUNTS"):
+                print(line, flush=True)
+        case.finish(verdict, reason, parameters={"profile": profile}, artifacts={"index": str(index)})
 
 
 def validated_checkpoint(root, sources, current, versions):
