@@ -17,3 +17,15 @@ sampled interfaces and have no handle to a driver or its expected data.
 Remaining qualification includes full capture/staging choices, ring
 wrap with simultaneous completions, further oracle-perturbation pairs,
 and the composed memory/TX monitor independence audit at production bind.
+
+At the published geometry, three good closures on a lane span at least
+nine edge intervals. A short gap can follow a full-cell close only when
+the frame ends with a partial tail. The next frame or full cell needs
+eight service beats. While the completed-word queue stays nonempty, the
+old writer visits at least every four active edges. Acceptance removes
+its oldest word, and a granted-frame abort cancellation invalidates it.
+Even the earliest arrival pattern, with successive gaps 1 and 8, leaves
+at most two completed words. Including one partial cell bounds live
+staging occupancy by three under these writer and ownership guarantees.
+An abstract observation fixture starting at stage four still needs a
+separate legal-choice qualification.
