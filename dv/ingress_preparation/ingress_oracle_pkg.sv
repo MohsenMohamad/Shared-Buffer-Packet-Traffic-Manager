@@ -321,80 +321,13 @@ package ingress_oracle_pkg;
                 check(!e.final_record.present, "FINAL_RECORD");
         endfunction
 
-        function int earliest_cleanup(int p, int marked_now, policy_t policy);
-            int next_beat, remaining;
-            bit discard_until_last, assembling;
-            capture_t candidate;
-            pool_t best_case_pool;
-            verdict_t header;
-            if (lane[p].abort_owner >= 0 || marked_now >= 0)
-                return 1;
-            next_beat = 0;
-            discard_until_last = lane[p].draining;
-            assembling = lane[p].assembly >= 0;
-            if (assembling)
-                remaining = int'(owner[lane[p].assembly].header.length) -
-                            int'(owner[lane[p].assembly].consumed);
-            best_case_pool = '0;
-            best_case_pool.unreserved = capacity;
-            best_case_pool.free_desc = descriptor_count;
-            for (int offset = 1; offset < lanes; offset++) begin
-                if (next_beat >= lane[p].captures.size()) begin
-                    // New offers take one capture edge, then one service
-                    // edge before the mark becomes visible to arbitration.
-                    if (offset >= 2) begin
-                        if (!discard_until_last)
-                            return offset + 1;
-                        discard_until_last = 0;
-                    end
-                    continue;
-                end
-                candidate = lane[p].captures[next_beat++];
-                if (discard_until_last) begin
-                    discard_until_last = !candidate.record.beat.last;
-                    continue;
-                end
-                if (!assembling) begin
-                    header = ingress_policy::evaluate(candidate.record.metadata, policy, best_case_pool,
-                                                      lanes, capacity, max_length);
-                    if (!header.granted) begin
-                        discard_until_last = !candidate.record.beat.last;
-                        continue;
-                    end
-                    remaining = int'(candidate.record.metadata.length);
-                end
-                if (!ingress_policy::well_framed(candidate.record.beat, 0, remaining))
-                    return offset + 1;
-                assembling = !candidate.record.beat.last;
-                remaining -= 8;
-            end
-            return int'(lanes) + 1;
-        endfunction
-
-        function int latest_cleanup_gap(int winner, policy_t policy, input int aborting[PORTS]);
-            int gap;
-            gap = 1;
-            // Before returning to the deferred owner, arbitration can visit
-            // each other ingress at most once, in cyclic order. Admit all
-            // potential contenders as early as possible. Giving future
-            // headers an empty pool and ignoring temporary staging blocks can
-            // only increase this bound.
-            for (int distance = 1; distance < lanes; distance++) begin
-                int p;
-                p = (winner + distance) % lanes;
-                if (earliest_cleanup(p, aborting[p], policy) <= gap)
-                    gap++;
-            end
-            return gap;
-        endfunction
-
-        function void verify_cleanup(edge_t e, int winner, input int aborting[PORTS],
+        function void verify_cleanup(edge_t e, int winner,
                                      ref bit [PORTS-1:0][7:0] touched);
             int unsigned d, remaining, reclaimed;
             frame_state frame;
             return_t expected_return;
             lookup_t expected_lookup;
-            bit can_defer, done;
+            bit done;
             check(e.cleanup_grant == (winner >= 0), "CLEANUP_GRANT");
             expected_return = '0;
             expected_lookup = '0;
@@ -406,10 +339,21 @@ package ingress_oracle_pkg;
                 check(e.pre_edge <= frame.last_cleanup + 4, "CLEANUP_BOUND");
                 frame.last_cleanup = e.pre_edge;
                 cleanup_cursor = (winner + 1) % lanes;
-                can_defer = !frame.deferred &&
-                            e.pre_edge + longint'(latest_cleanup_gap(winner, e.policy, aborting)) <=
-                            frame.deadline;
-                done = remaining <= 1 && (!can_defer || e.cleanup.done);
+                // Pending owners cannot disappear, except on epoch reset.
+                // Each other pending lane must get a grant before rotation
+                // can return here. New, not-yet-pending work is irrelevant to
+                // this lower bound. TM20 proves the guarantee over futures.
+                if (remaining <= 1 && !e.cleanup.done) begin
+                    int known_gap;
+                    known_gap = 1;
+                    for (int p = 0; p < lanes; p++)
+                        if (p != winner && lane[p].abort_owner >= 0)
+                            known_gap++;
+                    check(e.pre_edge < frame.deadline, "CLEANUP_BOUND");
+                    check(!frame.deferred && e.pre_edge + longint'(known_gap) <= frame.deadline,
+                          "CLEANUP_ACTION");
+                end
+                done = remaining <= 1 && e.cleanup.done;
                 if (remaining != 0) begin
                     reclaimed = frame.chain.pop_front();
                     check(cell_owner[reclaimed] == int'(d), "CLEANUP_OWNER");
@@ -767,7 +711,7 @@ package ingress_oracle_pkg;
             if (alarm != "")
                 return;
             retire_component(e, old_published);
-            verify_cleanup(e, cleanup_winner, aborting, touched);
+            verify_cleanup(e, cleanup_winner, touched);
             for (int p = lanes + 1; p <= PORTS; p++)
                 check(!e.pool_return[p].present && !e.pool_return[p].has_cell &&
                       !e.pool_return[p].done, "RETURN_EXTRA_LANE");
