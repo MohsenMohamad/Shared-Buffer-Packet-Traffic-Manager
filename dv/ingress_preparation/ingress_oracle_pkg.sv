@@ -57,6 +57,7 @@ package ingress_oracle_pkg;
         int unsigned admit_cursor, write_cursor, cleanup_cursor;
         longint unsigned epoch, expected_edge;
         int unsigned reset_rises;
+        int unsigned canceled_descriptors, canceled_cells, canceled_statuses, canceled_beats;
         bit initialized, running, resetting;
         int pending_publication = -1;
         lane_state lane[PORTS];
@@ -93,7 +94,7 @@ package ingress_oracle_pkg;
             end
         endfunction
 
-        function void check(bit condition, string detector);
+        virtual function void check(bit condition, string detector);
             if (!condition && alarm == "")
                 alarm = detector;
         endfunction
@@ -166,9 +167,9 @@ package ingress_oracle_pkg;
         function void check_policy(policy_t policy, bit was_idle);
             int unsigned protected_cells;
             for (int q = 0; q < lanes * CLASS_COUNT; q++) begin
-                check(policy.limit[q] <= capacity && policy.minimum[q] <= capacity &&
-                      policy.alpha[q] <= MAX_ALPHA && policy.threshold[q] >= 1 &&
-                      policy.threshold[q] <= capacity, "CALLER_POLICY");
+                check(int'(policy.limit[q]) <= capacity && int'(policy.minimum[q]) <= capacity &&
+                      int'(policy.alpha[q]) <= MAX_ALPHA && policy.threshold[q] >= 1 &&
+                      int'(policy.threshold[q]) <= capacity, "CALLER_POLICY");
                 protected_cells += int'(policy.minimum[q]);
             end
             check(protected_cells <= capacity, "CALLER_POLICY");
@@ -567,7 +568,7 @@ package ingress_oracle_pkg;
             frame.marked = 1;
             frame.mark_edge = e.pre_edge;
             frame.last_cleanup = e.pre_edge;
-            frame.deadline = e.pre_edge + 4 * longint'(frame.chain.size() == 0 ? 1 : frame.chain.size());
+            frame.deadline = e.pre_edge + 4 * (frame.chain.size() == 0 ? 64'd1 : longint'(frame.chain.size()));
             expected = '{
                 present: 1, descriptor: d, qid: frame.qid,
                 reserved_cells: frame.demand, assigned_cells: frame.chain.size(), chain_head: 0
@@ -627,7 +628,7 @@ package ingress_oracle_pkg;
                 discard = 0;
                 p = (admit_cursor + step) % lanes;
                 d = lane[p].assembly;
-                was_full = old_state.stage_depth[p] == RX_STAGING_CELLS;
+                was_full = int'(old_state.stage_depth[p]) == RX_STAGING_CELLS;
                 if (lane[p].captures.size() != 0) begin
                     item = lane[p].captures[0];
                     if (lane[p].draining) begin
@@ -722,6 +723,14 @@ package ingress_oracle_pkg;
             if (e.reset_assertion) begin
                 check(!e.rst_n, "RESET_LEVEL");
                 epoch++;
+                foreach (owner[d])
+                    canceled_descriptors += int'(owner[d] != null);
+                foreach (cell_owner[c])
+                    canceled_cells += int'(cell_owner[c] >= 0);
+                foreach (lane[p]) begin
+                    canceled_statuses += lane[p].status_count;
+                    canceled_beats += lane[p].captures.size();
+                end
                 clear_epoch();
                 resetting = 1;
                 reset_rises = 0;
