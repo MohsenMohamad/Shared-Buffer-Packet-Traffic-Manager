@@ -321,7 +321,7 @@ package ingress_oracle_pkg;
                 check(!e.final_record.present, "FINAL_RECORD");
         endfunction
 
-        function void verify_cleanup(edge_t e, int winner,
+        function void verify_cleanup(edge_t e, int winner, input int aborting[PORTS],
                                      ref bit [PORTS-1:0][7:0] touched);
             int unsigned d, remaining, reclaimed;
             frame_state frame;
@@ -341,13 +341,17 @@ package ingress_oracle_pkg;
                 cleanup_cursor = (winner + 1) % lanes;
                 // Pending owners cannot disappear, except on epoch reset.
                 // Each other pending lane must get a grant before rotation
-                // can return here. New, not-yet-pending work is irrelevant to
-                // this lower bound. TM20 proves the guarantee over futures.
+                // can return here. Include an abort already established by
+                // this edge's checked service and mark. TM20 proves the
+                // guarantee over genuinely future marks.
                 if (remaining <= 1 && !e.cleanup.done) begin
                     int known_gap;
                     known_gap = 1;
                     for (int p = 0; p < lanes; p++)
-                        if (p != winner && lane[p].abort_owner >= 0)
+                        if (p != winner &&
+                            (lane[p].abort_owner >= 0 ||
+                             (aborting[p] >= 0 && e.abort_mark[p].present &&
+                              e.abort_mark[p].descriptor == aborting[p])))
                             known_gap++;
                     check(e.pre_edge < frame.deadline, "CLEANUP_BOUND");
                     check(!frame.deferred && e.pre_edge + longint'(known_gap) <= frame.deadline,
@@ -711,7 +715,7 @@ package ingress_oracle_pkg;
             if (alarm != "")
                 return;
             retire_component(e, old_published);
-            verify_cleanup(e, cleanup_winner, touched);
+            verify_cleanup(e, cleanup_winner, aborting, touched);
             for (int p = lanes + 1; p <= PORTS; p++)
                 check(!e.pool_return[p].present && !e.pool_return[p].has_cell &&
                       !e.pool_return[p].done, "RETURN_EXTRA_LANE");

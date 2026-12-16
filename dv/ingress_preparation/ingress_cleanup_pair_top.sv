@@ -28,13 +28,16 @@ module ingress_cleanup_pair_top;
     endtask
 
     initial begin
-        int limit, wanted;
-        bit legacy;
+        int limit;
+        bit legacy, known_arrival;
         ingress_t bad_header;
         string trace;
         if (!$value$plusargs("limit=%d", limit) || !(limit inside {2, 4}))
             $fatal(1, "Select the two-cell or four-cell static limit");
         legacy = $test$plusargs("legacy");
+        known_arrival = $test$plusargs("known_arrival");
+        if (known_arrival && limit != 4)
+            $fatal(1, "Known-arrival witness needs four credits");
         if ($value$plusargs("record=%s", trace)) begin
             trace_file = $fopen(trace, "w");
             if (trace_file == 0)
@@ -61,10 +64,22 @@ module ingress_cleanup_pair_top;
         bad_header.metadata.length = 60;
         bad_header.beat.last = 1;
         endpoint.defer_cleanup_edge = 7;
-        for (int p = 0; p < PORTS; p++) begin
-            offered[p] = bad_header;
+        if (known_arrival) begin
+            // Three owners mark at edge 6. The fourth first captures on
+            // edge 6 and actually marks during the edge-7 deferral.
+            for (int p = 0; p < 3; p++)
+                offered[p] = bad_header;
             drive(1, 0, 1);
-            offered[p] = '0;
+            offered = '0;
+            offered[3] = bad_header;
+            drive(1, 0, 1);
+            offered = '0;
+        end else begin
+            for (int p = 0; p < PORTS; p++) begin
+                offered[p] = bad_header;
+                drive(1, 0, 1);
+                offered[p] = '0;
+            end
         end
         repeat (8)
             drive(1, 0, 1);
@@ -74,6 +89,10 @@ module ingress_cleanup_pair_top;
             if (first_alarm != "CLEANUP_ACTION" || alarm_edge != 7)
                 $fatal(1, "Legacy reproduction mismatch %s at %0d", first_alarm, alarm_edge);
             $display("TM18_CLEANUP_LEGACY_REPRODUCED %s edge=%0d", first_alarm, alarm_edge);
+        end else if (known_arrival) begin
+            if (first_alarm != "CLEANUP_ACTION" || alarm_edge != 7)
+                $fatal(1, "Known arrival mismatch %s at %0d", first_alarm, alarm_edge);
+            $display("TM18_CLEANUP_PAIR_PASS known_arrival %s edge=%0d", first_alarm, alarm_edge);
         end else if (limit == 2) begin
             if (first_alarm != "" || reference.finish() != "" || !endpoint.idle())
                 $fatal(1, "Legal limit-2 neighbor failed %s at %0d", first_alarm, alarm_edge);

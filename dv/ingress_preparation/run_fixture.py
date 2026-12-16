@@ -227,6 +227,7 @@ def run_extra_witnesses(run, args, Case, completed, output):
         rows.append(("ingress_cleanup_pair_top", oracle, "TM18_CLEANUP_PAIR_PASS", (
             ("p0-cleanup-limit-2", 0, None, ["+limit=2"]),
             ("p0-cleanup-limit-4", 0, "deadline", ["+limit=4"]),
+            ("p0-cleanup-known-arrival", 0, "known_arrival", ["+limit=4", "+known_arrival"]),
         ), "observations"))
     resource_cases = [("p1-" + name, 1, None, ["+witness=" + name])
                       for name in ("dynamic_fit", "dynamic_scarce", "last_descriptor") if 1 in args.profile]
