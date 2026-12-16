@@ -1,9 +1,8 @@
 # Independent ingress preparation
 
-**HOLD.** The independent SV oracle checks admission, capture, assembly,
-publication, ordered disposition, cleanup and resource accounting.
-The live stream fixture evaluates the five continuous workloads. A separate
-storage fixture exercises read latency, slot ownership, holds and reset.
+**HOLD.** TM18 checks the live ingress component and qualifies an
+input-derived packet scoreboard for TM20 binding. The directed storage
+fixture retains both profiles and latencies. Production is NOT_RUN.
 
 ```sh
 make multi-egress-ingress-preparation
@@ -11,12 +10,11 @@ make multi-egress-ingress-preparation RUN_ARGS="--directed-only"
 make multi-egress-ingress-candidate RUN_ARGS="--candidate-revision <full-sha>"
 ```
 
-Make exports the reviewed projection into `.build/tm18-projections`. The
-preparation job uses the approved declarations, stamped tools and explicit
-TM18 source lists. Use the repository's `full-ci` label for hosted evidence.
-Candidate binding and production execution remain NOT_RUN.
+The preparation command exports reviewed sources into an isolated
+projection. The hosted job uses the `full-ci` label and retains the
+simulation summaries, sampled observations and detector evidence.
 
-- [Original freeze](freeze.md) and [input projection](projection.json)
-- [Component refinement](coverage-refinement.md) and [storage refinement](storage-coverage-refinement.md)
-- [Infrastructure inputs](infrastructure-review.json) and [production qualification plan](qualification-plan.md)
-- [Execution, scope and remaining gates](execution.md)
+- [Original freeze](freeze.md), [scope revision](scope-revision.md) and [input projection](projection.json)
+- [Closure obligations](closure-obligations.md) and [detector matrix](detector-matrix.md)
+- [Independence audit](independence-audit.md) and [TM20 qualification plan](qualification-plan.md)
+- [Execution record](execution.md)
