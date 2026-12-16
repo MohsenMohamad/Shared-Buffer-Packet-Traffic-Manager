@@ -97,10 +97,10 @@
         ],
         [
           17,
-          21
+          25
         ]
       ],
-      "sha256": "35b1db4491af6a9caf1bf4b1d45231339066ae4fff991cca377cea09b8ac0405"
+      "sha256": "f8d40d646590201d239b1bc5c03b5d99dd3063b71f4001640a3dd645f45206fd"
     },
     {
       "path": ".github/actions/native-prerequisites/action.yml",
@@ -112,6 +112,47 @@
         ]
       ],
       "sha256": "243cf1efac7f5c3418b037fbac2c26246ce946e3f5750822d8d91b4c0ed1429b"
+    },
+    {
+      "path": "tools/check_light.py",
+      "blob": "26da922bb9bf8121acd4f4e101277d8af06f3cc9",
+      "ranges": [
+        [
+          3,
+          47
+        ]
+      ],
+      "sha256": "29d81d0127d0c602fe37b58b036ed0f3beb2d2900989be6952157a8cdd1b19e7"
+    },
+    {
+      "path": "tests/toolchain/test_ci_policy.py",
+      "blob": "0ca14124ed880c29f76f353151894543dd938459",
+      "ranges": [
+        [
+          1,
+          15
+        ],
+        [
+          129,
+          148
+        ]
+      ],
+      "sha256": "dd9b4e23689f401d4c8cd264f062b96fddcac6f59992ae5fc43990895dec8b9b"
+    },
+    {
+      "path": "tests/toolchain/test_ci_workflow.py",
+      "blob": "a4de3a4292e184b8e69a38b07eeebdddf639fe0c",
+      "ranges": [
+        [
+          1,
+          17
+        ],
+        [
+          39,
+          91
+        ]
+      ],
+      "sha256": "d585b285042f59ee325196c272264a5512ca33eef315a1c3583dea16095ae704"
     },
     {
       "path": "tests/toolchain/uvm_smoke.sv",

@@ -66,7 +66,9 @@ Main `8405a5b196d5d8ab932d26791fcc757e070aef30`, original freeze
 The [public inputs](projection.json), [reviewed infrastructure](infrastructure-review.json)
 and both coverage refinements pin the permitted boundaries. The registered
 runner retains command logs and checked observations under `.build/runs`.
-Hosted results use the projection job's artifact source identity.
+Hosted results use the projection job's artifact source identity. Run
+`49834911658` exposed two workflow dependency assertions. The three
+targeted workflow regressions passed after updating the expected wiring.
 
 Remaining work includes complete reachable cross denominators and closure,
 the rest of the frozen directed witnesses and detector pairs, full
