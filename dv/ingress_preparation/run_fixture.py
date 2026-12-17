@@ -379,6 +379,10 @@ def run_cross_observations(run, args, Case, completed, output):
         for line in output(result).splitlines():
             if line.startswith(("TM18_COMPONENT_HIT_COUNTS", "TM18_FULL_CROSS_DENOMINATORS")):
                 print(line, flush=True)
+            if (result["result"] == "PASS" and verdict in {"PASS", "FAIL"}
+                    and line.startswith("TM18_FULL_CROSS_FAIL ")):
+                verdict = "FAIL"
+                reason = line.removeprefix("TM18_FULL_CROSS_FAIL ")
         report = case.path / "component-coverage.jsonl"
         artifacts = {"index": str(index)}
         if report.is_file():
