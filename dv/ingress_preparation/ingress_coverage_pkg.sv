@@ -240,7 +240,7 @@ package ingress_coverage_pkg;
                 if (depth != 0)
                     add(CAP, key("old_stage_write", depth), COMBINED);
             end
-            for (int alternative = 0; alternative < 6; alternative++)
+            for (int alternative = 0; alternative < 7; alternative++)
                 add(CAP, key("structural_stage", alternative), DIRECTED);
             for (int depth = 0; depth <= (profile == SMALL ? 5 : 8); depth++) begin
                 add(CAP, key("status_depth", depth), COMBINED);
@@ -249,10 +249,10 @@ package ingress_coverage_pkg;
                 if (depth < 8)
                     add(CAP, key("status_insert", depth), COMBINED);
             end
-            for (int completion = 1; completion <= 2; completion++)
-                for (int insert = 0; insert < 2; insert++)
-                    for (int pop = 0; pop < 2; pop++)
-                        add(CAP, key("status_merge", completion, insert, pop), COMBINED);
+            add(CAP, key("status_merge", 1, 0, 0), COMBINED);
+            add(CAP, key("status_merge", 1, 1, 0), COMBINED);
+            add(CAP, key("status_merge", 1, 0, 1), COMBINED);
+            add(CAP, key("status_merge", 2, 0, 0), COMBINED);
             add(CAP, "stage_registered_close", DIRECTED | COMBINED);
             add(CAP, "status_head_wrap", DIRECTED | RANDOM | COMBINED);
             add(CAP, "status_tail_wrap", DIRECTED | RANDOM | COMBINED);

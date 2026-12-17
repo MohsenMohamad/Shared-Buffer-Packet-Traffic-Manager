@@ -77,6 +77,11 @@ One observation may satisfy more than one named relationship.
   A partial consumes one more slot. Capture and gaps only slow arrivals.
   Thus literal four-slot alternatives are structural precondition checks,
   separate from composed live occupancy, and are still required.
+  On small, two overlapping completions must be consecutive (a full
+  word and the tail). The older word is already eligible on the tail
+  edge t and is accepted no later than t+1. The next partial cannot
+  open before t+1, so two completed and a partial cannot coexist at
+  a sampled edge. Small's live staging bound is two.
 - A good completed frame's final word has at most one earlier completed
   word ahead at its close at t. That older word was eligible by t and
   leaves no later than t+P−1. The final writes by t+2P−1, publishes by
@@ -89,7 +94,18 @@ One observation may satisfy more than one named relationship.
   8 on primary. A full old status without a pop cannot insert. A
   same-edge completion cannot bypass the old ready check, nor target
   a freshly inserted generation. Qualify small's logical capacity
-  behavior structurally if exercising the eight-entry implementation.
+  behavior structurally even when the natural bound is tighter.
+- A cleanup completion has pre-edge pending cleanup, so a new header
+  cannot insert on that ingress. A publication cannot coexist with a
+  same-ingress status pop. To see this, let its frame start at s.
+  Every preceding owner's ready edge is at most its own final-service
+  edge plus 2P, or is earlier than the next header for a reject/abort.
+  Since each later header needs at least one edge, the ordered-pop
+  recurrence bounds the last preceding pop by s+2P. The earliest
+  publication is s+9 (eight service beats, final write, publication),
+  and 2P is at most eight. The publication's own record is still
+  unready. Hence neither pop nor insert accompanies two completions
+  on one ingress, and one completion cannot accompany both.
 - A first-beat abort has no prior prefix or partial. Nonfinal good
   service advances the offset by eight bytes. Full words of an individual
   admitted frame close at least eight edges apart, exceeding the writer
