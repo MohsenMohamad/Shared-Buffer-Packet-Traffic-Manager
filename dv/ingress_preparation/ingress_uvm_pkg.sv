@@ -401,6 +401,11 @@ package ingress_uvm_pkg;
     `include "ingress_agents.svh"
     `include "ingress_e2e_agents.svh"
     `include "ingress_workloads.svh"
+    `include "ingress_ecn_sequences.svh"
+    `include "ingress_dynamic_sequences.svh"
+    `include "ingress_admission_sequences.svh"
+    `include "ingress_reset_sequences.svh"
+    `include "ingress_overlap_sequences.svh"
 
     class ingress_test extends uvm_test;
         `uvm_component_utils(ingress_test)
@@ -460,7 +465,12 @@ package ingress_uvm_pkg;
                 `uvm_fatal("SCENARIO", cfg.scenario)
             if (cfg.workload_name != "") begin
                 if (!(cfg.workload_name inside {"mixed", "scarcity", "malformed", "contention", "reset_reuse", "length_sweep",
-                                                    "abort_cancel", "abort_commit", "closure_hazards"}))
+                                                    "abort_cancel", "abort_commit", "closure_hazards",
+                                                    "targeted_ecn_directed", "targeted_ecn_random",
+                                                    "targeted_dynamic_directed", "targeted_dynamic_random",
+                                                    "targeted_admission_directed", "targeted_admission_random",
+                                                    "targeted_reset_directed", "targeted_reset_random",
+                                                    "targeted_overlap_directed", "targeted_overlap_random"}))
                     `uvm_fatal("WORKLOAD", cfg.workload_name)
                 cfg.active = 0;
                 live_agent = ingress_stream_agent::type_id::create("streams", this);
@@ -489,9 +499,30 @@ package ingress_uvm_pkg;
         task run_phase(uvm_phase phase);
             ingress_fixture_sequence sequence_driver;
             ingress_workload virtual_sequence;
+            ingress_targeted_workload targeted;
             phase.raise_objection(this);
             if (live_agent != null) begin
-                virtual_sequence = new;
+                if (cfg.workload_name inside {"targeted_ecn_directed", "targeted_ecn_random"}) begin
+                    ingress_ecn_sequence ecn_sequence = new;
+                    targeted = ecn_sequence;
+                end else if (cfg.workload_name inside {"targeted_dynamic_directed", "targeted_dynamic_random"}) begin
+                    ingress_dynamic_sequence dynamic_sequence = new;
+                    targeted = dynamic_sequence;
+                end else if (cfg.workload_name inside {"targeted_admission_directed", "targeted_admission_random"}) begin
+                    ingress_admission_sequence admission_sequence = new;
+                    targeted = admission_sequence;
+                end else if (cfg.workload_name inside {"targeted_reset_directed", "targeted_reset_random"}) begin
+                    ingress_reset_sequence reset_sequence = new;
+                    targeted = reset_sequence;
+                end else if (cfg.workload_name inside {"targeted_overlap_directed", "targeted_overlap_random"}) begin
+                    ingress_overlap_sequence overlap_sequence = new;
+                    targeted = overlap_sequence;
+                end
+                if (targeted != null) begin
+                    targeted.observed = cfg.signals;
+                    virtual_sequence = targeted;
+                end else
+                    virtual_sequence = new;
                 virtual_sequence.ports = cfg.profile == SMALL ? 2 : 4;
                 virtual_sequence.capacity = cfg.profile == SMALL ? 16 : 1024;
                 virtual_sequence.max_frame = cfg.profile == SMALL ? 192 : 1536;

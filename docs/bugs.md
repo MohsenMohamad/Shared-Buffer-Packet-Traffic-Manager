@@ -235,3 +235,28 @@ Its first possible write is phase 9. The directed storage fixture's
 phase-8 command is explicitly scoped as an abstract downstream RAM
 preload. The observed ingress bytes remain its independent content
 reference. This fixture supplies no ingress write-timing evidence.
+
+## TM18 reset coverage counted partial assembly and terminated drains
+
+The [staging contract](spec/ingress.md#service-and-space) counts a
+nonempty partial assembly in staging occupancy. The coverage reader
+treated any nonzero depth as completed staging. It also treated pending
+cleanup as an interrupted drain even after a serviced TLAST ended drain,
+contrary to the independent lifetimes in [abort traversal](spec/ingress.md#abort-traversal).
+
+The legacy gates credited both false cases at the observed reset
+boundary, edge 18, on both profiles. The corresponding primary/small
+partial-only trace hashes are
+`b462d67eebe8e673296fd498949fa58876b4297d6f8ad5a2f80a43bfeb4a9bd2` and
+`6adceddbb3a1f140e61b15ac8ca986a5e3410fe73aae69b5ce7c9c374f8e7a87`.
+The terminated-drain hashes are
+`d214455fc85b6cd3f781647f20c5f2c133e67151d3484ce858d29935e7f34643` and
+`0686c31ad338f9b7f144984bfa3efebd7c691dd6fcc4023bdb76d3c12bceffae`.
+
+Completed-stage sampling now subtracts the checked partial slot
+and requires a remaining completed word. Interrupted drain requires
+the actual old settled draining bit. Legal neighbors with a closed
+word, simultaneous completed and partial data, and a missing tail
+pass after the correction. Both reset witnesses check physical
+identity reuse with changed input-derived data. See the
+[coverage audit](../dv/ingress_preparation/coverage-audit.md).

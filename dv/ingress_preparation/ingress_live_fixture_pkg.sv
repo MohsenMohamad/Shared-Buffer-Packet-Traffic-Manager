@@ -74,13 +74,24 @@ package ingress_live_fixture_pkg;
             counts.held[qid] += 11'(demand);
         endfunction
 
+        function int old_write_address();
+            if (counts.physical_free == 0 || counts.reserved_free == 0)
+                return -1;
+            for (int offset = 0; offset < cell_count; offset++) begin
+                int address;
+                address = (next_address + cell_count - offset) % cell_count;
+                if (!cell_busy[address])
+                    return address;
+            end
+            $fatal(1, "Free physical count disagrees with the caller bitmap");
+            return -1;
+        endfunction
+
         function int allocate_write();
             int addr;
-            if (counts.physical_free == 0 || counts.reserved_free == 0)
+            addr = old_write_address();
+            if (addr < 0)
                 $fatal(1, "Caller write has no old physical or reserved space");
-            addr = next_address;
-            while (cell_busy[addr])
-                addr = (addr + cell_count - 1) % cell_count;
             next_address = (addr + cell_count - 1) % cell_count;
             cell_busy[addr] = 1;
             counts.physical_free--;

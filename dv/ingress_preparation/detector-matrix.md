@@ -20,3 +20,29 @@ observations under the registered preparation result.
 The deterministic storage regression supplies its RAM preload at the
 downstream boundary. Earlier ingress bytes exist only as the independent
 content reference. It contributes no ingress write-timing credit.
+
+## Lifecycle audit additions
+
+Each clean witness samples legal ingress offers through the independent
+fixture and drains. Negative cases preserve the raw observation at the
+first distinguishable edge. The wrong-delta case changes only the
+independent checker's cleanup accounting.
+
+| Fault | First detector and edge | Clean small-profile neighbor |
+| --- | --- | --- |
+| Capture applied as early service | `SERVICE`, 5 | First-word commit |
+| Scheduled service suppressed | `SERVICE`, 6 | First-word commit |
+| Eligible RAM command omitted | `WRITE_PRESENCE`, 14 | First-word commit |
+| Append injected on the first cell | `LINK_PRESENCE`, 14 | First-word commit |
+| Real successor append omitted | `LINK_PRESENCE`, 34 | Second-word commit |
+| Cleanup grant on the abort-mark edge | `CLEANUP_GRANT`, 26 | First-word commit |
+| Terminal cleanup credit suppressed | `CLEANUP_ACTION`, 27 | First-word commit |
+| Terminal cleanup return repeated | `CLEANUP_ACTION`, 28 | First-word commit |
+| Nonterminal physical reclaim treated as credit release | `SETTLED_POOL`, 35 | Second-word commit |
+| Aligned competitor suppressed so a required trigger is absent | `MISSING_TRIGGER`, 26 | First-word commit with an aligned competitor |
+
+Later audit fixtures check legal one- and two-cell terminal deferral and
+separately check all four drain orders, including reset while waiting
+for TLAST. Qualification for outstanding live ownership and lifecycle
+faults stays open until their first-edge negative and a clean neighbor
+both pass.

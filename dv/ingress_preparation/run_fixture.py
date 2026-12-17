@@ -34,6 +34,22 @@ DV_SOURCES = (
 WORKLOADS = ("mixed", "scarcity", "malformed", "contention", "reset_reuse")
 SUPPLEMENTAL_WORKLOAD = "closure_hazards"
 RANDOM_WORKLOADS = (*WORKLOADS, SUPPLEMENTAL_WORKLOAD)
+TARGETED_WORKLOADS = {
+    "targeted_ecn_directed": (17,),
+    "targeted_ecn_random": (17, 53),
+    "targeted_dynamic_directed": (17,),
+    "targeted_dynamic_random": (17, 53),
+    "targeted_admission_directed": (17,),
+    "targeted_admission_random": (17, 53),
+    "targeted_reset_directed": (17,),
+    "targeted_reset_random": (17, 53),
+    "targeted_overlap_directed": (17,),
+    "targeted_overlap_random": (17, 53),
+}
+RANDOM_COVERAGE_WORKLOADS = (
+    *RANDOM_WORKLOADS, "targeted_ecn_random", "targeted_dynamic_random", "targeted_admission_random",
+    "targeted_reset_random", "targeted_overlap_random",
+)
 SEEDS = (17, 31, 53, 71, 97, 131, 193, 257)
 
 ROTATION_FAULTS = (
@@ -189,16 +205,19 @@ def run_preparation(args):
             verdict, reason = completed(step, "TM18_SINK_PASS")
             sink.finish(verdict, reason, parameters={"profile": profile})
         run_extra_witnesses(run, args, Case, completed, output)
+        run_responder_equivalence(run, args, Case, completed)
     if not args.directed_only and not (args.scenario or args.fault or args.replay):
         jobs = []
-        workloads = [args.workload] if args.workload else RANDOM_WORKLOADS
-        seeds = [args.seed] if args.seed else SEEDS
+        workloads = [args.workload] if args.workload else (*RANDOM_WORKLOADS, *TARGETED_WORKLOADS)
         for profile in args.profile:
             for workload in workloads:
+                seeds = [args.seed] if args.seed else TARGETED_WORKLOADS.get(workload, SEEDS)
                 for seed in seeds:
                     name = f"p{profile}-{workload}-{seed}"
                     case = Case(run, name, seed=seed)
-                    replay = Case(run, f"{name}-replay", seed=seed) if seed == 17 and workload in RANDOM_WORKLOADS else None
+                    replay = None
+                    if seed == 17 and workload in RANDOM_COVERAGE_WORKLOADS:
+                        replay = Case(run, f"{name}-replay", seed=seed)
                     jobs.append((case, replay, profile, workload, seed))
         with ThreadPoolExecutor(max_workers=args.jobs) as workers:
             tasks = [workers.submit(workload_pair, args.reuse_run, binary, *job) for job in jobs]
@@ -232,6 +251,37 @@ def run_passive_control(run, binary, active, Case, completed, output):
 def run_extra_witnesses(run, args, Case, completed, output):
     rows = []
     oracle = ("ingress_policy_pkg.sv", "ingress_oracle_pkg.sv", "ingress_live_fixture_pkg.sv")
+    lifecycle_cases = []
+    for profile in args.profile:
+        cases = ["reset_partial", "reset_completed", "reset_both", "reset_after_tail", "reset_draining",
+                 "reset_publication_return", "defer_one_cell", "defer_two_cells", "abort_lifetimes", "abort_boundary_cancel",
+                 "abort_first_commit", "abort_first_cancel", "abort_second_commit", "abort_second_cancel"]
+        if profile == 0:
+            cases.extend(("abort_third_commit", "abort_third_cancel", "abort_unrelated_first",
+                          "abort_unrelated_second", "abort_unrelated_third",
+                          "abort_third_boundary_commit", "abort_third_boundary_cancel"))
+        for case in cases:
+            lifecycle_cases.append((f"p{profile}-lifecycle-{case}", profile, None,
+                                    [f"+profile={profile}", f"+audit={case}"]))
+        for seed in (17, 53):
+            name = f"p{profile}-reset-publication-random-{seed}"
+            options = [f"+profile={profile}", "+audit=reset_publication_random", f"+verilator+seed+{seed}"]
+            lifecycle_cases.append((name, profile, None, options))
+            if seed == 17:
+                lifecycle_cases.append((f"{name}-replay", profile, None, options))
+    lifecycle_faults = {
+        "early_service": "abort_first_commit", "late_service": "abort_first_commit",
+        "missing_ram": "abort_first_commit", "phantom_append": "abort_first_commit",
+        "omitted_append": "abort_second_commit", "early_cleanup": "abort_first_commit",
+        "omitted_credit": "abort_first_commit", "duplicate_release": "abort_first_commit",
+        "wrong_reclaim_delta": "abort_second_commit", "absent_trigger": "abort_first_commit",
+    }
+    if 1 in args.profile:
+        for fault, case in lifecycle_faults.items():
+            lifecycle_cases.append((f"p1-lifecycle-{fault}", 1, fault,
+                                    ["+profile=1", f"+audit={case}", f"+fault={fault}"]))
+    rows.append(("ingress_lifecycle_audit_top", (*oracle, "ingress_coverage_pkg.sv"),
+                 "TM18_LIFECYCLE_AUDIT_PASS", lifecycle_cases, "observations"))
     if 0 in args.profile:
         rows.append(("ingress_cleanup_pair_top", oracle, "TM18_CLEANUP_PAIR_PASS", (
             ("p0-cleanup-limit-2", 0, None, ["+limit=2"]),
@@ -240,6 +290,8 @@ def run_extra_witnesses(run, args, Case, completed, output):
         ), "observations"))
     resource_cases = [("p1-" + name, 1, None, ["+witness=" + name])
                       for name in ("dynamic_fit", "dynamic_scarce", "last_descriptor") if 1 in args.profile]
+    if 1 in args.profile:
+        resource_cases.append(("p1-status_capacity", 1, None, ["+witness=status_capacity", "+profile=1"]))
     if 0 in args.profile:
         resource_cases.extend(("p0-" + name, 0, None, ["+witness=" + name])
                               for name in ("last_cell", "status_capacity"))
@@ -292,10 +344,29 @@ def run_extra_witnesses(run, args, Case, completed, output):
             continue
         build.finish("PASS", source_set=sources, artifacts={"binary_sha256": digest(binary)})
         for name, profile, fault, options in cases:
-            case = Case(run, name)
+            random_coverage = "+audit=reset_publication_random" in options
+            cold_replay = name.endswith("-replay")
+            seed = int(name.removesuffix("-replay").split("-")[-1]) if random_coverage else None
+            case = Case(run, name, seed=seed) if seed is not None else Case(run, name)
+            params = {"profile": profile, "fault": fault}
+            if random_coverage:
+                params.update(random_coverage=True, cold_replay=cold_replay, seed=seed)
             trace = case.path / "sample.hex"
-            step = case.execute([str(binary), *options, f"+record={trace}"], timeout=120)
+            argv = [str(binary), *options, f"+record={trace}"]
+            replay_input = case.path / "baseline.hex"
+            if cold_replay:
+                baseline = run.path / name.removesuffix("-replay") / "sample.hex.gz"
+                if not baseline.is_file():
+                    case.finish("NOT_RUN", "Baseline did not complete", parameters=params)
+                    continue
+                with gzip.open(baseline, "rb") as source, replay_input.open("wb") as target:
+                    shutil.copyfileobj(source, target)
+                argv.append(f"+replay={replay_input}")
+            step = case.execute(argv, timeout=120)
+            replay_input.unlink(missing_ok=True)
             result, reason = completed(step, success)
+            if result == "PASS" and cold_replay and "TM18_LIFECYCLE_REPLAY_EXACT" not in output(step):
+                result, reason = "FAIL", "SV did not verify exact native replay"
             if result == "PASS" and (not trace.is_file() or trace.stat().st_size == 0):
                 result, reason = "FAIL", "Missing witness trace"
             if result == "PASS":
@@ -305,8 +376,35 @@ def run_extra_witnesses(run, args, Case, completed, output):
             artifacts = seal(trace)
             if trace_key != "observations" and artifacts:
                 artifacts[trace_key] = artifacts.pop("observations")
-            case.finish(result, reason, parameters={"profile": profile, "fault": fault},
-                        artifacts=artifacts)
+            case.finish(result, reason, parameters=params, artifacts=artifacts)
+
+
+def run_responder_equivalence(run, args, Case, completed):
+    top = "ingress_responder_top"
+    build = Case(run, top + "-build")
+    obj = build.path / "obj"
+    binary = obj / ("V" + top)
+    uvm = ROOT / ".deps/src/uvm/src"
+    sources = [str(uvm / "uvm_pkg.sv"), "rtl/include/multi_egress/tm_multi_fixed.sv",
+               f"{DV}/ingress_raw_pkg.sv", f"{DV}/ingress_live_fixture_pkg.sv",
+               f"{DV}/ingress_responder_if.sv", f"{DV}/{top}.sv"]
+    step = build.execute(
+        ["verilator", "--binary", "--timing", "--assert", "--timescale", "1ns/1ps",
+         "--top-module", top, "--Mdir", obj, "-j", str(args.jobs),
+         "-MAKEFLAGS", "OPT_FAST=-O0", "-DUVM_NO_DPI", f"-I{uvm}", f"-I{DV}", *sources],
+        timeout=600,
+    )
+    if step["result"] != "PASS" or not binary.is_file():
+        verdict = step["result"] if step["result"] != "PASS" else "FAIL"
+        build.finish(verdict, step["first_failure"] or "Missing responder test binary")
+        return
+    build.finish("PASS", source_set=sources, artifacts={"binary_sha256": digest(binary)})
+    for profile in args.profile:
+        for latency in (1, 2):
+            item = Case(run, f"p{profile}-responder-equivalence-l{latency}")
+            repeat = item.execute([str(binary), f"+profile={profile}", f"+latency={latency}"], timeout=45)
+            result, reason = completed(repeat, "TM18_RESPONDER_EQUIVALENCE_PASS")
+            item.finish(result, reason, parameters={"profile": profile, "latency": latency})
 
 
 def run_storage(run, args, Case, completed, output):
@@ -352,7 +450,8 @@ def run_cross_observations(run, args, Case, completed, output):
         if (data["result"] == "PASS" and sample and not params.get("fault") and
                 not params.get("cold_replay") and not data["test"].endswith("-replay")):
             inputs[params["profile"]].append({"observations": sample,
-                                             "random": params.get("workload") in RANDOM_WORKLOADS})
+                                             "random": params.get("random_coverage", False) or
+                                                       params.get("workload") in RANDOM_COVERAGE_WORKLOADS})
     build = Case(run, "component-cross-build")
     obj = build.path / "obj"
     binary = obj / "Vingress_cross_top"
@@ -456,7 +555,7 @@ def workload_pair(reuse, binary, baseline, replay, profile, workload, seed):
                 argv.append(f"+closure_seed={seed}")
             if cold:
                 argv.append(f"+replay={ref}")
-            simulation = case.execute(argv, timeout=180)
+            simulation = case.execute(argv, timeout=1200 if workload in TARGETED_WORKLOADS else 180)
             verdict, reason = completed(simulation, "TM18_WORKLOAD_PASS")
             artifacts = {}
             if verdict == "PASS":
@@ -475,7 +574,7 @@ def main():
     parser.add_argument("route", choices=("fixture", "candidate"))
     parser.add_argument("--candidate-revision")
     parser.add_argument("--jobs", type=int, default=4, choices=range(1, 17))
-    parser.add_argument("--workload", choices=(*RANDOM_WORKLOADS, "length_sweep", "abort_cancel", "abort_commit"))
+    parser.add_argument("--workload", choices=(*RANDOM_WORKLOADS, *TARGETED_WORKLOADS, "length_sweep", "abort_cancel", "abort_commit"))
     parser.add_argument("--seed", type=int, choices=SEEDS)
     parser.add_argument("--directed-only", action="store_true")
     parser.add_argument("--reuse-run", type=lambda path: Path(path).resolve())

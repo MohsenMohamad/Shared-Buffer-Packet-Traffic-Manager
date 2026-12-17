@@ -304,7 +304,7 @@
     endtask
 
     task automatic sample_write_ecn_cross(edge_t e, bit randomized, cross_history history);
-        int count, qid, new_credit, tx_credit, cleanup_kind, abort_credit, relation;
+        int count, qid, new_credit, tx_credit, cleanup_kind, abort_credit, relation, observed_delta;
         for (int lane = 0; lane <= width_ports; lane++)
             count += int'(e.pool_return[lane].has_cell);
         history.prior_return = count != 0 || e.cleanup.done;
@@ -336,35 +336,29 @@
         gate.observe(randomized, ECN, key("pre_h", int'(e.publication.original_ecn),
                      int'(e.policy.ecn_enable[qid]), relation, int'(new_credit != 0),
                      int'(tx_credit != 0), cleanup_kind));
-        gate.observe(randomized, ECN, key("net_credit", relation,
-                     compare(new_credit - tx_credit - abort_credit, 0)));
+        observed_delta = int'(e.settled.pool.held[qid]) - int'(e.old.pool.held[qid]);
+        if (observed_delta != new_credit - tx_credit - abort_credit)
+            $fatal(1, "ECN_CREDIT_DELTA: publication queue credit disagrees with checked events");
+        gate.observe(randomized, ECN, key("net_credit", relation, compare(observed_delta, 0)));
+        if (cleanup_kind == 2)
+            gate.observe(randomized, ECN, key("cleanup_completion", relation, int'(e.cleanup.has_cell)));
     endtask
 
-    function automatic bit [11:0] interrupted_phases(state_t settled, cross_history history);
-        bit [11:0] phases;
-        phases[RESET_CAPTURE] = |settled.capture_depth;
-        phases[RESET_STAGE] = |settled.stage_depth;
-        phases[RESET_PUBLICATION] = settled.publication_pending;
-        phases[RESET_STATUS] = |settled.status_depth;
-        phases[RESET_DRAIN] = |settled.draining;
-        phases[RESET_CLEANUP] = |settled.cleanup_pending;
-        phases[RESET_RETURN] = history.prior_return;
-        for (int p = 0; p < width_ports; p++) begin
-            phases[RESET_FULL_CAPTURE] |= settled.capture_depth[p] == 2;
-            phases[RESET_PARTIAL] |= settled.assembling[p] && history.offset[p] % 64 != 0;
-        end
-        phases[RESET_CAPTURE_CLEANUP] = phases[RESET_CAPTURE] && phases[RESET_CLEANUP];
-        phases[RESET_STAGE_STATUS] = phases[RESET_STAGE] && phases[RESET_STATUS];
-        phases[RESET_PUBLICATION_RETURN] = phases[RESET_PUBLICATION] && phases[RESET_RETURN];
-        return phases;
+    function automatic reset_phases_t interrupted_phases(state_t settled, cross_history history);
+        bit [PORTS-1:0] partial_lanes;
+        for (int p = 0; p < width_ports; p++)
+            partial_lanes[p] = settled.assembling[p] && history.offset[p] % 64 != 0;
+        return reset_phases(settled, partial_lanes, history.prior_return, width_ports);
     endfunction
 
-    task automatic sample_interrupted_drains(bit randomized, cross_history history);
+    task automatic sample_interrupted_drains(state_t settled, bit randomized, cross_history history);
         for (int p = 0; p < width_ports; p++) begin
             if (history.held_capture[p])
                 gate.observe(randomized, CAP, "capture_hold_reset");
-            if (history.lifetime[p].pending)
+            if (reset_interrupted_drain(history.lifetime[p].pending, settled.draining[p]))
                 gate.observe(randomized, FMT, key("drain_order", history.lifetime[p].phase,
                              history.lifetime[p].assigned, 3));
+            else if (history.lifetime[p].pending && settled.cleanup_pending[p])
+                gate.observe(randomized, FMT, "reset_after_terminated_drain");
         end
     endtask

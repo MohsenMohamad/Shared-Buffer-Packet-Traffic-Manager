@@ -1,5 +1,6 @@
 package ingress_coverage_pkg;
     import tm_multi_fixed::*;
+    import ingress_raw_pkg::*;
 
     typedef bit [2:0] categories_t;
     localparam categories_t DIRECTED = 3'b001;
@@ -14,8 +15,50 @@ package ingress_coverage_pkg;
     typedef enum int {
         RESET_CAPTURE, RESET_FULL_CAPTURE, RESET_PARTIAL, RESET_STAGE,
         RESET_PUBLICATION, RESET_STATUS, RESET_DRAIN, RESET_CLEANUP, RESET_RETURN,
-        RESET_CAPTURE_CLEANUP, RESET_STAGE_STATUS, RESET_PUBLICATION_RETURN
+        RESET_CAPTURE_CLEANUP, RESET_STAGE_STATUS, RESET_PUBLICATION_RETURN,
+        RESET_PARTIAL_ONLY, RESET_COMPLETED_ONLY, RESET_PARTIAL_AND_COMPLETED,
+        RESET_MULTI_INGRESS
     } reset_bin_t;
+
+    localparam int RESET_PHASE_COUNT = RESET_MULTI_INGRESS + 1;
+    typedef bit [RESET_PHASE_COUNT-1:0] reset_phases_t;
+
+    function automatic reset_phases_t reset_phases(state_t settled,
+                                                  bit [PORTS-1:0] partial_lanes,
+                                                  bit prior_return, int lanes);
+        reset_phases_t phases;
+        int pending_ingresses;
+        phases[RESET_CAPTURE] = |settled.capture_depth;
+        phases[RESET_PUBLICATION] = settled.publication_pending;
+        phases[RESET_STATUS] = |settled.status_depth;
+        phases[RESET_DRAIN] = |settled.draining;
+        phases[RESET_CLEANUP] = |settled.cleanup_pending;
+        phases[RESET_RETURN] = prior_return;
+        phases[RESET_PARTIAL] = |partial_lanes;
+        for (int p = 0; p < lanes; p++) begin
+            int partial_slot;
+            partial_slot = int'(partial_lanes[p]);
+            if (int'(settled.stage_depth[p]) < partial_slot)
+                $fatal(1, "Partial assembly has no occupied staging slot on ingress %0d", p);
+            phases[RESET_STAGE] |= int'(settled.stage_depth[p]) > partial_slot;
+            phases[RESET_FULL_CAPTURE] |= settled.capture_depth[p] == 2;
+            pending_ingresses += int'(settled.capture_depth[p] != 0 || settled.stage_depth[p] != 0 ||
+                                      settled.status_depth[p] != 0 || settled.draining[p] ||
+                                      settled.cleanup_pending[p]);
+        end
+        phases[RESET_PARTIAL_ONLY] = phases[RESET_PARTIAL] && !phases[RESET_STAGE];
+        phases[RESET_COMPLETED_ONLY] = phases[RESET_STAGE] && !phases[RESET_PARTIAL];
+        phases[RESET_PARTIAL_AND_COMPLETED] = phases[RESET_STAGE] && phases[RESET_PARTIAL];
+        phases[RESET_MULTI_INGRESS] = pending_ingresses > 1;
+        phases[RESET_CAPTURE_CLEANUP] = phases[RESET_CAPTURE] && phases[RESET_CLEANUP];
+        phases[RESET_STAGE_STATUS] = phases[RESET_STAGE] && phases[RESET_STATUS];
+        phases[RESET_PUBLICATION_RETURN] = phases[RESET_PUBLICATION] && phases[RESET_RETURN];
+        return phases;
+    endfunction
+
+    function automatic bit reset_interrupted_drain(bit pending, bit draining);
+        return pending && draining;
+    endfunction
 
     localparam string ADM = "ADM-PREFIX";
     localparam string DYN = "DYN-SHARED";
@@ -281,7 +324,8 @@ package ingress_coverage_pkg;
                 for (int staged = 0; staged < 2; staged++)
                     for (int partial = 0; partial < 2; partial++)
                         for (int choice = 0; choice < (staged == 0 ? 1 : 3); choice++) begin
-                            if (profile == SMALL && old_written == 2 && staged != 0)
+                            if (profile == SMALL && staged != 0 &&
+                                (old_written == 2 || (partial != 0 && choice == 0)))
                                 continue;
                             add(FMT, key("material", old_written, staged, partial, choice),
                                 COMBINED | (choice != 0 ? DIRECTED : categories_t'(0)));
@@ -295,6 +339,7 @@ package ingress_coverage_pkg;
             add(FMT, "preserve_unrelated_write", DIRECTED | COMBINED);
             add(FMT, "ordered_lookup_reclaim", DIRECTED | RANDOM | COMBINED);
             add(FMT, "reclaim_during_drain", RANDOM | COMBINED);
+            add(FMT, "reset_after_terminated_drain", DIRECTED | COMBINED);
         endfunction
 
         function void register_write_return();
@@ -333,16 +378,19 @@ package ingress_coverage_pkg;
                                         COMBINED |
                                         (relation == 1 && enabled != 0 ? DIRECTED : categories_t'(0)) |
                                         (enabled != 0 && (grant + tx + cleanup != 0) ? RANDOM : categories_t'(0)));
-            for (int relation = 0; relation < 3; relation++)
+            for (int relation = 0; relation < 3; relation++) begin
                 for (int delta = 0; delta < 3; delta++)
                     add(ECN, key("net_credit", relation, delta),
                         DIRECTED | RANDOM | COMBINED);
+                for (int physical = 0; physical < 2; physical++)
+                    add(ECN, key("cleanup_completion", relation, physical), DIRECTED | COMBINED);
+            end
         endfunction
 
         function void register_reset();
-            for (int phase = RESET_CAPTURE; phase <= RESET_PUBLICATION_RETURN; phase++)
-                add(EPOCH, key("reuse", phase),
-                    DIRECTED | COMBINED | (phase <= RESET_RETURN ? RANDOM : categories_t'(0)));
+            for (int phase = RESET_CAPTURE; phase < RESET_PHASE_COUNT; phase++)
+                add(EPOCH, key("reuse", phase), DIRECTED | COMBINED |
+                    (phase <= RESET_RETURN || phase == RESET_MULTI_INGRESS ? RANDOM : categories_t'(0)));
         endfunction
 
         function int report(int output_fd, bit check_hits);

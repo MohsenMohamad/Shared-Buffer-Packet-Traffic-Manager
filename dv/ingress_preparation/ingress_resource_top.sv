@@ -18,6 +18,7 @@ module ingress_resource_top;
     bit detected_cleanup_fault;
     bit saw_capture_exchange, saw_capture_decline;
     bit saw_status_full_exchange, saw_double_status_completion;
+    bit [1:0] small_depth, small_insert, small_pop;
 
     task automatic edge_sample(bit rst_n, bit assertion, bit run, bit [PORTS-1:0] retire_ready);
         string alarm;
@@ -63,6 +64,12 @@ module ingress_resource_top;
         if (observed.old.capture_depth[0] == 2 && observed.pop[0] && observed.offered[0].valid) begin
             saw_capture_exchange |= observed.capture[0] && observed.ready[0];
             saw_capture_decline |= !observed.capture[0] && !observed.ready[0];
+        end
+        if (observed.old.status_depth[0] inside {4, 5}) begin
+            int index = int'(observed.old.status_depth[0])-4;
+            small_depth[index] = 1;
+            small_insert[index] |= observed.status_insert[0];
+            small_pop[index] |= observed.status_pop[0];
         end
         if (observed.old.status_depth[0] == 8) begin
             saw_status_full_exchange |= observed.status_pop[0] && observed.status_insert[0];
@@ -205,15 +212,16 @@ module ingress_resource_top;
     endtask
 
     task automatic status_capacity();
+        int ports = endpoint.ports;
         send(0, 60, 0, 0, 0);
         drain();
-        // Retain writer priority 1 from the warmup. All four sources
-        // close two consecutive cells. Port zero's final is last.
+        // Retain writer priority 1. All live sources close two consecutive
+        // cells, leaving port zero's old status unready for younger rejects.
         for (int b = 0; b < 9; b++) begin
-            for (int p = 0; p < 4; p++)
+            for (int p = 0; p < ports; p++)
                 offered[p] = packet_word(65, b, p, 0);
             edge_sample(1, 0, 1, '0);
-            if (observed.capture != '1)
+            if (observed.capture != (ports == 2 ? 4'b0011 : 4'b1111))
                 $fatal(1, "Aligned final-write sources did not capture");
         end
         offered = '0;
@@ -221,7 +229,7 @@ module ingress_resource_top;
         // header with malformed bytes, so its cleanup completion lands
         // with the old packet's publication.
         for (int n = 0; n < 12; n++) begin
-            offered[0] = packet_word(60, 0, n == 6 ? 0 : 255, 0);
+            offered[0] = packet_word(60, 0, ports == 4 && n == 6 ? 0 : 255, 0);
             offered[0].beat.keep = '0;
             offered[0].beat.last = 1;
             for (int retry = 0; retry < 16; retry++) begin
@@ -234,8 +242,11 @@ module ingress_resource_top;
         end
         offered = '0;
         drain();
-        if (!saw_status_full_exchange || !saw_double_status_completion)
+        if (ports == 4 && (!saw_status_full_exchange || !saw_double_status_completion))
             $fatal(1, "Missing full status exchange or the two completion writes");
+        if (ports == 2 && (small_depth != '1 || small_insert != '1 || small_pop != '1))
+            $fatal(1, "Missing small natural status depth, insertion or ordered pop %b/%b/%b",
+                   small_depth, small_insert, small_pop);
     endtask
 
     task automatic simultaneous_returns(int profile);
@@ -309,7 +320,7 @@ module ingress_resource_top;
                 $fatal(1, "Cannot capture resource witness");
         end
         profile = witness inside {"last_cell", "status_capacity"} ? PRIMARY : SMALL;
-        if (witness inside {"capture_exchange", "capture_decline", "all_returns"})
+        if (witness inside {"capture_exchange", "capture_decline", "all_returns", "status_capacity"})
             void'($value$plusargs("profile=%d", profile));
         if (return_overlap < 0 || return_overlap > (profile == PRIMARY ? 3 : 2))
             $fatal(1, "Invalid witness overlap configuration");

@@ -210,7 +210,7 @@ module ingress_cross_top;
         end
     endtask
 
-    task automatic sample_cell_reuse(edge_t e, bit random_suite, string reset_phase, bit [11:0] phases,
+    task automatic sample_cell_reuse(edge_t e, bit random_suite, string reset_phase, reset_phases_t phases,
                                       ref int lengths[DESCS], ref logic [15:0] tags[DESCS],
                                       ref checked_cell_t cells_live[CELLS],
                                       ref checked_cell_t cells_before_reset[CELLS]);
@@ -238,7 +238,7 @@ module ingress_cross_top;
                 if (changed) begin
                     cover_hit(random_suite, "reset_reuse", "identity_changed_bytes");
                     cover_hit(random_suite, "reset_phase_reuse", reset_phase);
-                    for (int phase = RESET_CAPTURE; phase <= RESET_PUBLICATION_RETURN; phase++)
+                    for (int phase = RESET_CAPTURE; phase < RESET_PHASE_COUNT; phase++)
                         if (phases[phase])
                             gate.observe(random_suite, EPOCH, key("reuse", phase));
                 end
@@ -257,7 +257,7 @@ module ingress_cross_top;
         string line, alarm, reset_phase;
         int input_file, count;
         cross_history history;
-        bit [11:0] phases;
+        reset_phases_t phases;
         int bytes_in[PORTS], lengths_in[PORTS], lengths[DESCS];
         logic [15:0] tags[DESCS];
         abort_observation_t pending_abort[PORTS];
@@ -275,11 +275,11 @@ module ingress_cross_top;
                 $fatal(1, "Coverage replay rejected %s edge %0d, %s", trace, edge_record.pre_edge, alarm);
             if (edge_record.reset_assertion) begin
                 phases = interrupted_phases(last_settled, history);
-                sample_interrupted_drains(random_suite, history);
+                sample_interrupted_drains(last_settled, random_suite, history);
                 history = new;
                 reset_phase = $sformatf("%0b,%0b,%0b,%0b,%0b,%0b",
                     last_settled.publication_pending, |last_settled.capture_depth,
-                    |last_settled.stage_depth, |last_settled.status_depth,
+                    phases[RESET_STAGE], |last_settled.status_depth,
                     |last_settled.draining, |last_settled.cleanup_pending);
                 cover_hit(random_suite, "reset_phase", reset_phase);
                 cells_before_reset = cells_live;
@@ -300,7 +300,8 @@ module ingress_cross_top;
                 sample_abort_lifetime(edge_record, random_suite, bytes_in, lengths_in, pending_abort);
                 sample_cell_reuse(edge_record, random_suite, reset_phase, phases, lengths, tags,
                                   cells_live, cells_before_reset);
-            end
+            end else
+                history.prior_return = 0;
             last_settled = edge_record.settled;
             count++;
         end

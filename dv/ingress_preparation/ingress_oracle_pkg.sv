@@ -321,7 +321,7 @@ package ingress_oracle_pkg;
                 check(!e.final_record.present, "FINAL_RECORD");
         endfunction
 
-        function void verify_cleanup(edge_t e, int winner, input int aborting[PORTS],
+        virtual function void verify_cleanup(edge_t e, int winner, input int aborting[PORTS],
                                      ref bit [PORTS-1:0][7:0] touched);
             int unsigned d, remaining, reclaimed;
             frame_state frame;

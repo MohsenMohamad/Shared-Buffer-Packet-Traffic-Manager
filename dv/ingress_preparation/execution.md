@@ -1,6 +1,6 @@
 # TM18 execution record
 
-**PREPARATION HOLD.** The final preparation campaign covers a new
+**PREPARATION HOLD.** The published preparation campaign covers a new
 input-derived packet scoreboard, the FMT-06 simulation/formal split,
 independent signal roles, and additional directed coverage and detectors.
 The expanded SV registry reports exact mandatory gaps and fails the
@@ -55,6 +55,13 @@ memory responders also support checked old-head publication/pop and
 distinct simultaneous link actions. Exact-head outcomes and artifacts
 are indexed by the draft PR.
 
+## Coverage-directed checkpoint
+
+The [audit](coverage-audit.md) describes the registry corrections, legal
+witnesses, supplemental seeds and current gaps. The previous complete hosted
+campaign [49981101488](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/49981101488)
+remains the 256-case reference. The new checkpoint used focused local runs and SV replay of the archived observations.
+
 ## Remaining obligations
 
 | Requirement | Evidence | Technical blocker | Smallest remaining action |
@@ -62,9 +69,9 @@ are indexed by the draft PR.
 | ADM-PREFIX, DYN-SHARED | Real scarcity, legal floors and checked observations | Full old/prefix resource and dynamic cross sets still need reachability classification | Add per-bin legal prehistories and targeted randomized closure for each remaining reachable row |
 | CAP-STAGE-STATUS | Full capture choices and sealed stage/status alternatives | Live status wrap/phase and some active capture relations remain open | Target the exact remaining ring and capture identities |
 | FMT-LIFETIME | Both prefix choices, e7/e10 deferral detectors, and sampled drain joins | Remaining abort-phase and reclaim/drain crosses need legal witnesses | Drive each remaining phase and force completed before/with/after drain |
-| WRITE-PUBLISH-RETURN, ECN-CREDIT | Maximum physical returns, old singleton pop and simultaneous distinct lookups checked | Some write/return permutations and ECN credit changes at publication are missing | Align publication with the exact missing grant, TX and cleanup deltas |
+| WRITE-PUBLISH-RETURN, ECN-CREDIT | Maximum physical returns, old singleton pop and simultaneous distinct lookups checked | The publication/credit sweep closes all ECN obligations. See the audit for the current write/return result | Preserve the exact overlap traces and use the current register to target any remaining write crosses |
 | RESET-PHASE | Checked changed-byte reuse and dirty reset output | Full reset-phase × reused identity denominator is open | Observe each pending stage before reset and replay distinctive payload through the same IDs |
-| Signal roles and detectors | Typed ingress/control/reset/retire and physical sink roles, passive control, typed responders and packet monitor | The pool and link/RAM responders still need independent UVM interface binding and active/passive qualification; fault pairs remain open | Bind each responder to sampled pins and add missing/late/phantom negatives |
+| Signal roles and detectors | Typed ingress/control/reset/retire and physical sink roles, passive control, typed responders and packet monitor | The standalone pool and link/RAM UVM bindings pass active/passive equivalence. Integrated live-path qualification and remaining fault pairs are open | Bind the responders to the live sampled path and add remaining negative/clean pairs |
 
 The [scope revision](scope-revision.md) moves the 160 continuous
 storage-connected preparation runs and composed TX hazards to TM20.

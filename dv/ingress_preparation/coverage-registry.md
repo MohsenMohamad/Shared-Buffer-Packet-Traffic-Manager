@@ -165,3 +165,8 @@ on common queues, samples all codepoints and both enable choices, varies
 short, cell-boundary and maximum lengths, and injects early or missing
 TLAST with independent keep corruption. It adds to the five existing
 workloads, whose seed lists and stimuli are preserved.
+
+The [coverage audit](coverage-audit.md) preserves the original identity
+set and records each sampling correction or reachability exclusion with
+its contract argument and legal neighbors. The current exact missing
+identities are indexed by profile and category in the audit checkpoint.
