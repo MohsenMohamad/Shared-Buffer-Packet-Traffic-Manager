@@ -26,21 +26,23 @@ module ingress_storage_top;
         return_t [PORTS-1:0] releases;
     } storage_sample_t;
 
+    `include "ingress_payload_responder.svh"
+
     class storage_fixture;
         int latency, port, sent, captured;
-        logic [511:0] ram[CELLS];
+        ingress_payload_responder payload_port;
         byte unsigned ingress_bytes[$];
         logic [511:0] prefetch[6];
         bit [5:0] allocated;
         bit [1:0] loaded;
         read_route_t pending[2];
-        logic [511:0] ram_due[2];
         int addresses[2] = '{11, 4};
         int slots[2] = '{5, 2};
 
         function new(int latency, int port);
             this.latency = latency;
             this.port = port;
+            payload_port = new(latency);
         endfunction
 
         function storage_sample_t step(int phase, ingress_t offered, bit output_ready, bit reset_now);
@@ -52,9 +54,8 @@ module ingress_storage_top;
             pins.active = phase >= 0 && !reset_now;
             pins.reset_asserted = reset_now;
             due_route = pending[latency-1];
-            due_word = ram_due[latency-1];
+            due_word = payload_port.advance();
             pending[1] = pending[0];
-            ram_due[1] = ram_due[0];
             pending[0] = '0;
             pins.read_data = due_word;
             pins.old_slots = allocated;
@@ -107,7 +108,6 @@ module ingress_storage_top;
                 pins.write_pin.address = addresses[cell_index];
                 for (int b = 0; b < 64 && cell_index * 64 + b < ingress_bytes.size(); b++)
                     pins.write_pin.data[b*8 +: 8] = ingress_bytes[cell_index * 64 + b];
-                ram[addresses[cell_index]] = pins.write_pin.data;
                 if (cell_index == 1)
                     pins.append_pin = '{1, addresses[0], addresses[1]};
             end
@@ -121,11 +121,11 @@ module ingress_storage_top;
                 cell_index = phase - 12;
                 pins.issue = '{1, port, 3, cell_index, slots[cell_index], addresses[cell_index]};
                 if (cell_index == 0)
-                    pins.tx_lookup = '{1, addresses[0], addresses[1]};
+                    pins.tx_lookup = payload_port.lookup(1, addresses[0]);
                 pending[0] = pins.issue;
                 allocated[pins.issue.slot] = 1;
-                ram_due[0] = ram[addresses[cell_index]];
             end
+            payload_port.commit(pins.write_pin, pins.append_pin, pins.issue.enabled, pins.issue.address);
             if (due_route.enabled) begin
                 pins.capture_route = due_route;
                 pins.prefetch_write_data = pins.read_data;

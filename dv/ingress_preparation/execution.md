@@ -3,8 +3,8 @@
 **PREPARATION HOLD.** The final preparation campaign covers a new
 input-derived packet scoreboard, the FMT-06 simulation/formal split,
 independent signal roles, and additional directed coverage and detectors.
-The complete mandatory cross registry and closure remain open.
-Production is NOT_RUN.
+The expanded SV registry reports exact mandatory gaps and fails the
+coverage cases while any required category is missing. Production is NOT_RUN.
 
 The baseline remains the 167-case hosted run
 [49835800841](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/49835800841)
@@ -37,21 +37,32 @@ and input identities are preserved.
 - Scoped doctor and candidate NOT_RUN remain registered. All final hosted
   results and the verified archive are indexed by the draft PR.
 
-The SV component replayer distinguishes D, R, R minus D, and D union R.
-The initial executable component denominator is 14 directed on primary,
-12 on small, and three random-required plus one combined on each profile.
-This is the measured subset, with exact cross counts in the archive.
+The pinned 225-case follow-on at `252a88a8bb50a8a62fb200735024bd0ecc3adaea`
+and [its archive](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/49892669513/artifacts/17042973823)
+are retained. The expanded SV registry retains its subset requirements,
+reports D, R, R minus D and union separately, and emits exact missing
+identities in JSON Lines. The new workload adds the same eight seeds and
+a seed-17 replay per profile. Its initial exact cold replays passed.
+
+Sealed capacity appraisal covers seven old-stage alternatives, full
+status exchange and full status hold, plus four first-edge faults per
+profile. Primary's five simultaneous physical returns pass at edge 52
+for four write/publication combinations. Small's three pass at edge 36
+for three combinations. Missing/duplicate return faults fire on those
+same edges. The pool and memory resource responders are extracted from
+the RX and downstream fixture state. Later exact-head outcomes and
+artifact identities appear in the draft PR.
 
 ## Remaining obligations
 
 | Requirement | Evidence | Technical blocker | Smallest remaining action |
 | --- | --- | --- | --- |
 | ADM-PREFIX, DYN-SHARED | Real scarcity, legal floors and checked observations | Full old/prefix resource and dynamic cross sets still need reachability classification | Add per-bin legal prehistories and targeted randomized closure for each remaining reachable row |
-| CAP-STAGE-STATUS | Full capture choices and primary full status exchange | Live geometry bounds staging below four. Other status wrap/phase combinations remain open | Qualify abstract full staging choices and cover or prove remaining ring states |
+| CAP-STAGE-STATUS | Full capture choices and sealed stage/status alternatives | Live status wrap/phase and some active capture relations remain open | Target the exact remaining ring and capture identities |
 | FMT-LIFETIME | Both prefix choices, e7/e10 deferral detectors, and sampled drain joins | Remaining abort-phase and reclaim/drain crosses need legal witnesses | Drive each remaining phase and force completed before/with/after drain |
-| WRITE-PUBLISH-RETURN, ECN-CREDIT | Checked overlaps and pre-credit sampling | Full simultaneous return and actual ECN credit-change crosses are open | Align publication with each validated credit delta and force five primary returns |
+| WRITE-PUBLISH-RETURN, ECN-CREDIT | Maximum physical return multiplicity and pre-credit sampling checked | Singleton pop and TX lookup require explicit checked boundary observation; ECN cross is open | Add the component observation sidecar and align publication with matching credit changes |
 | RESET-PHASE | Checked changed-byte reuse and dirty reset output | Full reset-phase × reused identity denominator is open | Observe each pending stage before reset and replay distinctive payload through the same IDs |
-| Signal roles and detectors | Typed ingress/control/reset/retire agents, passive control and generic packet monitor | Reusable independent pool/link/RAM and physical sink agents, and further fault pairs, remain open | Split remaining caller roles and add missing/late/phantom negatives through observed pins |
+| Signal roles and detectors | Typed ingress/control/reset/retire and physical sink roles, passive control, typed responders and packet monitor | The pool and link/RAM responders still need independent UVM interface binding and active/passive qualification; fault pairs remain open | Bind each responder to sampled pins and add missing/late/phantom negatives |
 
 The [scope revision](scope-revision.md) moves the 160 continuous
 storage-connected preparation runs and composed TX hazards to TM20.

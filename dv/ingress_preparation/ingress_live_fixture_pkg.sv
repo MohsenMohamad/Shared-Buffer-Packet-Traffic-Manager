@@ -27,6 +27,91 @@ package ingress_live_fixture_pkg;
         int retire_fifo[$];
     endclass
 
+    // Caller-side allocator. The ingress fixture owns frame/order state.
+    // The responder owns only free IDs and the resource-event ledger.
+    class ingress_pool_responder;
+        int cell_count, descriptor_count, next_address, next_descriptor;
+        bit cell_busy[CELLS], descriptor_busy[DESCS];
+        pool_t counts;
+
+        function new(int cell_count, int descriptor_count);
+            this.cell_count = cell_count;
+            this.descriptor_count = descriptor_count;
+            next_address = cell_count - 1;
+            next_descriptor = descriptor_count - 1;
+        endfunction
+
+        function void initialize();
+            counts.physical_free = cell_count;
+            counts.unreserved = cell_count;
+            counts.free_desc = descriptor_count;
+        endfunction
+
+        function void offer_old_ranks(int ports, output logic [PORTS-1:0] valid,
+                                      output logic [PORTS-1:0][7:0] ids);
+            int rank;
+            valid = '0;
+            ids = '0;
+            for (int offset = 0; offset < descriptor_count && rank < ports; offset++) begin
+                int id;
+                id = (next_descriptor + descriptor_count - offset) % descriptor_count;
+                if (!descriptor_busy[id]) begin
+                    valid[rank] = 1;
+                    ids[rank] = 8'(id);
+                    rank++;
+                end
+            end
+        endfunction
+
+        function void reserve(int descriptor, int qid, int demand);
+            if (descriptor_busy[descriptor] || counts.unreserved < demand || counts.free_desc == 0)
+                $fatal(1, "Caller reservation reused a live descriptor or exceeded credit");
+            descriptor_busy[descriptor] = 1;
+            next_descriptor = (descriptor + descriptor_count - 1) % descriptor_count;
+            counts.free_desc--;
+            counts.unreserved -= demand;
+            counts.reserved_free += demand;
+            counts.held[qid] += 11'(demand);
+        endfunction
+
+        function int allocate_write();
+            int addr;
+            if (counts.physical_free == 0 || counts.reserved_free == 0)
+                $fatal(1, "Caller write has no old physical or reserved space");
+            addr = next_address;
+            while (cell_busy[addr])
+                addr = (addr + cell_count - 1) % cell_count;
+            next_address = (addr + cell_count - 1) % cell_count;
+            cell_busy[addr] = 1;
+            counts.physical_free--;
+            counts.reserved_free--;
+            return addr;
+        endfunction
+
+        function void release_cell(int addr, int qid, bit is_abort);
+            if (!cell_busy[addr])
+                $fatal(1, "Caller returned a free cell");
+            cell_busy[addr] = 0;
+            counts.physical_free++;
+            if (is_abort)
+                counts.reserved_free++;
+            else begin
+                counts.unreserved++;
+                counts.held[qid]--;
+            end
+        endfunction
+
+        function void finish_descriptor(int descriptor, int qid, int abort_credits);
+            if (!descriptor_busy[descriptor])
+                $fatal(1, "Caller returned a free descriptor");
+            descriptor_busy[descriptor] = 0;
+            counts.free_desc++;
+            counts.unreserved += abort_credits;
+            counts.reserved_free -= abort_credits;
+            counts.held[qid] -= 11'(abort_credits);
+        endfunction
+    endclass
+
     // Executable contract fixture for the signal-level caller. Its counters,
     // frame handles, disposition ring and address allocator are private to
     // this producer. The scoreboard sees only the sampled interface.
@@ -34,13 +119,11 @@ package ingress_live_fixture_pkg;
         int ports, cells, descriptors, max_frame;
         fixture_port stream[PORTS];
         fixture_frame frames[DESCS];
-        bit busy_address[CELLS];
-        pool_t available;
+        ingress_pool_responder pool;
         bit initialized, running, cancel_prefix;
         bit allow_full_capture_exchange = 1;
         bit allow_full_stage_exchange;
         int admit_start, write_start, cleanup_start, publish_next;
-        int address_hint, descriptor_hint;
         longint unsigned sample_number;
         // Directed fixture control. The disabled sentinel leaves the
         // continuously generated component traffic unchanged.
@@ -59,23 +142,19 @@ package ingress_live_fixture_pkg;
                 stream[p] = new;
             foreach (frames[d])
                 frames[d] = null;
-            foreach (busy_address[c])
-                busy_address[c] = 0;
-            available = '0;
+            pool = new(cells, descriptors);
             initialized = 0;
             running = 0;
             admit_start = 0;
             write_start = 0;
             cleanup_start = 0;
             publish_next = -1;
-            address_hint = cells - 1;
-            descriptor_hint = descriptors - 1;
         endfunction
 
         function state_t port_state();
             state_t result;
             result = '0;
-            result.pool = available;
+            result.pool = pool.counts;
             result.initialized = initialized;
             result.running = running;
             result.admit_cursor = admit_start;
@@ -96,8 +175,8 @@ package ingress_live_fixture_pkg;
         endfunction
 
         function bit idle();
-            if (publish_next != -1 || available.physical_free != cells ||
-                available.unreserved != cells || available.free_desc != descriptors)
+            if (publish_next != -1 || pool.counts.physical_free != cells ||
+                pool.counts.unreserved != cells || pool.counts.free_desc != descriptors)
                 return 0;
             for (int p = 0; p < ports; p++)
                 if (stream[p].capture_fifo.size() != 0 || stream[p].status_count != 0 ||
@@ -110,7 +189,7 @@ package ingress_live_fixture_pkg;
 
         function bit fits(int qid, int demand, policy_t policy, bit empty_pool);
             int owned, before_excess, after_excess, shared, outstanding;
-            owned = empty_pool ? 0 : int'(available.held[qid]);
+            owned = empty_pool ? 0 : int'(pool.counts.held[qid]);
             if (!policy.dynamic_policy)
                 return owned + demand <= int'(policy.limit[qid]);
             before_excess = owned > int'(policy.minimum[qid]) ? owned - int'(policy.minimum[qid]) : 0;
@@ -122,7 +201,7 @@ package ingress_live_fixture_pkg;
             shared = cells;
             for (int q = 0; q < ports * CLASS_COUNT; q++) begin
                 shared -= int'(policy.minimum[q]);
-                outstanding = empty_pool ? 0 : int'(available.held[q]) - int'(policy.minimum[q]);
+                outstanding = empty_pool ? 0 : int'(pool.counts.held[q]) - int'(policy.minimum[q]);
                 if (outstanding > 0)
                     shared -= outstanding;
             end
@@ -150,9 +229,9 @@ package ingress_live_fixture_pkg;
             result.demand = 1 + (int'(header.length) - 1) / 64;
             if (!fits(result.qid, result.demand, policy, 1))
                 result.reason = QUEUE_LIMIT;
-            else if (available.free_desc == 0)
+            else if (pool.counts.free_desc == 0)
                 result.reason = NO_DESCRIPTOR;
-            else if (available.unreserved < result.demand)
+            else if (pool.counts.unreserved < result.demand)
                 result.reason = NO_CELLS;
             else if (!fits(result.qid, result.demand, policy, 0))
                 result.reason = QUEUE_LIMIT;
@@ -173,20 +252,6 @@ package ingress_live_fixture_pkg;
             return beat.keep != mask || beat.last != (left <= 8);
         endfunction
 
-        function void set_ranks(ref edge_t wire_values);
-            int rank;
-            rank = 0;
-            for (int offset = 0; offset < descriptors && rank < ports; offset++) begin
-                int d;
-                d = (descriptor_hint + descriptors - offset) % descriptors;
-                if (frames[d] == null) begin
-                    wire_values.rank_id[rank] = 8'(d);
-                    wire_values.rank_valid[rank] = 1;
-                    rank++;
-                end
-            end
-        endfunction
-
         function void install(ref edge_t wire_values, input decision_t decision,
                               input int rank, input int ordinal);
             fixture_frame frame;
@@ -201,11 +266,7 @@ package ingress_live_fixture_pkg;
             frame.status_slot = stream[p].status_tail;
             frames[d] = frame;
             stream[p].assembling = d;
-            descriptor_hint = (d + descriptors - 1) % descriptors;
-            available.free_desc--;
-            available.unreserved -= decision.demand;
-            available.reserved_free += decision.demand;
-            available.held[decision.qid] += 11'(decision.demand);
+            pool.reserve(d, int'(decision.qid), int'(decision.demand));
             wire_values.reserve[ordinal] = '{1, decision.qid, decision.demand, d};
             wire_values.installed_owner[p] = wire_values.reserve[ordinal];
         endfunction
@@ -369,13 +430,7 @@ package ingress_live_fixture_pkg;
                 wire_values.write_grant = '{1, port, d, word.position, word.final_cell, 1};
                 return;
             end
-            address = address_hint;
-            while (busy_address[address])
-                address = (address + cells - 1) % cells;
-            address_hint = (address + cells - 1) % cells;
-            busy_address[address] = 1;
-            available.physical_free--;
-            available.reserved_free--;
+            address = pool.allocate_write();
             wire_values.write_grant = '{1, port, d, word.position, word.final_cell, 0};
             wire_values.write_offer = 1;
             wire_values.write_accept = 1;
@@ -411,9 +466,7 @@ package ingress_live_fixture_pkg;
             address = 0;
             if (has_cell) begin
                 address = frame.addresses.pop_front();
-                busy_address[address] = 0;
-                available.physical_free++;
-                available.reserved_free++;
+                pool.release_cell(address, frame.qid, 1);
                 if (frame.addresses.size() != 0)
                     wire_values.cleanup_lookup = '{1, address, frame.addresses[0]};
             end
@@ -423,10 +476,7 @@ package ingress_live_fixture_pkg;
             wire_values.pool_return[ports] = wire_values.cleanup;
             if (done) begin
                 complete_status(wire_values, frame, FRAME_ERROR);
-                available.free_desc++;
-                available.unreserved += frame.cells;
-                available.reserved_free -= frame.cells;
-                available.held[frame.qid] -= 11'(frame.cells);
+                pool.finish_descriptor(d, frame.qid, frame.cells);
                 frames[d] = null;
                 stream[p].cleaning = -1;
             end
@@ -458,14 +508,11 @@ package ingress_live_fixture_pkg;
             frame = frames[d];
             address = frame.addresses.pop_front();
             done = frame.addresses.size() == 0;
-            busy_address[address] = 0;
-            available.physical_free++;
-            available.unreserved++;
-            available.held[frame.qid]--;
+            pool.release_cell(address, frame.qid, 0);
             wire_values.pool_return[p] = '{1, 1, done, address, d, frame.qid, 0};
             if (done) begin
                 removed = stream[p].retire_fifo.pop_front();
-                available.free_desc++;
+                pool.finish_descriptor(d, frame.qid, 0);
                 frames[d] = null;
             end
         endfunction
@@ -488,13 +535,11 @@ package ingress_live_fixture_pkg;
                 reset_state();
             else if (!initialized) begin
                 initialized = 1;
-                available.physical_free = cells;
-                available.unreserved = cells;
-                available.free_desc = descriptors;
+                pool.initialize();
             end else if (running) begin
                 writer = rotate_pick(1);
                 cleaner = rotate_pick(0);
-                set_ranks(wire_values);
+                pool.offer_old_ranks(ports, wire_values.rank_valid, wire_values.rank_id);
                 for (int p = 0; p < ports; p++) begin
                     aborting[p] = -1;
                     retiring[p] = tx_step[p] && stream[p].retire_fifo.size() != 0 ?

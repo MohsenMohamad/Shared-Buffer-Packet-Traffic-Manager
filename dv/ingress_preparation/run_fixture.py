@@ -20,6 +20,7 @@ DV_SOURCES = (
     "ingress_raw_pkg.sv",
     "ingress_e2e_pkg.sv",
     "ingress_packet_observe_if.sv",
+    "ingress_physical_sink_if.sv",
     "ingress_policy_pkg.sv",
     "ingress_oracle_pkg.sv",
     "ingress_fixture_pkg.sv",
@@ -31,6 +32,8 @@ DV_SOURCES = (
     "ingress_fixture_top.sv",
 )
 WORKLOADS = ("mixed", "scarcity", "malformed", "contention", "reset_reuse")
+SUPPLEMENTAL_WORKLOAD = "closure_hazards"
+RANDOM_WORKLOADS = (*WORKLOADS, SUPPLEMENTAL_WORKLOAD)
 SEEDS = (17, 31, 53, 71, 97, 131, 193, 257)
 
 ROTATION_FAULTS = (
@@ -179,17 +182,23 @@ def run_preparation(args):
                 workload_pair(None, binary, witness, None, profile, workload, 17)
                 if profile == 1 and workload == "length_sweep" and witness.data["result"] == "PASS":
                     run_passive_control(run, binary, witness, Case, completed, output)
+        for profile in args.profile:
+            sink = Case(run, f"p{profile}-physical-sink-equivalence")
+            step = sink.execute([str(binary), f"+profile={profile}", "+physical_sink_equivalence"],
+                                timeout=30)
+            verdict, reason = completed(step, "TM18_SINK_PASS")
+            sink.finish(verdict, reason, parameters={"profile": profile})
         run_extra_witnesses(run, args, Case, completed, output)
     if not args.directed_only and not (args.scenario or args.fault or args.replay):
         jobs = []
-        workloads = [args.workload] if args.workload else (*WORKLOADS, "closure_hazards")
+        workloads = [args.workload] if args.workload else RANDOM_WORKLOADS
         seeds = [args.seed] if args.seed else SEEDS
         for profile in args.profile:
             for workload in workloads:
                 for seed in seeds:
                     name = f"p{profile}-{workload}-{seed}"
                     case = Case(run, name, seed=seed)
-                    replay = Case(run, f"{name}-replay", seed=seed) if seed == 17 and workload in (*WORKLOADS, "closure_hazards") else None
+                    replay = Case(run, f"{name}-replay", seed=seed) if seed == 17 and workload in RANDOM_WORKLOADS else None
                     jobs.append((case, replay, profile, workload, seed))
         with ThreadPoolExecutor(max_workers=args.jobs) as workers:
             tasks = [workers.submit(workload_pair, args.reuse_run, binary, *job) for job in jobs]
@@ -309,7 +318,7 @@ def run_storage(run, args, Case, completed, output):
     build_step = build.execute(
         ["verilator", "--binary", "--timing", "--assert", "--timescale", "1ns/1ps",
          "--top-module", "ingress_storage_top", "--Mdir", obj, "-j", str(args.jobs),
-         "-MAKEFLAGS", "OPT_FAST=-O0", *sources],
+         "-MAKEFLAGS", "OPT_FAST=-O0", f"-I{DV}", *sources],
         timeout=300,
     )
     if build_step["result"] != "PASS" or not binary.is_file():
@@ -343,7 +352,7 @@ def run_cross_observations(run, args, Case, completed, output):
         if (data["result"] == "PASS" and sample and not params.get("fault") and
                 not params.get("cold_replay") and not data["test"].endswith("-replay")):
             inputs[params["profile"]].append({"observations": sample,
-                                             "random": params.get("workload") in (*WORKLOADS, "closure_hazards")})
+                                             "random": params.get("workload") in RANDOM_WORKLOADS})
     build = Case(run, "component-cross-build")
     obj = build.path / "obj"
     binary = obj / "Vingress_cross_top"
@@ -438,7 +447,7 @@ def workload_pair(reuse, binary, baseline, replay, profile, workload, seed):
         else:
             argv = [str(binary), f"+profile={profile}", f"+workload={workload}",
                     f"+verilator+seed+{seed}", f"+record={trace}"]
-            if workload == "closure_hazards":
+            if workload == SUPPLEMENTAL_WORKLOAD:
                 argv.append(f"+closure_seed={seed}")
             if cold:
                 argv.append(f"+replay={ref}")
@@ -461,7 +470,7 @@ def main():
     parser.add_argument("route", choices=("fixture", "candidate"))
     parser.add_argument("--candidate-revision")
     parser.add_argument("--jobs", type=int, default=4, choices=range(1, 17))
-    parser.add_argument("--workload", choices=(*WORKLOADS, "length_sweep", "abort_cancel", "abort_commit", "closure_hazards"))
+    parser.add_argument("--workload", choices=(*RANDOM_WORKLOADS, "length_sweep", "abort_cancel", "abort_commit"))
     parser.add_argument("--seed", type=int, choices=SEEDS)
     parser.add_argument("--directed-only", action="store_true")
     parser.add_argument("--reuse-run", type=lambda path: Path(path).resolve())

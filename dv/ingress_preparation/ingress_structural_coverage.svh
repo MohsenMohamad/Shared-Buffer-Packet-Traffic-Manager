@@ -29,10 +29,11 @@
         producer.header = header;
         producer.bytes_in = seed.partial_word ? 8 : seed.size;
         fixture.frames[descriptor] = producer;
-        fixture.available.free_desc--;
-        fixture.available.reserved_free++;
-        fixture.available.unreserved--;
-        fixture.available.held[producer.qid]++;
+        fixture.pool.descriptor_busy[descriptor] = 1;
+        fixture.pool.counts.free_desc--;
+        fixture.pool.counts.reserved_free++;
+        fixture.pool.counts.unreserved--;
+        fixture.pool.counts.held[producer.qid]++;
         fixture.stream[p].dispositions[seed.slot] = result_record;
         if (seed.partial_word) begin
             fixture.stream[p].assembling = descriptor;
@@ -98,9 +99,7 @@
         reference = new(profile);
         fixture.initialized = 1;
         fixture.running = 1;
-        fixture.available.unreserved = fixture.cells;
-        fixture.available.physical_free = fixture.cells;
-        fixture.available.free_desc = fixture.descriptors;
+        fixture.pool.initialize();
         reference.initialized = 1;
         reference.running = 1;
         for (int q = 0; q < width_ports * CLASS_COUNT; q++) begin

@@ -4,8 +4,9 @@ This supplement retains the original freeze and both coverage refinements.
 Required directed (D), independent random (R), random increment (R minus
 D), and combined (D union R) are distinct sets. All stimulus in a category
 must pass its checker before a sample can contribute. The component
-reader enforces the executable initial denominators in SV. Entries with
-open denominators remain part of the preparation HOLD.
+reader enforces the named [component coverage registry](coverage-registry.md)
+in SV. The original obligations remain part of that acceptance. Coverage
+gaps remain part of the preparation HOLD.
 
 | Identity | Configuration and category | Sampling condition and reachability |
 | --- | --- | --- |
@@ -33,8 +34,9 @@ workloads on seeds 17, 31, 53, 71, 97, 131, 193, and 257, with at least
 policies sample additional alpha values, including 0, 1 and 255. Cross
 omissions cannot be justified by generator limitations.
 
-The executable component subset requires 14 directed bins on primary and
-12 on small. Both profiles require three bins from R and one combined
-identity-reuse bin. Full capture exchange and decline use the same legal
-two-cell abort prehistory. Primary alone requires the status-capacity pair.
-These counts do not represent the open high-dimensional denominators.
+The executable registry retains the original measured subset and gives
+each added identity an exact profile and category. The registered
+coverage case fails on each present gap and saves
+`component-coverage.jsonl` beside the checked trace index. The
+`closure_hazards` supplemental random workload does not replace any of
+the original workload/profile/seed cells or cold replays.

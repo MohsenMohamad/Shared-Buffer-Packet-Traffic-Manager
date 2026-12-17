@@ -119,6 +119,18 @@ One observation may satisfy more than one named relationship.
   Cleanup can have a physical return, credit release, or both. Only an
   accepted TX cell-final and completed cleanup decrease H. A reclaim
   without cleanup completion makes no credit delta.
+- On small, a physical reclaim cannot coincide with both a publication
+  and a write. A physically assigned abort must first service eight
+  good beats. All older final words on that ingress leave at most
+  three edges after their close, before the abort is marked. Its own
+  staged words invalidate at mark, and it cannot serve a later header
+  while cleanup is pending. Thus neither the previous-edge final write
+  nor the current write can come from the cleanup ingress. On the
+  remaining ingress a new frame needs at least eight service beats to
+  close its first word after the preceding frame's final close, while
+  the preceding final word leaves within three. That ingress cannot
+  produce consecutive writes starting with the preceding final. This
+  excludes the simultaneous triple from live small coverage.
 - An asserted reset cannot perform a physical return, write, or status
   emission. A return-qualified reset uses the last checked active edge
   before assertion. Pre-edge publication/cleanup state and stale activity

@@ -8,6 +8,7 @@ package ingress_uvm_pkg;
     import ingress_policy_pkg::verdict_t;
     import ingress_fixture_pkg::*;
     `include "uvm_macros.svh"
+    `include "ingress_physical_sink_agents.svh"
 
     class sampled_edge extends uvm_sequence_item;
         `uvm_object_utils(sampled_edge)

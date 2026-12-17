@@ -303,7 +303,9 @@ package ingress_coverage_pkg;
                     for (int count = 0; count <= ports + 1; count++)
                         for (int cleanup_has_cell = 0; cleanup_has_cell < 2; cleanup_has_cell++) begin
                             if ((write_present + publication_present + count == 0) ||
-                                count < cleanup_has_cell || count - cleanup_has_cell > ports)
+                                count < cleanup_has_cell || count - cleanup_has_cell > ports ||
+                                (profile == SMALL && write_present != 0 &&
+                                 publication_present != 0 && cleanup_has_cell != 0))
                                 continue;
                             add(WRITE_RETURN, key("overlap", write_present, publication_present,
                                                   count, cleanup_has_cell),
