@@ -14,6 +14,13 @@ module ingress_signal_fixture(ingress_stream_if stream, ingress_trace_if trace);
             void'($value$plusargs("profile=%d", profile));
             endpoint = new(profile);
             endpoint.cancel_prefix = workload_name == "abort_cancel";
+            if (workload_name == "closure_hazards") begin
+                int unsigned witness_seed;
+                if (!$value$plusargs("closure_seed=%d", witness_seed))
+                    $fatal(1, "Closure workload requires its recorded seed");
+                endpoint.cancel_prefix = witness_seed % 4 == 1;
+                endpoint.allow_full_capture_exchange = witness_seed % 8 != 1;
+            end
         end
     end
 

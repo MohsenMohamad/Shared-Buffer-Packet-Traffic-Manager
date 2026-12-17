@@ -124,3 +124,32 @@ One observation may satisfy more than one named relationship.
   before assertion. Pre-edge publication/cleanup state and stale activity
   after assertion are distinct. A reuse claim requires actual accepted
   old/new RAM observations and checked changed bytes.
+
+## Stable keys and supplemental execution
+
+The key after each family is the sample name followed by slash-separated
+indices in declaration order. Admission outcome indices are grant, bad
+route, bad length, permanent limit, descriptor shortage, cell shortage,
+and temporary limit. A return mask uses bit 0 for a physical cell and bit
+1 for a descriptor. Dynamic comparison indices are less, equal and
+greater. Protection shape and reset phase indices follow their named SV
+enumerations. Framing errors use bit 0 for keep, bit 1 for unexpected
+TLAST and bit 2 for missing TLAST. The drain-order indices are before,
+same edge, after, and interrupted by reset.
+
+Structural staging indices 0 through 6 identify local exchange, optional
+decline, partial-cell progress, rejected header, malformed granted header,
+drain discard, and hold with a remote writer. Each starts with checked
+slot content, status identity and reservation. Each positive includes
+its own reset cancellation check. A failure is reproduced on the target
+edge by altering the sampled action, with the seed and trace retained.
+The status indices distinguish full exchange with both pointers at slot
+seven and full hold behind an unready slot-seven owner.
+
+The supplemental `closure_hazards` workload runs the original eight
+seeds for each profile with at least 4,096 checked active edges and a
+cold seed-17 replay. Its independent randomization concentrates traffic
+on common queues, samples all codepoints and both enable choices, varies
+short, cell-boundary and maximum lengths, and injects early or missing
+TLAST with independent keep corruption. It adds to the five existing
+workloads, whose seed lists and stimuli are preserved.

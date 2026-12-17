@@ -38,6 +38,7 @@ package ingress_live_fixture_pkg;
         pool_t available;
         bit initialized, running, cancel_prefix;
         bit allow_full_capture_exchange = 1;
+        bit allow_full_stage_exchange;
         int admit_start, write_start, cleanup_start, publish_next;
         int address_hint, descriptor_hint;
         longint unsigned sample_number;
@@ -227,7 +228,7 @@ package ingress_live_fixture_pkg;
             wire_values.status_ready_write[frame.port][frame.status_slot] = 1;
         endfunction
 
-        function void service(ref edge_t wire_values, ref int aborting[PORTS]);
+        function void service(ref edge_t wire_values, ref int aborting[PORTS], input int writer);
             fixture_port lane;
             ingress_t head;
             decision_t decision;
@@ -235,12 +236,14 @@ package ingress_live_fixture_pkg;
             origin = admit_start;
             for (int offset = 0; offset < ports; offset++) begin
                 int p, d, left;
-                bit discard, error;
+                bit discard, error, full_without_exchange;
                 p = (origin + offset) % ports;
                 lane = stream[p];
                 if (lane.capture_fifo.size() == 0)
                     continue;
                 head = lane.capture_fifo[0];
+                full_without_exchange = int'(wire_values.old.stage_depth[p]) == RX_STAGING_CELLS &&
+                                        !(allow_full_stage_exchange && writer == p);
                 discard = lane.draining;
                 error = 0;
                 d = lane.assembling;
@@ -251,10 +254,7 @@ package ingress_live_fixture_pkg;
                         decision = classify(head.metadata, wire_values.policy, p);
                         discard = decision.result != 0;
                         error = !discard && corrupt_beat(head.beat, int'(head.metadata.length));
-                        // This fixture declines full-stage exchange. Discards
-                        // and a current cell can still consume an ingress beat.
-                        if (!discard && !error &&
-                            int'(wire_values.old.stage_depth[p]) == RX_STAGING_CELLS)
+                        if (!discard && !error && full_without_exchange)
                             continue;
                         wire_values.decision[ordinal] = decision;
                         if (ordinal == 0)
@@ -276,8 +276,7 @@ package ingress_live_fixture_pkg;
                     end else begin
                         left = int'(frames[d].header.length) - frames[d].bytes_in;
                         error = corrupt_beat(head.beat, left);
-                        if (!error && lane.fill_bytes == 0 &&
-                            int'(wire_values.old.stage_depth[p]) == RX_STAGING_CELLS)
+                        if (!error && lane.fill_bytes == 0 && full_without_exchange)
                             continue;
                     end
                 end
@@ -503,7 +502,7 @@ package ingress_live_fixture_pkg;
                     pop_status(wire_values, p);
                 end
                 publish_old(wire_values);
-                service(wire_values, aborting);
+                service(wire_values, aborting, writer);
                 write_cell(wire_values, writer, aborting);
                 cleanup_old(wire_values, cleaner);
                 for (int p = 0; p < ports; p++) begin

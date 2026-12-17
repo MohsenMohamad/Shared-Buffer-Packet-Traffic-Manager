@@ -10,7 +10,11 @@ module ingress_resource_top;
     ingress_t [PORTS-1:0] offered;
     edge_t observed;
     int sampled_trace;
-    string cleanup_fault;
+    string cleanup_fault, return_fault;
+    int return_overlap;
+    longint unsigned simultaneous_return_edge;
+    bit armed_return_fault;
+    bit detected_return_fault;
     bit detected_cleanup_fault;
     bit saw_capture_exchange, saw_capture_decline;
     bit saw_status_full_exchange, saw_double_status_completion;
@@ -24,11 +28,30 @@ module ingress_resource_top;
             else
                 observed.cleanup.cell_id ^= 1;
         end
+        if (armed_return_fault) begin
+            if (observed.pre_edge != simultaneous_return_edge || !observed.cleanup.has_cell ||
+                !observed.cleanup.done)
+                $fatal(1, "Return mutation did not reach its registered edge");
+            for (int p = 0; p < endpoint.ports; p++)
+                if (!observed.pool_return[p].has_cell || !observed.pool_return[p].done)
+                    $fatal(1, "Return mutation needs all clean lower-lane events");
+            case (return_fault)
+                "missing": observed.pool_return[0] = '0;
+                "duplicate": observed.pool_return[1] = observed.pool_return[0];
+                default: $fatal(1, "Unknown simultaneous return fault");
+            endcase
+        end
         if (sampled_trace != 0)
             $fdisplay(sampled_trace, "%h", observed);
-        if (!detected_cleanup_fault) begin
+        if (!detected_cleanup_fault && !detected_return_fault) begin
             alarm = reference.observe(observed);
-            if (alarm != "") begin
+            if (alarm != "" && armed_return_fault) begin
+                if (observed.pre_edge != simultaneous_return_edge ||
+                    alarm != (return_fault == "missing" ? "SETTLED_POOL" : "RETURN_OWNER"))
+                    $fatal(1, "Unexpected simultaneous return detector %s at %0d", alarm, observed.pre_edge);
+                detected_return_fault = 1;
+                $display("TM18_RESOURCE_DETECTOR %s edge=%0d", alarm, observed.pre_edge);
+            end else if (alarm != "") begin
                 if (observed.pre_edge != 23 || !observed.cleanup_lookup.present ||
                     (cleanup_fault == "link" ? alarm != "CLEANUP_LINK" :
                      cleanup_fault == "owner" ? alarm != "CLEANUP_ACTION" : 1))
@@ -78,7 +101,7 @@ module ingress_resource_top;
         for (int i = 0; i < 2048; i++) begin
             edge_sample(1, 0, 1, '1);
             if (endpoint.idle()) begin
-                if (!detected_cleanup_fault && reference.finish() != "")
+                if (!detected_cleanup_fault && !detected_return_fault && reference.finish() != "")
                     $fatal(1, "Witness left live ownership");
                 return;
             end
@@ -215,14 +238,69 @@ module ingress_resource_top;
             $fatal(1, "Missing full status exchange or the two completion writes");
     endtask
 
+    task automatic simultaneous_returns(int profile);
+        int ports;
+        bit [PORTS-1:0] all_ready;
+        ports = profile == PRIMARY ? 4 : 2;
+        simultaneous_return_edge = profile == PRIMARY ? 52 : 36;
+        for (int p = 0; p < ports; p++) begin
+            send(0, 60, 0, p, 0);
+            all_ready[p] = 1;
+        end
+        repeat (4)
+            edge_sample(1, 0, 1, '0);
+
+        for (int tick = 0; tick <= 10; tick++) begin
+            offered = '0;
+            if (tick < 8)
+                offered[0] = packet_word(192, tick, 0, 1);
+            if (tick == 9) begin
+                offered[0] = packet_word(192, 8, 0, 1);
+                offered[0].beat.last = 1;
+            end
+            if ((return_overlap & 2) != 0 && tick inside {[1:8]})
+                offered[1] = packet_word(60, tick - 1, 0, 2);
+            if ((return_overlap & 1) != 0 && tick inside {[2:9]})
+                offered[(return_overlap & 2) != 0 ? 2 : 1] = packet_word(60, tick - 2, 1, 2);
+            edge_sample(1, 0, 1, '0);
+            for (int p = 0; p < ports; p++)
+                if (offered[p].valid && !observed.capture[p])
+                    $fatal(1, "Simultaneous-return source did not capture at tick %0d", tick);
+        end
+        if (!observed.abort_mark[0].present || observed.abort_mark[0].assigned_cells != 1)
+            $fatal(1, "The one-cell abort was not marked before the return edge");
+        offered = '0;
+        armed_return_fault = return_fault != "";
+        edge_sample(1, 0, 1, all_ready);
+        armed_return_fault = 0;
+        if (observed.pre_edge != simultaneous_return_edge ||
+            !observed.cleanup.has_cell || !observed.cleanup.done ||
+            observed.ram_write.present != ((return_overlap & 1) != 0) ||
+            observed.publication.present != ((return_overlap & 2) != 0))
+            $fatal(1, "Simultaneous return trigger failed for write/publication class %0d", return_overlap);
+        if (return_fault == "") begin
+            for (int p = 0; p < ports; p++)
+                if (!observed.pool_return[p].has_cell || !observed.pool_return[p].done)
+                    $fatal(1, "Physical egress %0d did not return its old frame", p);
+            $display("TM18_ALL_RETURNS profile=%0d count=%0d edge=%0d overlap=%0d",
+                     profile, ports + 1, observed.pre_edge, return_overlap);
+        end
+        drain();
+    endtask
+
     initial begin
         string witness, trace;
         int profile, capacity;
         if (!$value$plusargs("witness=%s", witness) ||
             !(witness inside {"dynamic_fit", "dynamic_scarce", "last_descriptor", "last_cell",
-                              "capture_exchange", "capture_decline", "status_capacity"}))
+                              "capture_exchange", "capture_decline", "status_capacity", "all_returns"}))
             $fatal(1, "Expected a directed resource witness");
         void'($value$plusargs("cleanup_fault=%s", cleanup_fault));
+        void'($value$plusargs("return_fault=%s", return_fault));
+        void'($value$plusargs("return_overlap=%d", return_overlap));
+        if (return_fault != "" && (witness != "all_returns" ||
+            !(return_fault inside {"missing", "duplicate"})))
+            $fatal(1, "The return mutation needs the simultaneous-return witness");
         if (cleanup_fault != "" && (witness != "capture_exchange" || !(cleanup_fault inside {"owner", "link"})))
             $fatal(1, "The cleanup mutation needs the two-cell capture exchange");
         if ($value$plusargs("record=%s", trace)) begin
@@ -231,8 +309,10 @@ module ingress_resource_top;
                 $fatal(1, "Cannot capture resource witness");
         end
         profile = witness inside {"last_cell", "status_capacity"} ? PRIMARY : SMALL;
-        if (witness inside {"capture_exchange", "capture_decline"})
+        if (witness inside {"capture_exchange", "capture_decline", "all_returns"})
             void'($value$plusargs("profile=%d", profile));
+        if (return_overlap < 0 || return_overlap > (profile == PRIMARY ? 3 : 2))
+            $fatal(1, "Invalid witness overlap configuration");
         capacity = profile == PRIMARY ? 1024 : 16;
         endpoint = new(profile);
         reference = new(profile);
@@ -254,10 +334,13 @@ module ingress_resource_top;
         case (witness)
             "capture_exchange", "capture_decline": capture_choice(witness == "capture_exchange");
             "status_capacity": status_capacity();
+            "all_returns": simultaneous_returns(profile);
             "dynamic_fit", "dynamic_scarce": dynamic_floor(witness == "dynamic_scarce");
             default: scarce_prefix(witness == "last_descriptor");
         endcase
 
+        if (return_fault != "" && !detected_return_fault)
+            $fatal(1, "Simultaneous return mutation did not activate");
         if (cleanup_fault != "" && !detected_cleanup_fault)
             $fatal(1, "Cleanup mutation did not activate at the expected edge");
         if (sampled_trace != 0)

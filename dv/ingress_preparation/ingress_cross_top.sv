@@ -2,6 +2,10 @@ module ingress_cross_top;
     import tm_multi_fixed::*;
     import ingress_raw_pkg::*;
     import ingress_oracle_pkg::*;
+    import ingress_coverage_pkg::*;
+    import ingress_live_fixture_pkg::*;
+
+    ingress_coverage_registry gate;
 
     typedef bit hit_set_t[string];
     hit_set_t directed_hits, random_hits;
@@ -11,6 +15,7 @@ module ingress_cross_top;
     task automatic cover_hit(bit random_suite, string family, string key);
         string bin_name;
         bin_name = {family, " ", key};
+        gate.observe(random_suite, "BASELINE", bin_name);
         if (random_suite)
             random_hits[bin_name] = 1;
         else
@@ -147,6 +152,9 @@ module ingress_cross_top;
         end
     endtask
 
+    `include "ingress_cross_samples.svh"
+    `include "ingress_structural_coverage.svh"
+
     typedef struct packed {
         bit live_cell;
         int unsigned descriptor, valid_bytes;
@@ -200,7 +208,7 @@ module ingress_cross_top;
         end
     endtask
 
-    task automatic sample_cell_reuse(edge_t e, bit random_suite, string reset_phase,
+    task automatic sample_cell_reuse(edge_t e, bit random_suite, string reset_phase, bit [11:0] phases,
                                       ref int lengths[DESCS], ref logic [15:0] tags[DESCS],
                                       ref checked_cell_t cells_live[CELLS],
                                       ref checked_cell_t cells_before_reset[CELLS]);
@@ -228,6 +236,9 @@ module ingress_cross_top;
                 if (changed) begin
                     cover_hit(random_suite, "reset_reuse", "identity_changed_bytes");
                     cover_hit(random_suite, "reset_phase_reuse", reset_phase);
+                    for (int phase = RESET_CAPTURE; phase <= RESET_PUBLICATION_RETURN; phase++)
+                        if (phases[phase])
+                            gate.observe(random_suite, EPOCH, key("reuse", phase));
                 end
             end
             cells_live[a] = fresh;
@@ -243,6 +254,8 @@ module ingress_cross_top;
         state_t last_settled;
         string line, alarm, reset_phase;
         int input_file, count;
+        cross_history history;
+        bit [11:0] phases;
         int bytes_in[PORTS], lengths_in[PORTS], lengths[DESCS];
         logic [15:0] tags[DESCS];
         abort_observation_t pending_abort[PORTS];
@@ -251,6 +264,7 @@ module ingress_cross_top;
         if (input_file == 0)
             $fatal(1, "Cannot open trace %s", trace);
         reference = new(profile);
+        history = new;
         while ($fgets(line, input_file) != 0) begin
             if ($sscanf(line, "%h", edge_record) != 1)
                 $fatal(1, "Invalid trace record in %s", trace);
@@ -258,6 +272,9 @@ module ingress_cross_top;
             if (alarm != "")
                 $fatal(1, "Coverage replay rejected %s edge %0d, %s", trace, edge_record.pre_edge, alarm);
             if (edge_record.reset_assertion) begin
+                phases = interrupted_phases(last_settled, history);
+                sample_interrupted_drains(random_suite, history);
+                history = new;
                 reset_phase = $sformatf("%0b,%0b,%0b,%0b,%0b,%0b",
                     last_settled.publication_pending, |last_settled.capture_depth,
                     |last_settled.stage_depth, |last_settled.status_depth,
@@ -273,8 +290,13 @@ module ingress_cross_top;
             end
             sample_checked(edge_record, random_suite);
             if (edge_record.rst_n && edge_record.old.initialized && edge_record.old.running) begin
+                sample_admission_cross(edge_record, random_suite);
+                sample_capacity_cross(edge_record, random_suite, history);
+                sample_completion_cross(edge_record, random_suite, history);
+                sample_framing_cross(edge_record, random_suite, history);
+                sample_write_ecn_cross(edge_record, random_suite, history);
                 sample_abort_lifetime(edge_record, random_suite, bytes_in, lengths_in, pending_abort);
-                sample_cell_reuse(edge_record, random_suite, reset_phase, lengths, tags,
+                sample_cell_reuse(edge_record, random_suite, reset_phase, phases, lengths, tags,
                                   cells_live, cells_before_reset);
             end
             last_settled = edge_record.settled;
@@ -286,50 +308,30 @@ module ingress_cross_top;
         snapshots[random_suite]++;
     endtask
 
-    task automatic require_measured_subset();
-        string d[$], r[$], combined[$];
-        int misses;
-        // Derived from the explicit header, rotation, cleanup and epoch
-        // witnesses in freeze.md and closure-obligations.md. Other cross
-        // partitions remain open and cannot inherit these denominators.
-        d = '{"capture 0,1,0,1", "capture 1,1,1,1", "capture 1,0,1,1",
-              "admission 1,1,2,0,0", "admission 0,1,1,0,0",
-              "cleanup 0,0,1,1", "cleanup 0,1,1,1", "resource_overlap 1,0,0,0",
-              "resource_overlap 0,1,0,0", "resource_overlap 0,0,1,0",
-              "capture 2,1,1,1", "capture 2,0,1,0"};
-        if (profile == PRIMARY) begin
-            d.push_back("status_completion 8,2,0,0");
-            d.push_back("status 8,1,1,0");
-        end
-        r = '{"capture 2,1,1,1", "admission 5,1,0,1,0", "admission 0,1,1,0,0"};
-        combined = '{"reset_reuse identity_changed_bytes"};
-        foreach (d[i])
-            if (directed_hits.exists(d[i]) == 0) begin
-                misses++;
-                $display("MISSING_DIRECTED %s", d[i]);
-            end
-        foreach (r[i])
-            if (random_hits.exists(r[i]) == 0) begin
-                misses++;
-                $display("MISSING_RANDOM_REQUIRED %s", r[i]);
-            end
-        foreach (combined[i])
-            if (directed_hits.exists(combined[i]) == 0 && random_hits.exists(combined[i]) == 0) begin
-                misses++;
-                $display("MISSING_COMBINED %s", combined[i]);
-            end
-        $display("TM18_COMPONENT_DENOMINATORS profile=%0d directed=%0d random_required=%0d combined=%0d missing=%0d",
-                 profile, d.size(), r.size(), combined.size(), misses);
-        if (misses != 0)
-            $fatal(1, "Required measured component subset is incomplete");
-    endtask
-
-    initial begin
-        string list_path, trace, line, key;
-        int trace_list, kind, combined, random_increment;
-        if (!$value$plusargs("list=%s", list_path) || !$value$plusargs("profile=%d", profile))
-            $fatal(1, "Select profile and trace list");
+    initial begin : run_coverage
+        string list_path, trace, line, hit, report_path;
+        int trace_list, kind, combined, random_increment, report_fd, misses;
+        if (!$value$plusargs("profile=%d", profile) || !$value$plusargs("report=%s", report_path))
+            $fatal(1, "Select profile and coverage report");
+        report_fd = $fopen(report_path, "w");
+        if (report_fd == 0)
+            $fatal(1, "Cannot write coverage report %s", report_path);
+        gate = new(profile);
         width_ports = profile == SMALL ? 2 : 4;
+        if ($test$plusargs("registry_only")) begin
+            void'(gate.report(report_fd, 0));
+            $fclose(report_fd);
+            $finish;
+            disable run_coverage;
+        end
+        qualify_sealed_capacity();
+        if ($test$plusargs("structural_only")) begin
+            $fclose(report_fd);
+            $finish;
+            disable run_coverage;
+        end
+        if (!$value$plusargs("list=%s", list_path))
+            $fatal(1, "Select component trace list");
         trace_list = $fopen(list_path, "r");
         if (trace_list == 0)
             $fatal(1, "Cannot open coverage input list");
@@ -341,20 +343,24 @@ module ingress_cross_top;
         $fclose(trace_list);
         if (snapshots[0] == 0 || snapshots[1] == 0)
             $fatal(1, "Both directed and random positive traces are required");
-        foreach (directed_hits[key]) begin
-            $display("DIRECTED %s", key);
+        foreach (directed_hits[hit]) begin
+            $display("DIRECTED %s", hit);
             combined++;
         end
-        foreach (random_hits[key]) begin
-            $display("RANDOM %s", key);
-            if (directed_hits.exists(key) == 0) begin
+        foreach (random_hits[hit]) begin
+            $display("RANDOM %s", hit);
+            if (directed_hits.exists(hit) == 0) begin
                 combined++;
                 random_increment++;
             end
         end
         $display("TM18_COMPONENT_HIT_COUNTS profile=%0d directed_traces=%0d random_traces=%0d directed=%0d random=%0d random_increment=%0d combined=%0d",
                  profile, snapshots[0], snapshots[1], directed_hits.num(), random_hits.num(), random_increment, combined);
-        require_measured_subset();
+        misses = gate.report(report_fd, 1);
+        $fclose(report_fd);
+        if (misses != 0)
+            $fatal(1, "Mandatory component coverage incomplete (%0d missing)", misses);
+        $display("TM18_FULL_CROSS_PASS");
         $finish;
     end
 endmodule

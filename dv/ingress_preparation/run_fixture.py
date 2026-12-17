@@ -182,14 +182,14 @@ def run_preparation(args):
         run_extra_witnesses(run, args, Case, completed, output)
     if not args.directed_only and not (args.scenario or args.fault or args.replay):
         jobs = []
-        workloads = [args.workload] if args.workload else WORKLOADS
+        workloads = [args.workload] if args.workload else (*WORKLOADS, "closure_hazards")
         seeds = [args.seed] if args.seed else SEEDS
         for profile in args.profile:
             for workload in workloads:
                 for seed in seeds:
                     name = f"p{profile}-{workload}-{seed}"
                     case = Case(run, name, seed=seed)
-                    replay = Case(run, f"{name}-replay", seed=seed) if seed == 17 and workload in WORKLOADS else None
+                    replay = Case(run, f"{name}-replay", seed=seed) if seed == 17 and workload in (*WORKLOADS, "closure_hazards") else None
                     jobs.append((case, replay, profile, workload, seed))
         with ThreadPoolExecutor(max_workers=args.jobs) as workers:
             tasks = [workers.submit(workload_pair, args.reuse_run, binary, *job) for job in jobs]
@@ -242,6 +242,15 @@ def run_extra_witnesses(run, args, Case, completed, output):
             resource_cases.append((f"p{profile}-cleanup-{fault}", profile, f"wrong_{fault}",
                                    ["+witness=capture_exchange", f"+profile={profile}",
                                     f"+cleanup_fault={fault}"]))
+    for profile in args.profile:
+        for overlap in range(4 if profile == 0 else 3):
+            resource_cases.append((f"p{profile}-all_returns-{overlap}", profile, None,
+                                   ["+witness=all_returns", f"+profile={profile}",
+                                    f"+return_overlap={overlap}"]))
+        for fault in ("missing", "duplicate"):
+            resource_cases.append((f"p{profile}-all_returns-{fault}", profile, fault,
+                                   ["+witness=all_returns", f"+profile={profile}",
+                                    f"+return_fault={fault}"]))
     rows.append(("ingress_resource_top", oracle, "TM18_RESOURCE_PASS", resource_cases, "observations"))
     packet_cases = []
     packet_faults = ("early_bind", "reorder", "binding_meta", "missing_bind", "metadata", "misroute",
@@ -334,15 +343,17 @@ def run_cross_observations(run, args, Case, completed, output):
         if (data["result"] == "PASS" and sample and not params.get("fault") and
                 not params.get("cold_replay") and not data["test"].endswith("-replay")):
             inputs[params["profile"]].append({"observations": sample,
-                                             "random": params.get("workload") in WORKLOADS})
+                                             "random": params.get("workload") in (*WORKLOADS, "closure_hazards")})
     build = Case(run, "component-cross-build")
     obj = build.path / "obj"
     binary = obj / "Vingress_cross_top"
     sources = ["rtl/include/multi_egress/tm_multi_fixed.sv", f"{DV}/ingress_raw_pkg.sv",
-               f"{DV}/ingress_policy_pkg.sv", f"{DV}/ingress_oracle_pkg.sv", f"{DV}/ingress_cross_top.sv"]
+               f"{DV}/ingress_policy_pkg.sv", f"{DV}/ingress_oracle_pkg.sv",
+               f"{DV}/ingress_coverage_pkg.sv", f"{DV}/ingress_live_fixture_pkg.sv",
+               f"{DV}/ingress_cross_top.sv"]
     step = build.execute(
         ["verilator", "--binary", "--assert", "--top-module", "ingress_cross_top", "--Mdir", obj,
-         "-j", str(args.jobs), "-MAKEFLAGS", "OPT_FAST=-O0", *sources], timeout=300)
+         "-j", str(args.jobs), "-MAKEFLAGS", "OPT_FAST=-O0", f"-I{DV}", *sources], timeout=300)
     if step["result"] != "PASS" or not binary.is_file():
         result = step["result"] if step["result"] != "PASS" else "FAIL"
         build.finish(result, step["first_failure"] or "Missing cross-observation reader")
@@ -354,11 +365,17 @@ def run_cross_observations(run, args, Case, completed, output):
         index.write_text(json.dumps(records, indent=2) + "\n")
         result = case.execute([sys.executable, "-B", HERE / "coverage_stream.py", binary,
                                index, case.path, profile], timeout=600)
-        verdict, reason = completed(result, "TM18_COMPONENT_HIT_COUNTS")
+        verdict, reason = completed(result, "TM18_FULL_CROSS_PASS")
         for line in output(result).splitlines():
-            if line.startswith(("TM18_COMPONENT_HIT_COUNTS", "TM18_COMPONENT_DENOMINATORS")):
+            if line.startswith(("TM18_COMPONENT_HIT_COUNTS", "TM18_FULL_CROSS_DENOMINATORS")):
                 print(line, flush=True)
-        case.finish(verdict, reason, parameters={"profile": profile}, artifacts={"index": str(index)})
+        report = case.path / "component-coverage.jsonl"
+        artifacts = {"index": str(index)}
+        if report.is_file():
+            artifacts["coverage"] = str(report)
+        elif verdict == "PASS":
+            verdict, reason = "FAIL", "Missing mandatory coverage report"
+        case.finish(verdict, reason, parameters={"profile": profile}, artifacts=artifacts)
 
 
 def validated_checkpoint(root, sources, current, versions):
@@ -421,6 +438,8 @@ def workload_pair(reuse, binary, baseline, replay, profile, workload, seed):
         else:
             argv = [str(binary), f"+profile={profile}", f"+workload={workload}",
                     f"+verilator+seed+{seed}", f"+record={trace}"]
+            if workload == "closure_hazards":
+                argv.append(f"+closure_seed={seed}")
             if cold:
                 argv.append(f"+replay={ref}")
             simulation = case.execute(argv, timeout=180)
@@ -442,7 +461,7 @@ def main():
     parser.add_argument("route", choices=("fixture", "candidate"))
     parser.add_argument("--candidate-revision")
     parser.add_argument("--jobs", type=int, default=4, choices=range(1, 17))
-    parser.add_argument("--workload", choices=(*WORKLOADS, "length_sweep", "abort_cancel", "abort_commit"))
+    parser.add_argument("--workload", choices=(*WORKLOADS, "length_sweep", "abort_cancel", "abort_commit", "closure_hazards"))
     parser.add_argument("--seed", type=int, choices=SEEDS)
     parser.add_argument("--directed-only", action="store_true")
     parser.add_argument("--reuse-run", type=lambda path: Path(path).resolve())

@@ -459,7 +459,7 @@ package ingress_uvm_pkg;
                 `uvm_fatal("SCENARIO", cfg.scenario)
             if (cfg.workload_name != "") begin
                 if (!(cfg.workload_name inside {"mixed", "scarcity", "malformed", "contention", "reset_reuse", "length_sweep",
-                                                    "abort_cancel", "abort_commit"}))
+                                                    "abort_cancel", "abort_commit", "closure_hazards"}))
                     `uvm_fatal("WORKLOAD", cfg.workload_name)
                 cfg.active = 0;
                 live_agent = ingress_stream_agent::type_id::create("streams", this);

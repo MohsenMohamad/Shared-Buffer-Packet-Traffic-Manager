@@ -38,7 +38,9 @@ def main(binary, manifest, directory, profile):
         inputs.append((fifo, Path(entry["observations"]), int(entry["random"])))
     listing = directory / "coverage-inputs.txt"
     listing.write_text("".join(f"{kind} {fifo}\n" for fifo, _, kind in inputs))
-    with subprocess.Popen([binary, f"+profile={profile}", f"+list={listing}"]) as reader:
+    report = directory / "component-coverage.jsonl"
+    with subprocess.Popen([binary, f"+profile={profile}", f"+list={listing}",
+                           f"+report={report}"]) as reader:
         try:
             for fifo, trace, _ in inputs:
                 stream(reader, fifo, trace)
