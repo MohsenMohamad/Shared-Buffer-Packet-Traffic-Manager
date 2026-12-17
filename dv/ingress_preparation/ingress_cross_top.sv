@@ -154,6 +154,8 @@ module ingress_cross_top;
 
     `include "ingress_cross_samples.svh"
     `include "ingress_structural_coverage.svh"
+    `include "ingress_payload_responder.svh"
+    `include "ingress_overlap_coverage.svh"
 
     typedef struct packed {
         bit live_cell;
@@ -325,6 +327,7 @@ module ingress_cross_top;
             disable run_coverage;
         end
         qualify_sealed_capacity();
+        qualify_committed_overlaps();
         if ($test$plusargs("structural_only")) begin
             $fclose(report_fd);
             $finish;

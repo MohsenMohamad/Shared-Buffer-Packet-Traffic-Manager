@@ -357,6 +357,7 @@ def run_cross_observations(run, args, Case, completed, output):
     obj = build.path / "obj"
     binary = obj / "Vingress_cross_top"
     sources = ["rtl/include/multi_egress/tm_multi_fixed.sv", f"{DV}/ingress_raw_pkg.sv",
+               f"{DV}/ingress_e2e_pkg.sv",
                f"{DV}/ingress_policy_pkg.sv", f"{DV}/ingress_oracle_pkg.sv",
                f"{DV}/ingress_coverage_pkg.sv", f"{DV}/ingress_live_fixture_pkg.sv",
                f"{DV}/ingress_cross_top.sv"]

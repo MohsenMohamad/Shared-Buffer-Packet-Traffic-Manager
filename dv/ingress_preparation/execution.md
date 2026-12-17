@@ -49,9 +49,11 @@ status exchange and full status hold, plus four first-edge faults per
 profile. Primary's five simultaneous physical returns pass at edge 52
 for four write/publication combinations. Small's three pass at edge 36
 for three combinations. Missing/duplicate return faults fire on those
-same edges. The pool and memory resource responders are extracted from
-the RX and downstream fixture state. Later exact-head outcomes and
-artifact identities appear in the draft PR.
+same edges. Both profiles compare 21 active/passive physical sink
+observations, including asynchronous reset. The extracted pool and
+memory responders also support checked old-head publication/pop and
+distinct simultaneous link actions. Exact-head outcomes and artifacts
+are indexed by the draft PR.
 
 ## Remaining obligations
 
@@ -60,7 +62,7 @@ artifact identities appear in the draft PR.
 | ADM-PREFIX, DYN-SHARED | Real scarcity, legal floors and checked observations | Full old/prefix resource and dynamic cross sets still need reachability classification | Add per-bin legal prehistories and targeted randomized closure for each remaining reachable row |
 | CAP-STAGE-STATUS | Full capture choices and sealed stage/status alternatives | Live status wrap/phase and some active capture relations remain open | Target the exact remaining ring and capture identities |
 | FMT-LIFETIME | Both prefix choices, e7/e10 deferral detectors, and sampled drain joins | Remaining abort-phase and reclaim/drain crosses need legal witnesses | Drive each remaining phase and force completed before/with/after drain |
-| WRITE-PUBLISH-RETURN, ECN-CREDIT | Maximum physical return multiplicity and pre-credit sampling checked | Singleton pop and TX lookup require explicit checked boundary observation; ECN cross is open | Add the component observation sidecar and align publication with matching credit changes |
+| WRITE-PUBLISH-RETURN, ECN-CREDIT | Maximum physical returns, old singleton pop and simultaneous distinct lookups checked | Some write/return permutations and ECN credit changes at publication are missing | Align publication with the exact missing grant, TX and cleanup deltas |
 | RESET-PHASE | Checked changed-byte reuse and dirty reset output | Full reset-phase × reused identity denominator is open | Observe each pending stage before reset and replay distinctive payload through the same IDs |
 | Signal roles and detectors | Typed ingress/control/reset/retire and physical sink roles, passive control, typed responders and packet monitor | The pool and link/RAM responders still need independent UVM interface binding and active/passive qualification; fault pairs remain open | Bind each responder to sampled pins and add missing/late/phantom negatives |
 
