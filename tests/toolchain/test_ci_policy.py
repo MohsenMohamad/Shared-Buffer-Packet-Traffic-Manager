@@ -138,6 +138,8 @@ class PolicyTests(unittest.TestCase):
                 ('push', {}, True, ('complete', False)),
                 ('workflow_dispatch', {}, True, ('complete', False)),
                 ('workflow_dispatch', {'inputs': {'memory_tx_final_qualification': 'true'}}, True, ('complete', True)),
+                ('workflow_dispatch', {'inputs': {'memory_tx_native_baseline': '100',
+                                                  'memory_tx_final_qualification': 'true'}}, True, ('complete', True)),
                 ('workflow_dispatch', {'inputs': {'memory_tx_native_baseline': '100'}}, True, ('coverage', False)),
                 ('workflow_dispatch', {'inputs': {'memory_tx_native_baseline': '100',
                                                   'memory_tx_native_source': '200'}}, False, ('archive', False)),
@@ -191,6 +193,8 @@ class PolicyTests(unittest.TestCase):
         self.assertIn('needs: [' + ', '.join((*REQUIRED, MEMORY_TX, NATIVE_REVIEW, FINAL_GATE)) + ']', workflow)
         self.assertIn("needs.policy.outputs.memory_tx == 'complete' || needs.policy.outputs.memory_tx == 'coverage'", workflow)
         self.assertIn("always() && needs.policy.outputs.memory_tx_final == 'true'", workflow)
+        summary = workflow.split('  full-ci-summary:\n')[1]
+        self.assertIn("always() && !inputs.memory_tx_native_baseline", summary)
         self.assertIn('CI_SUMMARY_NEEDS: ${{ toJSON(needs) }}', workflow)
         light = (ROOT / '.github/workflows/repository.yml').read_text()
         self.assertIn('fetch-depth: 0', light.split('  python-unit-syntax:')[0])

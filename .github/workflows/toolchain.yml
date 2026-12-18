@@ -799,7 +799,7 @@ jobs:
         run: echo "Diagnostic and result artifacts are preserved."
   full-ci-summary:
     name: full-ci-summary
-    if: ${{ always() && (!inputs.memory_tx_native_baseline || inputs.memory_tx_final_qualification) }}
+    if: ${{ always() && !inputs.memory_tx_native_baseline }}
     needs: [repository, policy, prepare, capability, pool-preparation, queue-qualification, ingress-preparation, memory-tx-qualification, memory-tx-native-review, memory-tx-final-gate]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
