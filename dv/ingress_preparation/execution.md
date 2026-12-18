@@ -2,7 +2,8 @@
 
 **PREPARATION PASS.** All 368 registered cases passed locally and on GitHub
 at `414fd20363c8972cbc57c5adbf9ef0cf08e5b5ba`.
-The 64 production-candidate results remain `NOT_RUN`.
+Production qualification remains `NOT_RUN`. The unbound candidate check
+returns exit status `64`.
 
 | Profile | Directed required hits | Independent random required hits | Combined required hits | Missing D/R/C |
 | --- | ---: | ---: | ---: | ---: |
