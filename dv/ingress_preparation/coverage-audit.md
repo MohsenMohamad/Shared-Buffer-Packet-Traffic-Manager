@@ -112,22 +112,46 @@ profiles at L=1 and L=2. They cover old allocation ranks, concurrent
 return and reservation, fragmented links, independently sampled
 lookups, RAM bubbles and asynchronous reset. The standalone bindings
 are qualified. Integration into the regular live component path remains
-open. The [detector matrix](detector-matrix.md) records the ten new
-first-edge negative pairs and the remaining qualifications.
+open. The [detector matrix](detector-matrix.md) records the first-edge
+negative pairs and the remaining qualifications.
 
 ## Published checkpoint
 
 The [machine-readable ledger](coverage-checkpoint.jsonl) contains every
 remaining identity and the original, corrected, observed, missing and
-lost counts by family and category. This snapshot includes the checked
-ECN, overlap, lifecycle, status and asynchronous reset traces. Admission,
-dynamic-policy and the final publication/reset join are still undergoing
-focused replay, so their subsequent hits are outside this snapshot.
+lost counts by family and category. The numbers are from local SV replay
+of the verified 256-case archive’s positive inputs and the qualified
+supplemental cohorts. The small replay includes the new scarcity, prefix,
+dynamic-boundary and retained-owner reset traces. The primary count is the
+verified comparison before replaying those new cohorts.
+
+All three observations forfeited by the initial sampling correction
+were subsequently reacquired through legal witnesses.
 
 | Profile | Directed missing | Independent random missing | Combined missing |
 | --- | ---: | ---: | ---: |
-| Primary | 83 of 296 | 113 of 350 | 299 of 1,017 |
-| Small | 56 of 249 | 7 of 223 | 32 of 674 |
+| Primary | 17 of 296 | 63 of 350 | 188 of 1,017 |
+| Small | 0 of 249 | 0 of 223 | 0 of 674 |
+
+### Remaining checked dependencies
+
+| Family | Profile | D | R | C |
+| --- | --- | ---: | ---: | ---: |
+| ADM-PREFIX | Primary | 14 | 62 | 180 |
+| DYN-SHARED | Primary | 3 | 0 | 8 |
+| RESET-PHASE | Primary | 0 | 1 | 0 |
+
+The admission sweep varies earlier grants, rejects and capture holes
+while building old credit and descriptor populations through real grants.
+It checks retirement on the decision edge. The remaining admission keys
+need the specific scan positions, reservation prefix, reason, and return
+mask to coincide under old-state resource precedence. A sampled return
+cannot be consumed by admission as old-free supply on the same edge.
+
+The dynamic sweep builds old H by publication, then exercises protected
+minimum and widened comparison boundaries with real same-batch grants.
+Any residual key in the ledger still requires its exact post-shared
+credit, comparison and queue-prefix relationship in a single sample.
 
 PREPARATION HOLD. The preserved 256-case hosted campaign remains the
 last complete hosted run. Production remains NOT_RUN.

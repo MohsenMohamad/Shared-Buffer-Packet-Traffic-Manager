@@ -80,7 +80,8 @@ class ingress_dynamic_sequence extends ingress_targeted_workload;
         end
     endtask
 
-    task run_boundary(ingress_dynamic_plan plan, boundary_t point, int prefix_mode = 0);
+    task run_boundary(ingress_dynamic_plan plan, boundary_t point, int prefix_mode = 0,
+                      int elsewhere = 0);
         int qid, backing_qid, peer_qid, source_lane, peer_lane, target_rank, frame;
         int old_excess, next_excess, protected_free, measured_post, bound, relation;
         int target_old, length, reserve_delta;
@@ -94,10 +95,25 @@ class ingress_dynamic_sequence extends ingress_targeted_workload;
         current_policy.minimum[backing_qid] = 11'(point.backing);
         current_policy.alpha[qid] = 13'(point.alpha);
         current_policy.alpha[peer_qid] = prefix_mode == 2 ? 13'd4096 : current_policy.alpha[peer_qid];
+        if (elsewhere != 0)
+            for (int q = 0; q < ports*CLASS_COUNT; q++)
+                if (q != qid)
+                    current_policy.alpha[q] = 13'd4096;
         offers = '0;
         sample_edge();
         frame = 1;
         populate(qid, point.held, plan, frame);
+        // At the tightest old U, each borrowing queue may retain at
+        // most 16 times U under alpha 4096. Divide the other debt across
+        // distinct queues so every earlier reservation remains legal.
+        for (int offset = 1; elsewhere != 0; offset++) begin
+            int peer_held;
+            if (offset >= ports * CLASS_COUNT)
+                $fatal(1, "Not enough queues to distribute the planned borrowing");
+            peer_held = elsewhere < 16 * point.demand ? elsewhere : 16 * point.demand;
+            populate((qid + offset) % (ports * CLASS_COUNT), peer_held, plan, frame);
+            elsewhere -= peer_held;
+        end
         source_lane = int'(plan.publisher);
         peer_lane = int'(plan.abort_source);
         if (prefix_mode != 0) begin
@@ -169,7 +185,12 @@ class ingress_dynamic_sequence extends ingress_targeted_workload;
         run_boundary(plan, '{256, 1, capacity-4, 0, 2, 2, 0});
         run_boundary(plan, '{256, 1, capacity-3, 0, 2, 1, 1});
         run_boundary(plan, '{64, 1, capacity-3, 0, 2, 1, 2});
-        protected_shapes += 8;
+        run_boundary(plan, '{512, 1, capacity-4, 2, 3, -1, 2});
+        // With no protected reservations, zero post-shared cells
+        // is possible with old U equal to the requested maximum.
+        run_boundary(plan, '{256, 0, 0, 0, max_frame/64, 0, 2}, 0, capacity-max_frame/64);
+        run_boundary(plan, '{256, 0, 0, 1, max_frame/64, 0, 2}, 0, capacity-max_frame/64-1);
+        protected_shapes += 11;
     endtask
 
     task prefix_boundaries(ingress_dynamic_plan plan);
@@ -241,7 +262,7 @@ class ingress_dynamic_sequence extends ingress_targeted_workload;
             if (capacity == 1024)
                 run_boundary(plan, '{4096, 0, 0, 0, 1, 1023, 0});
         end
-        if (active_seen < active_budget || rounding == 0 || (!random_run && protected_shapes != 16))
+        if (active_seen < active_budget || rounding == 0 || (!random_run && protected_shapes != 19))
             $fatal(1, "Dynamic workload failed its mandatory checks");
         $display("TM18_TARGETED_DYNAMIC epochs=%0d rounding=%0d independent_random=%0b active=%0d",
                  triggered, rounding, random_run, active_seen);

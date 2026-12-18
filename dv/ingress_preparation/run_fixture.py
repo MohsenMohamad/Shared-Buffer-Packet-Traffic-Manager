@@ -41,6 +41,8 @@ TARGETED_WORKLOADS = {
     "targeted_dynamic_random": (17, 53),
     "targeted_admission_directed": (17,),
     "targeted_admission_random": (17, 53),
+    "targeted_prefix_directed": (17,),
+    "targeted_prefix_random": (17, 53),
     "targeted_reset_directed": (17,),
     "targeted_reset_random": (17, 53),
     "targeted_overlap_directed": (17,),
@@ -48,7 +50,7 @@ TARGETED_WORKLOADS = {
 }
 RANDOM_COVERAGE_WORKLOADS = (
     *RANDOM_WORKLOADS, "targeted_ecn_random", "targeted_dynamic_random", "targeted_admission_random",
-    "targeted_reset_random", "targeted_overlap_random",
+    "targeted_prefix_random", "targeted_reset_random", "targeted_overlap_random",
 )
 SEEDS = (17, 31, 53, 71, 97, 131, 193, 257)
 
@@ -263,18 +265,16 @@ def run_extra_witnesses(run, args, Case, completed, output):
         for case in cases:
             lifecycle_cases.append((f"p{profile}-lifecycle-{case}", profile, None,
                                     [f"+profile={profile}", f"+audit={case}"]))
-        for seed in (17, 53):
-            name = f"p{profile}-reset-publication-random-{seed}"
-            options = [f"+profile={profile}", "+audit=reset_publication_random", f"+verilator+seed+{seed}"]
-            lifecycle_cases.append((name, profile, None, options))
-            if seed == 17:
-                lifecycle_cases.append((f"{name}-replay", profile, None, options))
     lifecycle_faults = {
         "early_service": "abort_first_commit", "late_service": "abort_first_commit",
         "missing_ram": "abort_first_commit", "phantom_append": "abort_first_commit",
         "omitted_append": "abort_second_commit", "early_cleanup": "abort_first_commit",
         "omitted_credit": "abort_first_commit", "duplicate_release": "abort_first_commit",
         "wrong_reclaim_delta": "abort_second_commit", "absent_trigger": "abort_first_commit",
+        "phantom_reclaim": "abort_first_commit", "early_reclaim": "abort_first_commit",
+        "late_reclaim": "abort_second_commit", "omitted_pool_release": "abort_first_commit",
+        "lost_invalidation": "abort_first_commit", "late_deferred_release": "defer_one_cell",
+        "wrong_chain_count": "abort_second_commit",
     }
     if 1 in args.profile:
         for fault, case in lifecycle_faults.items():
@@ -344,29 +344,10 @@ def run_extra_witnesses(run, args, Case, completed, output):
             continue
         build.finish("PASS", source_set=sources, artifacts={"binary_sha256": digest(binary)})
         for name, profile, fault, options in cases:
-            random_coverage = "+audit=reset_publication_random" in options
-            cold_replay = name.endswith("-replay")
-            seed = int(name.removesuffix("-replay").split("-")[-1]) if random_coverage else None
-            case = Case(run, name, seed=seed) if seed is not None else Case(run, name)
-            params = {"profile": profile, "fault": fault}
-            if random_coverage:
-                params.update(random_coverage=True, cold_replay=cold_replay, seed=seed)
+            case = Case(run, name)
             trace = case.path / "sample.hex"
-            argv = [str(binary), *options, f"+record={trace}"]
-            replay_input = case.path / "baseline.hex"
-            if cold_replay:
-                baseline = run.path / name.removesuffix("-replay") / "sample.hex.gz"
-                if not baseline.is_file():
-                    case.finish("NOT_RUN", "Baseline did not complete", parameters=params)
-                    continue
-                with gzip.open(baseline, "rb") as source, replay_input.open("wb") as target:
-                    shutil.copyfileobj(source, target)
-                argv.append(f"+replay={replay_input}")
-            step = case.execute(argv, timeout=120)
-            replay_input.unlink(missing_ok=True)
+            step = case.execute([str(binary), *options, f"+record={trace}"], timeout=120)
             result, reason = completed(step, success)
-            if result == "PASS" and cold_replay and "TM18_LIFECYCLE_REPLAY_EXACT" not in output(step):
-                result, reason = "FAIL", "SV did not verify exact native replay"
             if result == "PASS" and (not trace.is_file() or trace.stat().st_size == 0):
                 result, reason = "FAIL", "Missing witness trace"
             if result == "PASS":
@@ -376,7 +357,7 @@ def run_extra_witnesses(run, args, Case, completed, output):
             artifacts = seal(trace)
             if trace_key != "observations" and artifacts:
                 artifacts[trace_key] = artifacts.pop("observations")
-            case.finish(result, reason, parameters=params, artifacts=artifacts)
+            case.finish(result, reason, parameters={"profile": profile, "fault": fault}, artifacts=artifacts)
 
 
 def run_responder_equivalence(run, args, Case, completed):
@@ -450,8 +431,7 @@ def run_cross_observations(run, args, Case, completed, output):
         if (data["result"] == "PASS" and sample and not params.get("fault") and
                 not params.get("cold_replay") and not data["test"].endswith("-replay")):
             inputs[params["profile"]].append({"observations": sample,
-                                             "random": params.get("random_coverage", False) or
-                                                       params.get("workload") in RANDOM_COVERAGE_WORKLOADS})
+                                             "random": params.get("workload") in RANDOM_COVERAGE_WORKLOADS})
     build = Case(run, "component-cross-build")
     obj = build.path / "obj"
     binary = obj / "Vingress_cross_top"

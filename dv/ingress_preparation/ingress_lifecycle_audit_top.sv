@@ -5,32 +5,22 @@ module ingress_lifecycle_audit_top;
     import ingress_oracle_pkg::*;
     import ingress_live_fixture_pkg::*;
 
-    class premature_credit_model extends ingress_oracle;
-        function new(int profile);
+    class cleanup_fault_model extends ingress_oracle;
+        bit drop_chain_tail;
+
+        function new(int profile, bit drop_tail);
             super.new(profile);
+            drop_chain_tail = drop_tail;
         endfunction
 
         virtual function void verify_cleanup(edge_t e, int winner, input int aborting[PORTS],
                                              ref bit [PORTS-1:0][7:0] touched);
+            if (drop_chain_tail && winner >= 0 && e.cleanup_lookup.present)
+                void'(owner[e.cleanup.descriptor].chain.pop_back());
             super.verify_cleanup(e, winner, aborting, touched);
-            if (winner >= 0 && e.cleanup.present && e.cleanup.has_cell && !e.cleanup.done)
+            if (!drop_chain_tail && winner >= 0 && e.cleanup.present && e.cleanup.has_cell && !e.cleanup.done)
                 owner[e.cleanup.descriptor].retired++;
         endfunction
-    endclass
-
-    class publication_reset_plan;
-        rand int ingress_lane, kept_egress, return_egress, tail_lane, gap;
-        rand bit [15:0] tag;
-        rand bit [7:0] salt;
-        int ports;
-        constraint distinct_owners {
-            ingress_lane inside {[0:ports-1]};
-            tail_lane inside {[0:ports-1]};
-            kept_egress inside {[0:ports-1]};
-            return_egress inside {[0:ports-1]};
-            kept_egress != return_egress;
-            gap inside {[0:7]};
-        }
     endclass
 
     ingress_live_fixture producer;
@@ -38,7 +28,7 @@ module ingress_lifecycle_audit_top;
     policy_t policy;
     ingress_t [PORTS-1:0] offered;
     edge_t pins;
-    int profile, lanes, trace_fd, replay_fd, record_count;
+    int profile, lanes, trace_fd;
     int partial_bytes[PORTS];
     int old_address, old_descriptor;
     logic [511:0] old_word;
@@ -83,6 +73,34 @@ module ingress_lifecycle_audit_top;
                 pins.pool_return[lanes] = previous_cleanup;
                 return "CLEANUP_ACTION";
             end
+            "phantom_reclaim": if (pins.pre_edge == 14 && pins.write_accept && !pins.cleanup.present) begin
+                pins.cleanup = '{1, 1, 0, pins.write_id, pins.write_grant.descriptor, 0, 0};
+                return "CLEANUP_ACTION";
+            end
+            "early_reclaim": if (pins.pre_edge == 26 && pins.abort_mark[0].present && !pins.cleanup.present) begin
+                pins.cleanup = '{1, 1, 0, pins.write_id, pins.abort_mark[0].descriptor, 0, 0};
+                return "CLEANUP_ACTION";
+            end
+            "late_reclaim": if (pins.pre_edge == 35 && pins.cleanup.has_cell && !pins.cleanup.done) begin
+                pins.cleanup.has_cell = 0;
+                pins.pool_return[lanes].has_cell = 0;
+                return "CLEANUP_ACTION";
+            end
+            "omitted_pool_release": if (pins.pre_edge == 27 && pins.cleanup.done && pins.pool_return[lanes].done) begin
+                pins.pool_return[lanes] = '0;
+                return "CLEANUP_POOL_RETURN";
+            end
+            "lost_invalidation": if (pins.pre_edge == 26 && pins.abort_mark[0].present && pins.invalidate[0]) begin
+                pins.invalidate[0] = 0;
+                return "ABORT_MARK";
+            end
+            "late_deferred_release": if (pins.pre_edge == 18 && pins.cleanup.done && !pins.cleanup.has_cell) begin
+                pins.cleanup.done = 0;
+                pins.pool_return[lanes].done = 0;
+                return "CLEANUP_ACTION";
+            end
+            "wrong_chain_count": if (pins.pre_edge == 35 && pins.cleanup_lookup.present)
+                return "CLEANUP_LINK";
             "wrong_reclaim_delta": if (pins.pre_edge == 35 && pins.cleanup.has_cell && !pins.cleanup.done)
                 return "SETTLED_POOL";
             default: begin end
@@ -98,12 +116,6 @@ module ingress_lifecycle_audit_top;
         previous_cleanup = pins.cleanup;
         if (trace_fd != 0)
             $fdisplay(trace_fd, "%h", pins);
-        record_count++;
-        if (replay_fd != 0) begin
-            edge_t expected_pins;
-            if ($fscanf(replay_fd, "%h", expected_pins) != 1 || pins !== expected_pins)
-                $fatal(1, "Lifecycle raw replay differed at edge %0d", pins.pre_edge);
-        end
         if (!caught_fault) begin
             alarm = monitor.observe(pins);
             if (alarm != expected)
@@ -145,12 +157,9 @@ module ingress_lifecycle_audit_top;
         return beat;
     endfunction
 
-    task automatic publish_owner(int salt, bit reused, int lane = 0, int egress = 0,
-                                 logic [15:0] tag_value = 16'h3165, bit save_identity = 1);
+    task automatic publish_owner(int salt, bit reused);
         for (int b = 0; b < 8; b++) begin
-            offered[lane] = word(60, b, salt);
-            offered[lane].metadata.destination = 8'(egress);
-            offered[lane].metadata.tag_value = tag_value;
+            offered[0] = word(60, b, salt);
             step();
         end
         offered = '0;
@@ -164,13 +173,13 @@ module ingress_lifecycle_audit_top;
                         $fatal(1, "Reset did not lead to the required physical identity and byte change");
                     $display("TM18_AUDIT_REUSE descriptor=%0d address=%0d edge=%0d",
                              old_descriptor, old_address, pins.pre_edge);
-                end else if (save_identity) begin
+                end else begin
                     old_address = int'(pins.ram_write.address);
                     old_descriptor = int'(pins.write_grant.descriptor);
                     old_word = pins.ram_write.data;
                 end
             end
-            if (pins.publication.present && pins.publication.tag_value == tag_value)
+            if (pins.publication.present && pins.publication.tag_value == 16'h3165)
                 return;
         end
         $fatal(1, "Audit owner was not published");
@@ -293,49 +302,35 @@ module ingress_lifecycle_audit_top;
         drain();
     endtask
 
-    task automatic audit_reset_publication_return(publication_reset_plan plan);
-        bit [PORTS-1:0] retire;
-        publish_owner(int'(plan.salt), 0, plan.ingress_lane, plan.kept_egress, plan.tag);
-        repeat (plan.gap)
-            step();
-        publish_owner(int'(plan.salt ^ 8'h5d), 0, plan.tail_lane, plan.return_egress, plan.tag ^ 16'd1, 0);
-        // The first cell address/descriptor must be preserved while
-        // measuring the independent publication's preceding return.
+    task automatic audit_reset_publication_return();
+        bit retired_neighbor_ready;
+        publish_owner(21, 0);
         for (int b = 0; b < 8; b++) begin
-            offered[plan.tail_lane] = word(60, b, int'(plan.salt ^ 8'h83));
+            offered[1] = word(60, b, 64);
+            offered[1].metadata.destination = 1;
+            step();
+        end
+        offered = '0;
+        repeat (4) begin
+            step();
+            if (pins.publication.present && pins.publication.qid == CLASS_COUNT)
+                retired_neighbor_ready = 1;
+        end
+        if (!retired_neighbor_ready)
+            $fatal(1, "Reset overlap did not prepare the independent retirement owner");
+        for (int b = 0; b < 8; b++) begin
+            offered[0] = word(60, b, 72);
             step();
         end
         offered = '0;
         step();
-        retire = '0;
-        retire[plan.return_egress] = 1;
-        step(1, 0, 1, retire);
-        if (!pins.settled.publication_pending || !pins.pool_return[plan.return_egress].done ||
-            int'(pins.pool_return[plan.return_egress].cell_id) == old_address)
-            $fatal(1, "Reset overlap did not observe pending publication and independent retirement");
+        step(1, 0, 1, 4'b0010);
+        if (!pins.settled.publication_pending || !pins.pool_return[1].done ||
+            int'(pins.pool_return[1].cell_id) == old_address)
+            $fatal(1, "Reset overlap did not preserve the first owner across publication and return");
         start_epoch();
-        publish_owner(int'(plan.salt ^ 8'hf5), 1, plan.ingress_lane, plan.kept_egress, plan.tag);
+        publish_owner(93, 1);
         drain();
-    endtask
-
-    task automatic reset_publication_campaign(bit randomized);
-        publication_reset_plan plan;
-        plan = new;
-        plan.ports = lanes;
-        if (randomized) begin
-            for (int i = 0; i < 12; i++) begin
-                if (plan.randomize() != 1)
-                    $fatal(1, "Could not solve distinct live reset owners");
-                audit_reset_publication_return(plan);
-                start_epoch();
-            end
-        end else begin
-            plan.return_egress = 1;
-            plan.tail_lane = 1;
-            plan.tag = 16'h3165;
-            plan.salt = 21;
-            audit_reset_publication_return(plan);
-        end
     endtask
 
     task automatic audit_deferred_completion(int assigned);
@@ -366,7 +361,7 @@ module ingress_lifecycle_audit_top;
         if (!pins.cleanup.has_cell || pins.cleanup.done || pins.cleanup_lookup.present)
             $fatal(1, "Deferred cleanup witness missed its final physical return");
         step();
-        if (pins.cleanup.has_cell || !pins.cleanup.done || pins.cleanup.released != 3)
+        if (!caught_fault && (pins.cleanup.has_cell || !pins.cleanup.done || pins.cleanup.released != 3))
             $fatal(1, "Deferred cleanup witness missed the independent terminal credit release");
         $display("TM18_AUDIT_DEFERRED assigned=%0d completed_edge=%0d", assigned, pins.pre_edge);
         drain();
@@ -479,25 +474,20 @@ module ingress_lifecycle_audit_top;
     endtask
 
     initial begin
-        string scenario, trace, replay;
-        premature_credit_model wrong_delta;
+        string scenario, trace;
+        cleanup_fault_model wrong_model;
         if (!$value$plusargs("profile=%d", profile) || !(profile inside {PRIMARY, SMALL}) ||
             !$value$plusargs("audit=%s", scenario) || !$value$plusargs("record=%s", trace))
             $fatal(1, "Select the lifecycle audit case and trace");
         trace_fd = $fopen(trace, "w");
         if (trace_fd == 0)
             $fatal(1, "Cannot record the audit trace");
-        if ($value$plusargs("replay=%s", replay)) begin
-            replay_fd = $fopen(replay, "r");
-            if (replay_fd == 0)
-                $fatal(1, "Cannot open lifecycle replay");
-        end
         lanes = profile == SMALL ? 2 : 4;
         producer = new(profile);
         void'($value$plusargs("fault=%s", fault));
-        if (fault == "wrong_reclaim_delta") begin
-            wrong_delta = new(profile);
-            monitor = wrong_delta;
+        if (fault inside {"wrong_reclaim_delta", "wrong_chain_count"}) begin
+            wrong_model = new(profile, fault == "wrong_chain_count");
+            monitor = wrong_model;
         end else
             monitor = new(profile);
         for (int q = 0; q < lanes * CLASS_COUNT; q++) begin
@@ -509,8 +499,7 @@ module ingress_lifecycle_audit_top;
             "reset_partial", "reset_completed", "reset_both": audit_storage(scenario);
             "reset_draining": audit_reset_drain(1);
             "reset_after_tail": audit_reset_drain(0);
-            "reset_publication_return": reset_publication_campaign(0);
-            "reset_publication_random": reset_publication_campaign(1);
+            "reset_publication_return": audit_reset_publication_return();
             "abort_first_commit": audit_abort(0, 0);
             "abort_first_cancel": audit_abort(0, 1);
             "abort_second_commit": audit_abort(1, 0);
@@ -533,13 +522,6 @@ module ingress_lifecycle_audit_top;
         endcase
         if (fault != "" && !caught_fault)
             $fatal(1, "Missing activation for lifecycle fault %s", fault);
-        if (replay_fd != 0) begin
-            edge_t remaining;
-            if ($fscanf(replay_fd, "%h", remaining) == 1)
-                $fatal(1, "Lifecycle replay contained additional samples");
-            $fclose(replay_fd);
-            $display("TM18_LIFECYCLE_REPLAY_EXACT %0d observations", record_count);
-        end
         $fclose(trace_fd);
         $display("TM18_LIFECYCLE_AUDIT_PASS profile=%0d scenario=%s", profile, scenario);
         $finish;

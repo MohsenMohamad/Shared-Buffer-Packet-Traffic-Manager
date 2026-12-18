@@ -2,8 +2,13 @@ class ingress_reset_plan extends ingress_ecn_plan;
     randc bit [2:0] phase;
     rand bit long_abort;
     rand bit defer_reset;
+    rand int unsigned return_offset, owner_gap;
 
-    constraint reachable_phase {phase < 6;}
+    constraint reachable_phase {
+        phase < 6;
+        return_offset inside {[1:ports-1]};
+        owner_gap inside {[0:7]};
+    }
 
     function new(string name = "ingress_reset_plan");
         super.new(name);
@@ -85,13 +90,24 @@ class ingress_reset_sequence extends ingress_targeted_workload;
             2: prepare_abort(plan, 1, 0);
             3: prepare_abort(plan, 0, 0);
             4: begin
+                int return_egress, return_qid;
+                return_egress = (int'(plan.egress) + int'(plan.return_offset)) % ports;
+                return_qid = CLASS_COUNT * return_egress + int'(plan.traffic_class);
+                // Keep the first physical identity live while a different
+                // owner retires at the final write of a third packet.
+                repeat (plan.owner_gap)
+                    sample_edge();
+                send_tail(int'(plan.abort_source), 0, 60, plan, 7, 0, return_qid);
+                wait_old_owner(return_qid, plan.tag_seed ^ 16'd7);
                 send_tail(p, 0, 60, plan, 2, 0);
                 sample_edge();
                 retire = '0;
-                retire[plan.egress] = 1;
+                retire[return_egress] = 1;
                 sample_edge(retire);
-                if (!observed.settled.publication_pending || !observed.pins.pool_return[plan.egress].done)
-                    $fatal(1, "Reset target missed checked simultaneous pending publication and retirement");
+                if (!observed.settled.publication_pending || !observed.pins.pool_return[return_egress].done ||
+                    observed.pins.pool_return[return_egress].cell_id == old_owner.first_cell ||
+                    observed.settled.pool.held[qid] != 2)
+                    $fatal(1, "Reset target missed publication and retirement with a distinct retained owner");
             end
             5: begin
                 for (int b = 0; b < 8; b++) begin
@@ -147,6 +163,8 @@ class ingress_reset_sequence extends ingress_targeted_workload;
                 plan.payload_seed = 32'ha9d1861d;
                 plan.long_abort = 1;
                 plan.defer_reset = 0;
+                plan.return_offset = 1;
+                plan.owner_gap = 0;
             end
             epoch(plan);
         end
