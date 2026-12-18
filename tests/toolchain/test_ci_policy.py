@@ -193,7 +193,9 @@ class PolicyTests(unittest.TestCase):
         self.assertIn("always() && needs.policy.outputs.memory_tx_final == 'true'", workflow)
         self.assertIn('CI_SUMMARY_NEEDS: ${{ toJSON(needs) }}', workflow)
         light = (ROOT / '.github/workflows/repository.yml').read_text()
-        self.assertIn('fetch-depth: 0', light.split('  python-unit-syntax:')[0])
+        contracts, units_job = light.split('  python-unit-syntax:')
+        self.assertIn('fetch-depth: 0', contracts)
+        self.assertIn('fetch-depth: 0', units_job)
         self.assertIn('python3 tools/check_repository.py --pr-diff', light)
         self.assertIn('python3 tools/check_light.py', light)
         for forbidden in ('doctor', 'make lint', 'prepare', 'native-prerequisites', 'verilator'):
