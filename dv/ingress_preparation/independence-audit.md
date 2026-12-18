@@ -14,9 +14,12 @@ sampled interfaces and have no handle to a driver or its expected data.
 | Deferral | Simulation factors only the known pending set and observed events. TM20 formal carries the guarantee for all legal future arrivals, input gaps, resources and sink stalls. |
 | Storage | The fixed two-cell fixture supplies abstract RAM preload. Earlier observed ingress traffic is a content source and gives no ingress staging or write-timing credit. |
 
-Remaining qualification includes full capture/staging choices, ring
-wrap with simultaneous completions, further oracle-perturbation pairs,
-and the composed memory/TX monitor independence audit at production bind.
+The final TM18 campaign qualified the capture and staging choices, ring
+wrap with simultaneous completions, and the oracle-perturbation pairs.
+The typed responder and sink monitors compared observations in active and
+passive configurations. The passive peers sampled the interface through
+the same monitors without a driver. TM20 audits the composed memory/TX
+monitors at production bind. [Execution record](execution.md) · [TM20 plan](qualification-plan.md#production-binding-and-substitution)
 
 At the published geometry, three good closures on a lane span at least
 nine edge intervals. A short gap can follow a full-cell close only when
@@ -27,5 +30,5 @@ its oldest word, and a granted-frame abort cancellation invalidates it.
 Even the earliest arrival pattern, with successive gaps 1 and 8, leaves
 at most two completed words. Including one partial cell bounds live
 staging occupancy by three under these writer and ownership guarantees.
-An abstract observation fixture starting at stage four still needs a
-separate legal-choice qualification.
+The sealed four-slot observation fixture separately qualified those legal
+choices. [Coverage registry](coverage-registry.md)

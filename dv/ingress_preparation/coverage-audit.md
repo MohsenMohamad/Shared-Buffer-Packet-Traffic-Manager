@@ -117,16 +117,18 @@ fixtures compared 2,316 primary and 84 small pool observations and
 15 link/RAM observations at each profile and latency. They checked
 that a descriptor retired from a saturated pool becomes allocatable
 on the next edge and covered concurrent return and reservation,
-fragmented links, independently sampled lookups, RAM bubbles and reset. The standalone bindings
-are qualified. Integration into the regular live component path remains
-open. The [detector matrix](detector-matrix.md) records the first-edge
-negative pairs and the remaining qualifications.
+fragmented links, independently sampled lookups, RAM bubbles and reset.
+The pool, link/RAM and physical sink agent qualifications are complete
+at their TM18 fixture interfaces. Production observer binding and RAM
+substitution are specified in the [TM20 plan](qualification-plan.md#production-binding-and-substitution).
+The [detector matrix](detector-matrix.md) records the qualified first-edge
+negative pairs.
 
-## Published checkpoint
+## Focused replay before the final campaign
 
-The [machine-readable ledger](coverage-checkpoint.jsonl) contains every
-remaining identity and the original, corrected, observed, missing and
-lost counts by family and category. The numbers are from local SV replay
+The [machine-readable ledger](coverage-checkpoint.jsonl) records the
+original and corrected requirements, observed and missing counts, and
+lost hits by family and category. The numbers are from local SV replay
 of the verified 256-case archive’s positive inputs and the qualified
 supplemental cohorts.
 
@@ -138,7 +140,7 @@ were subsequently reacquired through legal witnesses.
 | Primary | 0 of 296 | 0 of 350 | 0 of 1,017 |
 | Small | 0 of 249 | 0 of 223 | 0 of 674 |
 
-The checked focused replay reaches every registered category on both
-profiles. The final registered local and hosted campaign results are
-tracked in [draft PR #55](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/pull/55).
-Production remains NOT_RUN.
+The focused replay reached every registered category on both profiles.
+The subsequent 368-case registered campaign passed locally and on GitHub
+with the same coverage denominators and zero misses. Production remains
+`NOT_RUN`. [Final execution record](execution.md)

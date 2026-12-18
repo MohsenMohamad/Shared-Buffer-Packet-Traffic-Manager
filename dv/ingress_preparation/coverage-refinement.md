@@ -2,7 +2,10 @@
 
 This refinement follows freeze `6abf05aebdeaba6140496a92c2dae546dd1f9d08`.
 It fixes the executed denominators below before the expanded campaign. The
-full mandatory matrix remains the one in [freeze.md](freeze.md).
+full mandatory matrix starts in [freeze.md](freeze.md). The later
+[scope revision](scope-revision.md) governs the composed storage workloads.
+The [execution record](execution.md) reports closure of the final TM18
+requirements.
 
 | Configuration | Checked directed fixture denominator | Continuous execution denominator |
 | --- | --- | --- |
@@ -22,7 +25,7 @@ after final drain. Replay compares every raw edge, including empty active
 and reset edges, in SV. Runtime execution counts and checked functional
 bins represent different obligations.
 
-## Remaining cross denominators
+## Cross requirements at this checkpoint
 
 Admission and rotation require old/prefix resource distinctions. Oversized
 or invalid routes do not require a QID bin. A rejected decision cannot
@@ -41,7 +44,8 @@ reuse requires the same address/descriptor/tag with independently checked
 new bytes. Downstream crosses require actual issue, response, slot and
 transfer samples at the applicable latency.
 
-The remaining reachable cross sets must be enumerated with witnesses
-before their closure campaign. The directed fixture flags and continuous
-execution denominators above do not reduce those requirements. Production
-binding, production mutations and actual proofs are NOT_RUN.
+The subsequent [component registry](coverage-registry.md) enumerates the
+reachable crosses and the [coverage audit](coverage-audit.md) records their
+witnesses and exclusions. The directed fixture and continuous execution
+denominators above are the historical checkpoint. Production binding,
+production mutations and actual proofs are `NOT_RUN` in TM18.

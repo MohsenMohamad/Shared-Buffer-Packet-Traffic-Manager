@@ -27,8 +27,8 @@ responses visible across reset without a live reservation. Separate SV
 fault pairs target wrong destination slot, omitted eligible final offer,
 and stale capture. A fault must match its expected first detector and edge.
 
-The approved plan also requires simultaneous egress arbitration, six occupied
-prefetch slots, related issue and retirement credit transitions, successor
-binding and promotion, concurrent independent lookups, and storage-connected
-workload and hazard crosses. This dedicated fixture campaign does not close
-those denominators.
+TM20 qualifies simultaneous egress arbitration, six occupied prefetch
+slots, related issue and retirement credit transitions, successor binding
+and promotion, concurrent independent lookups, and the composed workload
+and hazard crosses. The approved scope retains the directed storage
+fixtures above in TM18. [Approved scope revision](scope-revision.md) · [TM20 plan](qualification-plan.md) · [Final execution record](execution.md)

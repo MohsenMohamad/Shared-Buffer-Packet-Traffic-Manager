@@ -29,6 +29,31 @@ epoch. If production always completes on the last reclaim, prove deferral
 unreachable and reach immediate, multi-cell, and contended completion
 covers. Deferred choices remain mandatory TM18 oracle fixtures.
 
+## Production binding and substitution
+
+TM18 completed the standalone active/passive qualification of the pool,
+link/RAM and physical sink agents. The component fixture uses native
+responders for legal caller transactions. The directed storage fixture
+uses controlled RAM preload and read/return witnesses. Those fixtures and
+their acceptance tests are part of the completed TM18 campaign.
+[Execution record](execution.md) · [Coverage audit](coverage-audit.md)
+
+TM20 binds the independent observers to the actual production ingress,
+pools, queues/scheduler, Memory/TX, RAM ports and egress. Use passive agents
+on production-driven pins. Sample actual old-free IDs and rank offers,
+admission, writes and append, both independent lookups, publication and
+binding, read issue and due-slot capture, accepted egress transfers, and
+TX and abort return lanes. Derive physical TX returns from accepted finals
+and check cleanup against observed marks and releases. The sink may drive
+legal readiness while its monitor samples the actual transfers.
+
+Qualify the external untagged RAM substitute and each matching composed
+store at primary and small × L=1/2. Verify distinct-address concurrent
+read and write, the due data and slot association, bubbles, reset and
+reuse. Audit the production monitors before relying on their observations.
+The composed workload, mutation, timing and all-futures FMT-06 gates
+below are TM20 qualification. [Ingress boundary](../../docs/implementation/ingress-boundary.md) · [Implementation plan](../../docs/implementation/plan.md) · [Approved scope revision](scope-revision.md)
+
 ## Composed execution
 
 Compose real RX, pools, queue/scheduler, Memory/TX, RAM and sink at primary

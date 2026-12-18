@@ -168,5 +168,7 @@ workloads, whose seed lists and stimuli are preserved.
 
 The [coverage audit](coverage-audit.md) preserves the original identity
 set and records each sampling correction or reachability exclusion with
-its contract argument and legal neighbors. The current exact missing
-identities are indexed by profile and category in the audit checkpoint.
+its contract argument and legal neighbors. The [coverage ledger](coverage-checkpoint.jsonl)
+records the profile and category counts from the focused replay. The final
+registered campaign passed the same denominators with zero misses.
+[Execution record](execution.md)

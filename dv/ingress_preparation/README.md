@@ -1,8 +1,13 @@
 # Independent ingress preparation
 
-**HOLD.** TM18 checks the live ingress component and qualifies an
-input-derived packet scoreboard for TM20 binding. The directed storage
-fixture retains both profiles and latencies. Production is NOT_RUN.
+**PREPARATION PASS.** All 368 registered cases passed locally and on GitHub.
+Primary and small met every mandatory directed, independent-random and
+combined obligation. Production remains `NOT_RUN`. The coverage table,
+archived inputs and exact revision are in the [execution record](execution.md).
+
+TM18 qualified the typed pool, link/RAM and sink agents in active and
+passive modes. The [TM20 plan](qualification-plan.md#production-binding-and-substitution)
+identifies the production connections and RAM substitutions to qualify.
 
 ```sh
 make multi-egress-ingress-preparation
