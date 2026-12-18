@@ -6,16 +6,16 @@ observations under the registered preparation result.
 
 | Family | Executed witness or negative | Remaining qualification |
 | --- | --- | --- |
-| Sample/trigger | Missing, duplicate and mixed-edge samples. Removed rank detector must reveal qualification failure. | Self-test additional missing trigger predicates in each optional sub-suite. |
+| Sample/trigger | Missing, duplicate and mixed-edge samples. Removed rank detector must reveal qualification failure. | The missing aligned abort trigger and the missing packet trigger have separate negative cases. |
 | Capture and order | Illegal bypass, wrong prefix, wrong cursor, duplicate rank, both full capture choices and seven sealed full-stage choices per profile. Remote-write phantom exchange and missing partial service alarm at the seeded edge. | All live capacity and status crosses are credited in the checkpoint. |
-| Admission and resource | Dynamic U=10 and U=9 with old H=0. Last descriptor with same-edge return, one cell with early reject and later grant. | Complete reason, rank, resource and return mask coverage with targeted constrained-random replay. |
+| Admission and resource | Dynamic U=10 and U=9 with old H=0. Last descriptor with same-edge return, one cell with early reject and later grant. | Joint reason, rank, resource and return-mask coverage passed both profiles. |
 | Write/publication | Byte, predecessor link, mark, early publication and phantom grant negatives. Both abort-prefix write choices. Four primary and three small witnesses return every physical lane. Omitting a return hits SETTLED_POOL and duplicating the descriptor hits RETURN_OWNER on the same edge. Bypassing the old singleton and corrupting the TX successor each alarm on the actual overlap edge. | Append and capture commitment detectors are listed below. Every registered overlap is credited. |
 | Status capacity | Sealed full exchange and full hold at wrap. Premature insertion and phantom ready-write hit STATUS_INSERT and STATUS_COMPLETE at the seeded edge. | Both profiles pass the live status cross and retain the sealed capacity checks. |
-| Cleanup | Isolated legal and immediate neighbors, arrivals after and before the next grant, four-mark immediate failure. Limit 2 legal and limit 4 first failure at deadline. | Full error phase/assigned prefix/drain/completion cross, phantom cleanup and every early or late physical release. |
-| Wrong model delta | Suppress the model's accepted retirement credit while keeping all sampled actions intact. Require SETTLED_POOL at the same edge. | Additional independent crosschecks for chain count and abort-credit mutations. |
+| Cleanup | Isolated legal and immediate neighbors, arrivals after and before the next grant, four-mark immediate failure. Limit 2 legal and limit 4 first failure at deadline. | The lifetime cross passed. Phantom, early, delayed and duplicate reclaim or release are checked below. |
+| Wrong model delta | Suppress the model's accepted retirement credit while keeping all sampled actions intact. Require SETTLED_POOL at the same edge. | Independent lost-chain and early abort-credit model faults are checked below. |
 | Storage | At both latencies on both profiles, wrong due slot, omitted eligible final, and stale prefetch capture. | Retain production slot and read arbitration qualification through audited TM20 monitors. |
 | End-to-end | Real two-egress interleaving, repeated tag and descriptor reuse, partial keeps, maximum frame and dirty reset. Faults cover early/missing binding, same-queue reorder, wrong binding payload, wrong metadata/destination/data, duplication, hold loss, early/missing last, early reuse, omitted tail and stale output. | Qualification of production observer adapters and the composed hazard covers. |
-| Shutdown | Nonempty component shutdown and missing end-to-end output detected at the first drain check. | Exercise other lifecycle phase cancellations at full mandatory coverage. |
+| Shutdown | Nonempty component shutdown and missing end-to-end output detected at the first drain check. | Every registered reset-phase reuse obligation passed with the checked lifetimes. |
 
 The deterministic storage regression supplies its RAM preload at the
 downstream boundary. Earlier ingress bytes exist only as the independent

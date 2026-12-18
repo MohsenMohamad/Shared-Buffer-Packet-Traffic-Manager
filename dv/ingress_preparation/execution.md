@@ -62,16 +62,20 @@ witnesses, supplemental seeds and current gaps. The previous complete hosted
 campaign [49981101488](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/49981101488)
 remains the 256-case reference. The new checkpoint used focused local runs and SV replay of the archived observations.
 
-## Remaining obligations
+## Focused closure
 
-| Requirement | Evidence | Technical blocker | Smallest remaining action |
-| --- | --- | --- | --- |
-| ADM-PREFIX, DYN-SHARED | Real scarcity, legal floors and checked observations | Full old/prefix resource and dynamic cross sets still need reachability classification | Add per-bin legal prehistories and targeted randomized closure for each remaining reachable row |
-| CAP-STAGE-STATUS | Full capture choices and sealed stage/status alternatives | Live status wrap/phase and some active capture relations remain open | Target the exact remaining ring and capture identities |
-| FMT-LIFETIME | Both prefix choices, e7/e10 deferral detectors, and sampled drain joins | Remaining abort-phase and reclaim/drain crosses need legal witnesses | Drive each remaining phase and force completed before/with/after drain |
-| WRITE-PUBLISH-RETURN, ECN-CREDIT | Maximum physical returns, old singleton pop and simultaneous distinct lookups checked | The publication/credit sweep closes all ECN obligations. See the audit for the current write/return result | Preserve the exact overlap traces and use the current register to target any remaining write crosses |
-| RESET-PHASE | Checked changed-byte reuse and dirty reset output | Full reset-phase × reused identity denominator is open | Observe each pending stage before reset and replay distinctive payload through the same IDs |
-| Signal roles and detectors | Typed ingress/control/reset/retire and physical sink roles, passive control, typed responders and packet monitor | The standalone pool and link/RAM UVM bindings pass active/passive equivalence. Integrated live-path qualification and remaining fault pairs are open | Bind the responders to the live sampled path and add remaining negative/clean pairs |
+The SV gate passed all 296 directed, 350 independent-random and 1,017
+combined primary obligations and all 249 directed, 223 independent-random
+and 674 combined small obligations. The [coverage ledger](coverage-checkpoint.jsonl)
+records the required, observed and missing counts per family and category.
+The archived 256-case cohort and supplemental inputs were replayed from raw
+observations. All three initially forfeited hits were recovered with legal
+witnesses under the tightened sampling predicates.
+
+The responder bindings passed active/passive equivalence at both profiles
+and RAM latencies. The [detector matrix](detector-matrix.md) lists the verified
+first-edge negatives and their clean neighbors. The final registered local
+and hosted campaign results are tracked in draft PR #55.
 
 The [scope revision](scope-revision.md) moves the 160 continuous
 storage-connected preparation runs and composed TX hazards to TM20.
