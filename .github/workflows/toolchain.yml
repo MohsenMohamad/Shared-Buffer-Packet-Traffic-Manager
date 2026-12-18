@@ -529,9 +529,8 @@ jobs:
         run: |
           tar --zstd -xpf .build/toolchain-transfer/toolchain.tar.zst
           python3 tools/toolchain_cache.py validate
-          git fetch --no-tags origin main
           mkdir -p .build/runs
-          python3 tools/memory_tx_identity.py --checkout "$DV_REVISION" --main FETCH_HEAD > ".build/runs/verified-merge-$PROFILE-l$LATENCY-$BOUNDARY.json"
+          python3 tools/memory_tx_identity.py --checkout "$DV_REVISION" --main refs/remotes/origin/main > ".build/runs/verified-merge-$PROFILE-l$LATENCY-$BOUNDARY.json"
           printf 'RTL_REVISION=%s\n' "$(jq -er .merged_production_revision ".build/runs/verified-merge-$PROFILE-l$LATENCY-$BOUNDARY.json")" >> "$GITHUB_ENV"
           cat ".build/runs/verified-merge-$PROFILE-l$LATENCY-$BOUNDARY.json"
           test "$(git rev-parse HEAD)" = "$DV_REVISION"
@@ -669,8 +668,7 @@ jobs:
       - name: Verify all 24 archived production identities
         if: env.FINAL_QUALIFICATION == 'true'
         run: |
-          git fetch --no-tags origin main
-          python3 tools/memory_tx_identity.py --checkout "$DV_REVISION" --main FETCH_HEAD --matrix-artifacts .build/native-current
+          python3 tools/memory_tx_identity.py --checkout "$DV_REVISION" --main refs/remotes/origin/main --matrix-artifacts .build/native-current
       - name: Reconcile native point dispositions
         run: python3 tools/memory_tx_native_audit.py .build/native-baseline .build/native-current .build/native-review/summary.json
       - name: Verify continuity with the frozen native baseline
@@ -712,8 +710,7 @@ jobs:
       - name: Require the pinned native verdict and reduced-profile argument
         run: |
           grep -qx '## FP-TX reduced proof applicability' dv/multi_egress_memory_tx/qualification-boundaries.md
-          git fetch --no-tags origin main
-          python3 tools/memory_tx_identity.py --checkout "$DV_REVISION" --main FETCH_HEAD > .build/verified-merge.json
+          python3 tools/memory_tx_identity.py --checkout "$DV_REVISION" --main refs/remotes/origin/main > .build/verified-merge.json
           for comparison in pre_merge:summary frozen:frozen; do
             baseline="${comparison%:*}"
             report="${comparison#*:}"

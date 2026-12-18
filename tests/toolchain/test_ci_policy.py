@@ -193,6 +193,9 @@ class PolicyTests(unittest.TestCase):
         self.assertIn('needs: [' + ', '.join((*REQUIRED, MEMORY_TX, NATIVE_REVIEW, FINAL_GATE)) + ']', workflow)
         self.assertIn("needs.policy.outputs.memory_tx == 'complete' || needs.policy.outputs.memory_tx == 'coverage'", workflow)
         self.assertIn("always() && needs.policy.outputs.memory_tx_final == 'true'", workflow)
+        for line in workflow.splitlines():
+            if 'python3 tools/memory_tx_identity.py' in line:
+                self.assertIn('--main refs/remotes/origin/main', line)
         summary = workflow.split('  full-ci-summary:\n')[1]
         self.assertIn("always() && !inputs.memory_tx_native_baseline", summary)
         self.assertIn('CI_SUMMARY_NEEDS: ${{ toJSON(needs) }}', workflow)
