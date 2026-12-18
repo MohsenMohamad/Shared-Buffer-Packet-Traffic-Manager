@@ -22,7 +22,7 @@ def git(*args):
     return subprocess.check_output(["git", "-C", ROOT, *args])
 
 
-def pinned_bytes(path, blob, revision=BASE):
+def pinned_bytes(path, blob, revision):
     identity = git("rev-parse", f"{revision}:{path}").decode().strip()
     if identity != blob:
         raise ValueError(f"Unexpected original blob: {path}")
@@ -50,7 +50,7 @@ def project_sources(projection, commit):
         raise ValueError("Projection inputs differ from the committed freeze")
     for item in manifest["files"]:
         path = Path(item["path"])
-        contents = pinned_bytes(path, item["blob"])
+        contents = pinned_bytes(path, item["blob"], BASE)
         if item["lines"] != "all":
             lines = contents.splitlines(keepends=True)
             fragments = []
