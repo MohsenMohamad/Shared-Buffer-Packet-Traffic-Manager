@@ -148,8 +148,8 @@ module tm_ingress_lane #(
                 service_discard = 1'b1;
             end else if (service_first_q) begin
                 service_pop = decision.present;
-                service_discard = decision.present && (decision.result == REJECT || bad_format);
-                abort_mark = decision.present && decision.result == GRANT && bad_format;
+                service_discard = decision.present && (decision.result == RX_REJECT || bad_format);
+                abort_mark = decision.present && decision.result == RX_GRANT && bad_format;
             end else begin
                 service_pop = bad_format || word_q != '0 || candidate.stage_room;
                 service_discard = bad_format;
@@ -158,7 +158,7 @@ module tm_ingress_lane #(
         end
     end
     assign status_insert = decision.present;
-    assign owner_insert = status_insert && decision.result == GRANT;
+    assign owner_insert = status_insert && decision.result == RX_GRANT;
     assign granted_owner = '{desc: grant_desc, qid: decision.qid, cells: decision.requested};
     assign serviced_slot = service_first_q ? status_tail_q : receiving_slot_q;
     assign assembly_word = service_first_q ? '0 : word_q;
@@ -245,7 +245,7 @@ module tm_ingress_lane #(
         end
         always_ff @(posedge clk or negedge rst_n) begin
             if (!rst_n) status_ready_q[slot] <= 1'b0;
-            else if (insert) status_ready_q[slot] <= decision.result == REJECT;
+            else if (insert) status_ready_q[slot] <= decision.result == RX_REJECT;
             else if (publish || abort_done) status_ready_q[slot] <= 1'b1;
         end
     end

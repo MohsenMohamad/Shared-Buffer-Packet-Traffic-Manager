@@ -398,7 +398,7 @@ module tm_ingress_smoke_tb #(
         for (int port = 0; port < N_RX; port++) begin
             assert (decision[port].present && decision[port].ingress == rx_id_t'(port))
                 else $fatal(1, "dense initial admission order");
-            assert (decision[port].result == ((port == 1 || port == 3) ? GRANT : REJECT))
+            assert (decision[port].result == ((port == 1 || port == 3) ? RX_GRANT : RX_REJECT))
                 else $fatal(1, "same-queue prefix disposition");
         end
         monitor_edge(1'b0);

@@ -27,7 +27,7 @@ package tm_multi_fixed;
     } schedule_mode_t;
 
     typedef enum logic [1:0] {
-        GRANT = 2'd0, REJECT = 2'd1
+        GRANT = 2'd0, REJECT = 2'd1, WAIT_PENDING = 2'd2
     } admission_result_t;
 
     typedef logic [63:0] epoch_t;

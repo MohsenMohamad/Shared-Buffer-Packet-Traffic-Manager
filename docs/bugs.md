@@ -263,7 +263,7 @@ identity reuse with changed input-derived data. See the
 
 ## TM19 serial admission prefix misses the primary clock target
 
-Found by: designer. The first primary L=1 R01 map reported −7.34685 ns
+**found by: designer**. The first primary L=1 R01 map reported −7.34685 ns
 setup slack from policy input to dense admission decision. The original
 rotating loop propagated the outcome of each stage into the next stage's
 dynamic calculation, placing several dependent products and credit

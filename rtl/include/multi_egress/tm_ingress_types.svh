@@ -19,11 +19,16 @@ localparam type header_candidate_t = struct packed {
     logic stage_room;
     tm_multi_fixed::ingress_metadata_t metadata;
 },
+// Keep the DROP result separate from the archived observation ABI.
+localparam type ingress_admission_result_t = enum logic [1:0] {
+    RX_GRANT = 2'd0,
+    RX_REJECT = 2'd1
+},
 localparam type admission_decision_t = struct packed {
     logic present;
     rx_id_t ingress;
     tm_multi_fixed::ingress_metadata_t metadata;
-    tm_multi_fixed::admission_result_t result;
+    ingress_admission_result_t result;
     tm_multi_fixed::disposition_code_t reason;
     logic route_valid;
     qid_t qid;

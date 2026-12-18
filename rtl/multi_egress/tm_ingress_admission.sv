@@ -271,7 +271,7 @@ module tm_ingress_admission #(
     for (genvar port = 0; port < N_RX; port++) begin : g_decision
         assign physical_decision[port] = '{
             present: service[port], ingress: rx_id_t'(port), metadata: candidate[port].metadata,
-            result: grant[port] ? GRANT : REJECT, reason: reason[port],
+            result: grant[port] ? RX_GRANT : RX_REJECT, reason: reason[port],
             route_valid: header[port].route_valid, qid: header[port].qid,
             requested: header[port].cells
         };

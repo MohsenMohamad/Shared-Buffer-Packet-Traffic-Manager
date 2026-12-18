@@ -57,9 +57,9 @@ def endpoints(design, mapped_store, latency):
     counts = {}
     missing = {}
 
-    def pins(label, pattern, kind=None):
+    def pins(label, pattern, kind=None, selection=slice(None)):
         bits = {bit for name, net in nets.items() if re.fullmatch(pattern, name)
-                for bit in net["bits"] if isinstance(bit, int)}
+                for bit in net["bits"][selection] if isinstance(bit, int)}
         if kind:
             result = {f"{flop_drivers[bit]}/{kind}" for bit in bits if bit in flop_drivers}
         else:
@@ -77,35 +77,50 @@ def endpoints(design, mapped_store, latency):
     receive = pins("receive", lane + r"(receiving_slot_q|bytes_left_q|owner\[\d+\])", "D")
     stage = pins("stage", lane + r"(stage_data\[\d+\]|closed_q)", "D")
     stage_launch = pins("stage_launch", lane + r"(stage_data\[\d+\]|closed_q|stage_head_q)", "CK")
-    cleanup = pins("cleanup", lane + "cleanup_q", "D")
     cleanup_start = pins("cleanup_start", lane + "cleanup_q", "CK")
-    link_result = pins("cleanup_link", prefix + "cleanup_next")
+    count_width = len(design["ports"]["free_cells"]["bits"])
+    head_bits = slice(count_width, 2*count_width-1)
+    cleanup_address = pins("cleanup_address", lane + "cleanup_q", "CK", head_bits)
+    cleanup_head = pins("cleanup_next_head", lane + "cleanup_q", "D", head_bits)
     rank = pins("reserve_commit", prefix + "reserve_commit")
     pools = prefix + r"pooled\.pools\."
     held = pins("credit_launch", pools + r"accounting\.unreserved|" + prefix + r"pool_held", "CK")
     returns = pins("credit_return", pools + r"accounting\.unreserved|" + prefix + r"pool_held", "D")
+    free_cells = pins("old_free_cells", pools + r"cells\.free_bits", "CK")
     publication = pins("publication", rx + "publication_q", "CK")
     pub_dest = pins("publication_destination", rx + "publication_q", "D")
-    link_store = pins("link_store", prefix + r"pooled\.system\.links\.successors\[\d+\]", "D")
+    links = prefix + r"pooled\.system\.links\.successors\[\d+\]"
+    link_store = pins("link_store", links, "D")
+    link_launch = pins("link_launch", links, "CK")
 
     if mapped_store:
         store = r"store\.g_(flat|banked)\.store\."
         ram_dest = pins("ram_write", store + r".*(storage|memory|cells).*", "D")
         ram_read = pins("ram_read", store + (r"read_data" if latency == 1 else r"bank_data\[\d+\]"), "D")
+        ram_address = ram_dest
+        ram_data = ram_dest
     else:
         ram_dest = "[get_ports {ram_write*}]"
         ram_read = "[get_ports {ram_read*}]"
         counts["ram_write"] = len(design["ports"]["ram_write"]["bits"])
         counts["ram_read"] = len(design["ports"]["ram_read"]["bits"])
+        address_ports = " ".join(f"ram_write[{bit}]" for bit in range(512, counts["ram_write"]))
+        data_ports = " ".join(f"ram_write[{bit}]" for bit in range(512))
+        ram_address = "[get_ports {" + address_ports + "}]"
+        ram_data = "[get_ports {" + data_ports + "}]"
     groups = {
         "admission_dynamic": f"-from [concat [get_ports {{policy* dynamic_policy}}] {held}] -through {rank} -to {receive}",
+        "prefix_accounting": f"-from {capture} -to {returns}",
         "descriptor_projection": f"-from {capture} -through {rank} -to {receive}",
         "capture_eligibility": f"-from {capture} -to {stage}",
         "write_arbitration_ram": f"-from {stage_launch} -to {ram_dest}",
+        "ram_address": f"-from {free_cells} -to {ram_address}",
+        "ram_payload_data": f"-from {stage_launch} -to {ram_data}",
         "write_append": f"-from {stage_launch} -to {link_store}",
         "final_write_publication": f"-from {stage_launch} -to {pub_dest}",
         "publication_ecn": f"-from [concat {held} {publication}] -to [get_ports {{publication*}}]",
-        "cleanup_link_traversal": f"-from {cleanup_start} -through {link_result} -to {cleanup}",
+        "cleanup_link_traversal": f"-from {cleanup_address} -to {cleanup_head}",
+        "cleanup_link_data": f"-from {link_launch} -to {cleanup_head}",
         "cleanup_credit_return": f"-from {cleanup_start} -to {returns}",
         "tx_feedback_credit": f"-from [get_ports {{egress_ready*}}] -to {returns}",
         "ram_read": f"-to {ram_read}",
