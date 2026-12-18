@@ -184,3 +184,79 @@ successor bank's inconsistent beat count after promotion. The proof now
 checks both banks, complete owner shape and every issued entry against its
 owner, position, slot and response age. These are verification findings.
 [Archived induction traces](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/49063306602#artifacts)
+
+## Independent ingress checker assumed an unconditional full cleanup rotation
+
+FMT-06 permits deferring completion only when the next grant meets the
+original deadline under all legal intervening contention. The frozen checker
+treated four edges as the required margin on every primary grant, even when
+the other ingress lanes had no pending cleanup and no serviced aborts.
+
+In the isolated primary witness, ingress 0 marks at edge 6 and defers at
+edge 7. Competitors capture new headers on edge 7. The earliest competing
+mark is edge 8, so none can contend before edge 9. Ingress 0 necessarily
+receives its second grant on edge 8, before the edge-10 deadline. The old
+checker reported `CLEANUP_ACTION` at edge 7. The immediate-completion
+neighbor passed.
+
+The checker now bounds intervening arbitration using pending and same-edge
+marks and the earliest service of captured or future input. It still requires
+immediate completion for four simultaneous zero-cell marks. The recorded
+failing sample digest is
+`e6606e887904089e3ad9eeb65173d88be38d45a6650ff7c4316e5c9ec83c3b67`.
+See [the ingress contract](spec/ingress.md#abort-traversal).
+
+## Independent cleanup prediction rejected a legal two-cell-limit trace
+
+[FMT-06](spec/ingress.md#abort-traversal) bounds the original abort
+deadline over all legal intervening contention. The pre-revision checker
+speculatively granted future competitors resources from an empty pool.
+On a legally established two-cell static queue limit, it rejected an
+isolated first deferral with `CLEANUP_ACTION` at edge 7 even though the
+queued competitor had to reject on the following edge. The original
+sample SHA-256 is
+`8383d712e4a6d63e6d0986cb571c48b0b359fa4dccfb3904bb3cc9422cc606d7`.
+
+The simulation checker now uses the known pending set for immediate
+inevitability and checks actual state at the completion deadline. The
+two-cell replay drains. The legal operations under a four-cell limit
+create successive new contenders and the deliberately deferred owner
+raises `CLEANUP_BOUND` at edge 10. The earlier isolated deferral failure
+and four-mark immediate detector remain preserved. TM20 formal owns
+the guarantee against every permitted future.
+
+## Directed storage preload preceded an eligible ingress write
+
+[Registered capture and assembly](spec/ingress.md#service-and-space) and
+[old-state writer selection](spec/ingress.md#write-and-publication) require
+eight service beats to close the first 64-byte cell. When its first beat
+is captured at phase 0, service begins at phase 1 and closes at phase 8.
+Its first possible write is phase 9. The directed storage fixture's
+phase-8 command is explicitly scoped as an abstract downstream RAM
+preload. The observed ingress bytes remain its independent content
+reference. This fixture supplies no ingress write-timing evidence.
+
+## TM18 reset coverage counted partial assembly and terminated drains
+
+The [staging contract](spec/ingress.md#service-and-space) counts a
+nonempty partial assembly in staging occupancy. The coverage reader
+treated any nonzero depth as completed staging. It also treated pending
+cleanup as an interrupted drain even after a serviced TLAST ended drain,
+contrary to the independent lifetimes in [abort traversal](spec/ingress.md#abort-traversal).
+
+The legacy gates credited both false cases at the observed reset
+boundary, edge 18, on both profiles. The corresponding primary/small
+partial-only trace hashes are
+`b462d67eebe8e673296fd498949fa58876b4297d6f8ad5a2f80a43bfeb4a9bd2` and
+`6adceddbb3a1f140e61b15ac8ca986a5e3410fe73aae69b5ce7c9c374f8e7a87`.
+The terminated-drain hashes are
+`d214455fc85b6cd3f781647f20c5f2c133e67151d3484ce858d29935e7f34643` and
+`0686c31ad338f9b7f144984bfa3efebd7c691dd6fcc4023bdb76d3c12bceffae`.
+
+Completed-stage sampling now subtracts the checked partial slot
+and requires a remaining completed word. Interrupted drain requires
+the actual old settled draining bit. Legal neighbors with a closed
+word, simultaneous completed and partial data, and a missing tail
+pass after the correction. Both reset witnesses check physical
+identity reuse with changed input-derived data. See the
+[coverage audit](../dv/ingress_preparation/coverage-audit.md).

@@ -24,3 +24,7 @@ multi-egress-scheduler-preparation multi-egress-scheduler-candidate multi-egress
 .PHONY: multi-egress-memory-tx-preparation multi-egress-memory-tx-candidate
 multi-egress-memory-tx-preparation multi-egress-memory-tx-candidate:
 	$(PYTHON) tools/run.py $@ --jobs $(JOBS) $(RUN_ARGS)
+
+.PHONY: multi-egress-ingress-preparation multi-egress-ingress-candidate
+multi-egress-ingress-preparation multi-egress-ingress-candidate:
+	$(PYTHON) tools/run.py $@ --jobs $(JOBS) $(RUN_ARGS)

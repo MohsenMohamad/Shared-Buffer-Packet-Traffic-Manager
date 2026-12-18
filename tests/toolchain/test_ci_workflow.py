@@ -40,9 +40,11 @@ class WorkflowTests(unittest.TestCase):
 
     def test_cleanup_waits_for_all_consumers_even_if_they_fail(self):
         consumers = {name for name, body in self.jobs.items()
-                     if re.search(r'^    needs: prepare$', body, re.M)}
+                     if 'actions/download-artifact@' in body and
+                     'needs.prepare.outputs.artifact' in body and
+                     re.search(r'^    needs: (?:prepare|\[[^\]\n]*\bprepare\b[^\]\n]*\])$', body, re.M)}
         self.assertEqual(consumers, {'capability', 'pool-preparation', 'queue-qualification',
-                                     'memory-tx-qualification'})
+                                     'memory-tx-qualification', 'ingress-preparation'})
         cleanup = self.jobs['cleanup-handoff']
         dependencies = re.search(r'^    needs: \[([^]]+)\]$', cleanup, re.M).group(1)
         self.assertEqual({name.strip() for name in dependencies.split(',')},
@@ -76,6 +78,14 @@ class WorkflowTests(unittest.TestCase):
             self.assertIn('tar --zstd -xpf', body)
             self.assertNotIn('make setup', body)
             self.assertNotIn('toolchain_cache.py prepare', body)
+
+    def test_ingress_consumer_builds_from_the_reviewed_projection(self):
+        body = self.jobs['ingress-preparation']
+        self.assertIn('make multi-egress-ingress-preparation', body)
+        self.assertIn('path: |', body)
+        self.assertIn('.build/tm18-projections/', body)
+        self.assertNotIn('make setup', body)
+        self.assertNotIn('toolchain_cache.py prepare', body)
 
     def test_exact_restore_is_identified_and_save_requires_success(self):
         prepare = self.jobs['prepare']
