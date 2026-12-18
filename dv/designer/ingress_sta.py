@@ -55,6 +55,7 @@ def endpoints(design, mapped_store, latency):
         if cell["port_directions"][port] == "output" for bit in bits
     }
     counts = {}
+    missing = {}
 
     def pins(label, pattern, kind=None):
         bits = {bit for name, net in nets.items() if re.fullmatch(pattern, name)
@@ -65,7 +66,8 @@ def endpoints(design, mapped_store, latency):
             result = {drivers[bit] for bit in bits if bit in drivers}
         counts[label] = len(result)
         if not result:
-            raise ValueError(f"Missing {label} endpoint set ({pattern}, {kind})")
+            missing[label] = f"Missing endpoint set ({pattern}, {kind})"
+            return f"MISSING_{label}"
         return "[get_pins {" + " ".join(sorted(result)) + "}]"
 
     prefix = r"datapath\." if mapped_store else ""
@@ -80,10 +82,11 @@ def endpoints(design, mapped_store, latency):
     link_result = pins("cleanup_link", prefix + "cleanup_next")
     rank = pins("reserve_commit", prefix + "reserve_commit")
     pools = prefix + r"pooled\.pools\."
-    held = pins("credit_launch", pools + r"accounting\.(unreserved|held)", "CK")
-    returns = pins("credit_return", pools + r"accounting\.(unreserved|held)", "D")
+    held = pins("credit_launch", pools + r"accounting\.unreserved|" + prefix + r"pool_held", "CK")
+    returns = pins("credit_return", pools + r"accounting\.unreserved|" + prefix + r"pool_held", "D")
     publication = pins("publication", rx + "publication_q", "CK")
     pub_dest = pins("publication_destination", rx + "publication_q", "D")
+    link_store = pins("link_store", prefix + r"pooled\.system\.links\.successors\[\d+\]", "D")
 
     if mapped_store:
         store = r"store\.g_(flat|banked)\.store\."
@@ -94,30 +97,26 @@ def endpoints(design, mapped_store, latency):
         ram_read = "[get_ports {ram_read*}]"
         counts["ram_write"] = len(design["ports"]["ram_write"]["bits"])
         counts["ram_read"] = len(design["ports"]["ram_read"]["bits"])
-    return {
+    groups = {
         "admission_dynamic": f"-from [concat [get_ports {{policy* dynamic_policy}}] {held}] -through {rank} -to {receive}",
         "descriptor_projection": f"-from {capture} -through {rank} -to {receive}",
         "capture_eligibility": f"-from {capture} -to {stage}",
         "write_arbitration_ram": f"-from {stage_launch} -to {ram_dest}",
+        "write_append": f"-from {stage_launch} -to {link_store}",
         "final_write_publication": f"-from {stage_launch} -to {pub_dest}",
         "publication_ecn": f"-from [concat {held} {publication}] -to [get_ports {{publication*}}]",
         "cleanup_link_traversal": f"-from {cleanup_start} -through {link_result} -to {cleanup}",
         "cleanup_credit_return": f"-from {cleanup_start} -to {returns}",
         "tx_feedback_credit": f"-from [get_ports {{egress_ready*}}] -to {returns}",
         "ram_read": f"-to {ram_read}",
-    }, counts
+    }
+    return {label: command for label, command in groups.items() if "MISSING_" not in command}, counts, missing
 
 
 def measure(case, top, mapped_store, latency):
     design = json.loads((case.path / "mapped.json").read_text())["modules"][top]
     deck = (REFERENCE / "timing.tcl").read_text().split("puts TM_STA_DONE", 1)[0]
-    scopes = {}
-    counts = {}
-    endpoint_error = None
-    try:
-        scopes, counts = endpoints(design, mapped_store, latency)
-    except ValueError as error:
-        endpoint_error = str(error)
+    scopes, counts, missing = endpoints(design, mapped_store, latency)
     for name, points in scopes.items():
         deck += (f"puts {name}_BEGIN\nreport_checks {points} -path_delay max "
                  "-group_path_count 1 -sort_by_slack -digits 5 -format full_clock_expanded\n"
@@ -140,14 +139,11 @@ def measure(case, top, mapped_store, latency):
 
     paths = {name: path_record(section(name)) for name in ("TM_DATA_max", "TM_DATA_min",
              "TM_RESET_max", "TM_RESET_min", "TM_RESET_CONTROL_max", "TM_RESET_CONTROL_min")}
-    missing = {}
     for name in scopes:
         try:
             paths[name] = path_record(section(name))
         except ValueError as error:
             missing[name] = str(error)
-    if endpoint_error:
-        missing["endpoint_selection"] = endpoint_error
     electrical = {}
     for check in ("capacitance", "slew", "fanout"):
         lines = [line.strip() for line in section(check).splitlines() if "(VIOLATED)" in line]
@@ -172,6 +168,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--profile", choices=PROFILES, required=True)
     parser.add_argument("--latency", type=int, choices=(1, 2), required=True)
+    parser.add_argument("--baseline-only", action="store_true",
+                        help="Map the existing pooled datapath and identical standalone store")
     args = parser.parse_args()
     profile = PROFILES[args.profile]
     mapped_store = args.profile == "small"
@@ -183,6 +181,17 @@ def main():
               args.profile, [*RTL, *HEADERS, *LOCKS, __file__, str(REFERENCE)])
     run.scope = "Real packet datapath and R01 timing, ideal clock and pre-layout"
     run.provenance["liberty"] = lock
+    if args.baseline_only:
+        for baseline in ("tm_memory_tx_pooled", "tm_payload_store") if mapped_store else (
+                "tm_memory_tx_pooled",):
+            case = Case(run, baseline)
+            try:
+                area = map_design(case, baseline, profile, args.latency)
+                case.finish("PASS", area_um2=area)
+            except (OSError, ValueError, KeyError) as error:
+                case.finish("TOOL_ERROR", str(error))
+        return run.finish()
+
     case = Case(run, "composed")
     try:
         area = map_design(case, top, profile, args.latency)

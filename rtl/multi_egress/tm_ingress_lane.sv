@@ -340,6 +340,13 @@ module tm_ingress_lane #(
     end
 
 `ifdef TM_INGRESS_ASSERTIONS
+    assert_mark_queues_cleanup: assert property (@(posedge clk) disable iff (!rst_n)
+        abort_mark |=> cleanup_q.pending);
+    assert_cleanup_clears: assert property (@(posedge clk) disable iff (!rst_n)
+        cleanup_done |=> !cleanup_q.pending);
+    assert_held_capture: assert property (@(posedge clk) disable iff (!rst_n)
+        capture_count_q != '0 && !service_pop |=> $stable(capture_head_q));
+
     always @(posedge clk) begin
         if (rst_n) begin
             assert_capture_bound: assert (capture_count_q <= capture_count_t'(CAPTURE_DEPTH));

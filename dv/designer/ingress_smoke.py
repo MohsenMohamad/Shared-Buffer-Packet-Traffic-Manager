@@ -41,7 +41,11 @@ def simulate(run, binary, name, seed=17, args=()):
     step = case.execute([binary, f"+seed={seed}", *args], cwd=case.path, timeout=120,
                         stem="simulate")
     status, reason = completed(step, "INGRESS_SMOKE_COMPLETE")
-    measurements = [line for line in output(step).splitlines() if line.startswith("INGRESS_COUNTS")]
+    log = output(step)
+    fatal = re.search(r"(?m)^.*%Fatal: .*", log)
+    if fatal and status == "TOOL_ERROR":
+        status, reason = "FAIL", fatal[0]
+    measurements = [line for line in log.splitlines() if line.startswith("INGRESS_COUNTS")]
     return case.finish(status, reason, measurements=measurements)
 
 

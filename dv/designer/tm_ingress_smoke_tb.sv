@@ -350,6 +350,7 @@ module tm_ingress_smoke_tb #(
             && cleanup_edges == N_RX+1 && max_cleanup == 3 && abort_count == N_RX)
             else $fatal(1, "cleanup before TLAST idle=%0b U=%0d F=%0d grants=%0d release=%0d done=%0d",
                 idle, unreserved, free_cells, cleanup_edges, max_cleanup, abort_count);
+        @(negedge clk);
         for (int port = 0; port < N_RX; port++) begin
             assert (expected_status[port].size() == 0) else $fatal(1, "undelivered abort");
             ingress[port] = packet_beat(port, 60, 0, 0);
@@ -361,6 +362,51 @@ module tm_ingress_smoke_tb #(
         ingress = '0;
         repeat (3) @(posedge clk);
         assert (idle) else $fatal(1, "drain ends on serviced TLAST");
+    endtask
+
+    task automatic rotated_batch();
+        disposition_code_t code;
+        // Start at zero with a rejection hole. Two legal headers target qid 4
+        // with just two credits; only the first can reserve. The last primary
+        // lane still grants on a different queue.
+        @(negedge clk);
+        run_enable = 1'b0;
+        repeat (2) @(negedge clk);
+        dynamic_policy = 1'b0;
+        policy[4].limit = cell_count_t'(2);
+        reset_and_start();
+        @(negedge clk);
+        for (int port = 0; port < N_RX; port++) begin
+            ingress[port] = packet_beat(port, 65, 0, 4+port);
+            ingress[port].beat.last = 1'b1;
+            ingress[port].metadata.destination = 8'd1;
+            if (port == 0) ingress[port].metadata.traffic_class = 8'h80;
+            if (port == 3) ingress[port].metadata.destination = 8'd0;
+            case (port)
+                0: code = BAD_ROUTE;
+                2: code = QUEUE_LIMIT;
+                default: code = FRAME_ERROR;
+            endcase
+            expect_status(port, ingress[port].metadata, code);
+        end
+        @(posedge clk);
+        assert (&ingress_ready && !decision[0].present) else $fatal(1, "registered header");
+        monitor_edge(1'b0);
+        @(negedge clk);
+        ingress = '0;
+        @(posedge clk);
+        for (int port = 0; port < N_RX; port++) begin
+            assert (decision[port].present && decision[port].ingress == rx_id_t'(port))
+                else $fatal(1, "dense initial admission order");
+            assert (decision[port].result == ((port == 1 || port == 3) ? GRANT : REJECT))
+                else $fatal(1, "same-queue prefix disposition");
+        end
+        monitor_edge(1'b0);
+        repeat (8) begin
+            @(posedge clk);
+            monitor_edge(1'b0);
+        end
+        assert (idle) else $fatal(1, "batch cleanup");
     endtask
 
     initial begin : main
@@ -432,6 +478,7 @@ module tm_ingress_smoke_tb #(
                 for (int port = 0; port < N_TX; port++)
                     assert (!egress[port].valid) else $fatal(1, "stale egress");
             end
+            rotated_batch();
         end
         if (replay_out != 0) begin
             $fdisplay(replay_out, "%016h", signature);
