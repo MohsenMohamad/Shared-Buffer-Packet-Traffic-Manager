@@ -148,6 +148,19 @@ def measure(case, top, mapped_store, latency):
     for check in ("capacitance", "slew", "fanout"):
         lines = [line.strip() for line in section(check).splitlines() if "(VIOLATED)" in line]
         electrical[check] = {"violations": len(lines), "worst": lines[0] if lines else None}
+    names = {}
+    for name, net in design["netnames"].items():
+        for index, bit in enumerate(net["bits"]):
+            if isinstance(bit, int) and (bit not in names or names[bit].startswith("_")):
+                names[bit] = name if len(net["bits"]) == 1 else f"{name}[{index}]"
+    for rule in electrical.values():
+        if rule["worst"]:
+            pin = rule["worst"].split()[0]
+            cell, _, terminal = pin.partition("/")
+            connection = design["cells"].get(cell, {}).get("connections", {}).get(terminal, ())
+            if connection:
+                rule["net"] = names.get(connection[0])
+
     fanout = {}
     for cell in design["cells"].values():
         for port, bits in cell["connections"].items():
@@ -155,7 +168,12 @@ def measure(case, top, mapped_store, latency):
                 for bit in bits:
                     if isinstance(bit, int):
                         fanout[bit] = fanout.get(bit, 0) + 1
+    clock = design["ports"]["clk"]["bits"][0]
+    reset = design["ports"]["rst_n"]["bits"][0]
+    largest_data_bit = max((bit for bit in fanout if bit not in (clock, reset)), key=fanout.get)
     electrical["fanout"]["largest_sink_count"] = max(fanout.values())
+    electrical["fanout"]["largest_data_sink_count"] = fanout[largest_data_bit]
+    electrical["fanout"]["largest_data_net"] = names.get(largest_data_bit)
     electrical["fanout"]["clock_sink_count"] = fanout[design["ports"]["clk"]["bits"][0]]
     electrical["fanout"]["reset_sink_count"] = fanout[design["ports"]["rst_n"]["bits"][0]]
     library = LIBERTY.read_text()

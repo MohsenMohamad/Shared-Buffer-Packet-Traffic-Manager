@@ -50,7 +50,8 @@ module tm_ingress_admission #(
     rx_id_t cursor_q;
     header_t [N_RX-1:0] header;
     protected_t [N_Q-1:1] minimum_tree, deficit_tree;
-    cell_count_t shared, empty_shared;
+    cell_count_t shared, empty_shared_q;
+    cell_count_t [N_Q-1:0] protected_minimum_q;
     batch_cell_t [MASK_COUNT-1:0] used_cells, used_shared;
     batch_cell_t [N_RX-1:0][MASK_COUNT-1:0] used_on_queue;
     logic [N_RX-1:0][MASK_COUNT-1:0] scenario_grant;
@@ -65,10 +66,10 @@ module tm_ingress_admission #(
         if (node >= N_Q/2) begin : g_leaf
             localparam int LEFT = 2*node - N_Q;
             localparam int RIGHT = LEFT + 1;
-            wire cell_count_t left_deficit = policy[LEFT].minimum > held[LEFT] ?
-                policy[LEFT].minimum - held[LEFT] : '0;
-            wire cell_count_t right_deficit = policy[RIGHT].minimum > held[RIGHT] ?
-                policy[RIGHT].minimum - held[RIGHT] : '0;
+            wire cell_count_t left_deficit = protected_minimum_q[LEFT] > held[LEFT] ?
+                protected_minimum_q[LEFT] - held[LEFT] : '0;
+            wire cell_count_t right_deficit = protected_minimum_q[RIGHT] > held[RIGHT] ?
+                protected_minimum_q[RIGHT] - held[RIGHT] : '0;
             assign deficit_tree[node] = protected_t'(left_deficit) + protected_t'(right_deficit);
             assign minimum_tree[node] = protected_t'(policy[LEFT].minimum) +
                 protected_t'(policy[RIGHT].minimum);
@@ -79,8 +80,17 @@ module tm_ingress_admission #(
     end
     assign shared = deficit_tree[1] <= protected_t'(unreserved) ?
         unreserved - cell_count_t'(deficit_tree[1]) : '0;
-    assign empty_shared = minimum_tree[1] <= protected_t'(N_CELL) ?
-        cell_count_t'(N_CELL) - cell_count_t'(minimum_tree[1]) : '0;
+    // The caller commits policy only stopped and idle. Prepare the dynamic
+    // terms on every stopped edge, including the edge that commits RUN.
+    // These terms are ready for the first active edge of each RUN period.
+    always_ff @(posedge clk) begin
+        if (!active) begin
+            for (int queue_index = 0; queue_index < N_Q; queue_index++)
+                protected_minimum_q[queue_index] <= dynamic_policy ? policy[queue_index].minimum : '0;
+            empty_shared_q <= minimum_tree[1] <= protected_t'(N_CELL) ?
+                cell_count_t'(N_CELL) - cell_count_t'(minimum_tree[1]) : '0;
+        end
+    end
 
     function automatic logic fits_dynamic(
         input sum_t excess, new_shared_use, available,
@@ -112,7 +122,7 @@ module tm_ingress_admission #(
                     class_id_t'(candidate[port].metadata.traffic_class)};
                 header[port].old_held = held[header[port].qid];
                 header[port].limit = policy[header[port].qid].limit;
-                header[port].minimum = policy[header[port].qid].minimum;
+                header[port].minimum = protected_minimum_q[header[port].qid];
                 header[port].alpha = policy[header[port].qid].alpha;
                 header[port].deficit = header[port].minimum > header[port].old_held ?
                     header[port].minimum - header[port].old_held : '0;
@@ -122,7 +132,7 @@ module tm_ingress_admission #(
                     empty_excess = header[port].cells > header[port].minimum ?
                         sum_t'(header[port].cells) - sum_t'(header[port].minimum) : '0;
                     header[port].permanent_limit = dynamic_policy ?
-                        !fits_dynamic(empty_excess, empty_excess, sum_t'(empty_shared),
+                        !fits_dynamic(empty_excess, empty_excess, sum_t'(empty_shared_q),
                                       header[port].alpha) :
                         header[port].cells > header[port].limit;
                 end
@@ -257,29 +267,39 @@ module tm_ingress_admission #(
             (grant[port] || reason[port] != COMMITTED);
     end
 
-    always_comb begin : dense_batch
-        batch_count_t count;
-        rx_id_t port;
-        count = '0;
-        decision = '0;
-        reserve_commit = '0;
-        reserve_cells = '0;
-        reserve_qid = '0;
-        for (int offset = 0; offset < N_RX; offset++) begin
-            port = cursor_q + rx_id_t'(offset);
-            if (service[port]) begin
-                decision[rx_id_t'(count)] = '{
-                    present: 1'b1, ingress: port, metadata: candidate[port].metadata,
-                    result: grant[port] ? GRANT : REJECT, reason: reason[port],
-                    route_valid: header[port].route_valid, qid: header[port].qid,
-                    requested: header[port].cells
-                };
-                reserve_commit[rx_id_t'(count)] = grant[port];
-                if (grant[port]) begin
-                    reserve_cells[rx_id_t'(count)] = header[port].cells;
-                    reserve_qid[rx_id_t'(count)] = header[port].qid;
+    admission_decision_t [N_RX-1:0] physical_decision;
+    for (genvar port = 0; port < N_RX; port++) begin : g_decision
+        assign physical_decision[port] = '{
+            present: service[port], ingress: rx_id_t'(port), metadata: candidate[port].metadata,
+            result: grant[port] ? GRANT : REJECT, reason: reason[port],
+            route_valid: header[port].route_valid, qid: header[port].qid,
+            requested: header[port].cells
+        };
+    end
+
+    for (genvar lane = 0; lane < N_RX; lane++) begin : g_dense_lane
+        always_comb begin
+            request_mask_t precedes;
+            batch_count_t preceding_count;
+            decision[lane] = '0;
+            reserve_commit[lane] = 1'b0;
+            reserve_cells[lane] = '0;
+            reserve_qid[lane] = '0;
+            for (int port = 0; port < N_RX; port++) begin
+                precedes = '0;
+                for (int start = 0; start < N_RX; start++) begin
+                    if (cursor_q == rx_id_t'(start))
+                        precedes |= prefix_mask(start, (port+N_RX-start)%N_RX);
                 end
-                count += batch_count_t'(1);
+                preceding_count = batch_count_t'($countones(service & precedes));
+                if (service[port] && preceding_count == batch_count_t'(lane)) begin
+                    decision[lane] |= physical_decision[port];
+                    reserve_commit[lane] |= grant[port];
+                    if (grant[port]) begin
+                        reserve_cells[lane] |= header[port].cells;
+                        reserve_qid[lane] |= header[port].qid;
+                    end
+                end
             end
         end
     end

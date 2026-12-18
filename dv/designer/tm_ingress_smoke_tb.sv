@@ -420,8 +420,14 @@ module tm_ingress_smoke_tb #(
         if ($value$plusargs("workload=%d", workload)) begin end
         random_state = seed;
         signature = 64'hcbf29ce484222325;
-        if ($value$plusargs("replay_out=%s", replay_path)) replay_out = $fopen(replay_path, "w");
-        if ($value$plusargs("replay_in=%s", replay_path)) replay_in = $fopen(replay_path, "r");
+        if ($value$plusargs("replay_out=%s", replay_path)) begin
+            replay_out = $fopen(replay_path, "w");
+            assert (replay_out != 0) else $fatal(1, "cannot write replay evidence");
+        end
+        if ($value$plusargs("replay_in=%s", replay_path)) begin
+            replay_in = $fopen(replay_path, "r");
+            assert (replay_in != 0) else $fatal(1, "cannot read replay evidence");
+        end
         rst_n = 1'b1;
         egress_ready = '1;
         for (int queue = 0; queue < N_Q; queue++) begin

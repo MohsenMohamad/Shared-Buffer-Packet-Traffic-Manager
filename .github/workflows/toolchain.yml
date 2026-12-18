@@ -245,6 +245,14 @@ jobs:
           source .tools/activate.sh
           variant=${DESIGNER_RX_GATE#designer-rx-}
           python3 dv/designer/ingress_sta.py --profile "${variant%-*}" --latency "${variant##*-}"
+      - name: Map the matched pooled and payload area baseline
+        if: ${{ !cancelled() && steps.validation.outcome == 'success' && startsWith(matrix.gate, 'designer-rx-') }}
+        env:
+          DESIGNER_RX_GATE: ${{ matrix.gate }}
+        run: |
+          source .tools/activate.sh
+          variant=${DESIGNER_RX_GATE#designer-rx-}
+          python3 dv/designer/ingress_sta.py --profile "${variant%-*}" --latency "${variant##*-}" --baseline-only
       - name: Run independent memory and TX preparation
         if: ${{ startsWith(matrix.gate, 'memory-tx-') }}
         env:
