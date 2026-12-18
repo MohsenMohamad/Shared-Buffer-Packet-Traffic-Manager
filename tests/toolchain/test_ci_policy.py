@@ -8,7 +8,8 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'tools'))
-from ci_policy import REQUIRED, complete_paths, decision, qualification
+from ci_policy import (DEDICATED_BRANCH, FINAL_GATE, MEMORY_TX, NATIVE_REVIEW, REQUIRED, complete_paths, decision,
+                       dependency_impact, memory_tx_decision, qualification)
 from check_light import syntax, units
 import toolchain_cache as cache
 
@@ -77,16 +78,19 @@ class PolicyTests(unittest.TestCase):
 
     def test_incomplete_diff_is_never_a_cosmetic_classification(self):
         for data in (b'', b'README.md', b'\xff\0'):
-            with patch('ci_policy.subprocess.check_output', return_value=data):
+            with patch('ci_policy.subprocess.check_output', side_effect=[b'a' * 40, data]):
                 with self.assertRaises(ValueError):
                     complete_paths(self.event(), ROOT)
         with patch('ci_policy.subprocess.check_output', side_effect=subprocess.TimeoutExpired('git', 60)):
             with self.assertRaises(subprocess.TimeoutExpired):
                 complete_paths(self.event(), ROOT)
 
-    def needs(self, full='true'):
-        needs = {job: dict(result='success') for job in REQUIRED}
-        needs['policy']['outputs'] = dict(full=full)
+    def needs(self, full='true', matrix='complete', final='false'):
+        needs = {job: dict(result='success') for job in (*REQUIRED, MEMORY_TX, NATIVE_REVIEW, FINAL_GATE)}
+        needs['policy']['outputs'] = dict(full=full, memory_tx=matrix, memory_tx_final=final)
+        needs[MEMORY_TX]['result'] = 'success' if matrix == 'complete' else 'skipped'
+        for job in (NATIVE_REVIEW, FINAL_GATE):
+            needs[job]['result'] = 'success' if final == 'true' else 'skipped'
         if full == 'false':
             for job in REQUIRED[2:]:
                 needs[job]['result'] = 'skipped'
@@ -94,9 +98,9 @@ class PolicyTests(unittest.TestCase):
 
     def test_summary_requires_all_requested_jobs(self):
         self.assertTrue(qualification(self.needs())[0])
-        for job in REQUIRED:
+        for job in (*REQUIRED, MEMORY_TX, FINAL_GATE, NATIVE_REVIEW):
             for result in ('failure', 'cancelled', 'skipped', None):
-                needs = self.needs()
+                needs = self.needs(final='true')
                 needs[job]['result'] = result
                 self.assertFalse(qualification(needs)[0], (job, result))
             needs = self.needs()
@@ -108,13 +112,60 @@ class PolicyTests(unittest.TestCase):
             self.assertFalse(qualification(needs)[0])
 
     def test_summary_reports_intentional_skip_without_hardware_pass(self):
-        ok, message = qualification(self.needs('false'))
+        ok, message = qualification(self.needs('false', 'light'))
         self.assertTrue(ok)
         self.assertIn('NOT_REQUESTED', message)
         self.assertNotIn('PASS', message)
-        needs = self.needs('false')
+        needs = self.needs('false', 'light')
         needs['prepare']['result'] = 'failure'
         self.assertFalse(qualification(needs)[0])
+
+    def test_summary_distinguishes_independence_and_dedicated_completion(self):
+        ok, message = qualification(self.needs(matrix='independent'))
+        self.assertTrue(ok)
+        self.assertIn('Memory/TX NOT_REQUESTED (verified independence)', message)
+        self.assertNotIn('matrix executed', message)
+        needs = self.needs(matrix='independent')
+        needs[MEMORY_TX]['result'] = 'success'
+        self.assertFalse(qualification(needs)[0])
+        needs = self.needs(final='true')
+        self.assertIn('matrix executed and passed', qualification(needs)[1])
+        needs[FINAL_GATE]['result'] = 'skipped'
+        self.assertFalse(qualification(needs)[0])
+
+    def test_matrix_modes_preserve_manual_and_native_dispatch(self):
+        for name, event, full, expected in (
+                ('push', {}, True, ('complete', False)),
+                ('workflow_dispatch', {}, True, ('complete', False)),
+                ('workflow_dispatch', {'inputs': {'memory_tx_final_qualification': 'true'}}, True, ('complete', True)),
+                ('workflow_dispatch', {'inputs': {'memory_tx_native_baseline': '100'}}, True, ('coverage', False)),
+                ('workflow_dispatch', {'inputs': {'memory_tx_native_baseline': '100',
+                                                  'memory_tx_native_source': '200'}}, False, ('archive', False)),
+                ('pull_request', self.event(labels=['full-ci']), True, ('complete', False)),
+                ('pull_request', self.event(draft=True), False, ('light', False)),
+                ('pull_request', self.event(), True, ('complete', False))):
+            with self.subTest(name=name, event=event):
+                self.assertEqual(memory_tx_decision(name, event, full, None, None, ROOT)[:2], expected)
+
+    def test_dedicated_qualification_requests_the_complete_route(self):
+        event = self.event(draft=True)
+        event['pull_request']['head']['ref'] = DEDICATED_BRANCH
+        self.assertTrue(decision('pull_request', event, ['README.md'], True)[0])
+        requested = memory_tx_decision('pull_request', event, True, None, None, ROOT)
+        self.assertEqual(requested[:2], ('complete', True))
+
+    def test_dependency_policy_uses_both_snapshots_and_fails_closed(self):
+        with patch('ci_policy.GitInputs', side_effect=['base', 'head']):
+            selected, _, paths = dependency_impact(
+                ['old.svh', 'new.svh', 'unrelated.sv'], ('base', 'head'), ROOT,
+                lambda inputs, root: {('old.svh' if inputs == 'base' else 'new.svh')},
+                lambda path, base, head: True)
+        self.assertTrue(selected)
+        self.assertEqual(paths, ['new.svh', 'old.svh'])
+        with patch('ci_policy.GitInputs', side_effect=ValueError('history unavailable')):
+            result = dependency_impact(['unrelated.sv'], ('base', 'head'), ROOT, None, None)
+        self.assertTrue(result[0])
+        self.assertIn('uncertain', result[1])
 
     def test_cleanup_guard_runs_after_consumer_failure_but_not_skipped_prepare(self):
         workflow = (ROOT / '.github/workflows/toolchain.yml').read_text()
@@ -137,9 +188,9 @@ class PolicyTests(unittest.TestCase):
         self.assertIn("group: ${{ github.event.action == 'labeled' && github.event.label.name != 'full-ci' && format('label-{0}-', github.run_id) || '' }}ci-", workflow)
         self.assertIn("needs: policy\n    if: ${{ needs.policy.outputs.full == 'true' }}", workflow)
         self.assertIn('fetch-depth: 0', workflow.split('  policy:')[1].split('  prepare:')[0])
-        self.assertIn('needs: [' + ', '.join((*REQUIRED, 'memory-tx-final-gate', 'ingress-preparation')) + ']', workflow)
-        self.assertIn('test "$MEMORY_TX_FINAL_RESULT" = success', workflow)
-        self.assertIn('test "$INGRESS_PREPARATION_RESULT" = success', workflow)
+        self.assertIn('needs: [' + ', '.join((*REQUIRED, MEMORY_TX, NATIVE_REVIEW, FINAL_GATE)) + ']', workflow)
+        self.assertIn("needs.policy.outputs.memory_tx == 'complete' || needs.policy.outputs.memory_tx == 'coverage'", workflow)
+        self.assertIn("always() && needs.policy.outputs.memory_tx_final == 'true'", workflow)
         self.assertIn('CI_SUMMARY_NEEDS: ${{ toJSON(needs) }}', workflow)
         light = (ROOT / '.github/workflows/repository.yml').read_text()
         self.assertIn('fetch-depth: 0', light.split('  python-unit-syntax:')[0])

@@ -260,3 +260,24 @@ word, simultaneous completed and partial data, and a missing tail
 pass after the correction. Both reset witnesses check physical
 identity reuse with changed input-derived data. See the
 [coverage audit](../dv/ingress_preparation/coverage-audit.md).
+
+## CI source identity and ingress freeze failures
+
+| Disposition | Defect and cause | Correction and regression |
+| --- | --- | --- |
+| verification-defect | All 24 Memory/TX jobs in run 50321754541 rejected new ingress files because the gate compared every file under `rtl/` to the registered merge. The isolated runner performed a second broad RTL diff. | Bind the registered merge to the ordered simulation and formal manifests, transitive include resolution, production bytes and qualified compile recipes. The isolated build and archive checks use the same identity. Unit fixtures admit an unrelated RTL file and reject changed or missing inputs, manifest edits, include shadowing and compile configuration drift. |
+| verification-defect | TM18 preparation tried to prove ancestry from `6abf05a`, a branch commit outside main's squash history. | Require squash commit `cae6a7f`, verify the pinned projection blob, and retain all projected byte checks. A fresh-history test exercises valid descendants and rejects altered manifest, projected bytes or digest, and unrelated ancestry. |
+
+The reviewed TM18 head `0b0330e98b87b024576d346aea821893610e9ee2` and squash
+`cae6a7f8e13a8438cdbf6d47d29a7c8566eeffee` both have root tree
+`e1db7e104e9f731ac591197fab8629b3ca8fdcb4` and reviewed preparation subtree
+`089a2812a9abb1f44b53c01c84a0eb355a70f1b4`. The tree comparison verifies the
+complete reviewed preparation source set, with no source files opened for
+inspection. The squash parent and its merge base with the reviewed head are
+`8405a5b196d5d8ab932d26791fcc757e070aef30`. The historical freeze
+`6abf05aebdeaba6140496a92c2dae546dd1f9d08` is an ancestor of the reviewed head.
+All three commits record `dv/ingress_preparation/projection.json` as
+`3520c6fb3e2324fde74139d61374d41cde074991`. These identities were checked
+with `git rev-parse <ref>^{tree}`, `git rev-parse <ref>:<path>`,
+`git merge-base` and a name-only tree comparison.
+[Original TM18 evidence](../dv/ingress_preparation/execution.md) · [Failing CI](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/50321754541)

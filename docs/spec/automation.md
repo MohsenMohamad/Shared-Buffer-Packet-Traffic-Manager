@@ -72,31 +72,36 @@ fail. `make lint` remains the separate Verilator capability check.
 Light repository and toolchain-independent checks run on every PR/main push,
 without path filters. Full prepared-toolchain runs are requested by ready-for-
 review or `full-ci`, run for substantive ready PR updates, and always run for
-main pushes/manual dispatches. An unlabeled draft or ordinary prose-only push
+main pushes/manual dispatches. An ordinary unlabeled draft or ordinary prose-only push
 can avoid heavy preparation. Normative specs, acceptance cards, source registries,
 instructions and setup/workflow/parser changes are not cosmetic documentation.
 
 Decide full execution inside a workflow so metadata requests are not suppressed
 by broad workflow-level Markdown path filters. Unknown paths are substantive.
-Skipped preparation means consumers/cleanup skip; it is not a hardware PASS.
-Preserve stable required-check behavior and a truthful full-CI summary.
+Skipped preparation means consumers and cleanup skip. Otherwise cleanup uses
+`always()` and waits for the consumers even after failure or cancellation.
+Its verified-artifact deletion and one-day fallback remain in effect.
 
-The only cosmetic path is root `README.md`. All other paths, including writing
-instructions in `docs/documentation.md`, are substantive. Classification uses
-Git's complete merge-base-to-PR-head diff with full checkout history, including
-renamed/deleted source paths; unavailable, malformed or empty diffs conservatively
-request full CI for ready PRs. Draft pushes still skip unless `full-ci` is present.
-`full-ci` persists across pushes; remove it to return a draft to light iteration.
-Only a `labeled` event for `full-ci` requests heavy work. Unrelated labels use an
-isolated concurrency group so they cannot cancel an active full request. Normal
-PR events supersede previous runs; each main/manual run/attempt stays independent.
+Ordinary substantive ready PR runs keep the existing capability and integration
+jobs and select the 24-job Memory/TX matrix by dependency impact. The decision
+uses both the merge-base and head source graphs and the complete Git diff.
+A change to a compiled source, transitive include, Memory/TX DV/formal or
+mutation input, coverage or source registration, toolchain, shared build
+infrastructure, workflow, identity check or selection policy requests the
+matrix. New lookup paths that could shadow an include and unclassified or
+unavailable dependency analyses also request it. An unrelated RTL file can
+skip the dedicated matrix when both graphs establish independence.
 
-`full-ci-summary` is a stable check: it fails on failed/missing policy or light
-checks, and on any failed/cancelled/skipped/missing requested full suite. For an
-intentional light-only run it reports `NOT_REQUESTED`, never hardware PASS.
-Preparation skipped means consumers and cleanup skip. Otherwise cleanup uses
-`always()` and waits for all consumers even after failure/cancellation; its
-existing verified-artifact deletion and one-day fallback remain in effect.
+Main pushes, a persistent or newly applied `full-ci` label, manual complete
+dispatches, and dedicated Memory/TX qualification always request the
+complete matrix. Use `memory_tx_final_qualification` on the exact revision
+to require the final gate and both registered native comparisons. Native-only
+dispatch still runs A/B/C when given a baseline run ID. Supplying both native
+run IDs requests historical archive review. Each policy run reports the
+decision, reason and relevant changed paths. The stable summary distinguishes
+an executed, passing matrix from verified independence and fails if a
+requested job fails, is cancelled, skips unexpectedly or is missing.
+An intentional light run reports `NOT_REQUESTED`.
 
 ### Maintainer setup
 
@@ -108,7 +113,7 @@ current required checks. The stable names to require for this policy are
 `full-ci-summary`. Keep the existing hardware/integration requirements; per-suite
 checks alone cannot distinguish an intentional skip from completed qualification.
 Require a requested, completed full run before merging implementation work.
-A green summary containing `NOT_REQUESTED` establishes only light qualification.
+The summary names the completed suites and any intentional skips.
 Do not weaken branch rules to accept an unfinished requested run. Check names
 for existing consumer suites are unchanged.
 
