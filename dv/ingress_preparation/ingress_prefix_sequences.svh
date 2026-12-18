@@ -4,6 +4,7 @@ class ingress_prefix_sequence extends ingress_admission_sequence;
     typedef struct packed {
         int position, prior_grants, return_mask, limit_relation;
         target_t target;
+        bit same_queue_first;
     } prefix_case_t;
 
     function new(string name = "ingress_prefix_sequence");
@@ -97,7 +98,8 @@ class ingress_prefix_sequence extends ingress_admission_sequence;
         prior_qid = (qid+1) % (ports*CLASS_COUNT);
         filler_qid = (qid+2) % (ports*CLASS_COUNT);
         retire_qid = (qid+CLASS_COUNT) % (ports*CLASS_COUNT);
-        must_hold = int'(goal.target == REJECT_TEMPORARY || goal.limit_relation == 2);
+        must_hold = int'((goal.target == REJECT_TEMPORARY && !goal.same_queue_first) ||
+                         goal.limit_relation == 2);
         current_policy = defaults();
         if (goal.target inside {REJECT_TEMPORARY, REJECT_PERMANENT} || goal.limit_relation inside {1, 2})
             current_policy.limit[qid] = 11'd1;
@@ -122,12 +124,12 @@ class ingress_prefix_sequence extends ingress_admission_sequence;
 
         nlanes = ports - int'(goal.return_mask == 2);
         first_offset = int'(plan.payload_seed[7:0]) % (nlanes - goal.position);
-        prefix_rotation = int'(plan.scenario);
+        prefix_rotation = goal.same_queue_first ? 0 : int'(plan.scenario);
         for (int at = 0; at <= goal.position; at++) begin
             int lane;
             lane = (int'(plan.origin) + first_offset + at) % ports;
             order[at] = lane;
-            packet_queue[lane] = at == goal.position ? qid : prior_qid;
+            packet_queue[lane] = at == goal.position || (at == 0 && goal.same_queue_first) ? qid : prior_qid;
             packet_length[lane] = 60;
             if (at == goal.position && goal.target == REJECT_LENGTH)
                 packet_length[lane] = 0;
@@ -187,13 +189,38 @@ class ingress_prefix_sequence extends ingress_admission_sequence;
         batches++;
     endtask
 
+    task cursor_boundaries(ingress_admission_plan plan, bit random_run, output int checked_cases);
+        checked_cases = 0;
+        for (int position = int'(random_run); position < (random_run ? ports : 1); position++)
+            for (int cursor = 0; cursor < ports; cursor++)
+                for (int offset = position; offset < ports; offset++)
+                    for (int first_reject = 0; first_reject < 2; first_reject++) begin
+                        int earlier, first_offset;
+                        target_t target;
+                        if (random_run && plan.randomize() != 1)
+                            $fatal(1, "Could not solve the cursor witness placement");
+                        first_offset = offset - position;
+                        target = position == 0 && first_reject != 0 ? REJECT_ROUTE : ACCEPT_HEADER;
+                        earlier = position > 0 ? position - first_reject : 0;
+                        plan.origin = cursor;
+                        plan.payload_seed[7:0] = 8'(first_offset);
+                        plan.scenario = 5'(position > 0 && first_reject != 0 ? position-1 : 0);
+                        check_prefix(plan, '{position, earlier, 0, 0, target, 0});
+                        checked_cases++;
+                    end
+    endtask
+
     task body();
         ingress_admission_plan plan;
         prefix_case_t cases[$];
-        bit random_run;
+        bit random_run, expanded;
+        int cursor_cases;
         plan = new;
         plan.ports = ports;
-        random_run = workload_name == "targeted_prefix_random";
+        random_run = workload_name inside {"targeted_prefix_random", "targeted_primary_prefix_random"};
+        expanded = workload_name inside {"targeted_primary_prefix_directed", "targeted_primary_prefix_random"};
+        if (expanded && ports != 4)
+            $fatal(1, "This admission expansion requires the four-ingress profile");
         active_budget = 256;
         for (int position = 0; position < ports; position++)
             for (int rank = 0; rank <= position; rank++)
@@ -206,16 +233,28 @@ class ingress_prefix_sequence extends ingress_admission_sequence;
                         if (random_run && (!(scarce || result == int'(ACCEPT_HEADER)) ||
                                            (rank < position && mask == 0)))
                             continue;
-                        if (ports > 2 && scarce && rank != position && !(rank == 0 && mask == 1))
-                            continue;
-                        cases.push_back('{position, rank, mask, 0, target_t'(result)});
+                        if (ports > 2) begin
+                            bit covered_by_first_grid;
+                            covered_by_first_grid = !scarce || rank == position || (rank == 0 && mask == 1);
+                            if (expanded == covered_by_first_grid)
+                                continue;
+                        end
+                        cases.push_back('{position, rank, mask, 0, target_t'(result), 0});
                     end
         if (random_run)
             cases.shuffle();
-        else begin
-            cases.push_back('{0, 0, 0, 1, EXHAUST_CELLS});
-            cases.push_back('{0, 0, 0, 1, EXHAUST_DESCRIPTORS});
-            cases.push_back('{0, 0, 0, 2, EXHAUST_DESCRIPTORS});
+        else if (expanded) begin
+            // A valid earlier decision on the same queue can coexist
+            // with a grant or decline on a distinct queue.
+            for (int position = 1; position < ports; position++)
+                for (int prior_queues = 1; prior_queues <= 2 && prior_queues <= position; prior_queues++)
+                    for (int result = int'(ACCEPT_HEADER); result <= int'(REJECT_TEMPORARY); result++)
+                        if (!(result inside {int'(REJECT_ROUTE), int'(REJECT_LENGTH)}))
+                            cases.push_back('{position, prior_queues, 0, 0, target_t'(result), 1});
+        end else begin
+            cases.push_back('{0, 0, 0, 1, EXHAUST_CELLS, 0});
+            cases.push_back('{0, 0, 0, 1, EXHAUST_DESCRIPTORS, 0});
+            cases.push_back('{0, 0, 0, 2, EXHAUST_DESCRIPTORS, 0});
         end
         begin_targets();
         foreach (cases[index]) begin
@@ -234,7 +273,9 @@ class ingress_prefix_sequence extends ingress_admission_sequence;
             end
             check_prefix(plan, cases[index]);
         end
-        if (batches != cases.size() || active_seen < active_budget)
+        if (expanded)
+            cursor_boundaries(plan, random_run, cursor_cases);
+        if (batches != cases.size() + cursor_cases || active_seen < active_budget)
             $fatal(1, "Admission prefix campaign omitted a checked batch or drain");
         $display("TM18_TARGETED_PREFIX batches=%0d independent_random=%0b active=%0d",
                  batches, random_run, active_seen);

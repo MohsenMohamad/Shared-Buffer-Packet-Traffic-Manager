@@ -103,14 +103,21 @@ cold replays retain their original seeds and budgets. Both mixed seed-17
 spot checks and the primary live status witness matched the frozen
 sample bytes in this checkpoint.
 
+The compiler exceeded the local memory limit on the generated native
+randomized reset replay. The directed native witness retained its exact
+raw samples after the replay moved onto the existing UVM recorder and
+checker. Both profiles pass the two randomized seeds and exact seed-17
+replay with the retained-owner reset setup.
+
 ## Responder and detector qualification
 
 The typed pool and link/RAM agents use independent active drivers and
 passive monitors with separate UVM analysis ports. The qualification
-fixtures compared ten pool and 15 link/RAM observations for both
-profiles at L=1 and L=2. They cover old allocation ranks, concurrent
-return and reservation, fragmented links, independently sampled
-lookups, RAM bubbles and asynchronous reset. The standalone bindings
+fixtures compared 2,316 primary and 84 small pool observations and
+15 link/RAM observations at each profile and latency. They checked
+that a descriptor retired from a saturated pool becomes allocatable
+on the next edge and covered concurrent return and reservation,
+fragmented links, independently sampled lookups, RAM bubbles and reset. The standalone bindings
 are qualified. Integration into the regular live component path remains
 open. The [detector matrix](detector-matrix.md) records the first-edge
 negative pairs and the remaining qualifications.
@@ -121,25 +128,25 @@ The [machine-readable ledger](coverage-checkpoint.jsonl) contains every
 remaining identity and the original, corrected, observed, missing and
 lost counts by family and category. The numbers are from local SV replay
 of the verified 256-case archive’s positive inputs and the qualified
-supplemental cohorts. The small replay includes the new scarcity, prefix,
-dynamic-boundary and retained-owner reset traces. The primary count is the
-verified comparison before replaying those new cohorts.
+supplemental cohorts. The primary snapshot precedes the complementary
+primary-only rank, queue and cursor cases and the five additional
+zero-minimum dynamic comparisons. Those cases are replayed separately
+against the same SV registry.
 
 All three observations forfeited by the initial sampling correction
 were subsequently reacquired through legal witnesses.
 
 | Profile | Directed missing | Independent random missing | Combined missing |
 | --- | ---: | ---: | ---: |
-| Primary | 17 of 296 | 63 of 350 | 188 of 1,017 |
+| Primary | 3 of 296 | 15 of 350 | 39 of 1,017 |
 | Small | 0 of 249 | 0 of 223 | 0 of 674 |
 
 ### Remaining checked dependencies
 
 | Family | Profile | D | R | C |
 | --- | --- | ---: | ---: | ---: |
-| ADM-PREFIX | Primary | 14 | 62 | 180 |
-| DYN-SHARED | Primary | 3 | 0 | 8 |
-| RESET-PHASE | Primary | 0 | 1 | 0 |
+| ADM-PREFIX | Primary | 3 | 15 | 35 |
+| DYN-SHARED | Primary | 0 | 0 | 4 |
 
 The admission sweep varies earlier grants, rejects and capture holes
 while building old credit and descriptor populations through real grants.

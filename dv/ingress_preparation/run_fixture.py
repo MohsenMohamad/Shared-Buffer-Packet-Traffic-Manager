@@ -34,6 +34,7 @@ DV_SOURCES = (
 WORKLOADS = ("mixed", "scarcity", "malformed", "contention", "reset_reuse")
 SUPPLEMENTAL_WORKLOAD = "closure_hazards"
 RANDOM_WORKLOADS = (*WORKLOADS, SUPPLEMENTAL_WORKLOAD)
+PRIMARY_TARGETED_WORKLOADS = ("targeted_primary_prefix_directed", "targeted_primary_prefix_random")
 TARGETED_WORKLOADS = {
     "targeted_ecn_directed": (17,),
     "targeted_ecn_random": (17, 53),
@@ -43,6 +44,8 @@ TARGETED_WORKLOADS = {
     "targeted_admission_random": (17, 53),
     "targeted_prefix_directed": (17,),
     "targeted_prefix_random": (17, 53),
+    "targeted_primary_prefix_directed": (17,),
+    "targeted_primary_prefix_random": (17, 53),
     "targeted_reset_directed": (17,),
     "targeted_reset_random": (17, 53),
     "targeted_overlap_directed": (17,),
@@ -50,7 +53,7 @@ TARGETED_WORKLOADS = {
 }
 RANDOM_COVERAGE_WORKLOADS = (
     *RANDOM_WORKLOADS, "targeted_ecn_random", "targeted_dynamic_random", "targeted_admission_random",
-    "targeted_prefix_random", "targeted_reset_random", "targeted_overlap_random",
+    "targeted_prefix_random", "targeted_primary_prefix_random", "targeted_reset_random", "targeted_overlap_random",
 )
 SEEDS = (17, 31, 53, 71, 97, 131, 193, 257)
 
@@ -213,6 +216,8 @@ def run_preparation(args):
         workloads = [args.workload] if args.workload else (*RANDOM_WORKLOADS, *TARGETED_WORKLOADS)
         for profile in args.profile:
             for workload in workloads:
+                if profile == 1 and workload in PRIMARY_TARGETED_WORKLOADS:
+                    continue
                 seeds = [args.seed] if args.seed else TARGETED_WORKLOADS.get(workload, SEEDS)
                 for seed in seeds:
                     name = f"p{profile}-{workload}-{seed}"
@@ -275,6 +280,7 @@ def run_extra_witnesses(run, args, Case, completed, output):
         "late_reclaim": "abort_second_commit", "omitted_pool_release": "abort_first_commit",
         "lost_invalidation": "abort_first_commit", "late_deferred_release": "defer_one_cell",
         "wrong_chain_count": "abort_second_commit",
+        "reuse_returned_write": "reset_publication_return",
     }
     if 1 in args.profile:
         for fault, case in lifecycle_faults.items():
@@ -567,6 +573,8 @@ def main():
         print("NOT_RUN: production binding and candidate source list are unavailable")
         return 64
     args.profile = args.profile or [0, 1]
+    if args.workload in PRIMARY_TARGETED_WORKLOADS and 0 not in args.profile:
+        parser.error("The primary prefix workload requires profile 0")
     if args.replay:
         args.replay = args.replay.resolve()
     try:

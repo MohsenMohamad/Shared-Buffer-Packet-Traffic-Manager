@@ -59,3 +59,4 @@ both pass.
 | Aborted staging left valid | `ABORT_MARK`, 26 | First-word commit |
 | Terminal release deferred twice | `CLEANUP_ACTION`, 18 | Single permitted deferral with one assigned cell |
 | Checker loses its last old chain entry | `CLEANUP_LINK`, 35 | Second-word commit |
+| Ingress write selects a physical cell retired on the same edge | `CELL_OLD_FREE`, 37 | Pending publication and retirement of a different old owner |

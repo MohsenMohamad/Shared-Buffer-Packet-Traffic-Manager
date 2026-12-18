@@ -57,6 +57,74 @@
             end
         endfunction
 
+        task sample_pool(bit rst_n, pool_request_t request, pool_response_t external_response);
+            for (int side = 0; side < 2; side++) begin
+                pool_cfg[side].signals.rst_n = rst_n;
+                pool_cfg[side].signals.request = request;
+                pool_cfg[side].signals.external_response = external_response;
+                pool_cfg[side].signals.prepare_id++;
+            end
+            #2ns;
+            for (int side = 0; side < 2; side++)
+                pool_cfg[side].signals.clk = 1;
+            #2ns;
+            for (int side = 0; side < 2; side++)
+                pool_cfg[side].signals.clk = 0;
+        endtask
+
+        task exhaust_old_ranks();
+            pool_request_t request;
+            pool_response_t external_response;
+            for (int installed = 0; installed < descriptors; installed++) begin
+                request = '0;
+                request.initialized = 1;
+                request.reserves[0] = '{1, 0, 1, descriptors-installed-1};
+                external_response = '0;
+                external_response.old_pool.physical_free = cells-installed;
+                external_response.old_pool.unreserved = cells-installed;
+                external_response.old_pool.free_desc = descriptors-installed;
+                external_response.old_pool.held[0] = 11'(installed);
+                for (int rank = 0; rank < ports && rank < descriptors-installed; rank++) begin
+                    external_response.rank_valid[rank] = 1;
+                    external_response.rank_id[rank] = 8'(descriptors-installed-rank-1);
+                end
+                sample_pool(1, request, external_response);
+                request.reserves = '0;
+                external_response.old_pool.unreserved--;
+                external_response.old_pool.free_desc--;
+                external_response.old_pool.held[0]++;
+                external_response.old_pool.reserved_free = 1;
+                external_response.rank_valid = '0;
+                external_response.rank_id = '0;
+                for (int rank = 0; rank < ports && rank < descriptors-installed-1; rank++) begin
+                    external_response.rank_valid[rank] = 1;
+                    external_response.rank_id[rank] = 8'(descriptors-installed-rank-2);
+                end
+                repeat (7)
+                    sample_pool(1, request, external_response);
+                request.write_offer = 1;
+                external_response.write_accept = 1;
+                external_response.write_id = cells-installed-1;
+                sample_pool(1, request, external_response);
+            end
+            request = '0;
+            request.initialized = 1;
+            request.releases[0] = '{1, 1, 1, cells-1, descriptors-1, 0, 0};
+            external_response = '0;
+            external_response.old_pool.physical_free = cells-descriptors;
+            external_response.old_pool.unreserved = cells-descriptors;
+            external_response.old_pool.held[0] = 11'(descriptors);
+            sample_pool(1, request, external_response);
+            request.releases = '0;
+            external_response.old_pool.physical_free++;
+            external_response.old_pool.unreserved++;
+            external_response.old_pool.free_desc = 1;
+            external_response.old_pool.held[0]--;
+            external_response.rank_valid[0] = 1;
+            external_response.rank_id[0] = 8'(descriptors-1);
+            sample_pool(1, request, external_response);
+        endtask
+
         task run_pool();
             pool_request_t request;
             pool_response_t observed_external;
@@ -114,19 +182,9 @@
                     end
                     default: begin end
                 endcase
-                for (int i = 0; i < 2; i++) begin
-                    pool_cfg[i].signals.rst_n = tick != 0 && tick != 8;
-                    pool_cfg[i].signals.request = request;
-                    pool_cfg[i].signals.external_response = observed_external;
-                    pool_cfg[i].signals.prepare_id++;
-                end
-                #2ns;
-                for (int i = 0; i < 2; i++)
-                    pool_cfg[i].signals.clk = 1;
-                #2ns;
-                for (int i = 0; i < 2; i++)
-                    pool_cfg[i].signals.clk = 0;
+                sample_pool(tick != 0 && tick != 8, request, observed_external);
             end
+            exhaust_old_ranks();
         endtask
 
         task run_payload();
@@ -191,6 +249,7 @@
         endtask
 
         task run_phase(uvm_phase phase);
+            int pool_edges = 10 + 9*descriptors + 2;
             phase.raise_objection(this);
             if (pool_agents[1].driver != null || payload_agents[1].driver != null)
                 $fatal(1, "Passive caller instantiated a driver");
@@ -202,20 +261,21 @@
                 run_payload();
             join
             for (int i = 0; i < 2; i++)
-                if (pool_traces[i].rows.size() != 10 || payload_traces[i].rows.size() != 15)
+                if (pool_traces[i].rows.size() != pool_edges || payload_traces[i].rows.size() != 15)
                     $fatal(1, "Incomplete typed responder trace");
             foreach (pool_traces[0].rows[i]) begin
                 if (pool_traces[0].rows[i] != pool_traces[1].rows[i])
                     $fatal(1, "Pool active/passive pins differ on edge %0d", i);
-                $display("TM18_POOL_AGENT_SAMPLE %h", pool_traces[0].rows[i]);
+                if (i < 10 || i >= pool_edges-2)
+                    $display("TM18_POOL_AGENT_SAMPLE %h", pool_traces[0].rows[i]);
             end
             foreach (payload_traces[0].rows[i]) begin
                 if (payload_traces[0].rows[i] != payload_traces[1].rows[i])
                     $fatal(1, "Payload active/passive pins differ on edge %0d", i);
                 $display("TM18_PAYLOAD_AGENT_SAMPLE %h", payload_traces[0].rows[i]);
             end
-            $display("TM18_RESPONDER_EQUIVALENCE_PASS profile=%0d latency=%0d pool=10 payload=15",
-                     profile, latency);
+            $display("TM18_RESPONDER_EQUIVALENCE_PASS profile=%0d latency=%0d pool=%0d payload=15",
+                     profile, latency, pool_edges);
             phase.drop_objection(this);
         endtask
     endclass

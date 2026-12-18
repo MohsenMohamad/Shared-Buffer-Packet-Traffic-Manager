@@ -99,6 +99,12 @@ module ingress_lifecycle_audit_top;
                 pins.pool_return[lanes].done = 0;
                 return "CLEANUP_ACTION";
             end
+            "reuse_returned_write": if (pins.ram_write.present && pins.pool_return[1].done) begin
+                pins.write_id = pins.pool_return[1].cell_id;
+                pins.ram_write.address = pins.write_id;
+                pins.committed_write.address = pins.write_id;
+                return "CELL_OLD_FREE";
+            end
             "wrong_chain_count": if (pins.pre_edge == 35 && pins.cleanup_lookup.present)
                 return "CLEANUP_LINK";
             "wrong_reclaim_delta": if (pins.pre_edge == 35 && pins.cleanup.has_cell && !pins.cleanup.done)
@@ -326,7 +332,8 @@ module ingress_lifecycle_audit_top;
         step();
         step(1, 0, 1, 4'b0010);
         if (!pins.settled.publication_pending || !pins.pool_return[1].done ||
-            int'(pins.pool_return[1].cell_id) == old_address)
+            !pins.ram_write.present || int'(pins.pool_return[1].cell_id) == old_address ||
+            (!caught_fault && pins.ram_write.address == pins.pool_return[1].cell_id))
             $fatal(1, "Reset overlap did not preserve the first owner across publication and return");
         start_epoch();
         publish_owner(93, 1);

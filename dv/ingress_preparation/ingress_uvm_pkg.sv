@@ -471,6 +471,7 @@ package ingress_uvm_pkg;
                                                     "targeted_dynamic_directed", "targeted_dynamic_random",
                                                     "targeted_admission_directed", "targeted_admission_random",
                                                     "targeted_prefix_directed", "targeted_prefix_random",
+                                                    "targeted_primary_prefix_directed", "targeted_primary_prefix_random",
                                                     "targeted_reset_directed", "targeted_reset_random",
                                                     "targeted_overlap_directed", "targeted_overlap_random"}))
                     `uvm_fatal("WORKLOAD", cfg.workload_name)
@@ -513,7 +514,8 @@ package ingress_uvm_pkg;
                 end else if (cfg.workload_name inside {"targeted_admission_directed", "targeted_admission_random"}) begin
                     ingress_admission_sequence admission_sequence = new;
                     targeted = admission_sequence;
-                end else if (cfg.workload_name inside {"targeted_prefix_directed", "targeted_prefix_random"}) begin
+                end else if (cfg.workload_name inside {"targeted_prefix_directed", "targeted_prefix_random",
+                                                    "targeted_primary_prefix_directed", "targeted_primary_prefix_random"}) begin
                     ingress_prefix_sequence prefix_sequence = new;
                     targeted = prefix_sequence;
                 end else if (cfg.workload_name inside {"targeted_reset_directed", "targeted_reset_random"}) begin

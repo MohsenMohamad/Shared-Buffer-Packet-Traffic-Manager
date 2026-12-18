@@ -259,8 +259,16 @@ class ingress_dynamic_sequence extends ingress_targeted_workload;
         if (!random_run) begin
             shape_boundaries(plan);
             prefix_boundaries(plan);
-            if (capacity == 1024)
+            if (capacity == 1024) begin
                 run_boundary(plan, '{4096, 0, 0, 0, 1, 1023, 0});
+                // With no minima and alpha 1, floor(S/256) is three
+                // at each of these five legal old-held boundaries.
+                run_boundary(plan, '{1, 0, 0, 0, 3, 1021, 1});
+                run_boundary(plan, '{1, 0, 0, 0, 4, 1020, 2});
+                run_boundary(plan, '{1, 0, 0, 1, 1, 1022, 0});
+                run_boundary(plan, '{1, 0, 0, 1, 2, 1021, 1});
+                run_boundary(plan, '{1, 0, 0, 1, 3, 1020, 2});
+            end
         end
         if (active_seen < active_budget || rounding == 0 || (!random_run && protected_shapes != 19))
             $fatal(1, "Dynamic workload failed its mandatory checks");
