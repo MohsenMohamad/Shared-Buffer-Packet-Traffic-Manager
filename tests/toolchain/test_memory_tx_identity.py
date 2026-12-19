@@ -9,13 +9,12 @@ import unittest
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'tools'))
-from ci_policy import memory_tx_decision, paths_between
 import memory_tx_identity as identity
 from memory_tx_identity import check_coverage_compatibility, check_production_digests, verify_merged_checkout
 
 
 class MemoryTxIdentityTests(unittest.TestCase):
-    def test_qualified_dependency_closure_and_matrix_selection(self):
+    def test_qualified_dependency_closure(self):
         with TemporaryDirectory() as directory:
             root = Path(directory)
 
@@ -61,7 +60,6 @@ class MemoryTxIdentityTests(unittest.TestCase):
                     declaration['extends'] = identity.PREPARATION
                 write(identity.manifest_path(source_set), json.dumps(declaration))
             qualification = commit('Register approved recipes')
-            event = {'action': 'synchronize', 'pull_request': {}}
 
             with (patch.object(identity, 'QUALIFICATION', qualification),
                   patch.object(identity, 'CONFIG_FILES', ()),
@@ -70,17 +68,17 @@ class MemoryTxIdentityTests(unittest.TestCase):
                 self.assertEqual(evidence['qualified_candidate_revision'], candidate)
                 self.assertEqual(evidence['candidate_tree'], git('rev-parse', f'{merge}^{{tree}}'))
                 cases = (
-                    ('rtl/unrelated.sv', 'module unrelated; endmodule\n', None, 'independent'),
-                    (rtl, 'module changed; endmodule\n', 'production inputs differ', 'complete'),
-                    ('rtl/include/leaf.svh', '`define QUALIFIED 2\n', 'production inputs differ', 'complete'),
-                    (shared, None, 'Missing build input', 'complete'),
-                    (manifest, '{}', 'source manifest differs', 'complete'),
-                    ('shared.svh', '// shadow\n', 'shadowed include', 'complete'),
-                    ('rtl/shared.svh', '// shadow beside the source\n', 'shadowed include', 'complete'),
-                    (identity.RUNNER, 'PROFILES = {"small": 0}\n', 'compile configuration differs', 'complete'),
-                    ('.github/workflows/toolchain.yml', 'name: CI\n', None, 'complete'),
+                    ('rtl/unrelated.sv', 'module unrelated; endmodule\n', None),
+                    (rtl, 'module changed; endmodule\n', 'production inputs differ'),
+                    ('rtl/include/leaf.svh', '`define QUALIFIED 2\n', 'production inputs differ'),
+                    (shared, None, 'Missing build input'),
+                    (manifest, '{}', 'source manifest differs'),
+                    ('shared.svh', '// shadow\n', 'shadowed include'),
+                    ('rtl/shared.svh', '// shadow beside the source\n', 'shadowed include'),
+                    (identity.RUNNER, 'PROFILES = {"small": 0}\n', 'compile configuration differs'),
+                    ('.github/workflows/toolchain.yml', 'name: CI\n', None),
                 )
-                for name, content, error, selection in cases:
+                for name, content, error in cases:
                     with self.subTest(name=name):
                         git('switch', '--detach', qualification)
                         if content is None:
@@ -88,10 +86,6 @@ class MemoryTxIdentityTests(unittest.TestCase):
                         else:
                             write(name, content)
                         head = commit(f'Change {name}')
-                        paths = paths_between(root, qualification, head)
-                        result = memory_tx_decision('pull_request', event, True, paths,
-                                                    (qualification, head), root)
-                        self.assertEqual(result[0], selection)
                         if error:
                             with self.assertRaisesRegex(ValueError, error):
                                 verify_merged_checkout(head, registration, root)

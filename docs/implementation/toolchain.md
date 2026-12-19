@@ -183,9 +183,24 @@ Only superseded pull-request runs share a cancellation group. Every main push an
 
 ### Ephemeral handoff cleanup
 
-The per-run installation handoff has one-day retention. After all heavy consumers settle, including failed/skipped consumers, an `always()` cleanup job verifies the producer's exact artifact ID, name, run ID and attempt before deleting that handoff alone. Only this job has job-level `actions: write`; the workflow default remains `contents: read`. Diagnostic/result artifacts retain their 14-day policy and are never selected for deletion. Raw transfer tarballs remain excluded from consumer evidence uploads.
+The installation handoff has one-day retention. Cleanup runs after the CI
+summary confirms success of every requested job, including matrix entries.
+The producer publishes the original upload name, ID and attempt. Cleanup
+verifies those values against the artifact's run ID before deleting it.
+Diagnostic artifacts retain their own retention and are outside cleanup.
 
-Cleanup is best effort. A missing/restricted token, API failure or metadata mismatch emits a warning and records `retention-fallback` in the job output and summary. Cancellation may prevent cleanup from executing; the producer announces the one-day fallback before upload. Previously uploaded historical handoffs keep their original retention and are not swept. Rerun the whole workflow, including preparation, when a new handoff is needed; rerunning a consumer alone cannot recover a deleted or expired archive.
+On a failed or cancelled run, use GitHub Actions' rerun-failed-jobs operation
+within the retention window. Successful jobs and their outputs carry forward.
+Consumers select the producer's original artifact name and validate the
+downloaded installation, compatibility, locks and doctor result. Rerun the
+whole workflow when the handoff expired or the producer failed. A permission or
+metadata error leaves the remaining handoff to expire normally.
+
+Scheduler jobs acquire the exact event commit and full main history with
+bounded transport retries before enabling sparse checkout. They verify local
+object completeness and disable Git transport before materializing the
+isolated tree. The qualification worktree continues to exclude
+`dv/designer/` and retains its production/DV identities.
 
 ### Local preparation and transfer checks
 
@@ -210,7 +225,7 @@ The first command on an empty installation must report `cold`, the second `cache
 3. Use a second run: push an unrelated documentation commit on the same PR to test PR-cache reuse, or dispatch twice on the same branch for branch-scoped reuse. Do not expect a branch dispatch to see a PR-merge-ref cache. Verify the same key, an exact hit, `source: cache`, `cache_status: accepted`, a successful current restore-doctor and no setup invocation. Record cold and reuse run IDs/URLs and tested SHAs separately; one run cannot demonstrate both paths.
 4. On a disposable branch, change a relevant setup input or lock without changing qualified versions. Verify the key changes and the producer cold path executes once. Keep criteria/source modifications separate from measured results. Unit tests cover corruption/ABI invalidation; a hosted corruption exercise, if needed, must use a disposable cache key, never damage shared main entries.
 5. Verify a main push after integration independently: PR cache availability is not evidence of main reuse. Do not merge merely to test this task. If Actions cannot run or be inspected, record the precise limitation and leave these hosted outcomes unverified.
-6. After consumers settle, inspect `cleanup-handoff`. Confirm the selected handoff ID is absent after `deleted`, while preparation and test artifacts remain. A reported permission/API failure or cancellation leaves the one-day fallback; record it as a fallback, not successful deletion. Check concurrency with distinct main/manual run IDs and shared same-PR groups; do not claim hosted main execution from a local policy test.
+6. After all required consumers pass, inspect `cleanup-handoff`. Confirm the selected handoff ID is absent after `deleted`, while preparation and test artifacts remain. A reported permission/API failure or cancellation leaves the one-day fallback; record it as a fallback, not successful deletion. Check concurrency with distinct main/manual run IDs and shared same-PR groups; do not claim hosted main execution from a local policy test.
 
 The supporting [review-preparation results](../results/review-preparation.md) distinguish executed local checks from observed hosted runs.
 

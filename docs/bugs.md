@@ -281,3 +281,18 @@ All three commits record `dv/ingress_preparation/projection.json` as
 with `git rev-parse <ref>^{tree}`, `git rev-parse <ref>:<path>`,
 `git merge-base` and a name-only tree comparison.
 [Original TM18 evidence](../dv/ingress_preparation/execution.md) · [Failing CI](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/50321754541)
+
+### Scheduler checkout and failed-job retries
+
+Scheduler sparse checkouts used a partial-clone promisor remote. Run
+`50378019684` failed during qualification worktree materialization, and
+job `155506980511` in run `50402003987` failed fetching a promised blob during
+checkout. Scheduler jobs now fetch and verify complete source objects with a
+bounded retry for transport failures, then disable Git transport before sparse
+materialization. The infrastructure test makes the remote unavailable and
+recreates the isolated worktree with its designer exclusion.
+
+The toolchain cleanup previously deleted the handoff after consumer failure.
+Cleanup now follows a successful aggregate of all requested checks. Failed-job
+reruns use the successful producer's original artifact identity and rerun
+installation validation. [Full retry with checkout failure](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/50402003987)

@@ -2,8 +2,12 @@
 from pathlib import Path
 import re
 import unittest
+from unittest.mock import patch
+import sys
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tools"))
+from cleanup_toolchain_artifact import cleanup
 
 
 class WorkflowTests(unittest.TestCase):
@@ -16,7 +20,11 @@ class WorkflowTests(unittest.TestCase):
     def test_prs_share_a_group_but_every_main_manual_run_and_attempt_is_independent(self):
         group = re.search(r'^  group: (.+)$', self.workflow, re.M).group(1)
         # Irrelevant labels get a unique prefix and cannot supersede active CI.
-        group = group.removeprefix("${{ github.event.action == 'labeled' && github.event.label.name != 'full-ci' && format('label-{0}-', github.run_id) || '' }}")
+        labels, group = group.split('}}ci-', 1)
+        for label in ('smoke-ci', 'affected-ci', 'full-ci'):
+            self.assertIn(f'"{label}"', labels)
+        self.assertIn("format('label-{0}-', github.run_id)", labels)
+        group = 'ci-' + group
         # Read the formats from the actual expression. A shared ref-based group
         # or different argument list fails this contract, not just sample cases.
         match = re.fullmatch(
@@ -38,22 +46,26 @@ class WorkflowTests(unittest.TestCase):
         self.assertRegex(self.workflow,
                          r"cancel-in-progress: \$\{\{ github.event_name == 'pull_request' \}\}")
 
-    def test_cleanup_waits_for_all_consumers_even_if_they_fail(self):
+    def test_cleanup_requires_summary_success_and_uses_original_attempt(self):
         consumers = {name for name, body in self.jobs.items()
-                     if 'actions/download-artifact@' in body and
-                     'needs.prepare.outputs.artifact' in body and
-                     re.search(r'^    needs: (?:prepare|\[[^\]\n]*\bprepare\b[^\]\n]*\])$', body, re.M)}
-        self.assertEqual(consumers, {'capability', 'pool-preparation', 'queue-qualification',
+                     if 'needs.prepare.outputs.artifact' in body and name != 'cleanup-handoff'}
+        self.assertEqual(consumers, {'capability', 'block-gates', 'pool-preparation', 'queue-qualification',
                                      'memory-tx-qualification', 'ingress-preparation'})
-        cleanup = self.jobs['cleanup-handoff']
-        dependencies = re.search(r'^    needs: \[([^]]+)\]$', cleanup, re.M).group(1)
-        self.assertEqual({name.strip() for name in dependencies.split(',')},
-                         consumers | {'prepare'})
-        self.assertRegex(cleanup, r"if: \$\{\{ always\(\) && needs.prepare.result != 'skipped' \}\}")
-        self.assertIn('      actions: write', cleanup)
+        summary = self.jobs['full-ci-summary']
+        dependencies = re.search(r'^    needs: \[([^]]+)\]$', summary, re.M).group(1)
+        self.assertTrue(consumers <= set(dependencies.split(', ')))
+        job = self.jobs['cleanup-handoff']
+        self.assertIn("needs.full-ci-summary.result == 'success'", job)
+        self.assertIn('needs.prepare.outputs.artifact-id', job)
+        self.assertIn('needs.prepare.outputs.artifact-attempt', job)
         self.assertEqual(len(re.findall(r'^\s+actions: write$', self.workflow, re.M)), 1)
-        self.assertIn('needs.prepare.outputs.artifact-id', cleanup)
-        self.assertIn('GITHUB_RUN_ATTEMPT', cleanup)
+        metadata = {'id': 55, 'name': 'toolchain-101-1', 'workflow_run': {'id': 101}}
+        with patch('cleanup_toolchain_artifact.api_request', return_value=metadata) as api:
+            self.assertEqual(cleanup('org/repo', '101', '2', '55', 'test')['status'], 'retention-fallback')
+            self.assertEqual([c.args[0] for c in api.call_args_list], ['GET'])
+            api.reset_mock()
+            self.assertEqual(cleanup('org/repo', '101', '1', '55', 'test')['status'], 'deleted')
+            self.assertEqual([c.args[0] for c in api.call_args_list], ['GET', 'DELETE'])
 
     def test_only_handoff_retention_is_shortened_and_cancellation_fallback_is_announced(self):
         prepare = self.jobs['prepare']
@@ -71,11 +83,15 @@ class WorkflowTests(unittest.TestCase):
         self.assertIn('path: .build/runs/', replay)
 
     def test_each_consumer_runs_current_validation_and_cannot_build_on_a_miss(self):
-        bodies = [self.jobs[name] for name in ('capability', 'pool-preparation',
-                                               'queue-qualification', 'memory-tx-qualification')]
+        hardware = (ROOT / '.github/workflows/hardware-job.yml').read_text()
+        for name in ('capability', 'block-gates'):
+            self.assertIn('uses: ./.github/workflows/hardware-job.yml', self.jobs[name])
+        bodies = [hardware, *(self.jobs[name] for name in ('pool-preparation',
+                                                          'queue-qualification', 'memory-tx-qualification'))]
         for body in bodies:
             self.assertIn('python3 tools/toolchain_cache.py validate', body)
             self.assertIn('tar --zstd -xpf', body)
+            self.assertIn('run-id: ${{ github.run_id }}', body)
             self.assertNotIn('make setup', body)
             self.assertNotIn('toolchain_cache.py prepare', body)
 

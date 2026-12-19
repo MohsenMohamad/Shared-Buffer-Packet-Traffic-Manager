@@ -1,0 +1,196 @@
+{
+  "pools": {
+    "manifests": [
+      "multi-egress-pools-preparation",
+      "multi-egress-pools-candidate"
+    ],
+    "paths": [
+      "dv/multi_egress_pools/",
+      "formal/multi_egress_pools/",
+      "verification/multi-egress-pools/",
+      "tools/multi_egress_pools.py",
+      "tools/qualify_pools.sh"
+    ],
+    "gates": [],
+    "jobs": [
+      "pool-preparation"
+    ],
+    "smoke": []
+  },
+  "queues": {
+    "manifests": [
+      "multi-egress-queues-preparation",
+      "multi-egress-queues-compact-preparation",
+      "multi-egress-queues-candidate"
+    ],
+    "paths": [
+      "dv/multi_egress_queues/",
+      "formal/multi_egress_queues/",
+      "verification/multi-egress-queues/",
+      "tools/multi_egress_queues.py",
+      "tools/qualify_queues.sh",
+      "docs/implementation/queue-verification.md"
+    ],
+    "gates": [],
+    "jobs": [
+      "queue-qualification"
+    ],
+    "smoke": []
+  },
+  "scheduler": {
+    "manifests": [
+      "multi-egress-scheduler-preparation",
+      "multi-egress-scheduler-candidate",
+      "multi-egress-scheduler-formal"
+    ],
+    "paths": [
+      "dv/multi_egress_scheduler/",
+      "formal/multi_egress_scheduler/",
+      "verification/multi-egress-scheduler/",
+      "tools/multi_egress_scheduler.py",
+      "tools/qualify_scheduler.sh",
+      "docs/implementation/scheduler-handoff.md"
+    ],
+    "gates": [
+      "scheduler-primary",
+      "scheduler-small",
+      "scheduler-formal-cover",
+      "scheduler-formal-partitioned"
+    ],
+    "jobs": [],
+    "smoke": []
+  },
+  "memory": {
+    "manifests": [
+      "multi-egress-memory-tx-candidate",
+      "multi-egress-memory-tx-formal"
+    ],
+    "paths": [
+      "dv/multi_egress_memory_tx/",
+      "formal/multi_egress_memory_tx/",
+      "verification/multi-egress-memory-tx/",
+      "tools/multi_egress_memory_tx.py",
+      "tools/memory_tx_mutations.py",
+      "tools/memory_tx_native",
+      "docs/spec/payload-memory.md",
+      "docs/implementation/memory-tx-"
+    ],
+    "gates": [
+      "memory-tx-primary-1",
+      "memory-tx-primary-2",
+      "memory-tx-small-1",
+      "memory-tx-small-2"
+    ],
+    "jobs": [
+      "memory-tx-qualification"
+    ],
+    "smoke": []
+  },
+  "ingress": {
+    "manifests": [],
+    "projection": "dv/ingress_preparation/projection.json",
+    "paths": [
+      "dv/ingress_preparation/",
+      "formal/multi_egress_ingress/",
+      "verification/multi-egress-ingress/",
+      "rtl/multi_egress/tm_ingress",
+      "rtl/include/multi_egress/tm_ingress",
+      "dv/designer/ingress_",
+      "dv/designer/tm_ingress_",
+      "docs/spec/ingress.md",
+      "docs/implementation/ingress-"
+    ],
+    "gates": [],
+    "jobs": [
+      "ingress-preparation"
+    ],
+    "smoke": []
+  },
+  "datapath": {
+    "manifests": [],
+    "paths": [
+      "rtl/multi_egress/tm_packet_datapath",
+      "tests/multi_egress/"
+    ],
+    "integrates": [
+      "pools",
+      "queues",
+      "scheduler",
+      "memory",
+      "ingress"
+    ],
+    "gates": [],
+    "jobs": [],
+    "smoke": []
+  },
+  "pools-designer": {
+    "manifests": [],
+    "paths": [
+      "dv/designer/pool_",
+      "dv/designer/multi_egress_pools"
+    ],
+    "observes": [
+      "pools"
+    ],
+    "gates": [
+      "designer-pools"
+    ],
+    "jobs": [],
+    "smoke": [
+      "smoke-pools"
+    ]
+  },
+  "queues-designer": {
+    "manifests": [],
+    "paths": [
+      "dv/designer/queue_",
+      "dv/designer/multi_egress_queues"
+    ],
+    "observes": [
+      "queues"
+    ],
+    "gates": [
+      "designer-queues"
+    ],
+    "jobs": [],
+    "smoke": [
+      "smoke-queues"
+    ]
+  },
+  "scheduler-designer": {
+    "manifests": [],
+    "paths": [
+      "dv/designer/scheduler_",
+      "dv/designer/multi_egress_scheduler"
+    ],
+    "observes": [
+      "scheduler"
+    ],
+    "gates": [
+      "designer-scheduler"
+    ],
+    "jobs": [],
+    "smoke": [
+      "smoke-scheduler"
+    ]
+  },
+  "memory-designer": {
+    "manifests": [],
+    "paths": [
+      "dv/designer/memory_tx_"
+    ],
+    "observes": [
+      "memory"
+    ],
+    "gates": [
+      "designer-tx-primary-1",
+      "designer-tx-primary-2",
+      "designer-tx-small-1",
+      "designer-tx-small-2"
+    ],
+    "jobs": [],
+    "smoke": [
+      "smoke-memory"
+    ]
+  }
+}
