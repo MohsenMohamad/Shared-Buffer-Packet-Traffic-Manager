@@ -186,7 +186,16 @@
       "ingress-supplemental-small-1",
       "ingress-supplemental-small-2",
       "ingress-supplemental-primary-1",
-      "ingress-supplemental-primary-2"
+      "ingress-supplemental-primary-2",
+      "ingress-mutation-early-disposition",
+      "ingress-mutation-lost-zero-cell-completion",
+      "ingress-mutation-wrong-write-address",
+      "ingress-mutation-cancel-unrelated-write",
+      "ingress-formal-cleanupmark-small-1",
+      "ingress-formal-cleanupmark-primary-1",
+      "ingress-formal-cleanupmark-small-2",
+      "ingress-formal-cleanupmark-primary-2",
+      "ingress-formal-mutation-cursor"
     ],
     "jobs": [
       "ingress-preparation"

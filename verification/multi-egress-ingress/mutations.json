@@ -25,5 +25,41 @@
     "detector": "WRITE_BYTES",
     "edge": 16,
     "trigger": "First accepted write belongs to the good 64-byte packet after the zero-cell abort."
+  },
+  "early-disposition": {
+    "path": "rtl/multi_egress/tm_ingress_lane.sv",
+    "before": "assign status_pop = active && status_count_q != '0 && status_ready_q[status_head_q];",
+    "after": "assign status_pop = active && status_count_q != '0;",
+    "workload": "abort_neighbor",
+    "detector": "STATUS_ORDER",
+    "edge": 7,
+    "trigger": "The grant inserted an unready status on edge 6 and the oldest status is still unready at cleanup."
+  },
+  "lost-zero-cell-completion": {
+    "path": "rtl/multi_egress/tm_ingress.sv",
+    "before": "cleanup_done = cleanup_present && cleanup[cleanup_grant.ingress].remaining <= cell_count_t'(1);",
+    "after": "cleanup_done = cleanup_present && cleanup[cleanup_grant.ingress].remaining == cell_count_t'(1);",
+    "workload": "abort_neighbor",
+    "detector": "CLEANUP_ACTION",
+    "edge": 7,
+    "trigger": "First grant of a zero-cell abort emits a phantom action without a reclaim or completion."
+  },
+  "wrong-write-address": {
+    "path": "rtl/multi_egress/tm_ingress.sv",
+    "before": "enable: 1'b1, address: write_id, data: staged_payload[write_grant.ingress]",
+    "after": "enable: 1'b1, address: write_id ^ cell_id_t'(1), data: staged_payload[write_grant.ingress]",
+    "workload": "abort_neighbor",
+    "detector": "WRITE_ADDRESS",
+    "edge": 16,
+    "trigger": "First physical write uses an address different from the pool allocation."
+  },
+  "cancel-unrelated-write": {
+    "path": "rtl/multi_egress/tm_ingress.sv",
+    "before": "assign write_offer = write_grant.present;",
+    "after": "assign write_offer = 1'b0;",
+    "workload": "abort_neighbor",
+    "detector": "WRITE_CANCEL",
+    "edge": 16,
+    "trigger": "The eligible successor write is suppressed even though that frame has no coincident abort."
   }
 }
