@@ -104,10 +104,11 @@ module ingress_production_formal #(
             dut.rx.g_ingress[p].lane.owner[dut.rx.g_ingress[p].lane.staged_head.slot].desc;
     end
 
-    if (CHECK_GROUP inside {0, 4}) begin : g_cleanup
+    if (CHECK_GROUP inside {0, 4, 8}) begin : g_cleanup
         logic [N_RX-1:0] expected_pending;
         rx_id_t cursor, winner, tracked_lane;
-        logic any_work, watched_mark, watched_write, watched_return, tracked;
+        logic any_work, watched_mark, watched_grant, watched_write, watched_return, tracked;
+        cell_count_t new_reservation, granted_reservation;
         cell_count_t written, reclaimed, original_credit;
         logic [7:0] budget;
         cell_id_t assigned_cells[FRAME_CELLS];
@@ -127,12 +128,20 @@ module ingress_production_formal #(
                 end
             end
             watched_mark = 0;
+            watched_grant = 0;
+            new_reservation = '0;
+            for (int j = 0; j < N_RX; j++) begin
+                if (dut.reserve_commit[j] && dut.grant_desc[j] == witness) begin
+                    watched_grant = 1;
+                    new_reservation = dut.reserve_cells[j];
+                end
+            end
             for (int p = 0; p < N_RX; p++)
                 watched_mark |= mark[p] && abort_desc[p] == witness;
         end
         assign watched_write = dut.write_accept && staged_desc[dut.rx.write_grant.ingress] == witness;
         assign watched_return = any_work && winner == tracked_lane && tracked;
-        assign assigned_at_mark = written + cell_count_t'(watched_write);
+        assign assigned_at_mark = (watched_grant ? cell_count_t'(0) : written) + cell_count_t'(watched_write);
         assign done = dut.cleanup_present && dut.cleanup_done;
 
         always @(posedge clk or negedge rst_n) begin
@@ -142,6 +151,7 @@ module ingress_production_formal #(
                 tracked <= 0;
                 tracked_lane <= '0;
                 original_credit <= '0;
+                granted_reservation <= '0;
                 written <= '0;
                 reclaimed <= '0;
                 budget <= '0;
@@ -151,9 +161,10 @@ module ingress_production_formal #(
                 expected_pending <= (expected_pending & ~(N_RX'(done) << winner)) | mark;
                 if (any_work)
                     cursor <= winner + rx_id_t'(1);
-                for (int j = 0; j < N_RX; j++)
-                    if (dut.reserve_commit[j] && dut.grant_desc[j] == witness)
-                        written <= '0;
+                if (watched_grant) begin
+                    written <= '0;
+                    granted_reservation <= new_reservation;
+                end
                 if (watched_write)
                     written <= written + cell_count_t'(1);
                 for (int p = 0; p < N_RX; p++)
@@ -186,6 +197,15 @@ module ingress_production_formal #(
                        (!any_work || dut.rx.cleanup_grant.ingress == winner));
             a_cleanup_immediate: assert (!any_work || (done == (cleanup_remaining[winner] <= cell_count_t'(1))));
             a_cleanup_physical_count: assert (!any_work || dut.cleanup_has_cell == (cleanup_remaining[winner] != '0));
+            if (CHECK_GROUP inside {0, 8}) begin
+                a_mark_grant_excludes_old_write: assert (!(watched_grant && watched_write));
+                for (int p = 0; p < N_RX; p++)
+                    if (mark[p] && abort_desc[p] == witness)
+                        assert (abort_credit[p] == (watched_grant ? new_reservation : granted_reservation));
+                if ($past(rst_n && watched_mark))
+                    a_marked_physical_prefix: assert (pending[tracked_lane] &&
+                        cleanup_remaining[tracked_lane] == $past(assigned_at_mark));
+            end
             if (CHECK_GROUP == 0) begin
                 a_cleanup_mark_ownership: assert (!watched_mark || (!tracked && int'(assigned_at_mark) <= FRAME_CELLS));
                 if (tracked) begin

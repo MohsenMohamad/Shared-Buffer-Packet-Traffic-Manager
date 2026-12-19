@@ -18,6 +18,7 @@ is used. The profile, latency, proof mode and depth appear in each manifest.
 | cleanup-rotation | Cursor, pending work, strict distance decrease, one-cell grant progress and immediate completion. |
 | prefix | Dense decisions, full header validation, protected/shared arithmetic and exact prefix grants. |
 | descriptor | A fixed symbolic descriptor through physical grant, RX, publication, binding, cleanup and final release. |
+| cleanup-mark | Physical prefix at mark, including a concurrent write, and the original reservation captured at grant. |
 | credit | Old credit availability, merged per-queue and unreserved deltas, conservation and pressure covers. |
 | allocate | Physical and descriptor free-set population, dense grants of distinct old-free ranks, and old allocated returns. |
 | tx | Actual issue and due routing, physical slot updates, earliest presentation, holds and acceptance-qualified returns. |
