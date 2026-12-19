@@ -31,6 +31,26 @@
     slot_mask_t slot_reserve, slot_capture_enable, slot_retire;
     slot_state_view_t slot_states;
     logic [PORTS-1:0][DATA_SLOTS-1:0][511:0] slot_data;
+    logic [N_Q-1:0] queue_append_enable, queue_pop_enable;
+    desc_count_t [N_Q-1:0] queue_depth;
+    typedef logic [N_TX-1:0][tm_scheduler_pkg::FRAME_SLOTS-1:0] binding_mask_t;
+    typedef queue_binding_t [N_TX-1:0][tm_scheduler_pkg::FRAME_SLOTS-1:0] bindings_t;
+    binding_mask_t frame_slot_write, frame_slot_clear;
+    bindings_t frame_slot_bus, frame_slot_state;
+
+    for (genvar q = 0; q < N_Q; q++) begin : g_queue_probe
+        assign queue_append_enable[q] = `TM20_SYSTEM.scheduler.queues.g_queue[q].append;
+        assign queue_pop_enable[q] = `TM20_SYSTEM.scheduler.queues.g_queue[q].remove;
+        assign queue_depth[q] = `TM20_SYSTEM.scheduler.queues.queue_state[q].depth;
+    end
+    for (genvar p = 0; p < N_TX; p++) begin : g_binding_probe
+        for (genvar s = 0; s < tm_scheduler_pkg::FRAME_SLOTS; s++) begin : g_frame_slot
+            assign frame_slot_write[p][s] = `TM20_SYSTEM.scheduler.slot_control[p][s].write;
+            assign frame_slot_clear[p][s] = `TM20_SYSTEM.scheduler.slot_control[p][s].clear;
+            assign frame_slot_bus[p][s] = `TM20_SYSTEM.scheduler.slot_capture[p][s];
+            assign frame_slot_state[p][s] = `TM20_SYSTEM.scheduler.slots[p][s];
+        end
+    end
 
     for (genvar p = 0; p < PORTS; p++) begin : g_tx_probe
         for (genvar s = 0; s < DATA_SLOTS; s++) begin : g_slot_probe
@@ -287,8 +307,14 @@
         if (pre.cleanup.done)
             value.abort_completion[pre.cleanup_ingress] =
                 '{1, pre.cleanup.qid, pre.cleanup.descriptor};
+        if (queue_append_enable != (N_Q'(value.publication.present) << value.publication.qid))
+            $fatal(1, "QUEUE_PHYSICAL_APPEND edge=%0d", edge_number);
         for (int p = 0; p < N_TX; p++) begin
+            logic [N_CLASS-1:0] pops;
             dispatch = `TM20_SYSTEM.scheduler.queues.dispatched[p];
+            pops = queue_pop_enable[p*N_CLASS +: N_CLASS];
+            if (pops != (N_CLASS'(dispatch.present) << (int'(dispatch.qid) % N_CLASS)))
+                $fatal(1, "QUEUE_PHYSICAL_POP edge=%0d lane=%0d", edge_number, p);
             if (dispatch.present)
                 value.dispatch[p] = '{1, 32'(dispatch.qid), 32'(dispatch.desc)};
             for (int s = 0; s < tm_scheduler_pkg::FRAME_SLOTS; s++) begin
@@ -317,6 +343,10 @@
         edge_t pre;
 `ifndef TM20_COMPONENT
         transport_edge_t tx_pre;
+        binding_mask_t captured_bindings, cleared_bindings;
+        bindings_t slot_capture_data, old_frame_slots;
+        desc_count_t [N_Q-1:0] old_queue_depth;
+        logic [N_Q-1:0] committed_append, committed_pop;
 `endif
         if (stream.request_id != 0) begin
             rst_n = stream.rst_n;
@@ -335,6 +365,13 @@
             stream.sampled_run_enable = pre.run_enable;
 `ifndef TM20_COMPONENT
             packets.pins = sample_packets(pre);
+            captured_bindings = frame_slot_write;
+            cleared_bindings = frame_slot_clear;
+            slot_capture_data = frame_slot_bus;
+            old_frame_slots = frame_slot_state;
+            old_queue_depth = queue_depth;
+            committed_append = queue_append_enable;
+            committed_pop = queue_pop_enable;
 `endif
             if (!stream.reset_assertion)
                 clk = 1;
@@ -346,6 +383,22 @@
                     pre.abort_mark[p] = abort_destination[p];
             end
 `ifndef TM20_COMPONENT
+            if (rst_n) begin
+                for (int q = 0; q < N_Q; q++)
+                    if (int'(queue_depth[q]) != int'(old_queue_depth[q]) +
+                        int'(committed_append[q]) - int'(committed_pop[q]))
+                        $fatal(1, "QUEUE_SETTLED_DEPTH edge=%0d qid=%0d", edge_number, q);
+                for (int p = 0; p < N_TX; p++)
+                    for (int s = 0; s < tm_scheduler_pkg::FRAME_SLOTS; s++) begin
+                        if (captured_bindings[p][s] && frame_slot_state[p][s] != slot_capture_data[p][s])
+                            $fatal(1, "BIND_PHYSICAL_WRITE edge=%0d lane=%0d slot=%0d", edge_number, p, s);
+                        if (!captured_bindings[p][s] && cleared_bindings[p][s] && frame_slot_state[p][s].present)
+                            $fatal(1, "BIND_PHYSICAL_CLEAR edge=%0d lane=%0d slot=%0d", edge_number, p, s);
+                        if (!captured_bindings[p][s] && !cleared_bindings[p][s] &&
+                            frame_slot_state[p][s] != old_frame_slots[p][s])
+                            $fatal(1, "BIND_UNEXPECTED_SLOT_UPDATE edge=%0d lane=%0d slot=%0d", edge_number, p, s);
+                    end
+            end
             tx_pre.settled_slots = slot_states;
             for (int p = 0; p < N_TX; p++)
                 for (int s = 0; s < DATA_SLOTS; s++)
