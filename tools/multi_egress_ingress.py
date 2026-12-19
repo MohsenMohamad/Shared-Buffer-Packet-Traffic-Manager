@@ -15,6 +15,7 @@ from uuid import uuid4
 from evidence import Case, IGNORED, ROOT, Run, completed, output, sha
 from hdl_dependencies import GitInputs, WorktreeInputs, hdl_dependencies
 from ingress_native_coverage import review
+from ingress_formal import PROPERTY_GROUP, run_formal
 from multi_egress_memory_tx import checked_toolchain
 
 REGISTRY = 'verification/multi-egress-ingress/campaigns.json'
@@ -242,6 +243,9 @@ def main(argv=None):
     parser.add_argument('--performance', action='store_true')
     parser.add_argument('--directed', action='store_true')
     parser.add_argument('--native-coverage', action='store_true')
+    parser.add_argument('--formal', choices=('bmc', 'prove', 'cover'))
+    parser.add_argument('--formal-depth', type=int, default=32)
+    parser.add_argument('--property-group', choices=PROPERTY_GROUP, default='cleanup')
     parser.add_argument('--output', type=lambda value: Path(value).resolve(), default=ROOT / '.build/runs')
     parser.add_argument('--build-timeout', type=int, default=1800)
     parser.add_argument('--timeout', type=int, default=1200)
@@ -251,8 +255,12 @@ def main(argv=None):
         return 64
     if args.latency is not None and args.boundary in ('standalone', 'pools'):
         parser.error('The component boundary has no read latency')
-    if args.latency is not None and args.boundary is None:
+    if args.latency is not None and args.boundary is None and not args.formal:
         parser.error('Select a storage-connected boundary to constrain latency')
+    if args.formal:
+        if any((args.boundary, args.workload, args.seed, args.performance, args.native_coverage,
+                args.smoke, args.directed)) or args.formal_depth < 1:
+            parser.error('Formal uses a distinct production composition and a positive bound')
     if args.performance:
         if args.boundary not in (None, 'store') or args.profile not in (None, 'primary'):
             parser.error('PERF-01 requires the primary profile with actual storage')
@@ -268,6 +276,7 @@ def main(argv=None):
     run = Run(args.output / f'tm20-{uuid4().hex[:12]}', source_paths=[
         REGISTRY, SOURCE_SET, 'tools/multi_egress_ingress.py', 'tools/dependencies.json',
         'tools/packages.lock.json', 'dv/multi_egress_ingress', 'dv/ingress_preparation',
+        'tools/ingress_formal.py', 'formal/multi_egress_ingress',
     ])
     run.scope = 'Independent production ingress composition at the pinned RTL revision'
     root = run.path / 'sources'
@@ -281,7 +290,11 @@ def main(argv=None):
         run.provenance.update(identity, installation_stamp_sha256=sha(setup),
                               uvm_source_digests=json.loads(setup.read_text())['uvm_digests'])
         binding.finish('PASS', **identity)
-        for boundary in ([args.boundary] if args.boundary else registry['boundaries']):
+        if args.formal:
+            profiles = {args.profile: PROFILES[args.profile]} if args.profile else PROFILES
+            run_formal(run, args, root, identity, SOURCE_SET, profiles,
+                       [args.latency] if args.latency else [1, 2])
+        for boundary in (() if args.formal else ([args.boundary] if args.boundary else registry['boundaries'])):
             for profile in ([args.profile] if args.profile else PROFILES):
                 for latency in ([args.latency] if args.latency else registry['boundaries'][boundary]):
                     executable = build(run, args, root, identity, uvm, profile, latency, boundary)

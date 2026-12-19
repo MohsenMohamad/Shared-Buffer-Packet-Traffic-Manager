@@ -1,0 +1,24 @@
+# Production ingress formal checks
+
+The runner builds the exact production datapath with real ingress, pools,
+queues, scheduler and Memory/TX. It instantiates the harness without testbench
+sources. The fixed symbolic descriptor covers every identity without limiting
+other allocations, traffic or turnover.
+
+The caller holds an unaccepted full ingress record, applies reset for two
+sampled edges, changes RUN while idle, and stays within published policy
+ranges. The harness permits arbitrary gaps, malformed frames, later resets,
+sink stalls and RAM data. The scheduler uses packet RR without shaping. RAM
+data are irrelevant to the listed control checks. No sink-progress premise
+is used. The profile, latency, proof mode and depth appear in each manifest.
+
+| Group | Scope |
+| --- | --- |
+| cleanup | Observed mark, cyclic grants, deadline from the watched frame's accepted write count, ordered reclaim and exact terminal credit, with turnover covers. |
+| credit | Old credit availability, merged per-queue and unreserved deltas, conservation and pressure covers. |
+| allocate | Physical and descriptor free-set population, dense grants of distinct old-free ranks, and old allocated returns. |
+| control | Capture/stage bounds, no bypass service, empty stage pointer consistency and publication delay. |
+
+These groups retain separate BMC, prove and cover outcomes. The group scope
+does not include the full ordered admission proof or the complete composed
+TX and descriptor ownership proofs.
