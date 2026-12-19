@@ -17,6 +17,7 @@ from evidence import Case, IGNORED, ROOT, Run, completed, output, sha
 from hdl_dependencies import GitInputs, WorktreeInputs, hdl_dependencies
 from ingress_native_coverage import review
 from ingress_formal import PROPERTY_GROUP, run_formal
+from ingress_functional_coverage import functional_comparison
 from multi_egress_memory_tx import checked_toolchain
 
 REGISTRY = 'verification/multi-egress-ingress/campaigns.json'
@@ -311,6 +312,7 @@ def main(argv=None):
     parser.add_argument('--supplemental-performance', action='store_true')
     parser.add_argument('--directed', action='store_true')
     parser.add_argument('--native-coverage', action='store_true')
+    parser.add_argument('--functional-comparison', action='store_true')
     parser.add_argument('--mutation', choices=mutations)
     parser.add_argument('--formal', choices=('bmc', 'prove', 'cover'))
     parser.add_argument('--formal-depth', type=int, default=32)
@@ -329,10 +331,12 @@ def main(argv=None):
         parser.error('Select a storage-connected boundary to constrain latency')
     if args.mutation and any((args.boundary, args.profile, args.latency, args.formal,
                               args.workload, args.seed, args.performance, args.supplemental_performance, args.native_coverage,
+                              args.functional_comparison,
                               args.smoke, args.directed)):
         parser.error('The registered mutations use their pinned small/L=1 storage controls')
     if args.formal:
         if any((args.boundary, args.workload, args.seed, args.performance, args.supplemental_performance, args.native_coverage,
+                              args.functional_comparison,
                 args.smoke, args.directed)) or args.formal_depth < 1:
             parser.error('Formal uses a distinct production composition and a positive bound')
     if args.supplemental_performance:
@@ -390,6 +394,8 @@ def main(argv=None):
                                 task.result()
                         if args.native_coverage:
                             native_review(run, name, profile, latency, boundary)
+                        if args.functional_comparison:
+                            functional_comparison(run, args, root, name, PROFILES[profile], registry['workloads'])
     except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
         failure = binding if 'result' not in binding.data else Case(run, 'execution')
         failure.finish('TOOL_ERROR', str(error))
