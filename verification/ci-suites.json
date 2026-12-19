@@ -130,7 +130,8 @@
       "dv/multi_egress_ingress/",
       "tools/multi_egress_ingress.py",
       "tools/ingress_native_coverage.py",
-      "tools/ingress_formal.py"
+      "tools/ingress_formal.py",
+      "tools/ingress_functional_coverage.py"
     ],
     "gates": [
       "ingress-sim-standalone-primary-0",
@@ -169,7 +170,23 @@
       "ingress-formal-control-primary-2",
       "ingress-mutation-capture-ready",
       "ingress-mutation-missing-service",
-      "ingress-mutation-wrong-write-byte"
+      "ingress-mutation-wrong-write-byte",
+      "ingress-formal-tx-small-1",
+      "ingress-formal-tx-small-2",
+      "ingress-formal-tx-primary-1",
+      "ingress-formal-tx-primary-2",
+      "ingress-formal-prefix-small-1",
+      "ingress-formal-prefix-small-2",
+      "ingress-formal-prefix-primary-1",
+      "ingress-formal-prefix-primary-2",
+      "ingress-formal-descriptor-small-1",
+      "ingress-formal-descriptor-small-2",
+      "ingress-formal-descriptor-primary-1",
+      "ingress-formal-descriptor-primary-2",
+      "ingress-supplemental-small-1",
+      "ingress-supplemental-small-2",
+      "ingress-supplemental-primary-1",
+      "ingress-supplemental-primary-2"
     ],
     "jobs": [
       "ingress-preparation"
