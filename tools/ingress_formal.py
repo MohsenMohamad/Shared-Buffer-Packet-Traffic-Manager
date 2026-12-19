@@ -1,6 +1,7 @@
 """Run individual proof families against the exact composed RTL."""
 
 import json
+import re
 
 from evidence import Case, completed, output, sha
 from formal_solver import smtbmc_engine, verify_solver
@@ -10,6 +11,7 @@ from hdl_dependencies import GitInputs, WorktreeInputs, hdl_dependencies
 PROPERTY_GROUP = {'cleanup': 0, 'credit': 1, 'allocate': 2, 'control': 3, 'cleanup-rotation': 4, 'tx': 5, 'prefix': 6, 'descriptor': 7}
 TOP = 'ingress_production_formal'
 HARNESS = f'formal/multi_egress_ingress/{TOP}.sv'
+FORMAL_MUTATIONS = 'verification/multi-egress-ingress/formal-mutations.json'
 
 
 def run_formal(run, args, combined, identity, source_set, profiles, latencies):
@@ -24,32 +26,64 @@ def run_formal(run, args, combined, identity, source_set, profiles, latencies):
     inputs = WorktreeInputs(combined, GitInputs(combined, identity['combined_revision']))
     dependencies = hdl_dependencies(inputs, sources, headers, includes)
     engine = smtbmc_engine()
-    script = ' '.join([*(f'-I{combined / path}' for path in includes),
-                       *(str(combined / file) for file in sources)])
     for profile, number in profiles.items():
         for latency in latencies:
             name = f'formal-{args.property_group}-{args.formal}-{profile}-l{latency}'
-            case = Case(run, name)
-            config = case.path / 'proof.sby'
-            proof = case.path / 'proof'
-            parameters = {
-                'group': args.property_group, 'mode': args.formal, 'depth': args.formal_depth,
-                'engine': engine, 'profile': profile, 'latency': latency, 'timeout_seconds': args.timeout,
-            }
-            config.write_text(f'[options]\nmode {args.formal}\ndepth {args.formal_depth}\n'
-                              f'\n[engines]\n{engine}\n\n[script]\nread_slang --top {TOP} '
-                              f'-GPROFILE={number} -GMEM_RD_LATENCY={latency} '
-                              f'-GCHECK_GROUP={PROPERTY_GROUP[args.property_group]} {script}\n'
-                              f'select -assert-none t:$anyseq t:$anyconst\nprep -top {TOP}\n')
-            step = case.execute(['sby', '-d', proof, config], timeout=args.timeout,
-                                cwd=combined, stem='sby')
-            transcript = output(step)
-            result, reason = completed(step, 'DONE (PASS,')
-            if result != 'TIMEOUT' and 'DONE (FAIL,' in transcript:
-                result, reason = 'FAIL', 'Counterexample or required cover not reached'
-            if result != 'TIMEOUT' and 'DONE (UNKNOWN,' in transcript:
-                result, reason = 'INCONCLUSIVE', 'Engine returned UNKNOWN'
-            result, reason = verify_solver(case, engine, transcript, result, reason)
-            case.finish(result, reason, parameters=parameters, source_order=sources,
-                        source_dependencies=dependencies, sby_sha256=sha(config),
-                        artifacts={'config': str(config), 'proof': str(proof)})
+            clean_passed = formal_case(run, args, combined, sources, dependencies, includes,
+                                       engine, name, profile, number, latency)
+            if args.formal_mutation:
+                mutation = json.loads((combined / FORMAL_MUTATIONS).read_text())[args.formal_mutation]
+                mutant_name = name + '-' + args.formal_mutation
+                if clean_passed:
+                    formal_case(run, args, combined, sources, dependencies, includes,
+                                engine, mutant_name, profile, number, latency, mutation=mutation)
+                else:
+                    Case(run, mutant_name).finish('NOT_RUN', 'Clean formal control did not pass')
+
+
+def formal_case(run, args, combined, sources, dependencies, includes, engine,
+                name, profile, number, latency, mutation=None):
+    case = Case(run, name)
+    config = case.path / 'proof.sby'
+    proof = case.path / 'proof'
+    parameters = {
+        'group': args.property_group, 'mode': args.formal, 'depth': args.formal_depth,
+        'engine': engine, 'profile': profile, 'latency': latency, 'timeout_seconds': args.timeout,
+    }
+    effective = [combined / path for path in sources]
+    if mutation:
+        original = combined / mutation['path']
+        contents = original.read_text()
+        if original not in effective or contents.count(mutation['before']) != 1:
+            raise ValueError(f"Formal mutation anchor absent or ambiguous: {mutation['path']}")
+        replacement = case.path / 'disposable-rtl' / original.name
+        replacement.parent.mkdir()
+        replacement.write_text(contents.replace(mutation['before'], mutation['after'], 1))
+        effective = [replacement if file == original else file for file in effective]
+        parameters['mutation'] = {**mutation, 'sha256': sha(replacement), 'source': str(replacement)}
+    script = ' '.join([*(f'-I{combined / path}' for path in includes), *map(str, effective)])
+    config.write_text(f'[options]\nmode {args.formal}\ndepth {args.formal_depth}\n'
+                      f'\n[engines]\n{engine}\n\n[script]\nread_slang --top {TOP} '
+                      f'-GPROFILE={number} -GMEM_RD_LATENCY={latency} '
+                      f'-GCHECK_GROUP={PROPERTY_GROUP[args.property_group]} {script}\n'
+                      f'select -assert-none t:$anyseq t:$anyconst\nprep -top {TOP}\n')
+    step = case.execute(['sby', '-d', proof, config], timeout=args.timeout, cwd=combined, stem='sby')
+    transcript = output(step)
+    result, reason = completed(step, 'DONE (PASS,')
+    if result != 'TIMEOUT' and 'DONE (FAIL,' in transcript:
+        result, reason = 'FAIL', 'Counterexample or required cover not reached'
+    if result != 'TIMEOUT' and 'DONE (UNKNOWN,' in transcript:
+        result, reason = 'INCONCLUSIVE', 'Engine returned UNKNOWN'
+    if mutation and result in ('PASS', 'FAIL'):
+        failing = {label.strip().split('.')[-1] for label in
+                   re.findall(r'Assert failed in [^:\n]+: ([^\n]+)', transcript)}
+        witness = proof / 'engine_0/trace.vcd'
+        if failing == {mutation['property']} and step['returncode'] == 2 and witness.is_file():
+            result, reason = 'PASS', None
+        else:
+            result, reason = 'FAIL', f"Expected only {mutation['property']} on a reachable counterexample"
+    result, reason = verify_solver(case, engine, transcript, result, reason)
+    case.finish(result, reason, parameters=parameters, source_order=list(map(str, effective)),
+                source_dependencies=dependencies, sby_sha256=sha(config),
+                artifacts={'config': str(config), 'proof': str(proof)})
+    return result == 'PASS'

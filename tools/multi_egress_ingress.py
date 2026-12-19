@@ -16,7 +16,7 @@ from uuid import uuid4
 from evidence import Case, IGNORED, ROOT, Run, completed, output, sha
 from hdl_dependencies import GitInputs, WorktreeInputs, hdl_dependencies
 from ingress_native_coverage import review
-from ingress_formal import PROPERTY_GROUP, run_formal
+from ingress_formal import FORMAL_MUTATIONS, PROPERTY_GROUP, run_formal
 from ingress_functional_coverage import functional_comparison
 from multi_egress_memory_tx import checked_toolchain
 
@@ -313,6 +313,7 @@ def native_review(run, name, profile, latency, boundary):
 def main(argv=None):
     registry = json.loads((ROOT / REGISTRY).read_text())
     mutations = json.loads((ROOT / MUTATIONS).read_text())
+    formal_mutations = json.loads((ROOT / FORMAL_MUTATIONS).read_text())
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--candidate-revision', required=True)
     parser.add_argument('--installation', type=lambda value: Path(value).resolve(), default=ROOT)
@@ -330,6 +331,7 @@ def main(argv=None):
     parser.add_argument('--functional-comparison', action='store_true')
     parser.add_argument('--mutation', choices=mutations)
     parser.add_argument('--formal', choices=('bmc', 'prove', 'cover'))
+    parser.add_argument('--formal-mutation', choices=formal_mutations)
     parser.add_argument('--formal-depth', type=int, default=32)
     parser.add_argument('--property-group', choices=PROPERTY_GROUP, default='cleanup')
     parser.add_argument('--output', type=lambda value: Path(value).resolve(), default=ROOT / '.build/runs')
@@ -349,6 +351,9 @@ def main(argv=None):
                               args.functional_comparison,
                               args.smoke, args.directed)):
         parser.error('The registered mutations use their pinned small/L=1 storage controls')
+    if args.formal_mutation and (args.formal != 'bmc' or
+            args.property_group != formal_mutations[args.formal_mutation]['group']):
+        parser.error('Select the registered bounded property group for the formal mutation')
     if args.formal:
         if any((args.boundary, args.workload, args.seed, args.performance, args.supplemental_performance, args.native_coverage,
                               args.functional_comparison,
@@ -379,7 +384,7 @@ def main(argv=None):
         args.profile = 'primary'
 
     run = Run(args.output / f'tm20-{uuid4().hex[:12]}', source_paths=[
-        REGISTRY, SOURCE_SET, MUTATIONS, 'tools/multi_egress_ingress.py', 'tools/dependencies.json',
+        REGISTRY, SOURCE_SET, MUTATIONS, FORMAL_MUTATIONS, 'tools/multi_egress_ingress.py', 'tools/dependencies.json',
         'tools/packages.lock.json', 'dv/multi_egress_ingress', 'dv/ingress_preparation',
         'tools/ingress_formal.py', 'formal/multi_egress_ingress',
     ])

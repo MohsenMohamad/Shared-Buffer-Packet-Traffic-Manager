@@ -1,0 +1,10 @@
+{
+  "cleanup-cursor": {
+    "group": "cleanup-rotation",
+    "path": "rtl/multi_egress/tm_ingress.sv",
+    "before": "if (cleanup_grant.present) cleanup_cursor_q <= cleanup_grant.ingress + rx_id_t'(1);",
+    "after": "if (cleanup_grant.present) cleanup_cursor_q <= cleanup_cursor_q;",
+    "property": "a_cleanup_cursor",
+    "trigger": "The first legal cleanup grant whose successor differs from the old cursor."
+  }
+}
