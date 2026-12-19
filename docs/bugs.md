@@ -314,7 +314,7 @@ entries actually invalidated. The head and tail then refer to different
 addresses with zero closed entries. The next close writes at the tail and
 the next grant reads the stale head. Repair belongs on RTL PR #56.
 
-Public-interface reproducer: use an empty small/L=1 datapath with local
+Reproduce with an empty small/L=1 datapath with local
 reset and RUN per contract, a static limit of 16, no shaping and ready
 egress. On one ingress offer a 129-byte frame for destination/class 0/0.
 Offer eight full beats without gaps, then an early TLAST on the ninth
@@ -329,3 +329,6 @@ the early TLAST on the first beat, before any prefix can commit.
 
 The two-frame small/L=1 storage witness reproduced `WRITE_GRANT` at
 edge 24. The first-beat-abort neighbor passed with one delivered successor.
+
+Bitwuzla BMC with bound 18 independently reached the empty-stage pointer
+violation on lane 1 at step 15 on the same RTL candidate.

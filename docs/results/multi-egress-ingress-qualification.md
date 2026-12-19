@@ -7,6 +7,7 @@
 | Small/L=1 storage length sweep | PASS | 133 legal lengths. All 133 reached egress through the production store. |
 | Small/L=1 storage mixed, seed 17 | FAIL | Independent `WRITE_GRANT` on edge 135 after an earlier abort/write collision. [RTL finding and public reproducer](../bugs.md#ingress-stage-tail-rewinds-a-prefix-that-committed-on-the-abort-edge) |
 | Small/L=1 abort overlap and legal neighbor | FAIL / PASS | Two-frame overlap stopped on edge 24 at `WRITE_GRANT`. The first-beat-abort neighbor delivered its successor after 30 checked observations. |
+| Ingress-control BMC | FAIL | Small/L=1 at depth 18. Bitwuzla reached the empty-stage pointer assertion at step 15. |
 | Production qualification | HOLD | The RTL finding and the open gates below prevent acceptance. |
 
 ## Commands
@@ -17,6 +18,7 @@ make doctor
 make multi-egress-ingress-preparation
 make multi-egress-ingress-candidate RUN_ARGS="--candidate-revision $rtl --boundary store --profile small --latency 1 --workload length_sweep"
 make multi-egress-ingress-candidate RUN_ARGS="--candidate-revision $rtl --boundary store --profile small --latency 1 --workload abort_overlap"
+make multi-egress-ingress-candidate RUN_ARGS="--candidate-revision $rtl --profile small --latency 1 --formal bmc --property-group control --formal-depth 18 --timeout 180"
 ```
 
 Run with the selected pinned installation. For a separate installation checkout,

@@ -154,10 +154,10 @@ class PolicyTests(unittest.TestCase):
             git('commit', '-qm', 'Baseline')
             base = git('rev-parse', 'HEAD')
             cases = (
-                ('rtl/pools.sv', {'pools', 'pools-designer', 'datapath'}, 2),
-                ('rtl/queues.sv', {'queues', 'queues-designer', 'datapath'}, 2),
-                ('rtl/scheduler.sv', {'scheduler', 'scheduler-designer', 'datapath'}, 2),
-                ('rtl/memory.sv', {'memory', 'memory-designer', 'datapath'}, 2),
+                ('rtl/pools.sv', {'pools', 'pools-designer', 'ingress', 'datapath'}, 2),
+                ('rtl/queues.sv', {'queues', 'queues-designer', 'ingress', 'datapath'}, 2),
+                ('rtl/scheduler.sv', {'scheduler', 'scheduler-designer', 'ingress', 'datapath'}, 2),
+                ('rtl/memory.sv', {'memory', 'memory-designer', 'ingress', 'datapath'}, 2),
                 ('rtl/multi_egress/tm_ingress.sv', {'ingress', 'datapath'}, 2),
                 ('rtl/multi_egress/tm_packet_datapath.sv', {'datapath'}, 2),
                 ('rtl/unused.sv', set(), 2),
@@ -165,7 +165,7 @@ class PolicyTests(unittest.TestCase):
                 ('docs/results/multi-egress-scheduler.md', set(), 2),
                 ('docs/spec/ingress.md', {'ingress','datapath'}, 2),
                 ('rtl/include/leaf.svh', {'pools','queues','scheduler','memory',
-                                         'pools-designer','queues-designer','scheduler-designer','memory-designer','datapath'}, 2),
+                                         'pools-designer','queues-designer','scheduler-designer','memory-designer','ingress','datapath'}, 2),
                 ('shared.svh', set(campaigns(registry)) - {'blind-study'}, 3),
                 ('tools/setup.sh', set(campaigns(registry)) - {'blind-study'}, 3),
                 ('.github/workflows/toolchain.yml', set(campaigns(registry)) - {'blind-study'}, 3),

@@ -1,6 +1,6 @@
 # TM20 observation and execution contract
 
-The merged TM18 [freeze](../../dv/ingress_preparation/freeze.md), [scope ruling](../../dv/ingress_preparation/scope-revision.md), [projection](../../dv/ingress_preparation/projection.json) and [coverage registry](../../dv/ingress_preparation/coverage-registry.md) govern the reference behavior. The [closure obligations](../../dv/ingress_preparation/closure-obligations.md), [detector matrix](../../dv/ingress_preparation/detector-matrix.md) and [proof plan](../../dv/ingress_preparation/qualification-plan.md) retain separate preparation and production denominators.
+The merged TM18 [freeze](../ingress_preparation/freeze.md), [scope ruling](../ingress_preparation/scope-revision.md), [projection](../ingress_preparation/projection.json) and [coverage registry](../ingress_preparation/coverage-registry.md) govern the reference behavior. The [closure obligations](../ingress_preparation/closure-obligations.md), [detector matrix](../ingress_preparation/detector-matrix.md) and [proof plan](../ingress_preparation/qualification-plan.md) retain separate preparation and production denominators.
 
 | Observer and reference | Required observations and comparisons |
 | --- | --- |
@@ -14,13 +14,13 @@ The merged TM18 [freeze](../../dv/ingress_preparation/freeze.md), [scope ruling]
 
 ## Campaign matrix
 
-[campaigns.json](campaigns.json) defines 12 boundary/configuration pairs, 1,200 ordinary continuous runs and 60 cold replays. It also defines eight long contention runs and eight PERF-01 runs. Each ordinary case needs 8,192 checked RUN-active edges followed by complete drain. A latency of zero records a boundary without a RAM read port. Directed and supplemental campaigns retain the frozen witnesses for each applicable pair, with component-only alternatives reported separately.
+[campaigns.json](../../verification/multi-egress-ingress/campaigns.json) defines 12 boundary/configuration pairs, 1,200 ordinary continuous runs and 60 cold replays. It also defines eight long contention runs and eight PERF-01 runs. Each ordinary case needs 8,192 checked RUN-active edges followed by complete drain. A latency of zero records a boundary without a RAM read port. Directed and supplemental campaigns retain the frozen witnesses for each applicable pair, with component-only alternatives reported separately.
 
 Functional collection samples successful checked edges. Record directed, random, random-only and union independently. Keep native databases by production module, profile and latency. The mandatory obligations include exact point-level exclusions and reviewed closure. The formal plan requires production-bound FP-ALLOC, FP-DESC, FP-CREDIT, composed FP-TX, ingress control and all-futures FMT-06, with separate proof modes and non-vacuity covers.
 
 ## Packet observer reuse
 
-The TM18 packet monitor samples the passive observation interface at a rising edge or asynchronous reset assertion. Its checker keeps capture sequence, admitted descriptor lifetime, per-queue FIFO order and bound egress ownership. The expected bytes come from accepted ingress offers. This reuse covers ordered packet delivery, metadata, hold and drain. Separate observers must qualify physical writes, actual queue and binding destinations, admission, old-free resources, cleanup and TX first-eligible timing. The TM18 [detector matrix](../../dv/ingress_preparation/detector-matrix.md) records the packet oracle's positive and negative qualification.
+The TM18 packet monitor samples the passive observation interface at a rising edge or asynchronous reset assertion. Its checker keeps capture sequence, admitted descriptor lifetime, per-queue FIFO order and bound egress ownership. The expected bytes come from accepted ingress offers. This reuse covers ordered packet delivery, metadata, hold and drain. Separate observers must qualify physical writes, actual queue and binding destinations, admission, old-free resources, cleanup and TX first-eligible timing. The TM18 [detector matrix](../ingress_preparation/detector-matrix.md) records the packet oracle's positive and negative qualification.
 
 ## Mutation trigger rules
 
