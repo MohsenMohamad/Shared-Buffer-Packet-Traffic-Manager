@@ -104,7 +104,7 @@ module ingress_production_formal #(
             dut.rx.g_ingress[p].lane.owner[dut.rx.g_ingress[p].lane.staged_head.slot].desc;
     end
 
-    if (CHECK_GROUP == 0) begin : g_cleanup
+    if (CHECK_GROUP inside {0, 4}) begin : g_cleanup
         logic [N_RX-1:0] expected_pending;
         rx_id_t cursor, winner, tracked_lane;
         logic any_work, watched_mark, watched_write, watched_return, tracked;
@@ -181,36 +181,41 @@ module ingress_production_formal #(
 
         always @(posedge clk) if (history && rst_n) begin
             a_cleanup_pending: assert (pending == expected_pending);
+            a_cleanup_cursor: assert (dut.rx.cleanup_cursor_q == cursor);
             a_cleanup_rotation: assert (dut.cleanup_present == any_work &&
                        (!any_work || dut.rx.cleanup_grant.ingress == winner));
             a_cleanup_immediate: assert (!any_work || (done == (cleanup_remaining[winner] <= cell_count_t'(1))));
             a_cleanup_physical_count: assert (!any_work || dut.cleanup_has_cell == (cleanup_remaining[winner] != '0));
-            a_cleanup_mark_ownership: assert (!watched_mark || (!tracked && int'(assigned_at_mark) <= FRAME_CELLS));
-            if (tracked) begin
-                a_frame_deadline: assert (budget != '0 && (budget != 8'd1 || (watched_return && done)));
-                a_frame_remaining: assert (pending[tracked_lane] && written >= reclaimed &&
-                                            cleanup_remaining[tracked_lane] == written - reclaimed);
-                a_reclaim_address: assert (!watched_return || !dut.cleanup_has_cell ||
-                                           (int'(reclaimed) < FRAME_CELLS &&
-                                            dut.cleanup_cell == assigned_cells[reclaimed] &&
-                                            dut.cleanup_cell == cleanup_head[tracked_lane]));
-                a_cleanup_release: assert (!watched_return || (dut.cleanup_desc == witness &&
-                    dut.cleanup_released == (done ? original_credit : cell_count_t'(0))));
-                a_cleanup_lookup: assert (!watched_return ||
-                    (dut.cleanup_lookup.enable == (written - reclaimed > cell_count_t'(1)) &&
-                     (!dut.cleanup_lookup.enable ||
-                      (dut.cleanup_lookup.address == dut.cleanup_cell &&
-                       dut.cleanup_next == assigned_cells[reclaimed + cell_count_t'(1)]))));
+            if (CHECK_GROUP == 0) begin
+                a_cleanup_mark_ownership: assert (!watched_mark || (!tracked && int'(assigned_at_mark) <= FRAME_CELLS));
+                if (tracked) begin
+                    a_frame_deadline: assert (budget != '0 && (budget != 8'd1 || (watched_return && done)));
+                    a_frame_remaining: assert (pending[tracked_lane] && written >= reclaimed &&
+                                                cleanup_remaining[tracked_lane] == written - reclaimed);
+                    a_reclaim_address: assert (!watched_return || !dut.cleanup_has_cell ||
+                                               (int'(reclaimed) < FRAME_CELLS &&
+                                                dut.cleanup_cell == assigned_cells[reclaimed] &&
+                                                dut.cleanup_cell == cleanup_head[tracked_lane]));
+                    a_cleanup_release: assert (!watched_return || (dut.cleanup_desc == witness &&
+                        dut.cleanup_released == (done ? original_credit : cell_count_t'(0))));
+                    a_cleanup_lookup: assert (!watched_return ||
+                        (dut.cleanup_lookup.enable == (written - reclaimed > cell_count_t'(1)) &&
+                         (!dut.cleanup_lookup.enable ||
+                          (dut.cleanup_lookup.address == dut.cleanup_cell &&
+                           dut.cleanup_next == assigned_cells[reclaimed + cell_count_t'(1)]))));
+                end
+                c_zero_cell_done: cover (watched_return && done && written == '0);
+                c_multi_cell_done: cover (watched_return && done && written > cell_count_t'(1));
+                c_prefix_commits_on_mark: cover (watched_write && watched_mark);
+                c_contended: cover (watched_return && $countones(pending) > 1);
+                c_repeated_turnover: cover (completed_before && watched_return && done);
             end
-            c_zero_cell_done: cover (watched_return && done && written == '0);
-            c_multi_cell_done: cover (watched_return && done && written > cell_count_t'(1));
-            c_prefix_commits_on_mark: cover (watched_write && watched_mark);
-            c_contended: cover (watched_return && $countones(pending) > 1);
-            c_repeated_turnover: cover (completed_before && watched_return && done);
         end
-        always @(posedge clk) if (history)
-            c_reset_pending: cover (!rst_n && $past(rst_n && watched_mark_seen && tracked));
+        if (CHECK_GROUP == 0)
+            always @(posedge clk) if (history)
+                c_reset_pending: cover (!rst_n && $past(rst_n && watched_mark_seen && tracked));
     end
+
 
     if (CHECK_GROUP == 1) begin : g_credit
         int signed expected_held[N_Q];

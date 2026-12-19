@@ -7,7 +7,7 @@ from formal_solver import smtbmc_engine, verify_solver
 from formal_symbols import check_sources
 from hdl_dependencies import GitInputs, WorktreeInputs, hdl_dependencies
 
-PROPERTY_GROUP = {'cleanup': 0, 'credit': 1, 'allocate': 2, 'control': 3}
+PROPERTY_GROUP = {'cleanup': 0, 'credit': 1, 'allocate': 2, 'control': 3, 'cleanup-rotation': 4}
 TOP = 'ingress_production_formal'
 HARNESS = f'formal/multi_egress_ingress/{TOP}.sv'
 

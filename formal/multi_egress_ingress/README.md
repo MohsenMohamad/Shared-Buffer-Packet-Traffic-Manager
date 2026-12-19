@@ -15,6 +15,7 @@ is used. The profile, latency, proof mode and depth appear in each manifest.
 | Group | Scope |
 | --- | --- |
 | cleanup | Observed mark, cyclic grants, deadline from the watched frame's accepted write count, ordered reclaim and exact terminal credit, with turnover covers. |
+| cleanup-rotation | Cursor, registered pending work, cyclic grants and immediate physical action. |
 | credit | Old credit availability, merged per-queue and unreserved deltas, conservation and pressure covers. |
 | allocate | Physical and descriptor free-set population, dense grants of distinct old-free ranks, and old allocated returns. |
 | control | Capture/stage bounds, no bypass service, empty stage pointer consistency and publication delay. |
