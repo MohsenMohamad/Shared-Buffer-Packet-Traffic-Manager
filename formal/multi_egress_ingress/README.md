@@ -18,8 +18,9 @@ is used. The profile, latency, proof mode and depth appear in each manifest.
 | cleanup-rotation | Cursor, registered pending work, cyclic grants and immediate physical action. |
 | credit | Old credit availability, merged per-queue and unreserved deltas, conservation and pressure covers. |
 | allocate | Physical and descriptor free-set population, dense grants of distinct old-free ranks, and old allocated returns. |
+| tx | Actual issue and due routing, physical slot updates, earliest presentation, holds and acceptance-qualified returns. |
 | control | Capture/stage bounds, no bypass service, empty stage pointer consistency and publication delay. |
 
-These groups retain separate BMC, prove and cover outcomes. The group scope
-does not include the full ordered admission proof or the complete composed
-TX and descriptor ownership proofs.
+These groups retain separate BMC, prove and cover outcomes. Ordered admission and end-to-end descriptor ownership require additional
+properties. The TX group checks transport and presentation against the bound
+packet record.

@@ -315,4 +315,5 @@ module ingress_production_formal #(
         always @(posedge clk) if (history && rst_n && $past(rst_n))
             a_publication_delay: assert (publication.present == $past(dut.rx.final_record.present));
     end
+    `include "ingress_formal_tx.svh"
 endmodule
