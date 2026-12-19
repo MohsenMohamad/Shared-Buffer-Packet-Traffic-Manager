@@ -214,8 +214,12 @@ module ingress_production_formal #(
         for (genvar p = 0; p < N_RX; p++) begin : g_progress
             wire selected = any_work && winner == rx_id_t'(p);
             wire rx_id_t distance = rx_id_t'(p) - cursor;
+            wire draining = dut.rx.g_ingress[p].lane.drain_q;
+            wire service_first = dut.rx.g_ingress[p].lane.service_first_q;
             always @(posedge clk) if (history && rst_n) begin
                 a_cleanup_no_run_pause: assert (!pending[p] || active);
+                a_cleanup_holds_receive_boundary: assert (!pending[p] || draining || service_first);
+                a_cleanup_no_replacement_mark: assert (!(pending[p] && mark[p]));
                 if ($past(rst_n && pending[p] && !selected)) begin
                     a_cleanup_distance_decreases: assert (distance < $past(distance));
                     a_cleanup_unselected_stable: assert (pending[p] &&

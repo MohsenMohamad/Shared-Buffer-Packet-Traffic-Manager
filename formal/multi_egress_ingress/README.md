@@ -31,3 +31,5 @@ A pending lane remains RUN-active. On each intervening grant the cursor
 gets strictly closer to that lane, so it is selected within N_RX edges.
 The terminal grant completes immediately. The marked-prefix obligation
 ties that cadence to the number of physical writes at the mark edge.
+A pending abort retains drain or a first-beat boundary until completion.
+That invariant excludes a second mark overwriting a pending reclaim.
