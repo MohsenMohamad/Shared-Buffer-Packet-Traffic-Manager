@@ -2,8 +2,13 @@ package ingress_candidate_test_pkg;
     import uvm_pkg::*;
     import tm_multi_fixed::*;
     import ingress_raw_pkg::*;
+    import ingress_e2e_pkg::*;
     import ingress_uvm_pkg::*;
+    import ingress_transport_pkg::*;
     `include "uvm_macros.svh"
+
+    `include "ingress_performance.svh"
+    `include "ingress_transport.svh"
 
     class ingress_candidate_test extends uvm_test;
         `uvm_component_utils(ingress_candidate_test)
@@ -14,7 +19,8 @@ package ingress_candidate_test_pkg;
         ingress_scoreboard scoreboard;
         ingress_workload_counts counts;
         ingress_packet_monitor packet_monitor;
-        ingress_packet_checker packet_checker;
+        ingress_transport_checker packet_checker;
+        ingress_performance_observer performance;
         int active_edges = 8192;
 
         function new(string name, uvm_component parent);
@@ -30,7 +36,8 @@ package ingress_candidate_test_pkg;
                 `uvm_fatal("PRODUCTION_PINS", "Set the production observation interface and profile")
             if (!$value$plusargs("workload=%s", cfg.workload_name) ||
                 !(cfg.workload_name inside {"mixed", "scarcity", "contention", "malformed",
-                                            "reset_reuse", "length_sweep"}))
+                                            "reset_reuse", "length_sweep", "perf01-60",
+                                            "perf01-65", "perf01-1536", "perf01-mixed"}))
                 `uvm_fatal("WORKLOAD", "Select a registered production workload")
             if (!$value$plusargs("record=%s", cfg.save_path))
                 `uvm_fatal("RECORD", "Set the production observation trace path")
@@ -49,7 +56,12 @@ package ingress_candidate_test_pkg;
             scoreboard.cfg = cfg;
             counts = ingress_workload_counts::type_id::create("counts", this);
             packet_monitor = ingress_packet_monitor::type_id::create("packet_monitor", this);
-            packet_checker = ingress_packet_checker::type_id::create("packet_checker", this);
+            packet_checker = new("packet_checker", this);
+            if (cfg.workload_name.substr(0, 6) == "perf01-") begin
+                if (cfg.profile != PRIMARY)
+                    `uvm_fatal("PERFORMANCE_CONFIG", "PERF-01 requires the primary profile")
+                performance = new("performance", this);
+            end
         endfunction
 
         function void connect_phase(uvm_phase phase);
@@ -57,12 +69,18 @@ package ingress_candidate_test_pkg;
             sampler.samples.connect(scoreboard.analysis_export);
             scoreboard.checked.connect(counts.analysis_export);
             packet_monitor.observations.connect(packet_checker.analysis_export);
+            if (performance != null)
+                packet_monitor.observations.connect(performance.analysis_export);
         endfunction
 
         task run_phase(uvm_phase phase);
             ingress_workload workload;
             phase.raise_objection(this);
-            workload = ingress_workload::type_id::create("traffic");
+            if (performance != null) begin
+                ingress_performance_workload aligned = new;
+                workload = aligned;
+            end else
+                workload = ingress_workload::type_id::create("traffic");
             workload.ports = streams.cfg.ports;
             workload.capacity = streams.cfg.capacity;
             workload.max_frame = cfg.profile == SMALL ? 192 : 1536;
@@ -70,10 +88,13 @@ package ingress_candidate_test_pkg;
             workload.active_budget = active_edges;
             workload.start(streams.control);
             scoreboard.verify();
+            packet_checker.verify();
             if (cfg.workload_name == "length_sweep")
                 counts.verify_length_sweep(workload.max_frame);
             else
                 counts.verify(active_edges, scoreboard.oracle.canceled_statuses);
+            if (performance != null)
+                performance.verify();
             if (packet_checker.reference.finish() != "" ||
                 packet_checker.reference.delivered_packets == 0 ||
                 uvm_report_server::get_server().get_severity_count(UVM_ERROR) != 0)

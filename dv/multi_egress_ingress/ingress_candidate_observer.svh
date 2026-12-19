@@ -19,6 +19,55 @@
     reservation_t [N_RX-1:0] owner_destination;
     abort_t [N_RX-1:0] abort_destination;
     longint unsigned edge_number;
+    slot_mask_t slot_reserve, slot_capture_enable, slot_retire;
+    slot_state_view_t slot_states;
+    logic [PORTS-1:0][DATA_SLOTS-1:0][511:0] slot_data;
+
+    for (genvar p = 0; p < PORTS; p++) begin : g_tx_probe
+        for (genvar s = 0; s < DATA_SLOTS; s++) begin : g_slot_probe
+            if (p < N_TX) begin : g_present
+                `define TM20_TX_SLOT `TM20_SYSTEM.controller.g_tx[p].slots
+                assign slot_reserve[p][s] = `TM20_TX_SLOT.g_slot[s].reserve_here;
+                assign slot_capture_enable[p][s] = `TM20_TX_SLOT.g_slot[s].capture_here;
+                assign slot_retire[p][s] = `TM20_TX_SLOT.g_slot[s].retire_here;
+                assign slot_states[p][s] = `TM20_TX_SLOT.state[s];
+                assign slot_data[p][s] = `TM20_TX_SLOT.payload[s];
+                `undef TM20_TX_SLOT
+            end else begin : g_absent
+                assign slot_reserve[p][s] = 0;
+                assign slot_capture_enable[p][s] = 0;
+                assign slot_retire[p][s] = 0;
+                assign slot_states[p][s] = '0;
+                assign slot_data[p][s] = '0;
+            end
+        end
+    end
+
+    function automatic transport_edge_t sample_transport();
+        transport_edge_t value;
+        value = '0;
+        value.old_slots = slot_states;
+        value.reserved = slot_reserve;
+        value.captured = slot_capture_enable;
+        value.retired = slot_retire;
+        value.read_enable = `TM20_DATAPATH.ram_read.enable;
+        if (value.read_enable)
+            value.read_address = 32'(`TM20_DATAPATH.ram_read.address);
+        if (`TM20_SYSTEM.issue.enable)
+            value.issue = '{1, 32'(`TM20_SYSTEM.issue.egress), 32'(`TM20_SYSTEM.issue.slot),
+                32'(`TM20_SYSTEM.issue.cell_ref.desc), 32'(`TM20_SYSTEM.issue.cell_ref.position),
+                32'(`TM20_SYSTEM.issue.cell_ref.address)};
+        if (`TM20_SYSTEM.capture.enable)
+            value.capture = '{1, 32'(`TM20_SYSTEM.capture.egress), 32'(`TM20_SYSTEM.capture.slot),
+                `TM20_SYSTEM.capture.data};
+        if (`TM20_SYSTEM.links.tx_lookup.enable)
+            value.link = '{1, 32'(`TM20_SYSTEM.links.tx_lookup.address), 32'(`TM20_SYSTEM.links.tx_next)};
+        for (int p = 0; p < N_TX; p++) begin
+            value.accepted[p] = `TM20_SYSTEM.accept[p].beat;
+            value.accepted_final[p] = `TM20_SYSTEM.accept[p].frame_final;
+        end
+        return value;
+    endfunction
 
     for (genvar p = 0; p < N_RX; p++) begin : g_probe
         `define TM20_LANE `TM20_RX.g_ingress[p].lane
@@ -242,10 +291,12 @@
     // releases the completed record after the physical state has settled.
     always @(stream.request_id) begin
         edge_t pre;
+        transport_edge_t tx_pre;
         if (stream.request_id != 0) begin
             rst_n = stream.rst_n;
             #1ns;
             pre = sample_ingress();
+            tx_pre = sample_transport();
             edge_lane = lane_view;
             stream.ready = pre.ready;
             stream.sampled_policy = pre.policy;
@@ -260,6 +311,12 @@
                 if (edge_lane[p].abort_mark)
                     pre.abort_mark[p] = abort_destination[p];
             end
+            tx_pre.settled_slots = slot_states;
+            for (int p = 0; p < N_TX; p++)
+                for (int s = 0; s < DATA_SLOTS; s++)
+                    if (tx_pre.captured[p][s])
+                        tx_pre.stored_capture_data = slot_data[p][s];
+            transport.pins = tx_pre;
             trace.pins = pre;
             trace.settled = sample_state();
             trace.settled_edge = edge_number;

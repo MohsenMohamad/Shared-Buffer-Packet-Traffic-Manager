@@ -44,6 +44,7 @@
     "dv/ingress_preparation/ingress_stream_if.sv",
     "dv/ingress_preparation/ingress_trace_if.sv",
     "dv/ingress_preparation/ingress_uvm_pkg.sv",
+    "dv/multi_egress_ingress/ingress_transport_if.sv",
     "dv/multi_egress_ingress/ingress_candidate_test_pkg.sv",
     "dv/multi_egress_ingress/ingress_candidate_top.sv"
   ],
@@ -68,7 +69,9 @@
     "dv/ingress_preparation/ingress_prefix_sequences.svh",
     "dv/ingress_preparation/ingress_reset_sequences.svh",
     "dv/ingress_preparation/ingress_workloads.svh",
-    "dv/multi_egress_ingress/ingress_candidate_observer.svh"
+    "dv/multi_egress_ingress/ingress_candidate_observer.svh",
+    "dv/multi_egress_ingress/ingress_performance.svh",
+    "dv/multi_egress_ingress/ingress_transport.svh"
   ],
   "include_dirs": [
     "rtl/include/multi_egress",

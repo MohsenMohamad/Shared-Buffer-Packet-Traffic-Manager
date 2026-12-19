@@ -4,14 +4,13 @@ import argparse
 from concurrent.futures import ThreadPoolExecutor
 import gzip
 import json
-import os
 from pathlib import Path
 import shutil
 import subprocess
 import sys
 from uuid import uuid4
 
-from evidence import Case, ROOT, Run, completed, output, sha
+from evidence import Case, IGNORED, ROOT, Run, completed, output, sha
 from hdl_dependencies import GitInputs, WorktreeInputs, hdl_dependencies
 from multi_egress_memory_tx import checked_toolchain
 
@@ -65,14 +64,24 @@ def build(run, args, root, identity, uvm, profile, latency, boundary):
         f'-I{uvm}', *(f'-I{directory}' for directory in include_dirs),
         str(uvm / 'uvm_pkg.sv'), *sources,
     ], timeout=args.build_timeout, cwd=root, stem='compile')
-    result = step['result'] if executable.is_file() or step['result'] != 'PASS' else 'TOOL_ERROR'
-    case.finish(result, step['first_failure'] or ('Missing executable' if result != 'PASS' else None),
-                source_order=sources, source_dependencies=dependencies,
+    result, reason = step['result'], step['first_failure']
+    if result == 'PASS' and IGNORED.search(output(step)):
+        result, reason = 'UNSUPPORTED', 'Required SystemVerilog construct was ignored'
+    if result == 'PASS' and not executable.is_file():
+        result, reason = 'TOOL_ERROR', 'Missing executable'
+    artifacts = {}
+    binary = case.path / executable.name
+    if result == 'PASS':
+        executable.replace(binary)
+        shutil.rmtree(executable.parent)
+        artifacts = {'binary': str(binary), 'sha256': sha(binary)}
+    case.finish(result, reason, source_order=[str(uvm / 'uvm_pkg.sv'), *sources],
+                source_dependencies=dependencies, artifacts=artifacts,
                 parameters={'profile': profile, 'latency': latency, 'boundary': boundary})
-    return executable if result == 'PASS' else None
+    return binary if result == 'PASS' else None
 
 
-def simulate(run, args, executable, name, workload, seed, edges, replay=None):
+def simulate(run, args, executable, name, workload, seed, edges, replay=None, retain_raw=False):
     case = Case(run, name, seed=seed)
     samples = case.path / 'observations.hex'
     command = [str(executable), f'+workload={workload}', f'+active_edges={edges}',
@@ -83,12 +92,24 @@ def simulate(run, args, executable, name, workload, seed, edges, replay=None):
     result, reason = completed(step, 'TM20_PRODUCTION_PASS')
     if result == 'PASS' and (not samples.is_file() or samples.stat().st_size == 0):
         result, reason = 'FAIL', 'Missing sampled observations'
+    artifact = samples
+    if result == 'PASS':
+        artifact = samples.with_suffix('.hex.gz')
+        with samples.open('rb') as source, gzip.open(artifact, 'wb', compresslevel=3) as target:
+            shutil.copyfileobj(source, target)
+        if not retain_raw:
+            samples.unlink()
     case.finish(result, reason, parameters={'workload': workload, 'seed': seed, 'active_edges': edges},
-                artifacts={'observation_trace': str(samples)})
-    return samples if result == 'PASS' else None
+                artifacts={'observation_trace': str(artifact)} if artifact.is_file() else {})
+    return samples if result == 'PASS' and retain_raw else None
 
 
 def cases(args, registry, boundary):
+    if args.performance:
+        for lengths in registry['perf01']['lengths']:
+            name = str(lengths[0]) if len(lengths) == 1 else 'mixed'
+            yield f'perf01-{name}', 17, registry['perf01']['end_edge_exclusive'], False
+        return
     if args.workload == 'length_sweep':
         yield 'length_sweep', 17, 1, False
         return
@@ -105,19 +126,12 @@ def cases(args, registry, boundary):
 
 def simulate_pair(run, args, executable, config, workload, seed, edges, cold):
     name = f'{config}-{workload}-{seed}'
-    baseline = simulate(run, args, executable, name, workload, seed, edges)
-    if cold:
-        if baseline:
-            replay = simulate(run, args, executable, name + '-replay', workload, seed, edges, baseline)
-            if replay:
-                replay.unlink()
-        else:
-            Case(run, name + '-replay', seed=seed).finish('NOT_RUN', 'Baseline did not pass')
-    if baseline:
-        archive = baseline.with_suffix('.hex.gz')
-        with baseline.open('rb') as source, gzip.open(archive, 'wb', compresslevel=3) as target:
-            shutil.copyfileobj(source, target)
+    baseline = simulate(run, args, executable, name, workload, seed, edges, retain_raw=cold)
+    if cold and baseline:
+        simulate(run, args, executable, name + '-replay', workload, seed, edges, replay=baseline)
         baseline.unlink()
+    elif cold:
+        Case(run, name + '-replay', seed=seed).finish('NOT_RUN', 'Baseline did not pass')
 
 
 def main(argv=None):
@@ -132,6 +146,7 @@ def main(argv=None):
     parser.add_argument('--workload', choices=[*registry['workloads'], 'length_sweep'])
     parser.add_argument('--seed', type=int, choices=registry['seeds'])
     parser.add_argument('--smoke', action='store_true')
+    parser.add_argument('--performance', action='store_true')
     parser.add_argument('--output', type=lambda value: Path(value).resolve(), default=ROOT / '.build/runs')
     parser.add_argument('--build-timeout', type=int, default=1800)
     parser.add_argument('--timeout', type=int, default=1200)
@@ -142,6 +157,13 @@ def main(argv=None):
     if args.boundary in ('standalone', 'pools'):
         print(f'NOT_RUN: missing independent {args.boundary} production adapter')
         return 64
+    if args.performance:
+        if args.boundary not in (None, 'store') or args.profile not in (None, 'primary'):
+            parser.error('PERF-01 requires the primary profile with actual storage')
+        if args.smoke or args.workload or args.seed:
+            parser.error('PERF-01 has its own registered workload and seed')
+        args.boundary = 'store'
+        args.profile = 'primary'
     if args.smoke and (args.workload or args.seed):
         parser.error('Smoke has a registered workload and seed')
     if args.workload == 'length_sweep' and args.seed:
@@ -151,6 +173,7 @@ def main(argv=None):
         REGISTRY, SOURCE_SET, 'tools/multi_egress_ingress.py', 'tools/dependencies.json',
         'tools/packages.lock.json', 'dv/multi_egress_ingress', 'dv/ingress_preparation',
     ])
+    run.scope = 'Independent production ingress composition at the pinned RTL revision'
     root = run.path / 'sources'
     binding = Case(run, 'candidate-identity')
     try:

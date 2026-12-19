@@ -18,9 +18,11 @@ module ingress_candidate_top #(
     import ingress_raw_pkg::*;
     import ingress_e2e_pkg::*;
     import ingress_candidate_test_pkg::*;
+    import ingress_transport_pkg::*;
 
     logic clk, rst_n = 1;
     ingress_trace_if trace();
+    ingress_transport_if transport();
     ingress_stream_if stream();
     ingress_packet_observe_if packets(trace.clk, trace.rst_n);
     ingress_t [N_RX-1:0] ingress;
@@ -97,6 +99,8 @@ module ingress_candidate_top #(
 
     initial begin
         uvm_config_db #(int)::set(null, "*", "profile", PROFILE);
+        uvm_config_db #(int)::set(null, "*", "latency", MEM_RD_LATENCY);
+        uvm_config_db #(virtual ingress_transport_if)::set(null, "*", "transport", transport);
         uvm_config_db #(virtual ingress_trace_if)::set(null, "*", "signals", trace);
         uvm_config_db #(virtual ingress_stream_if)::set(null, "*", "streams", stream);
         uvm_config_db #(virtual ingress_packet_observe_if)::set(null, "*", "packet_pins", packets);
