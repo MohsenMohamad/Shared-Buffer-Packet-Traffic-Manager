@@ -1,6 +1,14 @@
     `define TM20_RX `TM20_DATAPATH.rx
     `define TM20_SYSTEM `TM20_DATAPATH.pooled.system
+`ifdef TM20_COMPONENT
+    `ifdef TM20_REAL_POOLS
+        `define TM20_POOLS `TM20_DATAPATH.pools
+    `else
+        `define TM20_POOLS `TM20_DATAPATH
+    `endif
+`else
     `define TM20_POOLS `TM20_DATAPATH.pooled.pools
+`endif
 
     typedef struct packed {
         logic [1:0] capture_count;
@@ -19,6 +27,7 @@
     reservation_t [N_RX-1:0] owner_destination;
     abort_t [N_RX-1:0] abort_destination;
     longint unsigned edge_number;
+`ifndef TM20_COMPONENT
     slot_mask_t slot_reserve, slot_capture_enable, slot_retire;
     slot_state_view_t slot_states;
     logic [PORTS-1:0][DATA_SLOTS-1:0][511:0] slot_data;
@@ -68,6 +77,8 @@
         end
         return value;
     endfunction
+
+`endif
 
     for (genvar p = 0; p < N_RX; p++) begin : g_probe
         `define TM20_LANE `TM20_RX.g_ingress[p].lane
@@ -227,17 +238,27 @@
         if (`TM20_DATAPATH.committed_append.enable)
             value.committed_append = '{1, 32'(`TM20_DATAPATH.committed_append.predecessor),
                                        32'(`TM20_DATAPATH.committed_append.successor)};
+`ifdef TM20_COMPONENT
+        if (`TM20_DATAPATH.committed_append.enable)
+            value.link_append = '{1, 32'(`TM20_DATAPATH.committed_append.predecessor),
+                                  32'(`TM20_DATAPATH.committed_append.successor)};
+        value.queue_append = publication_view(`TM20_DATAPATH.accepted_publication);
+        if (`TM20_DATAPATH.cleanup_lookup.enable)
+            value.cleanup_lookup = '{1, 32'(`TM20_DATAPATH.cleanup_lookup.address),
+                                     32'(`TM20_DATAPATH.cleanup_next)};
+`else
         if (`TM20_SYSTEM.links.append.enable)
             value.link_append = '{1, 32'(`TM20_SYSTEM.links.append.predecessor),
                                   32'(`TM20_SYSTEM.links.append.successor)};
-        value.final_record = publication_view(`TM20_RX.final_record);
-        value.publication = publication_view(publication);
         value.queue_append = publication_view(`TM20_SYSTEM.scheduler.queues.published);
-        value.cleanup_grant = `TM20_RX.cleanup_grant.present;
-        value.cleanup_ingress = 32'(`TM20_RX.cleanup_grant.ingress);
         if (`TM20_SYSTEM.links.abort_lookup.enable)
             value.cleanup_lookup = '{1, 32'(`TM20_SYSTEM.links.abort_lookup.address),
                                      32'(`TM20_SYSTEM.links.abort_next)};
+`endif
+        value.final_record = publication_view(`TM20_RX.final_record);
+        value.publication = publication_view(publication);
+        value.cleanup_grant = `TM20_RX.cleanup_grant.present;
+        value.cleanup_ingress = 32'(`TM20_RX.cleanup_grant.ingress);
         value.cleanup = cleanup_view(`TM20_RX.cleanup_present, `TM20_RX.cleanup_has_cell,
             `TM20_RX.cleanup_done, `TM20_RX.cleanup_cell, `TM20_RX.cleanup_desc,
             `TM20_RX.cleanup_qid, `TM20_RX.cleanup_released);
@@ -247,6 +268,7 @@
         return value;
     endfunction
 
+`ifndef TM20_COMPONENT
     function automatic packet_edge_t sample_packets(edge_t pre);
         packet_edge_t value;
         queue_dispatch_t dispatch;
@@ -287,21 +309,29 @@
         return value;
     endfunction
 
+`endif
+
     // The clock driver samples resolved pins before the DUT edge, then
     // releases the completed record after the physical state has settled.
     always @(stream.request_id) begin
         edge_t pre;
+`ifndef TM20_COMPONENT
         transport_edge_t tx_pre;
+`endif
         if (stream.request_id != 0) begin
             rst_n = stream.rst_n;
             #1ns;
             pre = sample_ingress();
+`ifndef TM20_COMPONENT
             tx_pre = sample_transport();
+`endif
             edge_lane = lane_view;
             stream.ready = pre.ready;
             stream.sampled_policy = pre.policy;
             stream.sampled_run_enable = pre.run_enable;
+`ifndef TM20_COMPONENT
             packets.pins = sample_packets(pre);
+`endif
             if (!stream.reset_assertion)
                 clk = 1;
             #1ns;
@@ -311,12 +341,14 @@
                 if (edge_lane[p].abort_mark)
                     pre.abort_mark[p] = abort_destination[p];
             end
+`ifndef TM20_COMPONENT
             tx_pre.settled_slots = slot_states;
             for (int p = 0; p < N_TX; p++)
                 for (int s = 0; s < DATA_SLOTS; s++)
                     if (tx_pre.captured[p][s])
                         tx_pre.stored_capture_data = slot_data[p][s];
             transport.pins = tx_pre;
+`endif
             trace.pins = pre;
             trace.settled = sample_state();
             trace.settled_edge = edge_number;

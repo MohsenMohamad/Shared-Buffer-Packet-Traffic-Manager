@@ -22,6 +22,7 @@ package ingress_candidate_test_pkg;
         ingress_packet_monitor packet_monitor;
         ingress_transport_checker packet_checker;
         ingress_performance_observer performance;
+        bit component_boundary;
         int active_edges = 8192;
 
         function new(string name, uvm_component parent);
@@ -57,10 +58,13 @@ package ingress_candidate_test_pkg;
             scoreboard = ingress_scoreboard::type_id::create("scoreboard", this);
             scoreboard.cfg = cfg;
             counts = ingress_workload_counts::type_id::create("counts", this);
-            packet_monitor = ingress_packet_monitor::type_id::create("packet_monitor", this);
-            packet_checker = new("packet_checker", this);
+            void'(uvm_config_db #(bit)::get(this, "", "component_boundary", component_boundary));
+            if (!component_boundary) begin
+                packet_monitor = ingress_packet_monitor::type_id::create("packet_monitor", this);
+                packet_checker = new("packet_checker", this);
+            end
             if (cfg.workload_name.substr(0, 6) == "perf01-") begin
-                if (cfg.profile != PRIMARY)
+                if (cfg.profile != PRIMARY || component_boundary)
                     `uvm_fatal("PERFORMANCE_CONFIG", "PERF-01 requires the primary profile")
                 performance = new("performance", this);
             end
@@ -70,7 +74,8 @@ package ingress_candidate_test_pkg;
             super.connect_phase(phase);
             sampler.samples.connect(scoreboard.analysis_export);
             scoreboard.checked.connect(counts.analysis_export);
-            packet_monitor.observations.connect(packet_checker.analysis_export);
+            if (packet_monitor != null)
+                packet_monitor.observations.connect(packet_checker.analysis_export);
             if (performance != null)
                 packet_monitor.observations.connect(performance.analysis_export);
         endfunction
@@ -93,12 +98,14 @@ package ingress_candidate_test_pkg;
             workload.active_budget = active_edges;
             workload.start(streams.control);
             scoreboard.verify();
-            packet_checker.verify();
+            if (packet_checker != null)
+                packet_checker.verify();
             if (cfg.workload_name == "length_sweep")
                 counts.verify_length_sweep(workload.max_frame);
             else if (cfg.workload_name inside {"abort_overlap", "abort_neighbor"}) begin
                 if (counts.frames != 2 || counts.grants != 2 || counts.aborts != 1 ||
-                    counts.statuses != 2 || packet_checker.reference.delivered_packets != 1)
+                    counts.statuses != 2 ||
+                    (packet_checker != null && packet_checker.reference.delivered_packets != 1))
                     `uvm_fatal("ABORT_WITNESS_COUNT", "Incorrect abort/successor accounting")
                 if ((counts.abort_prefix_commit + counts.abort_prefix_cancel != 0) !=
                     (cfg.workload_name == "abort_overlap"))
@@ -107,13 +114,14 @@ package ingress_candidate_test_pkg;
                 counts.verify(active_edges, scoreboard.oracle.canceled_statuses);
             if (performance != null)
                 performance.verify();
-            if (packet_checker.reference.finish() != "" ||
-                packet_checker.reference.delivered_packets == 0 ||
+            if ((packet_checker != null && (packet_checker.reference.finish() != "" ||
+                packet_checker.reference.delivered_packets == 0)) ||
                 uvm_report_server::get_server().get_severity_count(UVM_ERROR) != 0)
                 `uvm_fatal("PACKET_CHECKS", "Production packet checking did not complete successfully")
             `uvm_info("TM20_PRODUCTION_PASS",
                       $sformatf("checked=%0d delivered=%0d",
-                                scoreboard.observed, packet_checker.reference.delivered_packets), UVM_NONE)
+                                scoreboard.observed, packet_checker != null ?
+                                packet_checker.reference.delivered_packets : 0), UVM_NONE)
             phase.drop_objection(this);
         endtask
     endclass

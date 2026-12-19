@@ -71,7 +71,16 @@ def build(run, args, root, identity, uvm, profile, latency, boundary):
     config = f'{boundary}-{profile}-l{latency}'
     case = Case(run, config + '-build')
     declaration = json.loads((root / SOURCE_SET).read_text())
-    sources = [*declaration['sources'], *declaration[boundary]]
+    component = boundary in ('standalone', 'pools')
+    ordered = declaration['sources']
+    prefix = [source for source in ordered if source.startswith('rtl/')]
+    dv_sources = [source for source in ordered if not source.startswith('rtl/')]
+    if component:
+        sources = [*prefix, *(declaration['pool'] if boundary == 'pools' else []),
+                   *declaration['component'], *dv_sources[:-1],
+                   *declaration['component_caller'], dv_sources[-1]]
+    else:
+        sources = [*prefix, *declaration['composed'], *declaration[boundary], *dv_sources]
     include_dirs = declaration['include_dirs']
     inputs = WorktreeInputs(root, GitInputs(root, identity['combined_revision']))
     dependencies = hdl_dependencies(
@@ -79,13 +88,15 @@ def build(run, args, root, identity, uvm, profile, latency, boundary):
         external={'uvm_macros.svh': str(uvm / 'uvm_macros.svh')}, uvm=uvm,
     )
     executable = case.path / 'obj' / f'V{TOP}'
-    flags = ['-DTM20_EXTERNAL_RAM'] if boundary == 'external-ram' else []
+    flags = {'external-ram': ['-DTM20_EXTERNAL_RAM'], 'store': [],
+             'standalone': ['-DTM20_COMPONENT'],
+             'pools': ['-DTM20_COMPONENT', '-DTM20_REAL_POOLS']}[boundary]
     step = case.execute([
         'verilator', '--binary', '--timing', '--assert', '--timescale', '1ns/1ps',
         '--top-module', TOP, '--Mdir', executable.parent, '-j', str(args.jobs),
         '-MAKEFLAGS', 'OPT_FAST=-O0', '-DUVM_NO_DPI', '-DTM_INGRESS_ASSERTIONS',
         '-DTM_POOL_ASSERTIONS', '-DTM_QUEUE_ASSERTIONS',
-        f'-GPROFILE={PROFILES[profile]}', f'-GMEM_RD_LATENCY={latency}', *flags,
+        f'-GPROFILE={PROFILES[profile]}', f'-GMEM_RD_LATENCY={latency or 1}', *flags,
         f'-I{uvm}', *(f'-I{directory}' for directory in include_dirs),
         str(uvm / 'uvm_pkg.sv'), *sources,
     ], timeout=args.build_timeout, cwd=root, stem='compile')
@@ -138,6 +149,10 @@ def cases(args, registry, boundary):
     if args.workload in ('length_sweep', 'abort_overlap', 'abort_neighbor'):
         yield args.workload, 17, 1, False
         return
+    if args.directed:
+        for workload in ('abort_neighbor', 'abort_overlap', 'length_sweep'):
+            yield workload, 17, 1, False
+        return
     if args.smoke:
         yield 'abort_neighbor', 17, 1, False
         yield 'mixed', 17, 256, False
@@ -176,6 +191,7 @@ def main(argv=None):
     parser.add_argument('--seed', type=int, choices=registry['seeds'])
     parser.add_argument('--smoke', action='store_true')
     parser.add_argument('--performance', action='store_true')
+    parser.add_argument('--directed', action='store_true')
     parser.add_argument('--output', type=lambda value: Path(value).resolve(), default=ROOT / '.build/runs')
     parser.add_argument('--build-timeout', type=int, default=1800)
     parser.add_argument('--timeout', type=int, default=1200)
@@ -183,18 +199,19 @@ def main(argv=None):
     if args.candidate_revision != registry['production_revision']:
         print('NOT_RUN: candidate revision does not match the pinned production commit')
         return 64
-    if args.boundary in ('standalone', 'pools'):
-        print(f'NOT_RUN: missing independent {args.boundary} production adapter')
-        return 64
+    if args.latency is not None and args.boundary in ('standalone', 'pools'):
+        parser.error('The component boundary has no read latency')
+    if args.latency is not None and args.boundary is None:
+        parser.error('Select a storage-connected boundary to constrain latency')
     if args.performance:
         if args.boundary not in (None, 'store') or args.profile not in (None, 'primary'):
             parser.error('PERF-01 requires the primary profile with actual storage')
-        if args.smoke or args.workload or args.seed:
+        if args.smoke or args.directed or args.workload or args.seed:
             parser.error('PERF-01 has its own registered workload and seed')
         args.boundary = 'store'
         args.profile = 'primary'
-    if args.smoke and (args.workload or args.seed):
-        parser.error('Smoke has a registered workload and seed')
+    if (args.smoke or args.directed) and (args.workload or args.seed or (args.smoke and args.directed)):
+        parser.error('Select one registered smoke, directed, or individual case')
     if args.workload in ('length_sweep', 'abort_overlap', 'abort_neighbor') and args.seed:
         parser.error('Directed witnesses use seed 17')
 
@@ -214,7 +231,7 @@ def main(argv=None):
         run.provenance.update(identity, installation_stamp_sha256=sha(setup),
                               uvm_source_digests=json.loads(setup.read_text())['uvm_digests'])
         binding.finish('PASS', **identity)
-        for boundary in ([args.boundary] if args.boundary else ('external-ram', 'store')):
+        for boundary in ([args.boundary] if args.boundary else registry['boundaries']):
             for profile in ([args.profile] if args.profile else PROFILES):
                 for latency in ([args.latency] if args.latency else registry['boundaries'][boundary]):
                     executable = build(run, args, root, identity, uvm, profile, latency, boundary)

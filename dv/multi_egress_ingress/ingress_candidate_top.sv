@@ -53,6 +53,15 @@ module ingress_candidate_top #(
         };
     end
 
+`ifdef TM20_COMPONENT
+    ingress_component_dut #(.PROFILE(PROFILE)) dut (
+        .clk, .rst_n, .run_enable(stream.run_enable), .dynamic_policy(stream.policy.dynamic_policy),
+        .ingress, .policy, .retire_ready(stream.retire_ready[N_TX-1:0]),
+        .ingress_ready, .disposition, .initialized, .running, .idle, .free_cells, .unreserved,
+        .reserved_free, .free_desc, .held, .capture_push, .capture_class, .decision, .publication
+    );
+    `define TM20_DATAPATH dut
+`else
 `ifdef TM20_EXTERNAL_RAM
     payload_read_t ram_read;
     payload_write_t ram_write;
@@ -71,6 +80,7 @@ module ingress_candidate_top #(
         .idle, .free_cells, .unreserved, .reserved_free, .free_desc, .held, .capture_push,
         .capture_class, .decision, .publication
     );
+`endif
 
 `ifdef TM20_EXTERNAL_RAM
     cell_payload_t memory[N_CELL];
@@ -99,6 +109,9 @@ module ingress_candidate_top #(
 
     initial begin
         uvm_config_db #(int)::set(null, "*", "profile", PROFILE);
+`ifdef TM20_COMPONENT
+        uvm_config_db #(bit)::set(null, "*", "component_boundary", 1);
+`endif
         uvm_config_db #(int)::set(null, "*", "latency", MEM_RD_LATENCY);
         uvm_config_db #(virtual ingress_transport_if)::set(null, "*", "transport", transport);
         uvm_config_db #(virtual ingress_trace_if)::set(null, "*", "signals", trace);
