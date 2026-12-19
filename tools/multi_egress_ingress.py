@@ -4,10 +4,12 @@ import argparse
 from concurrent.futures import ThreadPoolExecutor
 import gzip
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
 import sys
+from tempfile import TemporaryDirectory
 from uuid import uuid4
 
 from evidence import Case, IGNORED, ROOT, Run, completed, output, sha
@@ -20,8 +22,31 @@ TOP = 'ingress_candidate_top'
 PROFILES = {'primary': 0, 'small': 1}
 
 
-def git(root, *args):
-    return subprocess.check_output(['git', '-C', root, *args], text=True, timeout=120).strip()
+def git(root, *args, env=None):
+    return subprocess.check_output(['git', '-C', root, *args], text=True,
+                                   timeout=120, env=env).strip()
+
+
+def combined_tree(root, candidate, dv):
+    merge = subprocess.run(
+        ['git', '-C', ROOT, 'merge-tree', '--write-tree', '--name-only', '-z', candidate, dv],
+        capture_output=True, text=True, timeout=120, check=False,
+    )
+    fields = merge.stdout.split('\0')
+    tree = fields[0]
+    if merge.returncode == 0:
+        return tree, None
+    conflict_paths = fields[1:fields.index('', 1)] if '' in fields[1:] else fields[1:]
+    documentation = 'docs/bugs.md'
+    if merge.returncode != 1 or conflict_paths != [documentation]:
+        raise ValueError(f'Unresolved candidate merge: {conflict_paths or merge.stderr.strip()}')
+    blob = git(ROOT, 'rev-parse', f'{dv}:{documentation}')
+    with TemporaryDirectory(dir=root.parent) as temporary:
+        env = {**os.environ, 'GIT_INDEX_FILE': str(Path(temporary) / 'index')}
+        git(ROOT, 'read-tree', tree, env=env)
+        git(ROOT, 'update-index', '--cacheinfo', f'100644,{blob},{documentation}', env=env)
+        tree = git(ROOT, 'write-tree', env=env)
+    return tree, {documentation: {'source': dv, 'blob': blob}}
 
 
 def combined_checkout(root, candidate, registry):
@@ -31,7 +56,7 @@ def combined_checkout(root, candidate, registry):
         raise ValueError('Use a clean DV checkout based on the registered main revision')
     if git(ROOT, 'diff', '--name-only', base, dv, '--', 'rtl', 'dv/designer'):
         raise ValueError('The DV revision edits production or designer sources')
-    tree = git(ROOT, 'merge-tree', '--write-tree', candidate, dv)
+    tree, resolution = combined_tree(root, candidate, dv)
     merged = git(ROOT, 'commit-tree', tree, '-p', candidate, '-p', dv,
                  '-m', 'Combine production ingress and independent verification')
     git(ROOT, 'worktree', 'add', '--no-checkout', '--detach', str(root), merged)
@@ -39,7 +64,7 @@ def combined_checkout(root, candidate, registry):
         '!/experiments/blind-verification/', '!/docs/results/multi-egress-ingress-candidate.md')
     git(root, 'checkout', '--detach', merged)
     return {'dv_revision': dv, 'production_revision': candidate, 'combined_revision': merged,
-            'effective_tree': tree, 'merge_resolution': None, 'dirty': False}
+            'effective_tree': tree, 'merge_resolution': resolution, 'dirty': False}
 
 
 def build(run, args, root, identity, uvm, profile, latency, boundary):
