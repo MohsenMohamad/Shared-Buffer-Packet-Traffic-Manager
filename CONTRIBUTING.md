@@ -7,6 +7,14 @@ Follow the [PR description guidance](AGENTS.md#pr-descriptions) and
 
 Keep durable decisions in `docs/decisions/` only when an important alternative, trade-off or compatibility boundary needs preservation. Use an issue or a compact task handoff for a reproducible unresolved problem. Follow the [durable evidence policy](docs/documentation.md#durable-evidence-for-new-work) for run output and reproduction inputs.
 
+## Hosted checks
+
+Use `smoke-ci` for toolchain and representative smoke checks, `affected-ci`
+for complete affected campaigns, or `full-ci` for every registered regression.
+Unlabeled drafts run the repository checks. Ready PRs select affected campaigns.
+The highest request label applies and persists on later pushes. See the
+[hosted CI policy](docs/spec/automation.md#hosted-iteration-policy).
+
 ## Front-page review
 
 When a PR changes supported functionality, a user-facing command, a navigation

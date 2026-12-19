@@ -1,0 +1,479 @@
+{
+  "pools": {
+    "manifests": [
+      "multi-egress-pools-preparation",
+      "multi-egress-pools-candidate"
+    ],
+    "paths": [
+      "dv/multi_egress_pools/",
+      "formal/multi_egress_pools/",
+      "verification/multi-egress-pools/",
+      "tools/multi_egress_pools.py"
+    ],
+    "gates": [],
+    "jobs": [
+      "pool-preparation"
+    ],
+    "smoke": [],
+    "targets": [
+      "multi-egress-pools-preparation",
+      "multi-egress-pools-candidate",
+      "multi-egress-pools-formal"
+    ],
+    "class": "hosted"
+  },
+  "queues": {
+    "manifests": [
+      "multi-egress-queues-preparation",
+      "multi-egress-queues-compact-preparation",
+      "multi-egress-queues-candidate"
+    ],
+    "paths": [
+      "dv/multi_egress_queues/",
+      "formal/multi_egress_queues/",
+      "verification/multi-egress-queues/",
+      "tools/multi_egress_queues.py",
+      "tools/qualify_queues.sh",
+      "docs/implementation/queue-verification.md"
+    ],
+    "gates": [],
+    "jobs": [
+      "queue-qualification"
+    ],
+    "smoke": [],
+    "targets": [
+      "multi-egress-queues-preparation",
+      "multi-egress-queues-compact-preparation",
+      "multi-egress-queues-candidate",
+      "multi-egress-queues-formal"
+    ],
+    "class": "hosted"
+  },
+  "scheduler": {
+    "manifests": [
+      "multi-egress-scheduler-preparation",
+      "multi-egress-scheduler-candidate",
+      "multi-egress-scheduler-formal"
+    ],
+    "paths": [
+      "dv/multi_egress_scheduler/",
+      "formal/multi_egress_scheduler/",
+      "verification/multi-egress-scheduler/",
+      "tools/multi_egress_scheduler.py",
+      "tools/qualify_scheduler.sh",
+      "docs/implementation/scheduler-handoff.md"
+    ],
+    "gates": [
+      "scheduler-primary",
+      "scheduler-small",
+      "scheduler-formal-cover",
+      "scheduler-formal-partitioned"
+    ],
+    "jobs": [],
+    "smoke": [],
+    "targets": [
+      "multi-egress-scheduler-preparation",
+      "multi-egress-scheduler-candidate",
+      "multi-egress-scheduler-formal"
+    ],
+    "composed": [
+      "scheduler-formal-prove-pdr",
+      "scheduler-formal-prove",
+      "scheduler-formal-bmc"
+    ],
+    "class": "hosted"
+  },
+  "memory": {
+    "manifests": [
+      "multi-egress-memory-tx-candidate",
+      "multi-egress-memory-tx-formal"
+    ],
+    "paths": [
+      "dv/multi_egress_memory_tx/",
+      "formal/multi_egress_memory_tx/",
+      "verification/multi-egress-memory-tx/",
+      "tools/multi_egress_memory_tx.py",
+      "tools/memory_tx_mutations.py",
+      "tools/memory_tx_native",
+      "docs/spec/payload-memory.md",
+      "docs/implementation/memory-tx-"
+    ],
+    "gates": [
+      "memory-tx-primary-1",
+      "memory-tx-primary-2",
+      "memory-tx-small-1",
+      "memory-tx-small-2"
+    ],
+    "jobs": [
+      "memory-tx-qualification"
+    ],
+    "smoke": [],
+    "targets": [
+      "multi-egress-memory-tx-preparation",
+      "multi-egress-memory-tx-candidate"
+    ],
+    "class": "hosted"
+  },
+  "ingress": {
+    "manifests": [],
+    "projection": "dv/ingress_preparation/projection.json",
+    "paths": [
+      "dv/ingress_preparation/",
+      "formal/multi_egress_ingress/",
+      "verification/multi-egress-ingress/",
+      "rtl/multi_egress/tm_ingress",
+      "rtl/include/multi_egress/tm_ingress",
+      "dv/designer/ingress_",
+      "dv/designer/tm_ingress_",
+      "docs/spec/ingress.md",
+      "docs/implementation/ingress-"
+    ],
+    "gates": [],
+    "jobs": [
+      "ingress-preparation"
+    ],
+    "smoke": [],
+    "targets": [
+      "multi-egress-ingress-preparation",
+      "multi-egress-ingress-candidate"
+    ],
+    "class": "hosted"
+  },
+  "ingress-designer": {
+    "manifests": [],
+    "paths": [
+      "dv/designer/ingress_",
+      "dv/designer/tm_ingress_",
+      "dv/designer/memory_tx_sources.py",
+      "dv/designer/multi_egress_memory_tx.vlt",
+      "dv/designer/pool_sources.py",
+      "dv/designer/queue_sources.py",
+      "dv/designer/scheduler_sources.py"
+    ],
+    "observes": [
+      "datapath"
+    ],
+    "gates": [
+      "designer-rx-primary-1",
+      "designer-rx-primary-2",
+      "designer-rx-small-1",
+      "designer-rx-small-2"
+    ],
+    "jobs": [],
+    "smoke": [
+      "smoke-ingress"
+    ],
+    "class": "hosted"
+  },
+  "datapath": {
+    "manifests": [],
+    "paths": [
+      "rtl/multi_egress/tm_packet_datapath",
+      "tests/multi_egress/"
+    ],
+    "integrates": [
+      "pools",
+      "queues",
+      "scheduler",
+      "memory",
+      "ingress"
+    ],
+    "gates": [],
+    "jobs": [],
+    "smoke": [],
+    "class": "integration"
+  },
+  "pools-designer": {
+    "manifests": [],
+    "paths": [
+      "dv/designer/pool_",
+      "dv/designer/multi_egress_pools"
+    ],
+    "observes": [
+      "pools"
+    ],
+    "gates": [
+      "designer-pools"
+    ],
+    "jobs": [],
+    "smoke": [
+      "smoke-pools"
+    ],
+    "class": "hosted"
+  },
+  "queues-designer": {
+    "manifests": [],
+    "paths": [
+      "dv/designer/queue_",
+      "dv/designer/multi_egress_queues"
+    ],
+    "observes": [
+      "queues"
+    ],
+    "gates": [
+      "designer-queues"
+    ],
+    "jobs": [],
+    "smoke": [
+      "smoke-queues"
+    ],
+    "class": "hosted"
+  },
+  "scheduler-designer": {
+    "manifests": [],
+    "paths": [
+      "dv/designer/scheduler_",
+      "dv/designer/multi_egress_scheduler"
+    ],
+    "observes": [
+      "scheduler"
+    ],
+    "gates": [
+      "designer-scheduler"
+    ],
+    "jobs": [],
+    "smoke": [
+      "smoke-scheduler"
+    ],
+    "class": "hosted"
+  },
+  "memory-designer": {
+    "manifests": [],
+    "paths": [
+      "dv/designer/memory_tx_"
+    ],
+    "observes": [
+      "memory"
+    ],
+    "gates": [
+      "designer-tx-primary-1",
+      "designer-tx-primary-2",
+      "designer-tx-small-1",
+      "designer-tx-small-2"
+    ],
+    "jobs": [],
+    "smoke": [
+      "smoke-memory"
+    ],
+    "class": "hosted"
+  },
+  "blind-study": {
+    "manifests": [],
+    "paths": [
+      "experiments/blind-verification/"
+    ],
+    "gates": [],
+    "jobs": [],
+    "smoke": [],
+    "integrates": [
+      "pools",
+      "queues",
+      "scheduler",
+      "memory"
+    ],
+    "class": "dedicated"
+  },
+  "_execution": {
+    "capability": [
+      "uvm",
+      "uvm-dpi",
+      "formal",
+      "synth",
+      "frontends",
+      "formal-symbols",
+      "multi-egress-declarations"
+    ],
+    "smoke": [
+      "smoke-core"
+    ],
+    "local_targets": [
+      "setup",
+      "doctor",
+      "repo-check",
+      "lint",
+      "test-unit",
+      "test-uvm-smoke",
+      "uvm-dpi",
+      "formal-smoke",
+      "formal-rtl",
+      "synth-smoke",
+      "frontends",
+      "formal-symbols",
+      "multi-egress-declarations",
+      "ci",
+      "regression",
+      "coverage",
+      "benchmark",
+      "synthesis",
+      "sta"
+    ],
+    "workflows": {
+      "toolchain.yml": {
+        "repository": {
+          "class": "administration"
+        },
+        "policy": {
+          "class": "administration"
+        },
+        "prepare": {
+          "class": "toolchain"
+        },
+        "capability": {
+          "class": "shared",
+          "matrix": {
+            "gate": "${{ fromJSON(needs.policy.outputs.capability) }}"
+          }
+        },
+        "block-gates": {
+          "class": "executor",
+          "matrix": {
+            "gate": "${{ fromJSON(needs.policy.outputs.block_gates) }}"
+          }
+        },
+        "memory-tx-qualification": {
+          "class": "hosted",
+          "campaign": "memory",
+          "matrix": {
+            "profile": [
+              "small",
+              "primary"
+            ],
+            "latency": [
+              1,
+              2
+            ],
+            "boundary": "${{ fromJSON(needs.policy.outputs.memory_tx == 'coverage' && '[\"A\",\"B\",\"C\"]' || '[\"A\",\"B\",\"C\",\"formal\",\"partitions\",\"mutations\"]') }}"
+          }
+        },
+        "memory-tx-native-review": {
+          "class": "dedicated",
+          "campaign": "memory"
+        },
+        "memory-tx-final-gate": {
+          "class": "dedicated",
+          "campaign": "memory"
+        },
+        "cleanup-handoff": {
+          "class": "toolchain"
+        },
+        "full-ci-summary": {
+          "class": "policy"
+        }
+      },
+      "repository.yml": {
+        "repository-contracts": {
+          "class": "administration"
+        },
+        "python-unit-syntax": {
+          "class": "administration"
+        }
+      },
+      "hardware-job.yml": {
+        "run": {
+          "class": "executor"
+        }
+      },
+      "blind-verification.yml": {
+        "prepare": {
+          "class": "dedicated",
+          "campaign": "blind-study"
+        },
+        "baseline": {
+          "class": "dedicated",
+          "campaign": "blind-study",
+          "matrix": {
+            "include": [
+              {
+                "block": "pools",
+                "profile": "primary",
+                "latency": 0
+              },
+              {
+                "block": "pools",
+                "profile": "small",
+                "latency": 0
+              },
+              {
+                "block": "queues",
+                "profile": "primary",
+                "latency": 0
+              },
+              {
+                "block": "queues",
+                "profile": "small",
+                "latency": 0
+              },
+              {
+                "block": "scheduler",
+                "profile": "primary",
+                "latency": 0
+              },
+              {
+                "block": "scheduler",
+                "profile": "small",
+                "latency": 0
+              },
+              {
+                "block": "memory-tx",
+                "profile": "primary",
+                "latency": 1
+              },
+              {
+                "block": "memory-tx",
+                "profile": "primary",
+                "latency": 2
+              },
+              {
+                "block": "memory-tx",
+                "profile": "small",
+                "latency": 1
+              },
+              {
+                "block": "memory-tx",
+                "profile": "small",
+                "latency": 2
+              }
+            ]
+          }
+        },
+        "baseline-gate": {
+          "class": "dedicated",
+          "campaign": "blind-study"
+        },
+        "pilot": {
+          "class": "dedicated",
+          "campaign": "blind-study",
+          "matrix": {
+            "include": "${{ fromJSON(needs.prepare.outputs.pilot) }}"
+          }
+        },
+        "pilot-gate": {
+          "class": "dedicated",
+          "campaign": "blind-study"
+        },
+        "simulation": {
+          "class": "dedicated",
+          "campaign": "blind-study",
+          "matrix": {
+            "include": "${{ fromJSON(needs.prepare.outputs.shards) }}"
+          }
+        },
+        "simulation-gate": {
+          "class": "dedicated",
+          "campaign": "blind-study"
+        },
+        "formal": {
+          "class": "dedicated",
+          "campaign": "blind-study",
+          "matrix": {
+            "include": "${{ fromJSON(needs.simulation-gate.outputs.formal_matrix) }}"
+          }
+        },
+        "freeze": {
+          "class": "dedicated",
+          "campaign": "blind-study"
+        }
+      }
+    }
+  }
+}

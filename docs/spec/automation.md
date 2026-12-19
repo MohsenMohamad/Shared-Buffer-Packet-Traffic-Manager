@@ -61,56 +61,80 @@ Consumers validate the shared installation and never invoke setup. See the
 
 ## Hosted iteration policy
 
-Full CI runs the toolchain capability matrix and both pool replay profiles.
-It uploads run artifacts even on failure.
-`repository-contracts` checks documents/requirements and screens the complete
-PR merge-base-to-head diff for raw artifacts.
-`python-unit-syntax` runs Python unit tests and Python/JSON/shell syntax checks
-without setup, doctor or HDL tools. Empty/missing selections and import failures
-fail. `make lint` remains the separate Verilator capability check.
+Repository contracts, requirements and documentation checks, Python unit tests
+and syntax checks run in every tier. Preparation validates a pinned
+installation once whenever hardware checks are selected.
 
-Light repository and toolchain-independent checks run on every PR/main push,
-without path filters. Full prepared-toolchain runs are requested by ready-for-
-review or `full-ci`, run for substantive ready PR updates, and always run for
-main pushes/manual dispatches. An unlabeled draft or ordinary prose-only push
-can avoid heavy preparation. Normative specs, acceptance cards, source registries,
-instructions and setup/workflow/parser changes are not cosmetic documentation.
+| Tier | Trigger | Execution |
+| --- | --- | --- |
+| 0 | Ordinary unlabeled draft updates, allowlisted prose-only updates, and unrelated label events | Repository and lightweight checks |
+| 1 | `smoke-ci` or manual `ci_tier=smoke` | Tier 0, validated toolchain, lint, public declaration/elaboration and representative registered designer checks |
+| 2 | `affected-ci`, ready-for-review, substantive ready PR updates, or manual `ci_tier=affected` | Capability checks and each selected complete block campaign, including its registered designer and integration checks |
+| 3 | `full-ci`, main pushes, or a complete manual dispatch | Every normally registered campaign, with all original profiles, workloads and proof settings |
 
-Decide full execution inside a workflow so metadata requests are not suppressed
-by broad workflow-level Markdown path filters. Unknown paths are substantive.
-Skipped preparation means consumers/cleanup skip; it is not a hardware PASS.
-Preserve stable required-check behavior and a truthful full-CI summary.
+The highest request label wins. Labels persist across pushes. Unrelated label
+events have their own concurrency group and cannot supersede a requested run.
+A normal PR event can supersede its prior run. Manual runs and main pushes
+keep independent run IDs. The only whole-PR cosmetic path is root `README.md`.
+Block reports alone leave the affected block campaigns unrequested.
 
-The only cosmetic path is root `README.md`. All other paths, including writing
-instructions in `docs/documentation.md`, are substantive. Classification uses
-Git's complete merge-base-to-PR-head diff with full checkout history, including
-renamed/deleted source paths; unavailable, malformed or empty diffs conservatively
-request full CI for ready PRs. Draft pushes still skip unless `full-ci` is present.
-`full-ci` persists across pushes; remove it to return a draft to light iteration.
-Only a `labeled` event for `full-ci` requests heavy work. Unrelated labels use an
-isolated concurrency group so they cannot cancel an active full request. Normal
-PR events supersede previous runs; each main/manual run/attempt stays independent.
+Dedicated Memory/TX requests require the complete Memory/TX matrix, both
+registered native comparisons and the final gate. Explicit candidate and
+composed-scheduler inputs retain their registered routes. Native-only A/B/C
+and historical archive replay keep their original applicability. An ordinary
+main push does not request the historical final review.
 
-`full-ci-summary` is a stable check: it fails on failed/missing policy or light
-checks, and on any failed/cancelled/skipped/missing requested full suite. For an
-intentional light-only run it reports `NOT_REQUESTED`, never hardware PASS.
-Preparation skipped means consumers and cleanup skip. Otherwise cleanup uses
-`always()` and waits for all consumers even after failure/cancellation; its
-existing verified-artifact deletion and one-day fallback remain in effect.
+### Register a campaign
+
+Register each hardware block, hosted campaign, job and executable matrix
+entry in [verification/ci-suites.json](../../verification/ci-suites.json).
+An existing campaign can add cases under its current registration when its
+scope and dependencies still apply.
+
+1. Register its source manifests or scoped dependencies. Add cross-block
+   relationships under `integrates` and designer relationships under
+   `observes`. Bare prefixes and directory scopes can match future
+   files. Concrete filenames, manifests and public targets must exist.
+2. Add standalone hosted jobs under `jobs`, or add reusable executor
+   entries under `gates`, `smoke` or the existing composed route.
+   A standalone job uses the policy job selection and belongs in
+   `full-ci-summary`. Mark each reusable execution selector with a
+   `campaign-*` step ID. Keep the actual commands in the workflow.
+3. Classify other workflow jobs and matrices in `_execution.workflows`.
+   Register shared capabilities, dedicated routes and local Make targets
+   explicitly. A public Make target can inherit its campaign's scope.
+   Internal Make helpers use an underscore prefix. Individual test cases
+   and data-driven shard contents inherit the enclosing campaign.
+4. Run `python3 tools/check_ci_registration.py` and demonstrate correct
+   selection, execution and summary behavior. The same check runs in
+   Tier 0 on every PR.
+
+The policy checks the complete Git merge-base diff and both revisions'
+registrations. It checks production include resolution and treats private
+verification sources as opaque registered inputs. Shared or unknown impact
+promotes an affected qualification request to Tier 3. A registration change
+also selects Tier 3 and includes proposed additions alongside the existing
+mandatory scope. To remove or replace an obligation, first land a reviewed
+decision and its exact obligation key under `_execution.migrations` on the
+base. An introducing PR cannot approve its own removal.
+
+The ingress preparation route reports the unbound candidate as `NOT_RUN`.
+Tier 1 uses representative cases when scope is uncertain. A manual affected
+dispatch compares the dispatched commit with the checked-out `origin/main`.
 
 ### Maintainer setup
 
-Create the repository label `full-ci` (exact spelling) if label requests are
-wanted; until then, marking ready requests full CI. This change does not create
-labels or edit branch protection/rulesets. Maintainers should inspect their
-current required checks. The stable names to require for this policy are
-`repository / repository-contracts`, `repository / python-unit-syntax` and
-`full-ci-summary`. Keep the existing hardware/integration requirements; per-suite
-checks alone cannot distinguish an intentional skip from completed qualification.
-Require a requested, completed full run before merging implementation work.
-A green summary containing `NOT_REQUESTED` establishes only light qualification.
-Do not weaken branch rules to accept an unfinished requested run. Check names
-for existing consumer suites are unchanged.
+Create the repository labels `smoke-ci`, `affected-ci` and `full-ci` to enable
+explicit PR requests. Keep `repository / repository-contracts`,
+`repository / python-unit-syntax` and `full-ci-summary` stable. The summary
+checks the individual expected matrix jobs, distinguishes requested and
+unrequested suites, and reports run durations and queue times when GitHub
+supplies them. A successful light or smoke result reports its scope.
+Request a complete run when required for integration approval.
 
-See the [C01 results report](../results/C01-ci-economy.md) for structural versus
-hosted evidence, reproduction and the helper-change cache invalidation.
+Failed or cancelled jobs leave the validated producer handoff available for
+one day. A failed-job rerun uses the original name and attempt from the
+successful producer, and each consumer validates the installation again.
+After every requested job succeeds, cleanup checks the original artifact
+identity before deleting the handoff. See
+[toolchain handoff and retries](../implementation/toolchain.md#ephemeral-handoff-cleanup).
