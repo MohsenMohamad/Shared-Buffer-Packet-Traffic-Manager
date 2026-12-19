@@ -15,14 +15,15 @@ jobs:
   run:
     name: run
     runs-on: ubuntu-24.04
-    timeout-minutes: ${{ inputs.gate == 'scheduler-small' && 180 || startsWith(inputs.gate, 'scheduler-formal-') && 90 || 45 }}
+    timeout-minutes: ${{ inputs.gate == 'scheduler-small' && 180 || startsWith(inputs.gate, 'scheduler-formal-') && 90 || startsWith(inputs.gate, 'ingress-') && 90 || 45 }}
     env:
       CXX: g++-14
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: ${{ !startsWith(inputs.gate, 'scheduler-') }}
         with:
-          fetch-depth: ${{ inputs.gate == 'designer-scheduler' && '0' || '1' }}
+          ref: ${{ (startsWith(inputs.gate, 'ingress-') || inputs.gate == 'smoke-ingress') && (github.event.pull_request.head.sha || github.sha) || '' }}
+          fetch-depth: ${{ (inputs.gate == 'designer-scheduler' || startsWith(inputs.gate, 'ingress-') || inputs.gate == 'smoke-ingress') && '0' || '1' }}
       - name: Acquire complete scheduler history before sparse checkout
         if: ${{ startsWith(inputs.gate, 'scheduler-') }}
         env:
@@ -218,6 +219,50 @@ jobs:
             python3 dv/designer/multi_egress_scheduler_sta.py --profile "$profile" --original \
               --fixture scheduler --fixture scheduler-queue --measure-only
           done
+      - name: Acquire pinned TM20 production inputs
+        if: ${{ startsWith(inputs.gate, 'ingress-') || inputs.gate == 'smoke-ingress' }}
+        run: |
+          candidate=$(jq -er '.production_revision | select(test("^[a-f0-9]{40}$"))' verification/multi-egress-ingress/campaigns.json)
+          git cat-file -e "$candidate^{commit}" 2>/dev/null ||
+            git fetch --no-tags origin "$candidate"
+          git cat-file -e "$candidate:rtl/multi_egress/tm_ingress.sv"
+          printf 'TM20_CANDIDATE=%s\n' "$candidate" >> "$GITHUB_ENV"
+
+      - name: Smoke the composed production ingress binding
+        id: campaign-ingress-smoke
+        if: ${{ inputs.gate == 'smoke-ingress' }}
+        run: |
+          make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="--candidate-revision $TM20_CANDIDATE --profile small --boundary store --latency 1 --workload abort_neighbor"
+
+      - name: Run production ingress simulation shard
+        id: campaign-ingress-simulation
+        if: ${{ contains(fromJSON('["ingress-sim-standalone-primary-0","ingress-sim-standalone-small-0","ingress-sim-pools-primary-0","ingress-sim-pools-small-0","ingress-sim-ram-primary-1","ingress-sim-ram-primary-2","ingress-sim-ram-small-1","ingress-sim-ram-small-2","ingress-sim-store-primary-1","ingress-sim-store-primary-2","ingress-sim-store-small-1","ingress-sim-store-small-2"]'), inputs.gate) }}
+        env:
+          INGRESS_GATE: ${{ inputs.gate }}
+        run: |
+          IFS=- read -r block suite boundary profile latency <<< "$INGRESS_GATE"
+          latency_args=""
+          if [[ "$boundary" == ram ]]; then boundary=external-ram; fi
+          if [[ "$latency" != 0 ]]; then latency_args="--latency $latency"; fi
+          make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="--candidate-revision $TM20_CANDIDATE --boundary $boundary --profile $profile $latency_args"
+
+      - name: Score the four aligned performance sequences
+        id: campaign-ingress-performance
+        if: ${{ contains(fromJSON('["ingress-perf-primary-1","ingress-perf-primary-2"]'), inputs.gate) }}
+        env:
+          INGRESS_GATE: ${{ inputs.gate }}
+        run: |
+          make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="--candidate-revision $TM20_CANDIDATE --latency ${INGRESS_GATE##*-} --performance"
+
+      - name: Collect and classify production ingress native points
+        id: campaign-ingress-native
+        if: ${{ contains(fromJSON('["ingress-native-primary-1","ingress-native-primary-2","ingress-native-small-1","ingress-native-small-2"]'), inputs.gate) }}
+        env:
+          INGRESS_GATE: ${{ inputs.gate }}
+        run: |
+          profile_latency=${INGRESS_GATE#ingress-native-}
+          make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="--candidate-revision $TM20_CANDIDATE --boundary store --profile ${profile_latency%-*} --latency ${profile_latency##*-} --native-coverage"
+
       - name: Run smoke-core
         id: campaign-smoke-core
         if: ${{ inputs.gate == 'smoke-core' }}

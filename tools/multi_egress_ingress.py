@@ -58,7 +58,9 @@ def combined_checkout(root, candidate, registry):
     if git(ROOT, 'diff', '--name-only', base, dv, '--', 'rtl', 'dv/designer'):
         raise ValueError('The DV revision edits production or designer sources')
     tree, resolution = combined_tree(root, candidate, dv)
-    merged = git(ROOT, 'commit-tree', tree, '-p', candidate, '-p', dv,
+    author, email = git(ROOT, 'show', '-s', '--format=%an%n%ae', dv).splitlines()
+    merged = git(ROOT, '-c', f'user.name={author}', '-c', f'user.email={email}',
+                 'commit-tree', tree, '-p', candidate, '-p', dv,
                  '-m', 'Combine production ingress and independent verification')
     git(ROOT, 'worktree', 'add', '--no-checkout', '--detach', str(root), merged)
     git(root, 'sparse-checkout', 'set', '--no-cone', '/*', '!/dv/designer/',

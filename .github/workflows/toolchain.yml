@@ -612,12 +612,13 @@ jobs:
         run: tar --zstd -xpf .build/toolchain-transfer/toolchain.tar.zst
       - name: Execute ingress preparation from the reviewed projection
         run: make multi-egress-ingress-preparation JOBS=4
-      - name: Test that the unbound candidate is NOT_RUN
+      - name: Require an unregistered ingress revision to fail closed
         if: ${{ always() }}
         shell: bash
         run: |
           set +e
-          python3 tools/run.py multi-egress-ingress-candidate --candidate-revision "$GITHUB_SHA" > .build/ingress-candidate.txt
+          wrong_revision=$(jq -er .base_revision verification/multi-egress-ingress/campaigns.json)
+          python3 tools/run.py multi-egress-ingress-candidate --candidate-revision "$wrong_revision" > .build/ingress-candidate.txt
           candidate_status=$?
           cat .build/ingress-candidate.txt
           test "$candidate_status" -eq 64 && grep -q '^NOT_RUN:' .build/ingress-candidate.txt

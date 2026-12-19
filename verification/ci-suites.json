@@ -126,18 +126,48 @@
       "dv/designer/ingress_",
       "dv/designer/tm_ingress_",
       "docs/spec/ingress.md",
-      "docs/implementation/ingress-"
+      "docs/implementation/ingress-",
+      "dv/multi_egress_ingress/",
+      "tools/multi_egress_ingress.py",
+      "tools/ingress_native_coverage.py"
     ],
-    "gates": [],
+    "gates": [
+      "ingress-sim-standalone-primary-0",
+      "ingress-sim-standalone-small-0",
+      "ingress-sim-pools-primary-0",
+      "ingress-sim-pools-small-0",
+      "ingress-sim-ram-primary-1",
+      "ingress-sim-ram-primary-2",
+      "ingress-sim-ram-small-1",
+      "ingress-sim-ram-small-2",
+      "ingress-sim-store-primary-1",
+      "ingress-sim-store-primary-2",
+      "ingress-sim-store-small-1",
+      "ingress-sim-store-small-2",
+      "ingress-perf-primary-1",
+      "ingress-perf-primary-2",
+      "ingress-native-primary-1",
+      "ingress-native-primary-2",
+      "ingress-native-small-1",
+      "ingress-native-small-2"
+    ],
     "jobs": [
       "ingress-preparation"
     ],
-    "smoke": [],
+    "smoke": [
+      "smoke-ingress"
+    ],
     "targets": [
       "multi-egress-ingress-preparation",
       "multi-egress-ingress-candidate"
     ],
-    "class": "hosted"
+    "class": "hosted",
+    "integrates": [
+      "pools",
+      "queues",
+      "scheduler",
+      "memory"
+    ]
   },
   "datapath": {
     "manifests": [],

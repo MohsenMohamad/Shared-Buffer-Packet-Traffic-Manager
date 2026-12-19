@@ -118,7 +118,8 @@ mandatory scope. To remove or replace an obligation, first land a reviewed
 decision and its exact obligation key under `_execution.migrations` on the
 base. An introducing PR cannot approve its own removal.
 
-The ingress preparation route reports the unbound candidate as `NOT_RUN`.
+Ingress preparation remains a separate fixture gate. The production route
+rejects an unregistered RTL revision as `NOT_RUN` before elaboration.
 Tier 1 uses representative cases when scope is uncertain. A manual affected
 dispatch compares the dispatched commit with the checked-out `origin/main`.
 

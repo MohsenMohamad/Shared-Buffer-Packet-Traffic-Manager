@@ -326,3 +326,6 @@ On the ninth-beat service edge, the candidate commits the prefix. Its
 cleanup returns that cell. The successor must write its new final cell,
 publish the following edge and reach egress. For the legal neighbor put
 the early TLAST on the first beat, before any prefix can commit.
+
+The two-frame small/L=1 storage witness reproduced `WRITE_GRANT` at
+edge 24. The first-beat-abort neighbor passed with one delivered successor.
