@@ -1,5 +1,7 @@
 """Qualify event requests, complete-diff classification and truthful summaries."""
 from pathlib import Path
+import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -8,7 +10,9 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'tools'))
-from ci_policy import REQUIRED, complete_paths, decision, qualification
+from ci_policy import DEDICATED_BRANCH, complete_paths, paths_between, plan, qualification, request
+from ci_dependencies import REGISTRY
+from ci_registration import campaigns
 from check_light import syntax, units
 import toolchain_cache as cache
 
@@ -19,39 +23,35 @@ class PolicyTests(unittest.TestCase):
                     labels=[dict(name=label) for label in labels],
                     base=dict(sha='a' * 40), head=dict(sha='b' * 40)))
 
-    def test_event_path_truth_table(self):
+    def test_tiers_and_trigger_precedence(self):
         cases = (
-            ('draft code push', 'pull_request', self.event(draft=True), ['rtl/tm.sv'], True, False),
-            ('ready code push', 'pull_request', self.event(), ['rtl/tm.sv'], True, True),
-            ('prose push', 'pull_request', self.event(), ['README.md'], True, False),
-            ('normative doc push', 'pull_request', self.event(), ['docs/spec/automation.md'], True, True),
-            ('ready docs event', 'pull_request', self.event('ready_for_review', True), ['README.md'], True, True),
-            ('persistent full-ci draft', 'pull_request', self.event(draft=True, labels=['full-ci']), ['README.md'], True, True),
-            ('full-ci draft docs label', 'pull_request', dict(self.event('labeled', True), label=dict(name='full-ci')), ['README.md'], True, True),
-            ('unrelated label', 'pull_request', dict(self.event('labeled', labels=['full-ci']), label=dict(name='bug')), ['rtl/tm.sv'], True, False),
-            ('main', 'push', {}, None, False, True),
-            ('manual', 'workflow_dispatch', {}, None, False, True),
-            ('native matrix', 'workflow_dispatch',
-             dict(inputs=dict(memory_tx_native_baseline='100')), None, False, True),
-            ('native archive review', 'workflow_dispatch',
-             dict(inputs=dict(memory_tx_native_baseline='100', memory_tx_native_source='200')),
-             None, False, False),
-            ('truncated file list', 'pull_request', self.event(), ['README.md'], False, True),
-            ('empty file list', 'pull_request', self.event(), [], True, True),
+            ('pull_request', self.event(draft=True), ['rtl/tm.sv'], (0, 'normal')),
+            ('pull_request', self.event(), ['rtl/tm.sv'], (2, 'normal')),
+            ('pull_request', self.event(), ['README.md'], (0, 'normal')),
+            ('pull_request', self.event('ready_for_review', True), ['README.md'], (2, 'normal')),
+            ('pull_request', self.event(draft=True, labels=['smoke-ci']), [], (1, 'normal')),
+            ('pull_request', self.event(draft=True, labels=['smoke-ci', 'affected-ci']), [], (2, 'normal')),
+            ('pull_request', self.event(draft=True, labels=['affected-ci', 'full-ci']), [], (3, 'normal')),
+            ('pull_request', dict(self.event('labeled', labels=['full-ci']), label={'name': 'bug'}), [], (0, 'normal')),
+            ('pull_request', dict(self.event('labeled', labels=['full-ci']), label={'name': 'smoke-ci'}), [], (3, 'normal')),
+            ('pull_request', {'action':'synchronize'}, None, (3, 'normal')),
+            ('pull_request', self.event(labels=[None]), [], (3, 'normal')),
+            ('push', {}, None, (3, 'normal')),
+            ('workflow_dispatch', {}, None, (3, 'normal')),
+            ('workflow_dispatch', {'inputs': {'ci_tier': 'smoke'}}, None, (1, 'normal')),
+            ('workflow_dispatch', {'inputs': {'ci_tier': 'affected'}}, None, (2, 'normal')),
+            ('workflow_dispatch', {'inputs': {'memory_tx_native_baseline': '100'}}, None, (2, 'coverage')),
+            ('workflow_dispatch', {'inputs': {'memory_tx_native_baseline': '100', 'memory_tx_native_source': '200'}},
+             None, (0, 'archive')),
+            ('workflow_dispatch', {'inputs': {'memory_tx_native_baseline': '100', 'memory_tx_final_qualification': 'true'}},
+             None, (3, 'final')),
         )
-        for name, event_name, event, paths, complete, expected in cases:
-            with self.subTest(name=name):
-                self.assertEqual(decision(event_name, event, paths, complete)[0], expected)
-        for action in ('opened', 'reopened'):
-            self.assertTrue(decision('pull_request', self.event(action), ['tools/run.py'], True)[0])
-
-    def test_unknown_and_normative_paths_are_substantive(self):
-        for path in ('AGENTS.md', 'tools/AGENTS.md', 'docs/documentation.md', 'docs/spec/README.md',
-                     'docs/implementation/tasks/C01-ci-economy.md', 'verification/sources/production.json',
-                     'docs/results/new.md', 'tools/setup_toolchain.py', 'tools/run.py',
-                     '.github/workflows/toolchain.yml', 'new-file.md', 'README.md/child'):
-            with self.subTest(path=path):
-                self.assertTrue(decision('pull_request', self.event(), [path], True)[0])
+        for name, event, paths, expected in cases:
+            with self.subTest(name=name, event=event):
+                self.assertEqual(request(name, event, paths)[:2], expected)
+        event = self.event(draft=True)
+        event['pull_request']['head']['ref'] = DEDICATED_BRANCH
+        self.assertEqual(request('pull_request', event, None)[:2], (3, 'final'))
 
     def test_git_uses_complete_base_to_head_not_final_commit(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -73,80 +73,177 @@ class PolicyTests(unittest.TestCase):
             event['pull_request']['head']['sha'] = git('rev-parse', 'HEAD')
             paths = complete_paths(event, root)
             self.assertEqual(set(paths), {'README.md', 'code.py'})
-            self.assertTrue(decision('pull_request', event, paths, True)[0])
+            self.assertEqual(request('pull_request', event, paths)[0], 2)
 
     def test_incomplete_diff_is_never_a_cosmetic_classification(self):
         for data in (b'', b'README.md', b'\xff\0'):
-            with patch('ci_policy.subprocess.check_output', return_value=data):
+            with patch('ci_policy.subprocess.check_output', side_effect=[b'a' * 40, data]):
                 with self.assertRaises(ValueError):
                     complete_paths(self.event(), ROOT)
         with patch('ci_policy.subprocess.check_output', side_effect=subprocess.TimeoutExpired('git', 60)):
             with self.assertRaises(subprocess.TimeoutExpired):
                 complete_paths(self.event(), ROOT)
 
-    def needs(self, full='true'):
-        needs = {job: dict(result='success') for job in REQUIRED}
-        needs['policy']['outputs'] = dict(full=full)
-        if full == 'false':
-            for job in REQUIRED[2:]:
-                needs[job]['result'] = 'skipped'
-        return needs
+    def results(self, selection):
+        needs = {job: {'result': 'success' if requested else 'skipped'}
+                 for job, requested in selection['expected'].items()}
+        needs['policy']['outputs'] = {'plan': json.dumps(selection)}
+        jobs = [{'name': name, 'conclusion': 'success'} for name in selection['matrix']]
+        names = {'repository', 'capability', 'block-gates', 'memory-tx-qualification'}
+        physical = [job if job != 'prepare' else 'prepare-toolchain'
+                    for job, selected in selection['expected'].items() if selected and job not in names]
+        jobs.extend({'name': name, 'conclusion': 'success'} for name in
+                    ('repository / repository-contracts', 'repository / python-unit-syntax', *physical))
+        return needs, jobs
 
-    def test_summary_requires_all_requested_jobs(self):
-        self.assertTrue(qualification(self.needs())[0])
-        for job in REQUIRED:
-            for result in ('failure', 'cancelled', 'skipped', None):
-                needs = self.needs()
-                needs[job]['result'] = result
-                self.assertFalse(qualification(needs)[0], (job, result))
-            needs = self.needs()
-            del needs[job]
-            self.assertFalse(qualification(needs)[0], job)
-        for outputs in ({}, dict(full=''), dict(full='unknown')):
-            needs = self.needs()
-            needs['policy']['outputs'] = outputs
-            self.assertFalse(qualification(needs)[0])
-
-    def test_summary_reports_intentional_skip_without_hardware_pass(self):
-        ok, message = qualification(self.needs('false'))
-        self.assertTrue(ok)
-        self.assertIn('NOT_REQUESTED', message)
-        self.assertNotIn('PASS', message)
-        needs = self.needs('false')
+    def test_summary_validates_exact_matrix_and_reused_success(self):
+        selection = plan('push', {}, None, None, ROOT)
+        needs, jobs = self.results(selection)
+        self.assertTrue(qualification(needs, jobs)[0])
+        self.assertEqual(len([name for name in selection['matrix'] if name.startswith('memory-tx-')]), 24)
+        for bad in ('cancelled', 'failure', 'skipped', None):
+            subset = jobs.copy()
+            if bad:
+                subset[0] = dict(jobs[0], conclusion=bad)
+            else:
+                subset.pop(0)
+            self.assertFalse(qualification(needs, subset)[0])
+        self.assertFalse(qualification(needs, jobs + [jobs[0]])[0])
+        self.assertFalse(qualification(needs, jobs + [{'name': 'capability-unexpected', 'conclusion': 'success'}])[0])
         needs['prepare']['result'] = 'failure'
-        self.assertFalse(qualification(needs)[0])
+        self.assertFalse(qualification(needs, jobs)[0])
 
-    def test_cleanup_guard_runs_after_consumer_failure_but_not_skipped_prepare(self):
+    def test_light_and_smoke_summary_scope(self):
+        for tier, inputs in ((0, None), (1, {'ci_tier': 'smoke'})):
+            selection = (plan('pull_request', self.event(draft=True), None, None, ROOT) if inputs is None
+                         else plan('workflow_dispatch', {'inputs': inputs}, None, None, ROOT))
+            needs, jobs = self.results(selection)
+            self.assertEqual(selection['tier'], tier)
+            self.assertIn('Production qualification unrequested', qualification(needs, jobs)[1])
+            self.assertFalse(selection['expected']['memory-tx-qualification'])
+        archive = plan('workflow_dispatch', {'inputs': {'memory_tx_native_baseline': '1',
+                                                        'memory_tx_native_source': '2'}}, None, None, ROOT)
+        self.assertFalse(archive['expected']['prepare'])
+        self.assertTrue(archive['expected']['memory-tx-native-review'])
+        self.assertFalse(archive['expected']['memory-tx-final-gate'])
+
+    def test_impact_from_complete_git_diff(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            def git(*args):
+                return subprocess.check_output(['git', *args], cwd=root, text=True, stderr=subprocess.PIPE).strip()
+            def write(path, text):
+                file = root / path
+                file.parent.mkdir(parents=True, exist_ok=True)
+                file.write_text(text)
+            git('init', '-q')
+            git('config', 'user.name', 'Fixture')
+            git('config', 'user.email', 'fixture@example.invalid')
+            registry = json.loads((ROOT / REGISTRY).read_text())
+            for block, record in campaigns(registry).items():
+                record.pop('projection', None)
+                record['manifests'] = [block] if block in ('pools', 'queues', 'scheduler', 'memory') else []
+                if record['manifests']:
+                    write(f'rtl/{block}.sv', '`include "shared.svh"\n')
+                    write(f'verification/sources/{block}.json', json.dumps(dict(sources=[f'rtl/{block}.sv'],
+                                 headers=['rtl/include/shared.svh','rtl/include/leaf.svh'], include_dirs=['rtl/include'])))
+            write('rtl/include/shared.svh', '`include "leaf.svh"\n')
+            write('rtl/include/leaf.svh', '// baseline\n')
+            write(REGISTRY, json.dumps(registry))
+            git('add', '.')
+            git('commit', '-qm', 'Baseline')
+            base = git('rev-parse', 'HEAD')
+            cases = (
+                ('rtl/pools.sv', {'pools', 'pools-designer', 'datapath'}, 2),
+                ('rtl/queues.sv', {'queues', 'queues-designer', 'datapath'}, 2),
+                ('rtl/scheduler.sv', {'scheduler', 'scheduler-designer', 'datapath'}, 2),
+                ('rtl/memory.sv', {'memory', 'memory-designer', 'datapath'}, 2),
+                ('rtl/multi_egress/tm_ingress.sv', {'ingress', 'datapath'}, 2),
+                ('rtl/multi_egress/tm_packet_datapath.sv', {'datapath'}, 2),
+                ('rtl/unused.sv', set(), 2),
+                ('dv/designer/scheduler_park_witness.py', {'scheduler-designer'}, 2),
+                ('docs/results/multi-egress-scheduler.md', set(), 2),
+                ('docs/spec/ingress.md', {'ingress','datapath'}, 2),
+                ('rtl/include/leaf.svh', {'pools','queues','scheduler','memory',
+                                         'pools-designer','queues-designer','scheduler-designer','memory-designer','datapath'}, 2),
+                ('shared.svh', set(campaigns(registry)) - {'blind-study'}, 3),
+                ('tools/setup.sh', set(campaigns(registry)) - {'blind-study'}, 3),
+                ('.github/workflows/toolchain.yml', set(campaigns(registry)) - {'blind-study'}, 3),
+            )
+            for filename, expected, tier in cases:
+                with self.subTest(filename=filename):
+                    git('switch', '--detach', base)
+                    write(filename, '// change\n')
+                    git('add', '.')
+                    git('commit', '-qm', 'One change')
+                    head = git('rev-parse', 'HEAD')
+                    event = self.event()
+                    event['pull_request']['base']['sha'] = base
+                    selected = plan('pull_request', event, paths_between(root, base, head), (base, head), root)
+                    self.assertEqual(selected['tier'], tier)
+                    self.assertEqual({suite for suite, row in selected['scopes'].items() if row['requested']}, expected)
+            git('switch', '--detach', base)
+            git('mv', 'rtl/pools.sv', 'rtl/renamed.sv')
+            git('commit', '-qm', 'Rename required source')
+            head = git('rev-parse', 'HEAD')
+            changed = paths_between(root, base, head)
+            self.assertEqual(set(changed), {'rtl/pools.sv', 'rtl/renamed.sv'})
+            self.assertEqual(plan('pull_request', event, changed, (base, head), root)['tier'], 3)
+            self.assertEqual(plan('pull_request', self.event(), None, None, root)['tier'], 3)
+
+    def test_workflow_reuses_original_handoff_and_cleans_only_after_validated_success(self):
         workflow = (ROOT / '.github/workflows/toolchain.yml').read_text()
         cleanup = workflow.split('  cleanup-handoff:\n')[1].split('  full-ci-summary:')[0]
-        self.assertIn("if: ${{ always() && needs.prepare.result != 'skipped' }}", cleanup)
-        for prepare, consumer, expected in (
-            ('skipped', 'skipped', False), ('success', 'failure', True),
-            ('success', 'cancelled', True), ('failure', 'skipped', True),
-            ('cancelled', 'skipped', True)):
-            with self.subTest(prepare=prepare, consumer=consumer):
-                # always() is true irrespective of failed/cancelled dependencies.
-                self.assertEqual(True and prepare != 'skipped', expected)
-
-    def test_workflow_connects_policy_and_light_jobs_without_path_filters(self):
-        workflow = (ROOT / '.github/workflows/toolchain.yml').read_text()
-        self.assertIn('types: [opened, synchronize, reopened, ready_for_review, labeled]', workflow)
-        self.assertNotIn('paths-ignore:', workflow)
-        self.assertNotIn('paths:', workflow)
+        self.assertIn("needs.full-ci-summary.result == 'success'", cleanup)
+        self.assertIn('--artifact-name "${{ needs.prepare.outputs.artifact }}"', cleanup)
+        self.assertIn('artifact: ${{ steps.handoff-identity.outputs.name }}', workflow)
         self.assertNotIn('pull_request_target', workflow)
-        self.assertIn("group: ${{ github.event.action == 'labeled' && github.event.label.name != 'full-ci' && format('label-{0}-', github.run_id) || '' }}ci-", workflow)
-        self.assertIn("needs: policy\n    if: ${{ needs.policy.outputs.full == 'true' }}", workflow)
-        self.assertIn('fetch-depth: 0', workflow.split('  policy:')[1].split('  prepare:')[0])
-        self.assertIn('needs: [' + ', '.join((*REQUIRED, 'memory-tx-final-gate', 'ingress-preparation')) + ']', workflow)
-        self.assertIn('test "$MEMORY_TX_FINAL_RESULT" = success', workflow)
-        self.assertIn('test "$INGRESS_PREPARATION_RESULT" = success', workflow)
-        self.assertIn('CI_SUMMARY_NEEDS: ${{ toJSON(needs) }}', workflow)
-        light = (ROOT / '.github/workflows/repository.yml').read_text()
-        self.assertIn('fetch-depth: 0', light.split('  python-unit-syntax:')[0])
-        self.assertIn('python3 tools/check_repository.py --pr-diff', light)
-        self.assertIn('python3 tools/check_light.py', light)
-        for forbidden in ('doctor', 'make lint', 'prepare', 'native-prerequisites', 'verilator'):
-            self.assertNotIn(forbidden, light)
+        self.assertIn('smoke-ci","affected-ci","full-ci', workflow)
+        for job in ('capability', 'block-gates'):
+            self.assertIn('      artifact: ${{ needs.prepare.outputs.artifact }}',
+                          workflow.split(f'  {job}:\n')[1])
+        for line in workflow.splitlines():
+            if 'python3 tools/memory_tx_identity.py' in line:
+                self.assertIn('--main refs/remotes/origin/main', line)
+
+    def test_scheduler_acquisition_permits_isolated_offline_worktree(self):
+        workflow = (ROOT / '.github/workflows/hardware-job.yml').read_text()
+        source = workflow.split('      - name: Acquire complete scheduler history')[1]
+        source = source.split('        run: |\n', 1)[1].split('      - name:', 1)[0]
+        script = '\n'.join(line[10:] for line in source.splitlines())
+        with tempfile.TemporaryDirectory() as temp:
+            source = Path(temp) / 'source.git'
+            target = Path(temp) / 'target'
+            source.mkdir()
+            target.mkdir()
+            def git(root, *args):
+                return subprocess.check_output(['git', *args], cwd=root, text=True, stderr=subprocess.PIPE).strip()
+            git(source, 'init', '-q', '-b', 'main')
+            git(source, 'config', 'user.name', 'Fixture')
+            git(source, 'config', 'user.email', 'fixture@example.invalid')
+            for path in ('Makefile', '.github/actions/native-prerequisites/action.yml',
+                         'rtl/public.sv', 'dv/designer/private.sv'):
+                file = source / path
+                file.parent.mkdir(parents=True, exist_ok=True)
+                file.write_text(path)
+            git(source, 'add', '.')
+            git(source, 'commit', '-qm', 'Source fixture')
+            head = git(source, 'rev-parse', 'HEAD')
+            result = subprocess.run(['bash', '-c', script], cwd=target, capture_output=True, text=True,
+                                    env={**os.environ, 'CHECKOUT_TOKEN':'fixture', 'GITHUB_SHA':head,
+                                         'GITHUB_SERVER_URL':f'file://{temp}', 'GITHUB_REPOSITORY':'source'})
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertTrue((target/'Makefile').is_file())
+            self.assertTrue((target/'.github/actions/native-prerequisites/action.yml').is_file())
+            self.assertFalse((target/'rtl').exists())
+            source.rename(Path(temp)/'unavailable')
+            qualification = target/'qualify'
+            git(target, 'worktree', 'add', '--quiet', '--no-checkout', '--detach', str(qualification), head)
+            git(qualification, 'sparse-checkout', 'set', '--no-cone', '/*', '!/dv/designer/')
+            git(qualification, 'restore', '--source=HEAD', '--staged', '--worktree', '.')
+            git(qualification, 'sparse-checkout', 'reapply')
+            self.assertTrue((qualification/'rtl/public.sv').is_file())
+            self.assertFalse((qualification/'dv/designer').exists())
 
     def test_light_rejects_missing_and_empty_selections(self):
         with tempfile.TemporaryDirectory() as directory:

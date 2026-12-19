@@ -1,0 +1,273 @@
+name: Hardware job
+on:
+  workflow_call:
+    inputs:
+      gate:
+        required: true
+        type: string
+      artifact:
+        required: true
+        type: string
+permissions:
+  contents: read
+  actions: read
+jobs:
+  run:
+    name: run
+    runs-on: ubuntu-24.04
+    timeout-minutes: ${{ inputs.gate == 'scheduler-small' && 180 || startsWith(inputs.gate, 'scheduler-formal-') && 90 || 45 }}
+    env:
+      CXX: g++-14
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: ${{ !startsWith(inputs.gate, 'scheduler-') }}
+        with:
+          fetch-depth: ${{ inputs.gate == 'designer-scheduler' && '0' || '1' }}
+      - name: Acquire complete scheduler history before sparse checkout
+        if: ${{ startsWith(inputs.gate, 'scheduler-') }}
+        env:
+          CHECKOUT_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_SHA" =~ ^[0-9a-f]{40}$ ]]
+          git init -q .
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
+          auth=$(printf 'x-access-token:%s' "$CHECKOUT_TOKEN" | base64 -w0)
+          echo "::add-mask::$auth"
+          mkdir -p .build/source-acquisition
+          for attempt in 1 2 3; do
+            if env GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0="http.$GITHUB_SERVER_URL/.extraheader" \
+                GIT_CONFIG_VALUE_0="Authorization: basic $auth" \
+                timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 fetch --no-tags origin \
+                "+$GITHUB_SHA:refs/ci/checkout" '+refs/heads/main:refs/remotes/origin/main' \
+                > ".build/source-acquisition/fetch-$attempt.log" 2>&1; then
+              break
+            else
+              status=$?
+            fi
+            cat ".build/source-acquisition/fetch-$attempt.log"
+            if [[ "$attempt" == 3 ]] ||
+                { [[ "$status" != 124 ]] && ! grep -Eiq 'timeout|timed out|failed to connect|could not resolve host|connection reset|early EOF|RPC failed|HTTP (429|5[0-9][0-9])|returned error: (429|5[0-9][0-9])' ".build/source-acquisition/fetch-$attempt.log"; }; then
+              exit "$status"
+            fi
+            sleep "$((attempt * 5))"
+          done
+          git config protocol.allow never
+          test "$(git rev-parse refs/ci/checkout)" = "$GITHUB_SHA"
+          test "$(git rev-parse --is-shallow-repository)" = false
+          git rev-list --objects --missing=print refs/ci/checkout refs/remotes/origin/main > .build/source-acquisition/objects.txt
+          if grep -q '^?' .build/source-acquisition/objects.txt; then
+            echo 'Scheduler source acquisition left missing objects' >&2
+            exit 1
+          fi
+          git sparse-checkout set --no-cone --stdin <<'PATTERNS'
+          /.gitignore
+          /.github/actions/native-prerequisites/action.yml
+          /Makefile
+          /docs/spec/multi-egress-traffic-manager.md
+          /docs/spec/multi-egress-interfaces.md
+          /docs/spec/verification.md
+          /docs/spec/formal.md
+          /docs/spec/reset-timing.md
+          /dv/multi_egress_scheduler/
+          /tools/dependencies.json
+          /tools/doctor.py
+          /tools/evidence.py
+          /tools/failure_capture.py
+          /tools/formal_solver.py
+          /tools/frontend.py
+          /tools/frontend_qualification.py
+          /tools/multi_egress_declarations.py
+          /tools/multi_egress_scheduler.py
+          /tools/packages.lock.json
+          /tools/registry.py
+          /tools/qualify_scheduler.sh
+          /tools/run.py
+          /tools/setup.sh
+          /tools/setup_toolchain.py
+          /tools/symbolic_qualification.py
+          /tools/toolchain_cache.py
+          /verification/multi-egress-scheduler/suites.json
+          /verification/sources/multi-egress-scheduler-preparation.json
+          PATTERNS
+          git checkout --quiet --detach refs/ci/checkout
+          test -f .github/actions/native-prerequisites/action.yml
+          test -f Makefile
+          test ! -e dv/designer
+          git show -s --format='checkout=%H tree=%T' HEAD > .build/source-acquisition/identity.txt
+          git rev-parse refs/remotes/origin/main >> .build/source-acquisition/identity.txt
+      - name: Ensure native build prerequisites
+        uses: ./.github/actions/native-prerequisites
+      - name: Receive prepared installation
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ inputs.artifact }}
+          path: .build/toolchain-transfer
+          github-token: ${{ github.token }}
+          run-id: ${{ github.run_id }}
+      - name: Unpack and validate; consumers never build
+        id: validation
+        run: |
+          tar --zstd -xpf .build/toolchain-transfer/toolchain.tar.zst
+          python3 tools/toolchain_cache.py validate
+      - name: Qualify installed versions and selected capability
+        id: campaign-capability
+        if: ${{ contains(fromJSON('["uvm","uvm-dpi","formal","synth","frontends","formal-symbols","multi-egress-declarations"]'), inputs.gate) }}
+        run: make ci JOBS=2 RUN_ARGS='--test doctor --test repo --test unit --test lint --test ${{ inputs.gate }}'
+      - name: Run memory and TX designer simulation and lint
+        id: campaign-memory-designer
+        if: ${{ contains(fromJSON('["designer-tx-primary-1","designer-tx-primary-2","designer-tx-small-1","designer-tx-small-2"]'), inputs.gate) }}
+        env:
+          DESIGNER_TX_GATE: ${{ inputs.gate }}
+        run: |
+          source .tools/activate.sh
+          variant=${DESIGNER_TX_GATE#designer-tx-}
+          python3 dv/designer/memory_tx_smoke.py --profile "${variant%-*}" --latency "${variant##*-}" --jobs 2
+      - name: Map memory and TX and measure R01 setup
+        if: ${{ !cancelled() && steps.validation.outcome == 'success' && startsWith(inputs.gate, 'designer-tx-') }}
+        env:
+          DESIGNER_TX_GATE: ${{ inputs.gate }}
+        run: |
+          source .tools/activate.sh
+          variant=${DESIGNER_TX_GATE#designer-tx-}
+          python3 dv/designer/memory_tx_sta.py --profile "${variant%-*}" --latency "${variant##*-}"
+      - name: Run independent memory and TX preparation
+        id: campaign-memory
+        if: ${{ contains(fromJSON('["memory-tx-primary-1","memory-tx-primary-2","memory-tx-small-1","memory-tx-small-2"]'), inputs.gate) }}
+        env:
+          MEMORY_TX_GATE: ${{ inputs.gate }}
+        run: |
+          profile_latency=${MEMORY_TX_GATE#memory-tx-}
+          make multi-egress-memory-tx-preparation JOBS=2 RUN_ARGS="--profile ${profile_latency%-*} --latency ${profile_latency##*-}"
+      - name: Require a missing candidate revision to fail closed
+        if: ${{ !cancelled() && steps.validation.outcome == 'success' && startsWith(inputs.gate, 'memory-tx-') }}
+        run: |
+          status=0
+          make multi-egress-memory-tx-candidate || status=$?
+          test "$status" -eq 2
+          jq -e '.result == "TOOL_ERROR"' .build/runs/multi-egress-memory-tx-candidate-binding-*/summary.json
+      - name: Run independent scheduler preparation
+        if: ${{ inputs.gate == 'scheduler-primary' || inputs.gate == 'scheduler-small' }}
+        env:
+          SCHEDULER_GATE: ${{ inputs.gate }}
+        run: make multi-egress-scheduler-preparation JOBS=2 RUN_ARGS="--profile ${SCHEDULER_GATE#scheduler-}"
+      - name: Qualify the exact production scheduler revision
+        id: campaign-scheduler
+        if: ${{ !cancelled() && steps.validation.outcome == 'success' && contains(fromJSON('["scheduler-primary","scheduler-small","scheduler-formal-cover","scheduler-formal-partitioned","scheduler-formal-prove-pdr","scheduler-formal-prove","scheduler-formal-bmc"]'), inputs.gate) }}
+        env:
+          SCHEDULER_GATE: ${{ inputs.gate }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          case "$GITHUB_EVENT_NAME" in
+            pull_request)
+              rtl=$PR_BASE_SHA
+              dv=$PR_HEAD_SHA
+              test "$(git rev-parse HEAD^1)" = "$rtl"
+              test "$(git rev-parse HEAD^2)" = "$dv"
+              ;;
+            push)
+              rtl=$GITHUB_SHA
+              dv=$GITHUB_SHA
+              test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+              ;;
+            workflow_dispatch)
+              rtl=$(git rev-parse refs/remotes/origin/main)
+              dv=$GITHUB_SHA
+              test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+              git merge-base --is-ancestor "$rtl" "$dv"
+              ;;
+            *) exit 2 ;;
+          esac
+          git cat-file -e "$rtl:rtl/multi_egress/tm_scheduler.sv"
+          if [[ "$SCHEDULER_GATE" == scheduler-formal-* ]]; then
+            SCHEDULER_FORMAL_MODE=${SCHEDULER_GATE#scheduler-formal-} tools/qualify_scheduler.sh "$rtl" small "$dv"
+          else
+            SCHEDULER_FORMAL_MODE=focused tools/qualify_scheduler.sh "$rtl" "${SCHEDULER_GATE#scheduler-}" "$dv"
+          fi
+      - name: Smoke and map the production resource pools
+        id: campaign-pools
+        if: ${{ contains(fromJSON('["designer-pools"]'), inputs.gate) }}
+        run: |
+          source .tools/activate.sh
+          python3 dv/designer/multi_egress_pools.py --jobs 2
+          python3 dv/designer/multi_egress_pools_sta.py --profile primary
+          python3 dv/designer/multi_egress_pools_sta.py --profile small
+      - name: Smoke and map the compact queues
+        id: campaign-queues
+        if: ${{ contains(fromJSON('["designer-queues"]'), inputs.gate) }}
+        run: |
+          source .tools/activate.sh
+          for profile in primary small; do
+            python3 dv/designer/multi_egress_queues.py --profile "$profile" --jobs 2
+            python3 dv/designer/multi_egress_queues_sta.py --profile "$profile" --measure-only
+          done
+      - name: Smoke and map the scheduler candidate
+        id: campaign-scheduler-designer
+        if: ${{ contains(fromJSON('["designer-scheduler"]'), inputs.gate) }}
+        run: |
+          source .tools/activate.sh
+          original_rtl=$(PYTHONPATH=dv/designer python3 -c 'from scheduler_sources import ORIGINAL_RTL; print(ORIGINAL_RTL)')
+          git cat-file -e "$original_rtl^{commit}" 2>/dev/null ||
+            git fetch --no-tags --depth=1 origin "$original_rtl"
+          python3 dv/designer/scheduler_park_witness.py --profile small --original
+          for profile in primary small; do
+            python3 dv/designer/scheduler_park_witness.py --profile "$profile"
+            python3 dv/designer/multi_egress_scheduler.py --profile "$profile" --jobs 2
+            python3 dv/designer/multi_egress_scheduler_sta.py --profile "$profile" --measure-only
+            python3 dv/designer/multi_egress_scheduler_sta.py --profile "$profile" --original \
+              --fixture scheduler --fixture scheduler-queue --measure-only
+          done
+      - name: Run smoke-core
+        id: campaign-smoke-core
+        if: ${{ inputs.gate == 'smoke-core' }}
+        run: |
+          source .tools/activate.sh
+          make ci JOBS=2 RUN_ARGS='--test lint --test multi-egress-declarations'
+
+      - name: Run smoke-pools
+        id: campaign-smoke-pools
+        if: ${{ inputs.gate == 'smoke-pools' }}
+        run: |
+          source .tools/activate.sh
+          python3 dv/designer/multi_egress_pools.py --jobs 2
+
+      - name: Run smoke-queues
+        id: campaign-smoke-queues
+        if: ${{ inputs.gate == 'smoke-queues' }}
+        run: |
+          source .tools/activate.sh
+          python3 dv/designer/multi_egress_queues.py --profile small --jobs 2
+
+      - name: Run smoke-scheduler
+        id: campaign-smoke-scheduler
+        if: ${{ inputs.gate == 'smoke-scheduler' }}
+        run: |
+          source .tools/activate.sh
+          python3 dv/designer/multi_egress_scheduler.py --profile small --jobs 2
+
+      - name: Run smoke-memory
+        id: campaign-smoke-memory
+        if: ${{ inputs.gate == 'smoke-memory' }}
+        run: |
+          source .tools/activate.sh
+          python3 dv/designer/memory_tx_smoke.py --profile small --latency 1 --jobs 2
+      - name: Retain manifests, separate logs, coverage, traces and mapped netlists
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: toolchain-${{ inputs.gate }}-${{ github.sha }}
+          overwrite: true
+          path: |
+            .build/runs/
+            !.build/runs/multi-egress-scheduler-preparation-*/uvm-build/obj/**
+            !.build/runs/multi-egress-memory-tx-preparation-*/uvm-build/obj/**
+            !.build/runs/memory-tx-designer-*/*-uvm-build/obj/**
+            !.build/runs/scheduler-designer-*/uvm-build/obj/**
+            !.build/runs/scheduler-park-*/park-witness-build/obj/**
+            .build/setup-cache/
+            .build/source-acquisition/fetch-*.log
+            .build/source-acquisition/identity.txt
+          include-hidden-files: true
+          retention-days: 14
+          if-no-files-found: error

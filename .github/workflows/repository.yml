@@ -10,6 +10,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+      - name: Validate hardware campaign registration
+        run: /usr/bin/python3 tools/check_ci_registration.py
       - if: github.event_name == 'pull_request'
         run: python3 tools/check_repository.py --pr-diff
       - if: github.event_name != 'pull_request'
@@ -20,6 +22,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Python units and Python JSON shell syntax (no HDL toolchain)
-        run: python3 tools/check_light.py
+        run: /usr/bin/python3 tools/check_light.py
       - name: Capture isolation and external-output regression
         run: PYTHONPATH=tools python3 -m unittest discover -s tests/runner -v

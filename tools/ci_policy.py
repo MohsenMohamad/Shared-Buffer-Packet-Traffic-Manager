@@ -1,26 +1,42 @@
 #!/usr/bin/env python3
-"""Select full CI from event metadata and the complete PR merge-base diff."""
+"""Select hosted suites from event metadata and the complete PR merge-base diff."""
 import json
 import os
 from pathlib import Path
 import re
 import subprocess
+import time
+from urllib.error import HTTPError, URLError
+
+from ci_dependencies import REGISTRY, impact
+from ci_registration import campaigns, read_registry
+from cleanup_toolchain_artifact import api_request
 
 # Only orientation/prose documents are cosmetic. Never allow all docs or *.md.
 COSMETIC = frozenset(('README.md',))
-REQUIRED = ('repository', 'policy', 'prepare', 'capability', 'pool-preparation',
-            'queue-qualification', 'memory-tx-qualification')
+LABELS = {'smoke-ci': 1, 'affected-ci': 2, 'full-ci': 3}
+MEMORY_TX = 'memory-tx-qualification'
+FINAL_GATE = 'memory-tx-final-gate'
+NATIVE_REVIEW = 'memory-tx-native-review'
+DEDICATED_BRANCH = 'dv/multi-egress-memory-tx-qualification'
 
 
-def complete_paths(event, root, *, include_deletions=True):
-    """Local Git has no API pagination cap; any missing history fails closed."""
+def pr_revisions(event, root):
     pr = event['pull_request']
     base, head = pr['base']['sha'], pr['head']['sha']
     if not all(re.fullmatch(r'[0-9a-f]{40}', sha) for sha in (base, head)):
         raise ValueError('Missing immutable PR base/head SHA')
+    ancestors = subprocess.check_output(['git', 'merge-base', '--all', base, head],
+                                        cwd=root, timeout=60).decode().split()
+    if len(ancestors) != 1:
+        raise ValueError('Missing or ambiguous PR merge base')
+    return ancestors[0], head
+
+
+def paths_between(root, base, head, include_deletions=True):
     options = [] if include_deletions else ['--diff-filter=ACMRT']
     data = subprocess.check_output(
-        ['git', 'diff', '--name-only', '--no-renames', '-z', *options, base + '...' + head],
+        ['git', 'diff', '--name-only', '--no-renames', '-z', *options, base, head],
         cwd=root, timeout=60)
     if not data and not include_deletions:
         return []
@@ -29,73 +45,254 @@ def complete_paths(event, root, *, include_deletions=True):
     return data[:-1].decode('utf-8').split('\0')
 
 
-def decision(name, event, paths=None, complete=False):
+def complete_paths(event, root, *, include_deletions=True):
+    """Local Git has no API pagination cap; any missing history fails closed."""
+    base, head = pr_revisions(event, root)
+    return paths_between(root, base, head, include_deletions)
+
+
+def request(name, event, paths):
+    """Return the requested tier, specialized route and reason."""
+    if name == 'push':
+        return 3, 'normal', 'main push'
     if name == 'workflow_dispatch':
         inputs = event.get('inputs', {})
-        if inputs.get('memory_tx_native_baseline') and inputs.get('memory_tx_native_source'):
-            return False, 'native coverage archive review requested'
-    if name in ('push', 'workflow_dispatch'):
-        return True, 'main push or manual request'
+        final = inputs.get('memory_tx_final_qualification') in (True, 'true')
+        baseline, archive = (inputs.get(f'memory_tx_native_{field}') for field in ('baseline', 'source'))
+        if archive and (not baseline or final):
+            raise ValueError('Historical archive review requires a baseline and a separate dispatch')
+        if archive:
+            return 0, 'archive', 'historical native evidence replay'
+        if baseline:
+            return 3 if final else 2, 'final' if final else 'coverage', 'registered Memory/TX dispatch'
+        if final or inputs.get('pool_candidate_revision') or inputs.get('queue_candidate_revision'):
+            return 3, 'normal-final' if final else 'normal', 'explicit candidate qualification'
+        choice = inputs.get('ci_tier') or 'complete'
+        return {'smoke': 1, 'affected': 2, 'complete': 3}[choice], 'normal', 'manual tier request'
     if name != 'pull_request':
         raise ValueError('Unsupported CI event: ' + name)
     action = event.get('action')
-    labels = {label['name'] for label in event['pull_request'].get('labels', [])}
-    if action == 'labeled':
-        requested = event.get('label', {}).get('name') == 'full-ci'
-        return requested, 'full-ci label request' if requested else 'unrelated label; no request'
+    if action == 'labeled' and event.get('label', {}).get('name') not in LABELS:
+        return 0, 'normal', 'unrelated label event'
+    pr = event.get('pull_request')
+    if (action not in ('opened', 'synchronize', 'reopened', 'ready_for_review', 'labeled')
+            or not isinstance(pr, dict) or not isinstance(pr.get('draft'), bool)):
+        return 3, 'normal', 'incomplete pull request metadata'
+    try:
+        labels = [item['name'] for item in pr.get('labels', [])]
+        if action == 'labeled':
+            labels.append(event['label']['name'])
+        if not all(isinstance(label, str) for label in labels):
+            raise TypeError('Label names must be strings')
+        tier = max((LABELS.get(label, 0) for label in labels), default=0)
+    except (KeyError, TypeError):
+        return 3, 'normal', 'malformed request labels'
+    if isinstance(pr.get('head'), dict) and pr['head'].get('ref') == DEDICATED_BRANCH:
+        return (3, 'normal-final' if tier == 3 else 'final', 'dedicated Memory/TX qualification')
+    if tier:
+        return tier, 'normal', 'highest requested label ' + next(label for label in LABELS if LABELS[label] == tier)
     if action == 'ready_for_review':
-        return True, 'ready-for-review request'
-    if action not in ('opened', 'synchronize', 'reopened'):
-        raise ValueError('Unsupported PR action: ' + str(action))
-    if 'full-ci' in labels:
-        return True, 'persistent full-ci request'
-    if event['pull_request'].get('draft', False):
-        return False, 'unlabeled draft iteration'
-    if not complete or not paths:
-        return True, 'incomplete diff; conservatively substantive'
-    substantive = any(path not in COSMETIC for path in paths)
-    return substantive, 'substantive PR diff' if substantive else 'allowlisted prose-only PR diff'
+        return 2, 'normal', 'ready for review'
+    if pr['draft']:
+        return 0, 'normal', 'unlabeled draft iteration'
+    if paths and set(paths) <= COSMETIC:
+        return 0, 'normal', 'allowlisted prose-only change'
+    return 2, 'normal', 'substantive ready PR'
 
 
-def qualification(needs):
-    policy = needs.get('policy', {})
-    requested = policy.get('outputs', {}).get('full')
-    if policy.get('result') != 'success' or requested not in ('true', 'false'):
-        return False, 'FAIL: missing/failed policy decision'
-    if needs.get('repository', {}).get('result') != 'success':
-        return False, 'FAIL: light repository/unit/syntax checks did not succeed'
-    if requested == 'false':
-        if any(needs.get(job, {}).get('result') != 'skipped' for job in REQUIRED[2:]):
-            return False, 'FAIL: unrequested heavy jobs were not all skipped'
-        return True, 'NOT_REQUESTED: light checks succeeded; full qualification did not execute'
-    missing = [job for job in REQUIRED if needs.get(job, {}).get('result') != 'success']
-    if missing:
-        return False, 'FAIL: requested jobs failed, skipped or missing: ' + ', '.join(missing)
-    return True, 'PASS: all requested full-CI suites succeeded'
+def plan(name, event, paths, revisions, root):
+    requested, route, reason = request(name, event, paths)
+    base = revisions[0] if revisions else None
+    if name == 'pull_request' and revisions:
+        base = event['pull_request']['base']['sha']
+    document = read_registry(root, base)
+    registry, execution = campaigns(document), document['_execution']
+    ordinary_suites = {suite for suite, row in registry.items() if row['class'] != 'dedicated'}
+    normal_jobs = sorted({job for row in registry.values() for job in row['jobs']} - {MEMORY_TX})
+    affected = {suite: [] for suite in registry}
+    tier = requested
+    if name == 'pull_request' and paths and REGISTRY in paths and requested >= 2:
+        tier = 3
+        route = 'normal-final' if route == 'final' else route
+        reason += '. Campaign registration changed'
+    if route in ('normal', 'normal-final') and tier in (1, 2):
+        try:
+            affected = impact(root, revisions, paths, registry)
+        except (KeyError, TypeError, OSError, ValueError, SyntaxError, subprocess.SubprocessError) as error:
+            reason += '. ' + str(error).partition('\n')[0]
+            if requested == 2:
+                tier = 3
+            else:
+                affected = {suite: paths or [] for suite in registry}
+                # A manual smoke request without a comparison still exercises representative cases.
+                if not paths:
+                    affected = {suite: ['<scope unavailable>'] for suite in registry}
+    ordinary = route in ('normal', 'normal-final')
+    selected = {suite for suite in ordinary_suites if affected[suite]}
+    if ordinary and tier == 3:
+        selected = ordinary_suites
+        if paths:
+            for suite in selected:
+                if not affected[suite]:
+                    affected[suite] = paths
+    cap = list(execution['capability']) if ordinary and tier >= 2 else []
+    if ordinary and tier == 1:
+        cap = [*execution['smoke'], *(case for suite in sorted(selected) for case in registry[suite]['smoke'])]
+    blocks = sorted({gate for suite in selected for gate in registry[suite]['gates']}) if tier >= 2 else []
+    if ('scheduler' in selected and tier >= 2
+            and event.get('inputs', {}).get('scheduler_safety') == 'composed'):
+        blocks.extend(registry['scheduler'].get('composed', []))
+    jobs = {job for suite in selected for job in registry[suite]['jobs']} if tier >= 2 else set()
+    final = route in ('final', 'normal-final')
+    mode = ('archive' if route == 'archive' else 'coverage' if route == 'coverage'
+            else 'complete' if MEMORY_TX in jobs or final else 'independent' if tier >= 2 else 'light')
+    expected = {'repository': True, 'policy': True, 'prepare': tier > 0,
+                'capability': bool(cap), 'block-gates': bool(blocks),
+                **{job: job in jobs for job in normal_jobs},
+                MEMORY_TX: mode in ('complete', 'coverage'), NATIVE_REVIEW: final or mode in ('coverage', 'archive'),
+                FINAL_GATE: final}
+    matrix = [f'{prefix}-{case}' for prefix, cases in (('capability', cap), ('block-gate', blocks)) for case in cases]
+    if expected[MEMORY_TX]:
+        memory_matrix = execution['workflows']['toolchain.yml'][MEMORY_TX]['matrix']
+        coverage, complete = [json.loads(value) for value in re.findall(r"'(\[[^']+\])'", memory_matrix['boundary'])]
+        boundaries = complete if mode == 'complete' else coverage
+        matrix.extend(f'memory-tx-{profile}-l{latency}-{boundary}'
+                      for profile in memory_matrix['profile'] for latency in memory_matrix['latency']
+                      for boundary in boundaries)
+    scopes = {}
+    for suite in registry:
+        if suite in selected:
+            why = 'complete regression' if tier == 3 else 'affected by registered inputs'
+        elif suite == 'memory' and not ordinary:
+            why = 'specialized Memory/TX route'
+        elif suite not in ordinary_suites:
+            why = 'dedicated workflow'
+        else:
+            why = 'outside the requested tier' if tier < 2 or not ordinary else 'verified independence'
+        scopes[suite] = {'requested': suite in selected or (suite == 'memory' and not ordinary),
+                         'reason': why, 'paths': affected[suite]}
+    return dict(tier=tier, requested_tier=requested, reason=reason, route=route, capability=cap, block_gates=blocks,
+                memory_tx=mode, memory_tx_final=final, expected=expected, matrix=matrix, scopes=scopes,
+                jobs=sorted(jobs & set(normal_jobs)))
+
+
+def run_jobs(repository, run_id, token):
+    # "latest" includes successful jobs reused from earlier attempts.
+    jobs = []
+    for page in range(1, 101):
+        for attempt in range(3):
+            try:
+                response = api_request('GET', f'/repos/{repository}/actions/runs/{run_id}/jobs'
+                                       f'?filter=latest&per_page=100&page={page}', token)
+                break
+            except (URLError, TimeoutError) as error:
+                if (attempt == 2 or isinstance(error, HTTPError)
+                        and error.code not in (429, 500, 502, 503, 504)):
+                    raise
+                time.sleep(2 ** attempt)
+        jobs.extend(response['jobs'])
+        if len(response['jobs']) < 100:
+            if len(jobs) != response['total_count']:
+                raise ValueError('Incomplete GitHub job listing')
+            return jobs
+    raise ValueError('GitHub job listing exceeded the supported page limit')
+
+
+def qualification(needs, jobs):
+    output = needs.get('policy', {}).get('outputs', {}).get('plan')
+    if needs.get('policy', {}).get('result') != 'success' or not output:
+        return False, 'FAIL: missing or failed CI policy', None
+    selection = json.loads(output)
+    problems = []
+    for name, requested in selection['expected'].items():
+        required = 'success' if requested else 'skipped'
+        result = needs.get(name, {}).get('result', 'missing')
+        if result != required:
+            problems.append(f'{name} ({result}, expected {required})')
+    required_jobs = {*selection['matrix'], 'repository / repository-contracts', 'repository / python-unit-syntax',
+                     'policy', *(('prepare-toolchain',) if selection['expected']['prepare'] else ()),
+                     *selection['jobs'],
+                     *(job for job in (NATIVE_REVIEW, FINAL_GATE) if selection['expected'][job])}
+    actual = {}
+    for job in jobs:
+        name = re.sub(r' / run$', '', job['name'])
+        if name in required_jobs or re.match(r'^(?:capability-|block-gate-|memory-tx-(?:small|primary)-)', name):
+            if job['conclusion'] == 'skipped' and '${{' in name:
+                continue
+            if name in actual:
+                problems.append(f'duplicate job {name}')
+            actual[name] = job['conclusion']
+    for name in sorted(required_jobs | actual.keys()):
+        result = actual.get(name, 'missing')
+        if name not in required_jobs:
+            problems.append(f'unrequested matrix job {name} ({result})')
+        elif result != 'success':
+            problems.append(f'{name} ({result}, expected success)')
+    if problems:
+        return False, 'FAIL: ' + ', '.join(problems), selection
+    if selection['tier'] <= 1 and selection['route'] == 'normal':
+        return True, f'Tier {selection["tier"]} checks passed. Production qualification unrequested.', selection
+    return True, 'PASS: all requested jobs executed and passed', selection
+
+
+def write_summary(message, selection=None, jobs=()):
+    from datetime import datetime
+    with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as stream:
+        stream.write(message + '\n')
+        if selection:
+            stream.write(f'\nRequested tier **{selection["requested_tier"]}**, selected tier **{selection["tier"]}** '
+                         f'({selection["route"]}). {selection["reason"]}.\n\n')
+            for suite, scope in selection['scopes'].items():
+                state = 'selected' if scope['requested'] else 'unrequested'
+                stream.write(f'- **{suite}** {state} ({scope["reason"]})')
+                if scope['paths']:
+                    stream.write(' — ' + ', '.join(json.dumps(path) for path in scope['paths']))
+                stream.write('\n')
+        for job in jobs:
+            if job['name'] in ('full-ci-summary', 'cleanup-handoff'):
+                continue
+            start, end, queued = (job.get(key) for key in ('started_at', 'completed_at', 'created_at'))
+            def duration(first, last):
+                if first and last:
+                    return str(round((datetime.fromisoformat(last) - datetime.fromisoformat(first)).total_seconds())) + 's'
+                return 'unavailable'
+            stream.write(f'- {job["name"]} — {job["conclusion"] or job["status"]}, '
+                         f'queued {duration(queued, start)}, ran {duration(start, end)}\n')
 
 
 def main():
     if os.environ.get('CI_SUMMARY_NEEDS'):
-        ok, message = qualification(json.loads(os.environ['CI_SUMMARY_NEEDS']))
+        needs = json.loads(os.environ['CI_SUMMARY_NEEDS'])
+        jobs = run_jobs(os.environ['GITHUB_REPOSITORY'], os.environ['GITHUB_RUN_ID'], os.environ['GITHUB_TOKEN'])
+        ok, message, selection = qualification(needs, jobs)
         print(message)
-        with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as stream:
-            stream.write(message + '\n')
+        write_summary(message, selection, jobs)
         raise SystemExit(0 if ok else 1)
     event = json.loads(Path(os.environ['GITHUB_EVENT_PATH']).read_text())
     name = os.environ['GITHUB_EVENT_NAME']
-    paths, complete = None, False
-    if name == 'pull_request':
-        try:
-            paths = complete_paths(event, Path(__file__).resolve().parents[1])
-            complete = True
-        except (KeyError, OSError, ValueError, subprocess.SubprocessError) as error:
-            print('Diff unavailable; treating as substantive:', error)
-    full, reason = decision(name, event, paths, complete)
-    print(f'Full CI requested: {full}; {reason}')
+    root = Path(__file__).resolve().parents[1]
+    paths, revisions = None, None
+    try:
+        if name == 'pull_request':
+            revisions = pr_revisions(event, root)
+        elif name == 'workflow_dispatch':
+            metadata = {'pull_request': {
+                'base': {'sha': subprocess.check_output(
+                    ['git', 'rev-parse', 'refs/remotes/origin/main'], cwd=root, text=True, timeout=30).strip()},
+                'head': {'sha': os.environ['GITHUB_SHA']}}}
+            revisions = pr_revisions(metadata, root)
+        if revisions:
+            paths = paths_between(root, *revisions)
+    except (KeyError, TypeError, OSError, ValueError, subprocess.SubprocessError) as error:
+        print('Diff unavailable:', error)
+    selection = plan(name, event, paths, revisions, root)
+    output = {key: selection[key] for key in ('capability', 'block_gates', 'memory_tx', 'memory_tx_final', 'jobs')}
+    output['prepare'] = selection['expected']['prepare']
+    output['plan'] = selection
     with open(os.environ['GITHUB_OUTPUT'], 'a') as stream:
-        stream.write(f'full={str(full).lower()}\n')
-    with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as stream:
-        stream.write(f'Full CI requested: **{full}**; {reason}.\n')
+        for key, value in output.items():
+            stream.write(f'{key}={value if isinstance(value, str) else json.dumps(value, ensure_ascii=True)}\n')
+    write_summary('CI execution plan', selection)
 
 
 if __name__ == '__main__':

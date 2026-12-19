@@ -6,6 +6,11 @@ on:
     branches: [main]
   workflow_dispatch:
     inputs:
+      ci_tier:
+        description: Scope for a standard manual run
+        type: choice
+        default: complete
+        options: [smoke, affected, complete]
       memory_tx_native_baseline:
         description: Prior run ID for a coverage-only A/B/C qualification
         required: false
@@ -34,8 +39,9 @@ on:
         options: [partitioned, composed]
 permissions:
   contents: read
+  actions: read
 concurrency:
-  group: ${{ github.event.action == 'labeled' && github.event.label.name != 'full-ci' && format('label-{0}-', github.run_id) || '' }}ci-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('run-{0}-{1}', github.run_id, github.run_attempt) }}
+  group: ${{ github.event.action == 'labeled' && !contains(fromJSON('["smoke-ci","affected-ci","full-ci"]'), github.event.label.name) && format('label-{0}-', github.run_id) || '' }}ci-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('run-{0}-{1}', github.run_id, github.run_attempt) }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   repository:
@@ -44,7 +50,13 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
-      full: ${{ steps.decision.outputs.full }}
+      plan: ${{ steps.decision.outputs.plan }}
+      prepare: ${{ steps.decision.outputs.prepare }}
+      capability: ${{ steps.decision.outputs.capability }}
+      block_gates: ${{ steps.decision.outputs.block_gates }}
+      jobs: ${{ steps.decision.outputs.jobs }}
+      memory_tx: ${{ steps.decision.outputs.memory_tx }}
+      memory_tx_final: ${{ steps.decision.outputs.memory_tx_final }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -54,14 +66,14 @@ jobs:
         run: python3 tools/ci_policy.py
   prepare:
     needs: policy
-    if: ${{ needs.policy.outputs.full == 'true' }}
+    if: ${{ needs.policy.outputs.prepare == 'true' }}
     name: prepare-toolchain
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     env:
       CXX: g++-14
     outputs:
-      artifact: toolchain-${{ github.run_id }}-${{ github.run_attempt }}
+      artifact: ${{ steps.handoff-identity.outputs.name }}
       artifact-id: ${{ steps.handoff.outputs.artifact-id }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -118,7 +130,7 @@ jobs:
           tar --zstd -cf .build/toolchain-transfer/toolchain.tar.zst .tools .deps/downloads .deps/src/uvm .deps/liberty.lib
       - name: Record handoff retention fallback
         run: |
-          echo "::notice::The ephemeral toolchain handoff expires after one day if cancellation or restricted permissions prevent cleanup. Diagnostic/result artifacts keep their own retention."
+          echo "::notice::The ephemeral toolchain handoff expires after one day if a required job fails, is cancelled or cleanup cannot complete. Diagnostic/result artifacts keep their own retention."
           printf '%s\n' 'Toolchain handoff: one-day retention fallback if post-consumer cleanup cannot complete; diagnostic/result artifacts are preserved.' >> "$GITHUB_STEP_SUMMARY"
       - name: Transfer prepared installation
         id: handoff
@@ -129,6 +141,10 @@ jobs:
           compression-level: 0
           retention-days: 1
           if-no-files-found: error
+      - name: Publish original handoff identity
+        id: handoff-identity
+        run: |
+          printf 'name=toolchain-%s-%s\n' "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
       - name: Retain preparation provenance and diagnostics
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -142,193 +158,32 @@ jobs:
           retention-days: 14
           if-no-files-found: error
   capability:
-    needs: prepare
-    if: ${{ !inputs.memory_tx_native_baseline }}
+    needs: [policy, prepare]
+    if: ${{ needs.policy.outputs.capability != '' && needs.policy.outputs.capability != '[]' }}
     name: capability-${{ matrix.gate }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: ${{ matrix.gate == 'scheduler-small' && 180 || startsWith(matrix.gate, 'scheduler-formal-') && 90 || 45 }}
     strategy:
       fail-fast: false
       matrix:
-        gate: [uvm, uvm-dpi, formal, synth, frontends, formal-symbols, multi-egress-declarations,
-               scheduler-primary, scheduler-small, memory-tx-primary-1, memory-tx-primary-2,
-               memory-tx-small-1, memory-tx-small-2, designer-tx-primary-1, designer-tx-primary-2,
-               designer-tx-small-1, designer-tx-small-2, scheduler-formal-prove-pdr, scheduler-formal-prove,
-               scheduler-formal-bmc, scheduler-formal-cover, scheduler-formal-partitioned]
-        exclude: ${{ fromJSON(inputs.scheduler_safety != 'composed' &&
-                    '[{"gate":"scheduler-formal-prove-pdr"},{"gate":"scheduler-formal-prove"},{"gate":"scheduler-formal-bmc"}]' ||
-                    '[]') }}
-    env:
-      CXX: g++-14
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        if: ${{ !startsWith(matrix.gate, 'scheduler-') }}
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        if: ${{ startsWith(matrix.gate, 'scheduler-') }}
-        with:
-          fetch-depth: 0
-          sparse-checkout-cone-mode: false
-          sparse-checkout: |
-            /.gitignore
-            /.github/actions/native-prerequisites/action.yml
-            /Makefile
-            /docs/spec/multi-egress-traffic-manager.md
-            /docs/spec/multi-egress-interfaces.md
-            /docs/spec/verification.md
-            /docs/spec/formal.md
-            /docs/spec/reset-timing.md
-            /dv/multi_egress_scheduler/
-            /tools/dependencies.json
-            /tools/doctor.py
-            /tools/evidence.py
-            /tools/failure_capture.py
-            /tools/formal_solver.py
-            /tools/frontend.py
-            /tools/frontend_qualification.py
-            /tools/multi_egress_declarations.py
-            /tools/multi_egress_scheduler.py
-            /tools/packages.lock.json
-            /tools/registry.py
-            /tools/qualify_scheduler.sh
-            /tools/run.py
-            /tools/setup.sh
-            /tools/setup_toolchain.py
-            /tools/symbolic_qualification.py
-            /tools/toolchain_cache.py
-            /verification/multi-egress-scheduler/suites.json
-            /verification/sources/multi-egress-scheduler-preparation.json
-      - name: Ensure native build prerequisites
-        uses: ./.github/actions/native-prerequisites
-      - name: Receive prepared installation
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: ${{ needs.prepare.outputs.artifact }}
-          path: .build/toolchain-transfer
-      - name: Unpack and validate; consumers never build
-        id: validation
-        run: |
-          tar --zstd -xpf .build/toolchain-transfer/toolchain.tar.zst
-          python3 tools/toolchain_cache.py validate
-      - name: Qualify installed versions and selected capability
-        if: ${{ !startsWith(matrix.gate, 'scheduler-') && !startsWith(matrix.gate, 'memory-tx-') && !startsWith(matrix.gate, 'designer-tx-') }}
-        run: make ci JOBS=2 RUN_ARGS='--test doctor --test repo --test unit --test lint --test ${{ matrix.gate }}'
-      - name: Run memory and TX designer simulation and lint
-        if: ${{ startsWith(matrix.gate, 'designer-tx-') }}
-        env:
-          DESIGNER_TX_GATE: ${{ matrix.gate }}
-        run: |
-          source .tools/activate.sh
-          variant=${DESIGNER_TX_GATE#designer-tx-}
-          python3 dv/designer/memory_tx_smoke.py --profile "${variant%-*}" --latency "${variant##*-}" --jobs 2
-      - name: Map memory and TX and measure R01 setup
-        if: ${{ !cancelled() && steps.validation.outcome == 'success' && startsWith(matrix.gate, 'designer-tx-') }}
-        env:
-          DESIGNER_TX_GATE: ${{ matrix.gate }}
-        run: |
-          source .tools/activate.sh
-          variant=${DESIGNER_TX_GATE#designer-tx-}
-          python3 dv/designer/memory_tx_sta.py --profile "${variant%-*}" --latency "${variant##*-}"
-      - name: Run independent memory and TX preparation
-        if: ${{ startsWith(matrix.gate, 'memory-tx-') }}
-        env:
-          MEMORY_TX_GATE: ${{ matrix.gate }}
-        run: |
-          profile_latency=${MEMORY_TX_GATE#memory-tx-}
-          make multi-egress-memory-tx-preparation JOBS=2 RUN_ARGS="--profile ${profile_latency%-*} --latency ${profile_latency##*-}"
-      - name: Require a missing candidate revision to fail closed
-        if: ${{ !cancelled() && steps.validation.outcome == 'success' && startsWith(matrix.gate, 'memory-tx-') }}
-        run: |
-          status=0
-          make multi-egress-memory-tx-candidate || status=$?
-          test "$status" -eq 2
-          jq -e '.result == "TOOL_ERROR"' .build/runs/multi-egress-memory-tx-candidate-binding-*/summary.json
-      - name: Run independent scheduler preparation
-        if: ${{ matrix.gate == 'scheduler-primary' || matrix.gate == 'scheduler-small' }}
-        env:
-          SCHEDULER_GATE: ${{ matrix.gate }}
-        run: make multi-egress-scheduler-preparation JOBS=2 RUN_ARGS="--profile ${SCHEDULER_GATE#scheduler-}"
-      - name: Qualify the exact production scheduler revision
-        if: ${{ !cancelled() && steps.validation.outcome == 'success' && startsWith(matrix.gate, 'scheduler-') }}
-        env:
-          SCHEDULER_GATE: ${{ matrix.gate }}
-          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: |
-          case "$GITHUB_EVENT_NAME" in
-            pull_request)
-              rtl=$PR_BASE_SHA
-              dv=$PR_HEAD_SHA
-              test "$(git rev-parse HEAD^1)" = "$rtl"
-              test "$(git rev-parse HEAD^2)" = "$dv"
-              ;;
-            push)
-              rtl=$GITHUB_SHA
-              dv=$GITHUB_SHA
-              test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-              ;;
-            workflow_dispatch)
-              git fetch --no-tags origin refs/heads/main:refs/remotes/origin/main
-              rtl=$(git rev-parse refs/remotes/origin/main)
-              dv=$GITHUB_SHA
-              test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-              git merge-base --is-ancestor "$rtl" "$dv"
-              ;;
-            *) exit 2 ;;
-          esac
-          git cat-file -e "$rtl:rtl/multi_egress/tm_scheduler.sv"
-          if [[ "$SCHEDULER_GATE" == scheduler-formal-* ]]; then
-            SCHEDULER_FORMAL_MODE=${SCHEDULER_GATE#scheduler-formal-} tools/qualify_scheduler.sh "$rtl" small "$dv"
-          else
-            SCHEDULER_FORMAL_MODE=focused tools/qualify_scheduler.sh "$rtl" "${SCHEDULER_GATE#scheduler-}" "$dv"
-          fi
-      - name: Smoke and map the production resource pools
-        if: ${{ matrix.gate == 'multi-egress-declarations' }}
-        run: |
-          source .tools/activate.sh
-          python3 dv/designer/multi_egress_pools.py --jobs 2
-          python3 dv/designer/multi_egress_pools_sta.py --profile primary
-          python3 dv/designer/multi_egress_pools_sta.py --profile small
-      - name: Smoke and map the compact queues
-        if: ${{ matrix.gate == 'multi-egress-declarations' }}
-        run: |
-          source .tools/activate.sh
-          for profile in primary small; do
-            python3 dv/designer/multi_egress_queues.py --profile "$profile" --jobs 2
-            python3 dv/designer/multi_egress_queues_sta.py --profile "$profile" --measure-only
-          done
-      - name: Smoke and map the scheduler candidate
-        if: ${{ matrix.gate == 'multi-egress-declarations' }}
-        run: |
-          source .tools/activate.sh
-          original_rtl=$(PYTHONPATH=dv/designer python3 -c 'from scheduler_sources import ORIGINAL_RTL; print(ORIGINAL_RTL)')
-          git fetch --no-tags --depth=1 origin "$original_rtl"
-          python3 dv/designer/scheduler_park_witness.py --profile small --original
-          for profile in primary small; do
-            python3 dv/designer/scheduler_park_witness.py --profile "$profile"
-            python3 dv/designer/multi_egress_scheduler.py --profile "$profile" --jobs 2
-            python3 dv/designer/multi_egress_scheduler_sta.py --profile "$profile" --measure-only
-            python3 dv/designer/multi_egress_scheduler_sta.py --profile "$profile" --original \
-              --fixture scheduler --fixture scheduler-queue --measure-only
-          done
-      - name: Retain manifests, separate logs, coverage, traces and mapped netlists
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: toolchain-${{ matrix.gate }}-${{ github.sha }}
-          path: |
-            .build/runs/
-            !.build/runs/multi-egress-scheduler-preparation-*/uvm-build/obj/**
-            !.build/runs/multi-egress-memory-tx-preparation-*/uvm-build/obj/**
-            !.build/runs/memory-tx-designer-*/*-uvm-build/obj/**
-            !.build/runs/scheduler-designer-*/uvm-build/obj/**
-            !.build/runs/scheduler-park-*/park-witness-build/obj/**
-            .build/setup-cache/
-          include-hidden-files: true
-          retention-days: 14
-          if-no-files-found: error
+        gate: ${{ fromJSON(needs.policy.outputs.capability) }}
+    uses: ./.github/workflows/hardware-job.yml
+    with:
+      gate: ${{ matrix.gate }}
+      artifact: ${{ needs.prepare.outputs.artifact }}
+  block-gates:
+    needs: [policy, prepare]
+    if: ${{ needs.policy.outputs.block_gates != '' && needs.policy.outputs.block_gates != '[]' }}
+    name: block-gate-${{ matrix.gate }}
+    strategy:
+      fail-fast: false
+      matrix:
+        gate: ${{ fromJSON(needs.policy.outputs.block_gates) }}
+    uses: ./.github/workflows/hardware-job.yml
+    with:
+      gate: ${{ matrix.gate }}
+      artifact: ${{ needs.prepare.outputs.artifact }}
   pool-preparation:
-    needs: prepare
-    if: ${{ !inputs.memory_tx_native_baseline }}
+    needs: [policy, prepare]
+    if: ${{ contains(fromJSON(needs.policy.outputs.jobs || '[]'), 'pool-preparation') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     env:
@@ -344,6 +199,8 @@ jobs:
         with:
           name: ${{ needs.prepare.outputs.artifact }}
           path: .build/toolchain-transfer
+          github-token: ${{ github.token }}
+          run-id: ${{ github.run_id }}
       - name: Unpack and validate; consumers never build
         id: validate-toolchain
         run: |
@@ -379,13 +236,14 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: pool-preparation-${{ github.sha }}
+          overwrite: true
           path: .build/runs/
           include-hidden-files: true
           retention-days: 14
           if-no-files-found: error
   queue-qualification:
-    needs: prepare
-    if: ${{ !inputs.memory_tx_native_baseline }}
+    needs: [policy, prepare]
+    if: ${{ contains(fromJSON(needs.policy.outputs.jobs || '[]'), 'queue-qualification') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     env:
@@ -401,6 +259,8 @@ jobs:
         with:
           name: ${{ needs.prepare.outputs.artifact }}
           path: .build/toolchain-transfer
+          github-token: ${{ github.token }}
+          run-id: ${{ github.run_id }}
       - name: Unpack and validate; consumers never build
         id: validate-toolchain
         run: |
@@ -483,6 +343,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: queue-qualification-${{ github.run_id }}-${{ github.run_attempt }}
+          overwrite: true
           path: |
             .build/queue-evidence/
             !.build/queue-evidence/**/obj/**
@@ -492,7 +353,8 @@ jobs:
           retention-days: 14
           if-no-files-found: error
   memory-tx-qualification:
-    needs: prepare
+    needs: [policy, prepare]
+    if: ${{ needs.policy.outputs.memory_tx == 'complete' || needs.policy.outputs.memory_tx == 'coverage' }}
     name: memory-tx-${{ matrix.profile }}-l${{ matrix.latency }}-${{ matrix.boundary }}
     runs-on: ubuntu-24.04
     timeout-minutes: 90
@@ -501,7 +363,7 @@ jobs:
       matrix:
         profile: [small, primary]
         latency: [1, 2]
-        boundary: ${{ fromJSON(inputs.memory_tx_native_baseline && !inputs.memory_tx_final_qualification && '["A","B","C"]' || '["A","B","C","formal","partitions","mutations"]') }}
+        boundary: ${{ fromJSON(needs.policy.outputs.memory_tx == 'coverage' && '["A","B","C"]' || '["A","B","C","formal","partitions","mutations"]') }}
     env:
       CXX: g++-14
       DV_REVISION: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -520,14 +382,16 @@ jobs:
         with:
           name: ${{ needs.prepare.outputs.artifact }}
           path: .build/toolchain-transfer
+          github-token: ${{ github.token }}
+          run-id: ${{ github.run_id }}
       - name: Validate installation and registered production merge
         run: |
           tar --zstd -xpf .build/toolchain-transfer/toolchain.tar.zst
           python3 tools/toolchain_cache.py validate
-          git fetch --no-tags origin main
-          evidence="$(python3 tools/memory_tx_identity.py --checkout "$DV_REVISION" --main FETCH_HEAD)"
-          printf 'RTL_REVISION=%s\n' "$(jq -er .merged_production_revision <<<"$evidence")" >> "$GITHUB_ENV"
-          printf '%s\n' "$evidence"
+          mkdir -p .build/runs
+          python3 tools/memory_tx_identity.py --checkout "$DV_REVISION" --main refs/remotes/origin/main > ".build/runs/verified-merge-$PROFILE-l$LATENCY-$BOUNDARY.json"
+          printf 'RTL_REVISION=%s\n' "$(jq -er .merged_production_revision ".build/runs/verified-merge-$PROFILE-l$LATENCY-$BOUNDARY.json")" >> "$GITHUB_ENV"
+          cat ".build/runs/verified-merge-$PROFILE-l$LATENCY-$BOUNDARY.json"
           test "$(git rev-parse HEAD)" = "$DV_REVISION"
       - name: Qualify the isolated production tree
         run: |
@@ -585,6 +449,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: memory-tx-${{ matrix.profile }}-l${{ matrix.latency }}-${{ matrix.boundary }}-${{ env.DV_REVISION }}
+          overwrite: true
           path: |
             .build/runs/
             !.build/runs/*/*/obj/**
@@ -596,7 +461,9 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: memory-tx-manifests-${{ matrix.profile }}-l${{ matrix.latency }}-${{ matrix.boundary }}-${{ env.DV_REVISION }}
+          overwrite: true
           path: |
+            .build/runs/verified-merge-*.json
             .build/runs/**/manifest.json
             .build/runs/**/summary.json
             .build/runs/**/code-coverage.json
@@ -611,7 +478,7 @@ jobs:
           if-no-files-found: error
   memory-tx-native-review:
     needs: [policy, repository, memory-tx-qualification]
-    if: ${{ !cancelled() && needs.repository.result == 'success' && (inputs.memory_tx_final_qualification || (github.head_ref == 'dv/multi-egress-memory-tx-qualification' && !github.event.pull_request.draft && needs.policy.outputs.full == 'true') || (inputs.memory_tx_native_baseline && (inputs.memory_tx_native_source || needs.memory-tx-qualification.result == 'success'))) }}
+    if: ${{ !cancelled() && needs.repository.result == 'success' && (needs.policy.outputs.memory_tx_final == 'true' || needs.policy.outputs.memory_tx == 'archive' || (needs.policy.outputs.memory_tx == 'coverage' && needs.memory-tx-qualification.result == 'success')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -619,7 +486,7 @@ jobs:
       contents: read
     env:
       DV_REVISION: ${{ github.event.pull_request.head.sha || github.sha }}
-      FINAL_QUALIFICATION: ${{ inputs.memory_tx_final_qualification || (github.head_ref == 'dv/multi-egress-memory-tx-qualification' && !github.event.pull_request.draft && needs.policy.outputs.full == 'true') }}
+      FINAL_QUALIFICATION: ${{ needs.policy.outputs.memory_tx_final == 'true' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -659,6 +526,10 @@ jobs:
           merge-multiple: true
           run-id: ${{ steps.baselines.outputs.frozen }}
           github-token: ${{ github.token }}
+      - name: Verify all 24 archived production identities
+        if: env.FINAL_QUALIFICATION == 'true'
+        run: |
+          python3 tools/memory_tx_identity.py --checkout "$DV_REVISION" --main refs/remotes/origin/main --matrix-artifacts .build/native-current
       - name: Reconcile native point dispositions
         run: python3 tools/memory_tx_native_audit.py .build/native-baseline .build/native-current .build/native-review/summary.json
       - name: Verify continuity with the frozen native baseline
@@ -668,13 +539,14 @@ jobs:
         if: always()
         with:
           name: memory-tx-native-review-${{ env.DV_REVISION }}
+          overwrite: true
           path: .build/native-review/
           include-hidden-files: true
           retention-days: 14
           if-no-files-found: error
   memory-tx-final-gate:
     needs: [policy, repository, memory-tx-qualification, memory-tx-native-review]
-    if: ${{ always() && (inputs.memory_tx_final_qualification || (github.head_ref == 'dv/multi-egress-memory-tx-qualification' && !github.event.pull_request.draft && needs.policy.outputs.full == 'true')) }}
+    if: ${{ always() && needs.policy.outputs.memory_tx_final == 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     env:
@@ -700,8 +572,7 @@ jobs:
       - name: Require the pinned native verdict and reduced-profile argument
         run: |
           grep -qx '## FP-TX reduced proof applicability' dv/multi_egress_memory_tx/qualification-boundaries.md
-          git fetch --no-tags origin main
-          python3 tools/memory_tx_identity.py --checkout "$DV_REVISION" --main FETCH_HEAD > .build/verified-merge.json
+          python3 tools/memory_tx_identity.py --checkout "$DV_REVISION" --main refs/remotes/origin/main > .build/verified-merge.json
           for comparison in pre_merge:summary frozen:frozen; do
             baseline="${comparison%:*}"
             report="${comparison#*:}"
@@ -721,7 +592,7 @@ jobs:
   ingress-preparation:
     name: ingress-preparation
     needs: [policy, prepare]
-    if: ${{ needs.policy.outputs.full == 'true' && !inputs.memory_tx_native_baseline }}
+    if: ${{ contains(fromJSON(needs.policy.outputs.jobs || '[]'), 'ingress-preparation') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -735,6 +606,8 @@ jobs:
         with:
           name: ${{ needs.prepare.outputs.artifact }}
           path: .build/toolchain-transfer
+          github-token: ${{ github.token }}
+          run-id: ${{ github.run_id }}
       - name: Unpack installation in the trusted checkout
         run: tar --zstd -xpf .build/toolchain-transfer/toolchain.tar.zst
       - name: Execute ingress preparation from the reviewed projection
@@ -764,8 +637,8 @@ jobs:
 
   cleanup-handoff:
     name: cleanup-handoff
-    if: ${{ always() && needs.prepare.result != 'skipped' }}
-    needs: [prepare, capability, pool-preparation, queue-qualification, memory-tx-qualification, ingress-preparation]
+    if: ${{ always() && needs.prepare.result == 'success' && needs.full-ci-summary.result == 'success' }}
+    needs: [prepare, full-ci-summary]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -773,7 +646,7 @@ jobs:
       actions: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Delete only this run's handoff; warn on one-day fallback
+      - name: Delete the validated handoff after every requested job passes
         id: cleanup
         env:
           GITHUB_TOKEN: ${{ github.token }}
@@ -781,30 +654,23 @@ jobs:
           python3 tools/cleanup_toolchain_artifact.py \
             --repository "$GITHUB_REPOSITORY" \
             --run-id "$GITHUB_RUN_ID" \
-            --run-attempt "$GITHUB_RUN_ATTEMPT" \
+            --artifact-name "${{ needs.prepare.outputs.artifact }}" \
             --artifact-id "${{ needs.prepare.outputs.artifact-id }}"
       - name: Handoff ${{ steps.cleanup.outputs.status }}
         run: echo "Diagnostic and result artifacts are preserved."
   full-ci-summary:
     name: full-ci-summary
-    if: ${{ always() && !inputs.memory_tx_native_baseline }}
-    needs: [repository, policy, prepare, capability, pool-preparation, queue-qualification, memory-tx-qualification, memory-tx-final-gate, ingress-preparation]
+    if: ${{ always() }}
+    needs: [repository, policy, prepare, capability, block-gates, pool-preparation, queue-qualification, ingress-preparation, memory-tx-qualification, memory-tx-native-review, memory-tx-final-gate]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Require every requested suite; distinguish intentional skips
         env:
           CI_SUMMARY_NEEDS: ${{ toJSON(needs) }}
-          REQUIRE_MEMORY_TX_FINAL: ${{ github.head_ref == 'dv/multi-egress-memory-tx-qualification' && !github.event.pull_request.draft && needs.policy.outputs.full == 'true' }}
-          MEMORY_TX_FINAL_RESULT: ${{ needs.memory-tx-final-gate.result }}
-          REQUIRE_INGRESS_PREPARATION: ${{ needs.policy.outputs.full == 'true' }}
-          INGRESS_PREPARATION_RESULT: ${{ needs.ingress-preparation.result }}
-        run: |
-          if [[ "$REQUIRE_INGRESS_PREPARATION" == true ]]; then
-            test "$INGRESS_PREPARATION_RESULT" = success
-          fi
-          if [[ "$REQUIRE_MEMORY_TX_FINAL" == true ]]; then
-            test "$MEMORY_TX_FINAL_RESULT" = success
-          fi
-          python3 tools/ci_policy.py
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 tools/ci_policy.py

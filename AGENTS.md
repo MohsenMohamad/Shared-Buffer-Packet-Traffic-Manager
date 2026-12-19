@@ -43,14 +43,25 @@ See [capture contents and limits](verification/failures/README.md).
 
 ## Hosted CI iteration
 
-Keep implementation PRs draft while iterating. Run affected local checks before
-meaningful pushes; use `python3 tools/check_repository.py` and
-`python3 tools/check_light.py` for toolchain-independent checks. `make lint`
-retains its Verilator meaning. Batch meaningful changes rather than pushing
-individual edits. When review-ready, mark the PR ready or explicitly request
-`full-ci` and wait for the full hosted suites before implementation merge.
-A light-only success is not hardware qualification. Main/manual full routes
-remain integration gates; see [hosted CI policy](docs/spec/automation.md#hosted-iteration-policy).
+Keep implementation PRs draft while iterating and batch meaningful changes.
+Run affected local checks before pushing. Use `python3 tools/check_repository.py`
+and `python3 tools/check_light.py` for toolchain-independent checks.
+`make lint` retains its Verilator meaning.
+
+Tier 0 runs repository checks on ordinary draft updates. Use `smoke-ci` for
+Tier 1 smoke and `affected-ci` for Tier 2 affected qualification. Ready PRs
+select Tier 2 by default. Use `full-ci` when complete Tier 3 regression is
+required. Main pushes and manual complete runs still execute Tier 3. See the
+[hosted CI policy](docs/spec/automation.md#hosted-iteration-policy).
+
+Hardware changes must update the applicable tier and dependency registration
+in [verification/ci-suites.json](verification/ci-suites.json) in the same PR.
+This applies to blocks, hosted campaigns, CI jobs, executable matrix entries
+and their dependencies. New campaigns must follow the
+[registration procedure](docs/spec/automation.md#register-a-campaign) and
+demonstrate selection, execution and summary behavior. An existing campaign
+extension may inherit its registration when the scope and dependencies still
+apply.
 
 ## Behavioral verification language
 

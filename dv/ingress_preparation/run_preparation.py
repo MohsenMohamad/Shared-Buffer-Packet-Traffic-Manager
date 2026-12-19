@@ -13,15 +13,17 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 DV = HERE.relative_to(ROOT)
 BASE = "8405a5b196d5d8ab932d26791fcc757e070aef30"
-FREEZE = "6abf05aebdeaba6140496a92c2dae546dd1f9d08"
+ORIGINAL_FREEZE = "6abf05aebdeaba6140496a92c2dae546dd1f9d08"
+FREEZE_ANCHOR = "cae6a7f8e13a8438cdbf6d47d29a7c8566eeffee"
+PROJECTION_BLOB = "3520c6fb3e2324fde74139d61374d41cde074991"
 
 
 def git(*args):
     return subprocess.check_output(["git", "-C", ROOT, *args])
 
 
-def pinned_bytes(path, blob):
-    identity = git("rev-parse", f"{BASE}:{path}").decode().strip()
+def pinned_bytes(path, blob, revision):
+    identity = git("rev-parse", f"{revision}:{path}").decode().strip()
     if identity != blob:
         raise ValueError(f"Unexpected original blob: {path}")
     contents = git("cat-file", "blob", identity)
@@ -41,13 +43,14 @@ def write_file(projection, path, contents):
 
 def project_sources(projection, commit):
     manifest_path = DV / "projection.json"
-    manifest_bytes = git("show", f"{FREEZE}:{manifest_path}")
+    git("merge-base", "--is-ancestor", FREEZE_ANCHOR, commit)
+    manifest_bytes = pinned_bytes(manifest_path, PROJECTION_BLOB, FREEZE_ANCHOR)
     manifest = json.loads(manifest_bytes)
     if manifest["main"] != BASE or git("show", f"{commit}:{manifest_path}") != manifest_bytes:
         raise ValueError("Projection inputs differ from the committed freeze")
     for item in manifest["files"]:
         path = Path(item["path"])
-        contents = pinned_bytes(path, item["blob"])
+        contents = pinned_bytes(path, item["blob"], BASE)
         if item["lines"] != "all":
             lines = contents.splitlines(keepends=True)
             fragments = []
@@ -75,13 +78,13 @@ def project_sources(projection, commit):
         contents = git("cat-file", "blob", identity)
         write_file(projection, path, contents)
         source_hashes[str(path)] = hashlib.sha256(contents).hexdigest()
-    source_record = {"base": BASE, "freeze": FREEZE, "candidate": commit, "dv_sha256": source_hashes}
+    source_record = {"base": BASE, "freeze": ORIGINAL_FREEZE, "freeze_anchor": FREEZE_ANCHOR,
+                     "projection_blob": PROJECTION_BLOB, "candidate": commit, "dv_sha256": source_hashes}
     write_file(projection, Path("source-identity.json"), (json.dumps(source_record, indent=2) + "\n").encode())
 
 
 def prepare(args):
     commit = git("rev-parse", "HEAD").decode().strip()
-    git("merge-base", "--is-ancestor", FREEZE, commit)
     if args.projection:
         projection = args.projection.resolve()
         if projection == ROOT:

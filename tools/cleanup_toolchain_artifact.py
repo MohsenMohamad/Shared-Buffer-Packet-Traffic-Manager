@@ -20,6 +20,11 @@ def api_request(method, path, token):
     return json.loads(data) if data else None
 
 
+def producer_attempt(run_id, artifact_name):
+    match = re.fullmatch(r'toolchain-' + re.escape(str(run_id)) + r'-([1-9][0-9]*)', artifact_name)
+    return match[1] if match else ''
+
+
 def cleanup(repository, run_id, attempt, artifact_id, token):
     report = dict(status='retention-fallback', artifact_id=artifact_id,
                   artifact_name=f'toolchain-{run_id}-{attempt}')
@@ -75,10 +80,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--repository', required=True)
     parser.add_argument('--run-id', required=True)
-    parser.add_argument('--run-attempt', required=True)
+    parser.add_argument('--artifact-name', required=True)
     parser.add_argument('--artifact-id', required=True)
     args = parser.parse_args()
-    publish(cleanup(args.repository, args.run_id, args.run_attempt, args.artifact_id,
+    attempt = producer_attempt(args.run_id, args.artifact_name)
+    publish(cleanup(args.repository, args.run_id, attempt, args.artifact_id,
                     os.environ.get('GITHUB_TOKEN', '')))
 
 
