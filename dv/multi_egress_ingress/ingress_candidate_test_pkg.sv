@@ -10,6 +10,7 @@ package ingress_candidate_test_pkg;
     `include "ingress_performance.svh"
     `include "ingress_abort_overlap.svh"
     `include "ingress_transport.svh"
+    `include "ingress_production_sequences.svh"
 
     class ingress_candidate_scoreboard extends ingress_scoreboard;
         int clean_trace;
@@ -80,14 +81,15 @@ package ingress_candidate_test_pkg;
                 !uvm_config_db #(virtual ingress_trace_if)::get(this, "", "signals", cfg.signals))
                 `uvm_fatal("PRODUCTION_PINS", "Set the production observation interface and profile")
             if (!$value$plusargs("workload=%s", cfg.workload_name) ||
-                !(cfg.workload_name inside {"mixed", "scarcity", "contention", "malformed",
+                (targeted_ingress(cfg.workload_name) == null &&
+                 !(cfg.workload_name inside {"mixed", "scarcity", "contention", "malformed",
                                             "reset_reuse", "length_sweep", "perf01-60",
                                             "perf01-65", "perf01-1536", "perf01-mixed",
                                             "abort_overlap", "abort_neighbor",
                                             "perf-offset", "perf-independent", "perf-rotate", "perf-stall",
                                             "perf-incast-short", "perf-incast-long", "perf-queue-shape",
                                             "perf-port-shape", "perf-dual-shape", "perf-held-final",
-                                            "perf-beat130", "perf-small-max"}))
+                                            "perf-beat130", "perf-small-max", "closure_hazards"})))
                 `uvm_fatal("WORKLOAD", "Select a registered production workload")
             if (!$value$plusargs("record=%s", cfg.save_path))
                 `uvm_fatal("RECORD", "Set the production observation trace path")
@@ -136,7 +138,9 @@ package ingress_candidate_test_pkg;
 
         task run_phase(uvm_phase phase);
             ingress_workload workload;
+            ingress_targeted_workload targeted;
             phase.raise_objection(this);
+            targeted = targeted_ingress(cfg.workload_name);
             if (performance != null) begin
                 ingress_performance_workload aligned = new;
                 if (!uvm_config_db #(virtual ingress_packet_observe_if)::get(this, "", "packet_pins", aligned.sink_samples))
@@ -145,8 +149,15 @@ package ingress_candidate_test_pkg;
             end else if (cfg.workload_name inside {"abort_overlap", "abort_neighbor"}) begin
                 ingress_abort_overlap witness = new;
                 workload = witness;
-            end else
+            end else if (targeted != null) begin
+                targeted.observed = cfg.signals;
+                workload = targeted;
+            end else if (cfg.workload_name == "length_sweep")
                 workload = ingress_workload::type_id::create("traffic");
+            else begin
+                ingress_production_workload traffic = new;
+                workload = traffic;
+            end
             workload.ports = streams.cfg.ports;
             workload.capacity = streams.cfg.capacity;
             workload.max_frame = cfg.profile == SMALL ? 192 : 1536;
@@ -167,7 +178,7 @@ package ingress_candidate_test_pkg;
                     (cfg.workload_name == "abort_overlap"))
                     `uvm_fatal("ABORT_PREFIX_TRIGGER", "Write and abort did not occur as selected")
             end else
-                counts.verify(active_edges, scoreboard.oracle.canceled_statuses);
+                counts.verify(workload.active_budget, scoreboard.oracle.canceled_statuses);
             if (performance != null)
                 performance.verify();
             if ((packet_checker != null && (packet_checker.reference.finish() != "" ||

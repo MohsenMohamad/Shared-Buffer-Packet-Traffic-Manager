@@ -25,6 +25,10 @@ SOURCE_SET = 'verification/multi-egress-ingress/composed-sources.json'
 MUTATIONS = 'verification/multi-egress-ingress/mutations.json'
 TOP = 'ingress_candidate_top'
 PROFILES = {'primary': 0, 'small': 1}
+TARGETED_FAMILIES = ('ecn', 'dynamic', 'admission', 'prefix', 'primary_prefix', 'reset', 'overlap')
+TARGETED_CASES = tuple(f'targeted_{family}_{category}' for family in TARGETED_FAMILIES
+                       for category in ('directed', 'random'))
+DIRECTED_CASES = ('length_sweep', 'abort_neighbor', 'abort_overlap')
 SUPPLEMENTAL_PERFORMANCE = {
     'primary': ('perf-offset', 'perf-independent', 'perf-rotate', 'perf-stall',
                 'perf-incast-short', 'perf-incast-long', 'perf-queue-shape', 'perf-port-shape',
@@ -222,12 +226,17 @@ def cases(args, registry, boundary, profile):
             name = str(lengths[0]) if len(lengths) == 1 else 'mixed'
             yield f'perf01-{name}', 17, registry['perf01']['end_edge_exclusive'], False
         return
-    if args.workload in ('length_sweep', 'abort_overlap', 'abort_neighbor'):
+    if args.workload in DIRECTED_CASES:
         yield args.workload, 17, 1, False
         return
+    if args.workload in TARGETED_CASES:
+        seed = args.seed or 17
+        yield args.workload, seed, 1, seed == 17 and args.workload.endswith('_random')
+        return
     if args.directed:
-        for workload in ('abort_neighbor', 'abort_overlap', 'length_sweep'):
-            yield workload, 17, 1, False
+        for workload in (*DIRECTED_CASES, *(name for name in TARGETED_CASES if name.endswith('_directed'))):
+            if profile == 'primary' or 'primary_prefix' not in workload:
+                yield workload, 17, 1, False
         return
     if args.smoke:
         yield 'abort_neighbor', 17, 1, False
@@ -237,8 +246,14 @@ def cases(args, registry, boundary, profile):
         for seed in ([args.seed] if args.seed else registry['seeds']):
             yield workload, seed, registry['run_edges'], seed == registry['cold_replay_seed']
     if not args.workload and not args.seed:
-        for workload in ('length_sweep', 'abort_neighbor', 'abort_overlap'):
-            yield workload, 17, 1, False
+        for workload in (*DIRECTED_CASES, *TARGETED_CASES):
+            if profile == 'small' and 'primary_prefix' in workload:
+                continue
+            randomized = workload.endswith('_random')
+            yield workload, 17, 1, randomized
+            if randomized:
+                yield workload, 53, 1, False
+        yield 'closure_hazards', 17, registry['run_edges'], True
     if not args.workload and not args.seed and boundary in registry['long_contention']['boundaries']:
         long_run = registry['long_contention']
         yield 'contention', long_run['seed'], long_run['run_edges'], False
@@ -305,7 +320,7 @@ def main(argv=None):
     parser.add_argument('--profile', choices=PROFILES)
     parser.add_argument('--latency', type=int, choices=(1, 2))
     parser.add_argument('--boundary', choices=registry['boundaries'])
-    parser.add_argument('--workload', choices=[*registry['workloads'], 'length_sweep', 'abort_overlap', 'abort_neighbor'])
+    parser.add_argument('--workload', choices=[*registry['workloads'], *DIRECTED_CASES, *TARGETED_CASES, 'closure_hazards'])
     parser.add_argument('--seed', type=int, choices=registry['seeds'])
     parser.add_argument('--smoke', action='store_true')
     parser.add_argument('--performance', action='store_true')
@@ -354,8 +369,14 @@ def main(argv=None):
         args.profile = 'primary'
     if (args.smoke or args.directed) and (args.workload or args.seed or (args.smoke and args.directed)):
         parser.error('Select one registered smoke, directed, or individual case')
-    if args.workload in ('length_sweep', 'abort_overlap', 'abort_neighbor') and args.seed:
+    if ((args.workload in DIRECTED_CASES or
+         (args.workload and args.workload.endswith('_directed'))) and args.seed):
         parser.error('Directed witnesses use seed 17')
+
+    if args.workload and 'primary_prefix' in args.workload:
+        if args.profile not in (None, 'primary'):
+            parser.error('Expanded prefix witnesses require primary')
+        args.profile = 'primary'
 
     run = Run(args.output / f'tm20-{uuid4().hex[:12]}', source_paths=[
         REGISTRY, SOURCE_SET, MUTATIONS, 'tools/multi_egress_ingress.py', 'tools/dependencies.json',
@@ -395,7 +416,9 @@ def main(argv=None):
                         if args.native_coverage:
                             native_review(run, name, profile, latency, boundary)
                         if args.functional_comparison:
-                            functional_comparison(run, args, root, name, PROFILES[profile], registry['workloads'])
+                            random_workloads = [*registry['workloads'], 'closure_hazards',
+                                                *(case for case in TARGETED_CASES if case.endswith('_random'))]
+                            functional_comparison(run, args, root, name, PROFILES[profile], random_workloads)
     except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
         failure = binding if 'result' not in binding.data else Case(run, 'execution')
         failure.finish('TOOL_ERROR', str(error))
