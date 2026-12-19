@@ -296,3 +296,33 @@ The toolchain cleanup previously deleted the handoff after consumer failure.
 Cleanup now follows a successful aggregate of all requested checks. Failed-job
 reruns use the successful producer's original artifact identity and rerun
 installation validation. [Full retry with checkout failure](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/50402003987)
+
+## Ingress stage tail rewinds a prefix that committed on the abort edge
+
+Independent production simulation first detected `WRITE_GRANT` on edge 135
+in the small profile with L=1 and the production store, workload `mixed`,
+seed 17. The RTL candidate was `f7a135ede38edb34b040cead6d8fb83d6237243b`
+and DV was `dbff1fdd542b4bae093aef0a5801f83dc55b52fd`.
+The observer recorded lane 1's malformed TLAST and accepted prefix write
+on edge 122. A later 64-byte frame closed on edge 134. On edge 135 the
+writer selected a non-final stale stage entry. The new frame required a
+final position-zero write. [Accepted writes and abort](spec/ingress.md#write-and-publication)
+
+An abort concurrently accepting its own closed head advances the stage
+head. The tail rewind counts that accepted head in addition to the closed
+entries actually invalidated. The head and tail then refer to different
+addresses with zero closed entries. The next close writes at the tail and
+the next grant reads the stale head. Repair belongs on RTL PR #56.
+
+Public-interface reproducer: use an empty small/L=1 datapath with local
+reset and RUN per contract, a static limit of 16, no shaping and ready
+egress. On one ingress offer a 129-byte frame for destination/class 0/0.
+Offer eight full beats without gaps, then an early TLAST on the ninth
+full beat. The first closed cell competes while that ninth beat is
+serviced. After accepting the malformed TLAST, offer a legal 64-byte
+frame immediately, using the same tag and different payload. Expect one
+FRAME_ERROR, one COMMITTED and exact delivery of the second payload.
+On the ninth-beat service edge, the candidate commits the prefix. Its
+cleanup returns that cell. The successor must write its new final cell,
+publish the following edge and reach egress. For the legal neighbor put
+the early TLAST on the first beat, before any prefix can commit.

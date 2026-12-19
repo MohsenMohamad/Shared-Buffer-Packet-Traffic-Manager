@@ -8,6 +8,7 @@ package ingress_candidate_test_pkg;
     `include "uvm_macros.svh"
 
     `include "ingress_performance.svh"
+    `include "ingress_abort_overlap.svh"
     `include "ingress_transport.svh"
 
     class ingress_candidate_test extends uvm_test;
@@ -37,7 +38,8 @@ package ingress_candidate_test_pkg;
             if (!$value$plusargs("workload=%s", cfg.workload_name) ||
                 !(cfg.workload_name inside {"mixed", "scarcity", "contention", "malformed",
                                             "reset_reuse", "length_sweep", "perf01-60",
-                                            "perf01-65", "perf01-1536", "perf01-mixed"}))
+                                            "perf01-65", "perf01-1536", "perf01-mixed",
+                                            "abort_overlap", "abort_neighbor"}))
                 `uvm_fatal("WORKLOAD", "Select a registered production workload")
             if (!$value$plusargs("record=%s", cfg.save_path))
                 `uvm_fatal("RECORD", "Set the production observation trace path")
@@ -79,6 +81,9 @@ package ingress_candidate_test_pkg;
             if (performance != null) begin
                 ingress_performance_workload aligned = new;
                 workload = aligned;
+            end else if (cfg.workload_name inside {"abort_overlap", "abort_neighbor"}) begin
+                ingress_abort_overlap witness = new;
+                workload = witness;
             end else
                 workload = ingress_workload::type_id::create("traffic");
             workload.ports = streams.cfg.ports;
@@ -91,7 +96,14 @@ package ingress_candidate_test_pkg;
             packet_checker.verify();
             if (cfg.workload_name == "length_sweep")
                 counts.verify_length_sweep(workload.max_frame);
-            else
+            else if (cfg.workload_name inside {"abort_overlap", "abort_neighbor"}) begin
+                if (counts.frames != 2 || counts.grants != 2 || counts.aborts != 1 ||
+                    counts.statuses != 2 || packet_checker.reference.delivered_packets != 1)
+                    `uvm_fatal("ABORT_WITNESS_COUNT", "Incorrect abort/successor accounting")
+                if ((counts.abort_prefix_commit + counts.abort_prefix_cancel != 0) !=
+                    (cfg.workload_name == "abort_overlap"))
+                    `uvm_fatal("ABORT_PREFIX_TRIGGER", "Write and abort did not occur as selected")
+            end else
                 counts.verify(active_edges, scoreboard.oracle.canceled_statuses);
             if (performance != null)
                 performance.verify();

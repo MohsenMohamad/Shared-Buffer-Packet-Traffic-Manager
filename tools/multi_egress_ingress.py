@@ -110,15 +110,19 @@ def cases(args, registry, boundary):
             name = str(lengths[0]) if len(lengths) == 1 else 'mixed'
             yield f'perf01-{name}', 17, registry['perf01']['end_edge_exclusive'], False
         return
-    if args.workload == 'length_sweep':
-        yield 'length_sweep', 17, 1, False
+    if args.workload in ('length_sweep', 'abort_overlap', 'abort_neighbor'):
+        yield args.workload, 17, 1, False
         return
     if args.smoke:
+        yield 'abort_neighbor', 17, 1, False
         yield 'mixed', 17, 256, False
         return
     for workload in ([args.workload] if args.workload else registry['workloads']):
         for seed in ([args.seed] if args.seed else registry['seeds']):
             yield workload, seed, registry['run_edges'], seed == registry['cold_replay_seed']
+    if not args.workload and not args.seed:
+        for workload in ('length_sweep', 'abort_neighbor', 'abort_overlap'):
+            yield workload, 17, 1, False
     if not args.workload and not args.seed and boundary in registry['long_contention']['boundaries']:
         long_run = registry['long_contention']
         yield 'contention', long_run['seed'], long_run['run_edges'], False
@@ -143,7 +147,7 @@ def main(argv=None):
     parser.add_argument('--profile', choices=PROFILES)
     parser.add_argument('--latency', type=int, choices=(1, 2))
     parser.add_argument('--boundary', choices=registry['boundaries'])
-    parser.add_argument('--workload', choices=[*registry['workloads'], 'length_sweep'])
+    parser.add_argument('--workload', choices=[*registry['workloads'], 'length_sweep', 'abort_overlap', 'abort_neighbor'])
     parser.add_argument('--seed', type=int, choices=registry['seeds'])
     parser.add_argument('--smoke', action='store_true')
     parser.add_argument('--performance', action='store_true')
@@ -166,8 +170,8 @@ def main(argv=None):
         args.profile = 'primary'
     if args.smoke and (args.workload or args.seed):
         parser.error('Smoke has a registered workload and seed')
-    if args.workload == 'length_sweep' and args.seed:
-        parser.error('The directed sweep uses seed 17')
+    if args.workload in ('length_sweep', 'abort_overlap', 'abort_neighbor') and args.seed:
+        parser.error('Directed witnesses use seed 17')
 
     run = Run(args.output / f'tm20-{uuid4().hex[:12]}', source_paths=[
         REGISTRY, SOURCE_SET, 'tools/multi_egress_ingress.py', 'tools/dependencies.json',
