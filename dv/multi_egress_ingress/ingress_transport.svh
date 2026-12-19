@@ -237,6 +237,7 @@
         virtual ingress_transport_if transport;
         ingress_transport_reference transport_model;
         virtual ingress_trace_if trace;
+        int observed_file, replay_file;
 
         function new(string name, uvm_component parent);
             super.new(name, parent);
@@ -244,16 +245,33 @@
 
         function void build_phase(uvm_phase phase);
             int latency;
+            string observed_path, replay_path;
             super.build_phase(phase);
             if (!uvm_config_db #(virtual ingress_transport_if)::get(this, "", "transport", transport) ||
                 !uvm_config_db #(virtual ingress_trace_if)::get(this, "", "signals", trace) ||
                 !uvm_config_db #(int)::get(this, "", "latency", latency) || !(latency inside {1, 2}))
                 `uvm_fatal("TRANSPORT_PINS", "Set the physical TX observation interface and latency")
             transport_model = new(int'(reference.ports), latency);
+            if (!$value$plusargs("tx_record=%s", observed_path))
+                `uvm_fatal("TX_TRACE", "A physical TX trace path is required")
+            observed_file = $fopen(observed_path, "w");
+            if (observed_file == 0)
+                `uvm_fatal("TX_TRACE", "Unable to open the physical TX trace")
+            if ($value$plusargs("tx_replay=%s", replay_path)) begin
+                replay_file = $fopen(replay_path, "r");
+                if (replay_file == 0)
+                    `uvm_fatal("TX_REPLAY", "Unable to open the cold replay reference")
+            end
         endfunction
 
         virtual function void write(ingress_packet_observation item);
-            string alarm;
+            string alarm, line;
+            logic [$bits(transport_edge_t) + $bits(packet_edge_t) - 1:0] actual, wanted;
+            actual = {transport.pins, item.sampled};
+            $fdisplay(observed_file, "%h", actual);
+            if (replay_file != 0 && ($fgets(line, replay_file) == 0 ||
+                $sscanf(line, "%h", wanted) != 1 || actual !== wanted))
+                `uvm_fatal("TX_REPLAY", $sformatf("Cold replay differs at edge %0d", trace.pins.pre_edge))
             alarm = transport_model.observe(transport.pins, item.sampled, trace.pins, reference);
             if (alarm != "")
                 `uvm_fatal(alarm, $sformatf("Physical TX violation on edge %0d", trace.pins.pre_edge))
@@ -261,6 +279,14 @@
         endfunction
 
         function void verify();
+            string extra;
+            $fclose(observed_file);
+            if (replay_file != 0) begin
+                if ($fgets(extra, replay_file) != 0)
+                    `uvm_fatal("TX_REPLAY", "Cold replay has unconsumed physical observations")
+                $fclose(replay_file);
+                `uvm_info("TM20_TX_REPLAY_EXACT", "Physical packet and transport observations match", UVM_NONE)
+            end
             if (transport_model.state_view() != '0 || transport_model.issued == 0 ||
                 transport_model.captured == 0 || transport_model.retired == 0)
                 `uvm_fatal("TRANSPORT_DRAIN", "Outstanding or empty TX slot observations")

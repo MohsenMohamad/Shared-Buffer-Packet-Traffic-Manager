@@ -14,6 +14,7 @@ from uuid import uuid4
 
 from evidence import Case, IGNORED, ROOT, Run, completed, output, sha
 from hdl_dependencies import GitInputs, WorktreeInputs, hdl_dependencies
+from ingress_native_coverage import review
 from multi_egress_memory_tx import checked_toolchain
 
 REGISTRY = 'verification/multi-egress-ingress/campaigns.json'
@@ -91,6 +92,14 @@ def build(run, args, root, identity, uvm, profile, latency, boundary):
     flags = {'external-ram': ['-DTM20_EXTERNAL_RAM'], 'store': [],
              'standalone': ['-DTM20_COMPONENT'],
              'pools': ['-DTM20_COMPONENT', '-DTM20_REAL_POOLS']}[boundary]
+    if args.native_coverage:
+        coverage_config = case.path / 'ingress.vlt'
+        excluded = [source for source in sources if not source.startswith(
+            ('rtl/multi_egress/tm_ingress', 'rtl/multi_egress/tm_packet_datapath'))]
+        coverage_config.write_text("`verilator_config\n" +
+                                   ''.join(f'coverage_off -file "*{name}"\n' for name in [*excluded, str(uvm) + '/*']))
+        flags.extend([str(coverage_config), '--coverage-line', '--coverage-branch', '--coverage-expr',
+                      '--coverage-toggle', '--coverage-per-instance', '--coverage-max-width', '512'])
     step = case.execute([
         'verilator', '--binary', '--timing', '--assert', '--timescale', '1ns/1ps',
         '--top-module', TOP, '--Mdir', executable.parent, '-j', str(args.jobs),
@@ -119,24 +128,41 @@ def build(run, args, root, identity, uvm, profile, latency, boundary):
 
 def simulate(run, args, executable, name, workload, seed, edges, replay=None, retain_raw=False):
     case = Case(run, name, seed=seed)
-    samples = case.path / 'observations.hex'
+    samples = {'ingress': case.path / 'observations.hex'}
     command = [str(executable), f'+workload={workload}', f'+active_edges={edges}',
-               f'+verilator+seed+{seed}', f'+record={samples}']
+               f'+verilator+seed+{seed}', f"+record={samples['ingress']}"]
+    if name.startswith(('store-', 'external-ram-')):
+        samples['transport'] = case.path / 'transport.hex'
+        command.append(f"+tx_record={samples['transport']}")
     if replay:
-        command.append(f'+replay={replay}')
+        command.append(f"+replay={replay['ingress']}")
+        if 'transport' in replay:
+            command.append(f"+tx_replay={replay['transport']}")
+    native = case.path / 'native.dat'
+    if args.native_coverage:
+        command.append(f'+verilator+coverage+file+{native}')
     step = case.execute(command, timeout=args.timeout, cwd=case.path, stem='simulation')
     result, reason = completed(step, 'TM20_PRODUCTION_PASS')
-    if result == 'PASS' and (not samples.is_file() or samples.stat().st_size == 0):
+    if result == 'PASS' and any(not path.is_file() or path.stat().st_size == 0 for path in samples.values()):
         result, reason = 'FAIL', 'Missing sampled observations'
-    artifact = samples
-    if result == 'PASS':
-        artifact = samples.with_suffix('.hex.gz')
-        with samples.open('rb') as source, gzip.open(artifact, 'wb', compresslevel=3) as target:
-            shutil.copyfileobj(source, target)
-        if not retain_raw:
-            samples.unlink()
+    if result == 'PASS' and args.native_coverage and not native.is_file():
+        result, reason = 'TOOL_ERROR', 'Missing native coverage database'
+    artifacts = {}
+    for key, path in samples.items():
+        if not path.is_file():
+            continue
+        artifact = path
+        if result == 'PASS':
+            artifact = path.with_suffix('.hex.gz')
+            with path.open('rb') as source, gzip.open(artifact, 'wb', compresslevel=3) as target:
+                shutil.copyfileobj(source, target)
+            if not retain_raw:
+                path.unlink()
+        artifacts[f'{key}_trace'] = str(artifact)
+    if result == 'PASS' and args.native_coverage and not replay:
+        artifacts['native_coverage'] = str(native)
     case.finish(result, reason, parameters={'workload': workload, 'seed': seed, 'active_edges': edges},
-                artifacts={'observation_trace': str(artifact)} if artifact.is_file() else {})
+                artifacts=artifacts)
     return samples if result == 'PASS' and retain_raw else None
 
 
@@ -173,9 +199,30 @@ def simulate_pair(run, args, executable, config, workload, seed, edges, cold):
     baseline = simulate(run, args, executable, name, workload, seed, edges, retain_raw=cold)
     if cold and baseline:
         simulate(run, args, executable, name + '-replay', workload, seed, edges, replay=baseline)
-        baseline.unlink()
+        for trace in baseline.values():
+            trace.unlink()
     elif cold:
         Case(run, name + '-replay', seed=seed).finish('NOT_RUN', 'Baseline did not pass')
+
+
+def native_review(run, name, profile, latency, boundary):
+    case = Case(run, name + '-native-review')
+    databases = [record.data['artifacts']['native_coverage'] for record in run.cases
+                 if record.data['test'].startswith(name + '-') and
+                 'native_coverage' in record.data['artifacts']]
+    if not databases:
+        case.finish('NOT_RUN', 'No successful production observations for native coverage')
+        return
+    combined = case.path / 'combined.dat'
+    point_report = case.path / 'points.json'
+    step = case.execute(['verilator_coverage', '--write', combined, *databases], stem='aggregate')
+    if step['result'] != 'PASS':
+        case.finish(step['result'], step['first_failure'])
+        return
+    open_points = review(combined, point_report, {'profile': profile, 'latency': latency, 'boundary': boundary})
+    case.finish('FAIL' if open_points else 'PASS',
+                f'{open_points} unexplained production points' if open_points else None,
+                artifacts={'point_report': str(point_report), 'merged_coverage': str(combined)})
 
 
 def main(argv=None):
@@ -192,6 +239,7 @@ def main(argv=None):
     parser.add_argument('--smoke', action='store_true')
     parser.add_argument('--performance', action='store_true')
     parser.add_argument('--directed', action='store_true')
+    parser.add_argument('--native-coverage', action='store_true')
     parser.add_argument('--output', type=lambda value: Path(value).resolve(), default=ROOT / '.build/runs')
     parser.add_argument('--build-timeout', type=int, default=1800)
     parser.add_argument('--timeout', type=int, default=1200)
@@ -242,6 +290,8 @@ def main(argv=None):
                                      for case in cases(args, registry, boundary)]
                             for task in tasks:
                                 task.result()
+                        if args.native_coverage:
+                            native_review(run, name, profile, latency, boundary)
     except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
         failure = binding if 'result' not in binding.data else Case(run, 'execution')
         failure.finish('TOOL_ERROR', str(error))
