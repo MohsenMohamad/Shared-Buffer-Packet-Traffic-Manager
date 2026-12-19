@@ -61,36 +61,38 @@ jobs:
             exit 1
           fi
           git sparse-checkout set --no-cone --stdin <<'PATTERNS'
-            /.gitignore
-            /.github/actions/native-prerequisites/action.yml
-            /Makefile
-            /docs/spec/multi-egress-traffic-manager.md
-            /docs/spec/multi-egress-interfaces.md
-            /docs/spec/verification.md
-            /docs/spec/formal.md
-            /docs/spec/reset-timing.md
-            /dv/multi_egress_scheduler/
-            /tools/dependencies.json
-            /tools/doctor.py
-            /tools/evidence.py
-            /tools/failure_capture.py
-            /tools/formal_solver.py
-            /tools/frontend.py
-            /tools/frontend_qualification.py
-            /tools/multi_egress_declarations.py
-            /tools/multi_egress_scheduler.py
-            /tools/packages.lock.json
-            /tools/registry.py
-            /tools/qualify_scheduler.sh
-            /tools/run.py
-            /tools/setup.sh
-            /tools/setup_toolchain.py
-            /tools/symbolic_qualification.py
-            /tools/toolchain_cache.py
-            /verification/multi-egress-scheduler/suites.json
-            /verification/sources/multi-egress-scheduler-preparation.json
+          /.gitignore
+          /.github/actions/native-prerequisites/action.yml
+          /Makefile
+          /docs/spec/multi-egress-traffic-manager.md
+          /docs/spec/multi-egress-interfaces.md
+          /docs/spec/verification.md
+          /docs/spec/formal.md
+          /docs/spec/reset-timing.md
+          /dv/multi_egress_scheduler/
+          /tools/dependencies.json
+          /tools/doctor.py
+          /tools/evidence.py
+          /tools/failure_capture.py
+          /tools/formal_solver.py
+          /tools/frontend.py
+          /tools/frontend_qualification.py
+          /tools/multi_egress_declarations.py
+          /tools/multi_egress_scheduler.py
+          /tools/packages.lock.json
+          /tools/registry.py
+          /tools/qualify_scheduler.sh
+          /tools/run.py
+          /tools/setup.sh
+          /tools/setup_toolchain.py
+          /tools/symbolic_qualification.py
+          /tools/toolchain_cache.py
+          /verification/multi-egress-scheduler/suites.json
+          /verification/sources/multi-egress-scheduler-preparation.json
           PATTERNS
           git checkout --quiet --detach refs/ci/checkout
+          test -f .github/actions/native-prerequisites/action.yml
+          test -f Makefile
           test ! -e dv/designer
           git show -s --format='checkout=%H tree=%T' HEAD > .build/source-acquisition/identity.txt
           git rev-parse refs/remotes/origin/main >> .build/source-acquisition/identity.txt

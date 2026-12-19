@@ -219,7 +219,8 @@ class PolicyTests(unittest.TestCase):
             git(source, 'init', '-q', '-b', 'main')
             git(source, 'config', 'user.name', 'Fixture')
             git(source, 'config', 'user.email', 'fixture@example.invalid')
-            for path in ('Makefile', 'rtl/public.sv', 'dv/designer/private.sv'):
+            for path in ('Makefile', '.github/actions/native-prerequisites/action.yml',
+                         'rtl/public.sv', 'dv/designer/private.sv'):
                 file = source / path
                 file.parent.mkdir(parents=True, exist_ok=True)
                 file.write_text(path)
@@ -230,6 +231,8 @@ class PolicyTests(unittest.TestCase):
                                     env={**os.environ, 'CHECKOUT_TOKEN':'fixture', 'GITHUB_SHA':head,
                                          'GITHUB_SERVER_URL':f'file://{temp}', 'GITHUB_REPOSITORY':'source'})
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertTrue((target/'Makefile').is_file())
+            self.assertTrue((target/'.github/actions/native-prerequisites/action.yml').is_file())
             self.assertFalse((target/'rtl').exists())
             source.rename(Path(temp)/'unavailable')
             qualification = target/'qualify'
