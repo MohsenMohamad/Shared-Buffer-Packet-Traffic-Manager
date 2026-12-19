@@ -15,7 +15,7 @@ is used. The profile, latency, proof mode and depth appear in each manifest.
 | Group | Scope |
 | --- | --- |
 | cleanup | Observed mark, cyclic grants, deadline from the watched frame's accepted write count, ordered reclaim and exact terminal credit, with turnover covers. |
-| cleanup-rotation | Cursor, registered pending work, cyclic grants and immediate physical action. |
+| cleanup-rotation | Cursor, pending work, strict distance decrease, one-cell grant progress and immediate completion. |
 | prefix | Dense decisions, full header validation, protected/shared arithmetic and exact prefix grants. |
 | descriptor | A fixed symbolic descriptor through physical grant, RX, publication, binding, cleanup and final release. |
 | credit | Old credit availability, merged per-queue and unreserved deltas, conservation and pressure covers. |
@@ -26,3 +26,8 @@ is used. The profile, latency, proof mode and depth appear in each manifest.
 These groups retain separate BMC, prove and cover outcomes. The prefix checks actual decisions. It does not establish mandatory service
 for absent decisions. The TX group checks transport and presentation against
 the bound packet record.
+
+A pending lane remains RUN-active. On each intervening grant the cursor
+gets strictly closer to that lane, so it is selected within N_RX edges.
+The terminal grant completes immediately. The marked-prefix obligation
+ties that cadence to the number of physical writes at the mark edge.

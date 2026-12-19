@@ -211,6 +211,21 @@ module ingress_production_formal #(
                 c_repeated_turnover: cover (completed_before && watched_return && done);
             end
         end
+        for (genvar p = 0; p < N_RX; p++) begin : g_progress
+            wire selected = any_work && winner == rx_id_t'(p);
+            wire rx_id_t distance = rx_id_t'(p) - cursor;
+            always @(posedge clk) if (history && rst_n) begin
+                a_cleanup_no_run_pause: assert (!pending[p] || active);
+                if ($past(rst_n && pending[p] && !selected)) begin
+                    a_cleanup_distance_decreases: assert (distance < $past(distance));
+                    a_cleanup_unselected_stable: assert (pending[p] &&
+                                                          cleanup_remaining[p] == $past(cleanup_remaining[p]));
+                end
+                if ($past(rst_n && pending[p] && selected && !done))
+                    a_cleanup_one_cell_progress: assert (pending[p] &&
+                        cleanup_remaining[p] == $past(cleanup_remaining[p]) - cell_count_t'(1));
+            end
+        end
         if (CHECK_GROUP == 0)
             always @(posedge clk) if (history)
                 c_reset_pending: cover (!rst_n && $past(rst_n && watched_mark_seen && tracked));
