@@ -39,16 +39,19 @@ def combined_tree(root, candidate, dv):
     if merge.returncode == 0:
         return tree, None
     conflict_paths = fields[1:fields.index('', 1)] if '' in fields[1:] else fields[1:]
-    documentation = 'docs/bugs.md'
-    if merge.returncode != 1 or conflict_paths != [documentation]:
+    dv_metadata = {'docs/bugs.md', 'tests/toolchain/test_ci_policy.py'}
+    if merge.returncode != 1 or not conflict_paths or not set(conflict_paths) <= dv_metadata:
         raise ValueError(f'Unresolved candidate merge: {conflict_paths or merge.stderr.strip()}')
-    blob = git(ROOT, 'rev-parse', f'{dv}:{documentation}')
+    resolution = {}
     with TemporaryDirectory(dir=root.parent) as temporary:
         env = {**os.environ, 'GIT_INDEX_FILE': str(Path(temporary) / 'index')}
         git(ROOT, 'read-tree', tree, env=env)
-        git(ROOT, 'update-index', '--cacheinfo', f'100644,{blob},{documentation}', env=env)
+        for path in conflict_paths:
+            blob = git(ROOT, 'rev-parse', f'{dv}:{path}')
+            git(ROOT, 'update-index', '--cacheinfo', f'100644,{blob},{path}', env=env)
+            resolution[path] = {'source': dv, 'blob': blob}
         tree = git(ROOT, 'write-tree', env=env)
-    return tree, {documentation: {'source': dv, 'blob': blob}}
+    return tree, resolution
 
 
 def combined_checkout(root, candidate, registry):

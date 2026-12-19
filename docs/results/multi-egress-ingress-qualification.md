@@ -28,8 +28,8 @@ Main `d423a1afe25e6c5e6f821a155f54741eecfd2894`.
 RTL PR head `ed48b542fd360cd52765814fbdd56712799a098e`.
 The first composed run used DV `dbff1fdd542b4bae093aef0a5801f83dc55b52fd`
 and effective tree `1ba3c9d67169dd374050aa069d4b800bd0ccb2d9`.
-The combined checkout records the DV documentation blob when the two
-branches conflict on `docs/bugs.md`. The reduced witness used DV
+The combined checkout records the DV blobs selected on conflicts in
+`docs/bugs.md` and the CI selection unit test. The reduced witness used DV
 `63558a2a3ddc68680381286a82a26fbbda2554f7` and effective tree
 `a23f97ebc21bb0a45abb68b3c2ec9130fd436bad`.
 
