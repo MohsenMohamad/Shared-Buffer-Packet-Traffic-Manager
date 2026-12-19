@@ -185,8 +185,9 @@ Only superseded pull-request runs share a cancellation group. Every main push an
 
 The installation handoff has one-day retention. Cleanup runs after the CI
 summary confirms success of every requested job, including matrix entries.
-The producer publishes the original upload name, ID and attempt. Cleanup
-verifies those values against the artifact's run ID before deleting it.
+The producer publishes the original upload name and ID. The name encodes
+the original run and attempt. Cleanup verifies these values against artifact
+metadata before deleting it.
 Diagnostic artifacts retain their own retention and are outside cleanup.
 
 On a failed or cancelled run, use GitHub Actions' rerun-failed-jobs operation

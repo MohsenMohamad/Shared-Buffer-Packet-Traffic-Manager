@@ -7,7 +7,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
-from cleanup_toolchain_artifact import cleanup
+from cleanup_toolchain_artifact import cleanup, producer_attempt
 
 
 class WorkflowTests(unittest.TestCase):
@@ -57,9 +57,13 @@ class WorkflowTests(unittest.TestCase):
         job = self.jobs['cleanup-handoff']
         self.assertIn("needs.full-ci-summary.result == 'success'", job)
         self.assertIn('needs.prepare.outputs.artifact-id', job)
-        self.assertIn('needs.prepare.outputs.artifact-attempt', job)
+        self.assertIn('--artifact-name "${{ needs.prepare.outputs.artifact }}"', job)
         self.assertEqual(len(re.findall(r'^\s+actions: write$', self.workflow, re.M)), 1)
-        metadata = {'id': 55, 'name': 'toolchain-101-1', 'workflow_run': {'id': 101}}
+        name_from_original_producer = 'toolchain-101-1'
+        self.assertEqual(producer_attempt('101', name_from_original_producer), '1')
+        self.assertEqual(producer_attempt('102', name_from_original_producer), '')
+        self.assertEqual(producer_attempt('101', ''), '')
+        metadata = {'id': 55, 'name': name_from_original_producer, 'workflow_run': {'id': 101}}
         with patch('cleanup_toolchain_artifact.api_request', return_value=metadata) as api:
             self.assertEqual(cleanup('org/repo', '101', '2', '55', 'test')['status'], 'retention-fallback')
             self.assertEqual([c.args[0] for c in api.call_args_list], ['GET'])

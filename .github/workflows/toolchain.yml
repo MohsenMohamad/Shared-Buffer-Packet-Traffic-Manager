@@ -76,7 +76,6 @@ jobs:
       CXX: g++-14
     outputs:
       artifact: ${{ steps.handoff-identity.outputs.name }}
-      artifact-attempt: ${{ steps.handoff-identity.outputs.attempt }}
       artifact-id: ${{ steps.handoff.outputs.artifact-id }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -147,7 +146,7 @@ jobs:
       - name: Publish original handoff identity
         id: handoff-identity
         run: |
-          printf 'name=toolchain-%s-%s\nattempt=%s\n' "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+          printf 'name=toolchain-%s-%s\n' "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
       - name: Retain preparation provenance and diagnostics
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -657,7 +656,7 @@ jobs:
           python3 tools/cleanup_toolchain_artifact.py \
             --repository "$GITHUB_REPOSITORY" \
             --run-id "$GITHUB_RUN_ID" \
-            --run-attempt "${{ needs.prepare.outputs.artifact-attempt }}" \
+            --artifact-name "${{ needs.prepare.outputs.artifact }}" \
             --artifact-id "${{ needs.prepare.outputs.artifact-id }}"
       - name: Handoff ${{ steps.cleanup.outputs.status }}
         run: echo "Diagnostic and result artifacts are preserved."

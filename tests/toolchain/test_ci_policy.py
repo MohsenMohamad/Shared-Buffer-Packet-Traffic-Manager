@@ -193,7 +193,7 @@ class PolicyTests(unittest.TestCase):
         workflow = (ROOT / '.github/workflows/toolchain.yml').read_text()
         cleanup = workflow.split('  cleanup-handoff:\n')[1].split('  full-ci-summary:')[0]
         self.assertIn("needs.full-ci-summary.result == 'success'", cleanup)
-        self.assertIn('needs.prepare.outputs.artifact-attempt', cleanup)
+        self.assertIn('--artifact-name "${{ needs.prepare.outputs.artifact }}"', cleanup)
         self.assertIn('artifact: ${{ steps.handoff-identity.outputs.name }}', workflow)
         self.assertNotIn('pull_request_target', workflow)
         self.assertIn('smoke-ci","affected-ci","full-ci', workflow)
