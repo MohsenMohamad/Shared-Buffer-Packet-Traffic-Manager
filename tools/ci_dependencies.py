@@ -69,8 +69,11 @@ def impact(root, revisions, changed, registry):
     if REGISTRY in changed:
         raise ValueError('Campaign registration changed')
     base, head = (GitInputs(root, revision) for revision in revisions)
-    baseline_registry = json.loads(base.read(REGISTRY))
-    if not registry or baseline_registry != registry or json.loads(head.read(REGISTRY)) != registry:
+    baseline_registry = {name: row for name, row in json.loads(base.read(REGISTRY)).items()
+                         if name != '_execution'}
+    proposed_registry = {name: row for name, row in json.loads(head.read(REGISTRY)).items()
+                         if name != '_execution'}
+    if not registry or baseline_registry != registry or proposed_registry != registry:
         raise ValueError('Campaign registration missing or divergent')
     result = {suite: set() for suite in registry}
     for suite, record in registry.items():
@@ -98,10 +101,21 @@ def impact(root, revisions, changed, registry):
             if len(modes) == 1 and modes[0] in ('100644', '100755'):
                 continue
         raise ValueError(f'Unclassified dependency impact: {path}')
-    for suite, record in registry.items():
+    resolved = set()
+
+    def propagate(suite):
+        if suite in resolved:
+            return
+        record = registry[suite]
         for observed in record.get('observes', []):
+            propagate(observed)
             result[suite].update(path for path in result[observed]
                                  if path.startswith(('rtl/', 'docs/spec/')))
         for component in record.get('integrates', []):
+            propagate(component)
             result[suite].update(result[component])
+        resolved.add(suite)
+
+    for suite in registry:
+        propagate(suite)
     return {name: sorted(paths) for name, paths in result.items()}

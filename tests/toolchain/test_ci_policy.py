@@ -12,6 +12,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'tools'))
 from ci_policy import DEDICATED_BRANCH, complete_paths, paths_between, plan, qualification, request
 from ci_dependencies import REGISTRY
+from ci_registration import campaigns
 from check_light import syntax, units
 import toolchain_cache as cache
 
@@ -139,7 +140,7 @@ class PolicyTests(unittest.TestCase):
             git('config', 'user.name', 'Fixture')
             git('config', 'user.email', 'fixture@example.invalid')
             registry = json.loads((ROOT / REGISTRY).read_text())
-            for block, record in registry.items():
+            for block, record in campaigns(registry).items():
                 record.pop('projection', None)
                 record['manifests'] = [block] if block in ('pools', 'queues', 'scheduler', 'memory') else []
                 if record['manifests']:
@@ -165,19 +166,20 @@ class PolicyTests(unittest.TestCase):
                 ('docs/spec/ingress.md', {'ingress','datapath'}, 2),
                 ('rtl/include/leaf.svh', {'pools','queues','scheduler','memory',
                                          'pools-designer','queues-designer','scheduler-designer','memory-designer','datapath'}, 2),
-                ('shared.svh', set(registry), 3),
-                ('tools/setup.sh', set(registry), 3),
-                ('.github/workflows/toolchain.yml', set(registry), 3),
-                (REGISTRY, set(registry), 3),
+                ('shared.svh', set(campaigns(registry)) - {'blind-study'}, 3),
+                ('tools/setup.sh', set(campaigns(registry)) - {'blind-study'}, 3),
+                ('.github/workflows/toolchain.yml', set(campaigns(registry)) - {'blind-study'}, 3),
             )
             for filename, expected, tier in cases:
                 with self.subTest(filename=filename):
                     git('switch', '--detach', base)
-                    write(filename, '// change\n' if filename != REGISTRY else '{}')
+                    write(filename, '// change\n')
                     git('add', '.')
                     git('commit', '-qm', 'One change')
                     head = git('rev-parse', 'HEAD')
-                    selected = plan('pull_request', self.event(), paths_between(root, base, head), (base, head), root)
+                    event = self.event()
+                    event['pull_request']['base']['sha'] = base
+                    selected = plan('pull_request', event, paths_between(root, base, head), (base, head), root)
                     self.assertEqual(selected['tier'], tier)
                     self.assertEqual({suite for suite, row in selected['scopes'].items() if row['requested']}, expected)
             git('switch', '--detach', base)
@@ -186,7 +188,7 @@ class PolicyTests(unittest.TestCase):
             head = git('rev-parse', 'HEAD')
             changed = paths_between(root, base, head)
             self.assertEqual(set(changed), {'rtl/pools.sv', 'rtl/renamed.sv'})
-            self.assertEqual(plan('pull_request', self.event(), changed, (base, head), root)['tier'], 3)
+            self.assertEqual(plan('pull_request', event, changed, (base, head), root)['tier'], 3)
             self.assertEqual(plan('pull_request', self.event(), None, None, root)['tier'], 3)
 
     def test_workflow_reuses_original_handoff_and_cleans_only_after_validated_success(self):

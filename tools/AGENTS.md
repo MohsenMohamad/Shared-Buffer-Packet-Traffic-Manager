@@ -7,3 +7,6 @@ functional coverage decisions in SV/UVM or the formal harness.
 
 Follow the [root ownership and preparation policy](../AGENTS.md#separate-rtl-and-independent-dv-ownership)
 for role-specific source access and task gates.
+
+Apply the [root hosted CI registration rule](../AGENTS.md#hosted-ci-iteration)
+when changing a campaign, executable entry or its dependencies.

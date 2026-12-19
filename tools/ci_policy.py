@@ -9,13 +9,12 @@ import time
 from urllib.error import HTTPError, URLError
 
 from ci_dependencies import REGISTRY, impact
+from ci_registration import campaigns, read_registry
 from cleanup_toolchain_artifact import api_request
 
 # Only orientation/prose documents are cosmetic. Never allow all docs or *.md.
 COSMETIC = frozenset(('README.md',))
 LABELS = {'smoke-ci': 1, 'affected-ci': 2, 'full-ci': 3}
-CAPABILITY = ('uvm', 'uvm-dpi', 'formal', 'synth', 'frontends', 'formal-symbols', 'multi-egress-declarations')
-NORMAL_JOBS = ('pool-preparation', 'queue-qualification', 'ingress-preparation')
 MEMORY_TX = 'memory-tx-qualification'
 FINAL_GATE = 'memory-tx-final-gate'
 NATIVE_REVIEW = 'memory-tx-native-review'
@@ -103,24 +102,20 @@ def request(name, event, paths):
 
 def plan(name, event, paths, revisions, root):
     requested, route, reason = request(name, event, paths)
-    try:
-        registry = json.loads((root / REGISTRY).read_text())
-    except (OSError, ValueError):
-        registry = None
-    trusted = revisions[0] if revisions else 'refs/remotes/origin/main'
-    if registry is None or (paths and REGISTRY in paths):
-        try:
-            baseline = json.loads(subprocess.check_output(
-                ['git', 'show', f'{trusted}:{REGISTRY}'], cwd=root, timeout=30, stderr=subprocess.DEVNULL))
-        except subprocess.CalledProcessError:
-            baseline = None
-        if baseline is not None:
-            registry = baseline
-    if not isinstance(registry, dict) or not registry:
-        raise ValueError('No valid hosted campaign registration')
+    base = revisions[0] if revisions else None
+    if name == 'pull_request' and revisions:
+        base = event['pull_request']['base']['sha']
+    document = read_registry(root, base)
+    registry, execution = campaigns(document), document['_execution']
+    ordinary_suites = {suite for suite, row in registry.items() if row['class'] != 'dedicated'}
+    normal_jobs = sorted({job for row in registry.values() for job in row['jobs']} - {MEMORY_TX})
     affected = {suite: [] for suite in registry}
     tier = requested
-    if route in ('normal', 'normal-final') and requested in (1, 2):
+    if name == 'pull_request' and paths and REGISTRY in paths and requested >= 2:
+        tier = 3
+        route = 'normal-final' if route == 'final' else route
+        reason += '. Campaign registration changed'
+    if route in ('normal', 'normal-final') and tier in (1, 2):
         try:
             affected = impact(root, revisions, paths, registry)
         except (KeyError, TypeError, OSError, ValueError, SyntaxError, subprocess.SubprocessError) as error:
@@ -133,47 +128,52 @@ def plan(name, event, paths, revisions, root):
                 if not paths:
                     affected = {suite: ['<scope unavailable>'] for suite in registry}
     ordinary = route in ('normal', 'normal-final')
-    selected = {suite for suite, relevant in affected.items() if relevant}
+    selected = {suite for suite in ordinary_suites if affected[suite]}
     if ordinary and tier == 3:
-        selected = set(registry)
+        selected = ordinary_suites
         if paths:
             for suite in selected:
                 if not affected[suite]:
                     affected[suite] = paths
-    cap = list(CAPABILITY) if ordinary and tier >= 2 else []
+    cap = list(execution['capability']) if ordinary and tier >= 2 else []
     if ordinary and tier == 1:
-        cap = ['smoke-core', *(case for suite in sorted(selected) for case in registry[suite]['smoke'])]
+        cap = [*execution['smoke'], *(case for suite in sorted(selected) for case in registry[suite]['smoke'])]
     blocks = sorted({gate for suite in selected for gate in registry[suite]['gates']}) if tier >= 2 else []
     if ('scheduler' in selected and tier >= 2
             and event.get('inputs', {}).get('scheduler_safety') == 'composed'):
-        blocks.extend(('scheduler-formal-prove-pdr', 'scheduler-formal-prove', 'scheduler-formal-bmc'))
+        blocks.extend(registry['scheduler'].get('composed', []))
     jobs = {job for suite in selected for job in registry[suite]['jobs']} if tier >= 2 else set()
     final = route in ('final', 'normal-final')
     mode = ('archive' if route == 'archive' else 'coverage' if route == 'coverage'
             else 'complete' if MEMORY_TX in jobs or final else 'independent' if tier >= 2 else 'light')
     expected = {'repository': True, 'policy': True, 'prepare': tier > 0,
                 'capability': bool(cap), 'block-gates': bool(blocks),
-                **{job: job in jobs for job in NORMAL_JOBS},
+                **{job: job in jobs for job in normal_jobs},
                 MEMORY_TX: mode in ('complete', 'coverage'), NATIVE_REVIEW: final or mode in ('coverage', 'archive'),
                 FINAL_GATE: final}
     matrix = [f'{prefix}-{case}' for prefix, cases in (('capability', cap), ('block-gate', blocks)) for case in cases]
     if expected[MEMORY_TX]:
-        boundaries = 'A B C formal partitions mutations' if mode == 'complete' else 'A B C'
+        memory_matrix = execution['workflows']['toolchain.yml'][MEMORY_TX]['matrix']
+        coverage, complete = [json.loads(value) for value in re.findall(r"'(\[[^']+\])'", memory_matrix['boundary'])]
+        boundaries = complete if mode == 'complete' else coverage
         matrix.extend(f'memory-tx-{profile}-l{latency}-{boundary}'
-                      for profile in ('small', 'primary') for latency in (1, 2)
-                      for boundary in boundaries.split())
+                      for profile in memory_matrix['profile'] for latency in memory_matrix['latency']
+                      for boundary in boundaries)
     scopes = {}
     for suite in registry:
         if suite in selected:
             why = 'complete regression' if tier == 3 else 'affected by registered inputs'
         elif suite == 'memory' and not ordinary:
             why = 'specialized Memory/TX route'
+        elif suite not in ordinary_suites:
+            why = 'dedicated workflow'
         else:
             why = 'outside the requested tier' if tier < 2 or not ordinary else 'verified independence'
         scopes[suite] = {'requested': suite in selected or (suite == 'memory' and not ordinary),
                          'reason': why, 'paths': affected[suite]}
     return dict(tier=tier, requested_tier=requested, reason=reason, route=route, capability=cap, block_gates=blocks,
-                memory_tx=mode, memory_tx_final=final, expected=expected, matrix=matrix, scopes=scopes)
+                memory_tx=mode, memory_tx_final=final, expected=expected, matrix=matrix, scopes=scopes,
+                jobs=sorted(jobs & set(normal_jobs)))
 
 
 def run_jobs(repository, run_id, token):
@@ -211,7 +211,8 @@ def qualification(needs, jobs):
             problems.append(f'{name} ({result}, expected {required})')
     required_jobs = {*selection['matrix'], 'repository / repository-contracts', 'repository / python-unit-syntax',
                      'policy', *(('prepare-toolchain',) if selection['expected']['prepare'] else ()),
-                     *(job for job in (*NORMAL_JOBS, NATIVE_REVIEW, FINAL_GATE) if selection['expected'][job])}
+                     *selection['jobs'],
+                     *(job for job in (NATIVE_REVIEW, FINAL_GATE) if selection['expected'][job])}
     actual = {}
     for job in jobs:
         name = re.sub(r' / run$', '', job['name'])
@@ -285,8 +286,8 @@ def main():
     except (KeyError, TypeError, OSError, ValueError, subprocess.SubprocessError) as error:
         print('Diff unavailable:', error)
     selection = plan(name, event, paths, revisions, root)
-    output = {key: selection[key] for key in ('capability', 'block_gates', 'memory_tx', 'memory_tx_final')}
-    output.update({job.replace('-', '_'): selection['expected'][job] for job in ('prepare', *NORMAL_JOBS)})
+    output = {key: selection[key] for key in ('capability', 'block_gates', 'memory_tx', 'memory_tx_final', 'jobs')}
+    output['prepare'] = selection['expected']['prepare']
     output['plan'] = selection
     with open(os.environ['GITHUB_OUTPUT'], 'a') as stream:
         for key, value in output.items():

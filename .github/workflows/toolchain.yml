@@ -54,9 +54,7 @@ jobs:
       prepare: ${{ steps.decision.outputs.prepare }}
       capability: ${{ steps.decision.outputs.capability }}
       block_gates: ${{ steps.decision.outputs.block_gates }}
-      pool_preparation: ${{ steps.decision.outputs.pool_preparation }}
-      queue_qualification: ${{ steps.decision.outputs.queue_qualification }}
-      ingress_preparation: ${{ steps.decision.outputs.ingress_preparation }}
+      jobs: ${{ steps.decision.outputs.jobs }}
       memory_tx: ${{ steps.decision.outputs.memory_tx }}
       memory_tx_final: ${{ steps.decision.outputs.memory_tx_final }}
     steps:
@@ -185,7 +183,7 @@ jobs:
       artifact: ${{ needs.prepare.outputs.artifact }}
   pool-preparation:
     needs: [policy, prepare]
-    if: ${{ needs.policy.outputs.pool_preparation == 'true' }}
+    if: ${{ contains(fromJSON(needs.policy.outputs.jobs || '[]'), 'pool-preparation') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     env:
@@ -245,7 +243,7 @@ jobs:
           if-no-files-found: error
   queue-qualification:
     needs: [policy, prepare]
-    if: ${{ needs.policy.outputs.queue_qualification == 'true' }}
+    if: ${{ contains(fromJSON(needs.policy.outputs.jobs || '[]'), 'queue-qualification') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     env:
@@ -594,7 +592,7 @@ jobs:
   ingress-preparation:
     name: ingress-preparation
     needs: [policy, prepare]
-    if: ${{ needs.policy.outputs.ingress_preparation == 'true' }}
+    if: ${{ contains(fromJSON(needs.policy.outputs.jobs || '[]'), 'ingress-preparation') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:

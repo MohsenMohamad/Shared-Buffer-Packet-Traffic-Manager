@@ -111,10 +111,12 @@ jobs:
           tar --zstd -xpf .build/toolchain-transfer/toolchain.tar.zst
           python3 tools/toolchain_cache.py validate
       - name: Qualify installed versions and selected capability
-        if: ${{ !startsWith(inputs.gate, 'scheduler-') && !startsWith(inputs.gate, 'memory-tx-') && !startsWith(inputs.gate, 'designer-') && !startsWith(inputs.gate, 'smoke-') }}
+        id: campaign-capability
+        if: ${{ contains(fromJSON('["uvm","uvm-dpi","formal","synth","frontends","formal-symbols","multi-egress-declarations"]'), inputs.gate) }}
         run: make ci JOBS=2 RUN_ARGS='--test doctor --test repo --test unit --test lint --test ${{ inputs.gate }}'
       - name: Run memory and TX designer simulation and lint
-        if: ${{ startsWith(inputs.gate, 'designer-tx-') }}
+        id: campaign-memory-designer
+        if: ${{ contains(fromJSON('["designer-tx-primary-1","designer-tx-primary-2","designer-tx-small-1","designer-tx-small-2"]'), inputs.gate) }}
         env:
           DESIGNER_TX_GATE: ${{ inputs.gate }}
         run: |
@@ -130,7 +132,8 @@ jobs:
           variant=${DESIGNER_TX_GATE#designer-tx-}
           python3 dv/designer/memory_tx_sta.py --profile "${variant%-*}" --latency "${variant##*-}"
       - name: Run independent memory and TX preparation
-        if: ${{ startsWith(inputs.gate, 'memory-tx-') }}
+        id: campaign-memory
+        if: ${{ contains(fromJSON('["memory-tx-primary-1","memory-tx-primary-2","memory-tx-small-1","memory-tx-small-2"]'), inputs.gate) }}
         env:
           MEMORY_TX_GATE: ${{ inputs.gate }}
         run: |
@@ -149,7 +152,8 @@ jobs:
           SCHEDULER_GATE: ${{ inputs.gate }}
         run: make multi-egress-scheduler-preparation JOBS=2 RUN_ARGS="--profile ${SCHEDULER_GATE#scheduler-}"
       - name: Qualify the exact production scheduler revision
-        if: ${{ !cancelled() && steps.validation.outcome == 'success' && startsWith(inputs.gate, 'scheduler-') }}
+        id: campaign-scheduler
+        if: ${{ !cancelled() && steps.validation.outcome == 'success' && contains(fromJSON('["scheduler-primary","scheduler-small","scheduler-formal-cover","scheduler-formal-partitioned","scheduler-formal-prove-pdr","scheduler-formal-prove","scheduler-formal-bmc"]'), inputs.gate) }}
         env:
           SCHEDULER_GATE: ${{ inputs.gate }}
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
@@ -182,14 +186,16 @@ jobs:
             SCHEDULER_FORMAL_MODE=focused tools/qualify_scheduler.sh "$rtl" "${SCHEDULER_GATE#scheduler-}" "$dv"
           fi
       - name: Smoke and map the production resource pools
-        if: ${{ inputs.gate == 'designer-pools' }}
+        id: campaign-pools
+        if: ${{ contains(fromJSON('["designer-pools"]'), inputs.gate) }}
         run: |
           source .tools/activate.sh
           python3 dv/designer/multi_egress_pools.py --jobs 2
           python3 dv/designer/multi_egress_pools_sta.py --profile primary
           python3 dv/designer/multi_egress_pools_sta.py --profile small
       - name: Smoke and map the compact queues
-        if: ${{ inputs.gate == 'designer-queues' }}
+        id: campaign-queues
+        if: ${{ contains(fromJSON('["designer-queues"]'), inputs.gate) }}
         run: |
           source .tools/activate.sh
           for profile in primary small; do
@@ -197,7 +203,8 @@ jobs:
             python3 dv/designer/multi_egress_queues_sta.py --profile "$profile" --measure-only
           done
       - name: Smoke and map the scheduler candidate
-        if: ${{ inputs.gate == 'designer-scheduler' }}
+        id: campaign-scheduler-designer
+        if: ${{ contains(fromJSON('["designer-scheduler"]'), inputs.gate) }}
         run: |
           source .tools/activate.sh
           original_rtl=$(PYTHONPATH=dv/designer python3 -c 'from scheduler_sources import ORIGINAL_RTL; print(ORIGINAL_RTL)')
@@ -211,20 +218,40 @@ jobs:
             python3 dv/designer/multi_egress_scheduler_sta.py --profile "$profile" --original \
               --fixture scheduler --fixture scheduler-queue --measure-only
           done
-      - name: Run representative smoke cases
-        if: ${{ startsWith(inputs.gate, 'smoke-') }}
-        env:
-          SMOKE_GATE: ${{ inputs.gate }}
+      - name: Run smoke-core
+        id: campaign-smoke-core
+        if: ${{ inputs.gate == 'smoke-core' }}
         run: |
           source .tools/activate.sh
-          case "$SMOKE_GATE" in
-            smoke-core) make ci JOBS=2 RUN_ARGS='--test lint --test multi-egress-declarations' ;;
-            smoke-pools) python3 dv/designer/multi_egress_pools.py --jobs 2 ;;
-            smoke-queues) python3 dv/designer/multi_egress_queues.py --profile small --jobs 2 ;;
-            smoke-scheduler) python3 dv/designer/multi_egress_scheduler.py --profile small --jobs 2 ;;
-            smoke-memory) python3 dv/designer/memory_tx_smoke.py --profile small --latency 1 --jobs 2 ;;
-            *) exit 2 ;;
-          esac
+          make ci JOBS=2 RUN_ARGS='--test lint --test multi-egress-declarations'
+
+      - name: Run smoke-pools
+        id: campaign-smoke-pools
+        if: ${{ inputs.gate == 'smoke-pools' }}
+        run: |
+          source .tools/activate.sh
+          python3 dv/designer/multi_egress_pools.py --jobs 2
+
+      - name: Run smoke-queues
+        id: campaign-smoke-queues
+        if: ${{ inputs.gate == 'smoke-queues' }}
+        run: |
+          source .tools/activate.sh
+          python3 dv/designer/multi_egress_queues.py --profile small --jobs 2
+
+      - name: Run smoke-scheduler
+        id: campaign-smoke-scheduler
+        if: ${{ inputs.gate == 'smoke-scheduler' }}
+        run: |
+          source .tools/activate.sh
+          python3 dv/designer/multi_egress_scheduler.py --profile small --jobs 2
+
+      - name: Run smoke-memory
+        id: campaign-smoke-memory
+        if: ${{ inputs.gate == 'smoke-memory' }}
+        run: |
+          source .tools/activate.sh
+          python3 dv/designer/memory_tx_smoke.py --profile small --latency 1 --jobs 2
       - name: Retain manifests, separate logs, coverage, traces and mapped netlists
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

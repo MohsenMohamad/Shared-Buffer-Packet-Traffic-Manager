@@ -86,22 +86,41 @@ main push does not request the historical final review.
 
 ### Register a campaign
 
-Add its source manifests, scoped paths, hosted gates and jobs to
-[the CI suite registry](../../verification/ci-suites.json). List related design
-inputs in the manifests, explicit cross-block boundary dependencies under
-`integrates`, and the production inputs a designer suite observes under
-`observes`. Designer-only changes may request their own checks. Register each
-new standalone production route when it becomes available. The ingress
-preparation route still reports the unbound candidate as `NOT_RUN`.
+Register each hardware block, hosted campaign, job and executable matrix
+entry in [verification/ci-suites.json](../../verification/ci-suites.json).
+An existing campaign can add cases under its current registration when its
+scope and dependencies still apply.
 
-The policy uses the complete Git merge-base diff and both revisions' source
-registrations. It follows production include directives and checks lookup
-candidates for shadowing while treating private verification sources as opaque
-registered inputs. Shared and unknown changes promote a qualification request
-to Tier 3. Changed registrations also promote it. A proposed removal cannot
-erase the base registration. Tier 1 uses representative cases when scope is
-uncertain. A manual affected dispatch compares the dispatched commit with
-`origin/main` from its checkout.
+1. Register its source manifests or scoped dependencies. Add cross-block
+   relationships under `integrates` and designer relationships under
+   `observes`. Bare prefixes and directory scopes can match future
+   files. Concrete filenames, manifests and public targets must exist.
+2. Add standalone hosted jobs under `jobs`, or add reusable executor
+   entries under `gates`, `smoke` or the existing composed route.
+   A standalone job uses the policy job selection and belongs in
+   `full-ci-summary`. Mark each reusable execution selector with a
+   `campaign-*` step ID. Keep the actual commands in the workflow.
+3. Classify other workflow jobs and matrices in `_execution.workflows`.
+   Register shared capabilities, dedicated routes and local Make targets
+   explicitly. A public Make target can inherit its campaign's scope.
+   Internal Make helpers use an underscore prefix. Individual test cases
+   and data-driven shard contents inherit the enclosing campaign.
+4. Run `python3 tools/check_ci_registration.py` and demonstrate correct
+   selection, execution and summary behavior. The same check runs in
+   Tier 0 on every PR.
+
+The policy checks the complete Git merge-base diff and both revisions'
+registrations. It checks production include resolution and treats private
+verification sources as opaque registered inputs. Shared or unknown impact
+promotes an affected qualification request to Tier 3. A registration change
+also selects Tier 3 and includes proposed additions alongside the existing
+mandatory scope. To remove or replace an obligation, first land a reviewed
+decision and its exact obligation key under `_execution.migrations` on the
+base. An introducing PR cannot approve its own removal.
+
+The ingress preparation route reports the unbound candidate as `NOT_RUN`.
+Tier 1 uses representative cases when scope is uncertain. A manual affected
+dispatch compares the dispatched commit with the checked-out `origin/main`.
 
 ### Maintainer setup
 
