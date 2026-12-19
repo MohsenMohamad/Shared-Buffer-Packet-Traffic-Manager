@@ -185,6 +185,9 @@ def simulate(run, args, executable, name, workload, seed, edges, replay=None, re
     if mutation:
         command.extend([f"+mutation_detector={mutation['detector']}", f"+mutation_edge={mutation['edge']}",
                         f"+mutation_clean={clean['ingress']}"])
+    coverage = case.path / 'production-functional.txt'
+    if not mutation and not replay:
+        command.append(f'+functional_record={coverage}')
     native = case.path / 'native.dat'
     if args.native_coverage:
         command.append(f'+verilator+coverage+file+{native}')
@@ -195,6 +198,8 @@ def simulate(run, args, executable, name, workload, seed, edges, replay=None, re
         result, reason = 'FAIL', 'Designer assertion or infrastructure terminated before independent detection'
     if result == 'PASS' and any(not path.is_file() or path.stat().st_size == 0 for path in samples.values()):
         result, reason = 'FAIL', 'Missing sampled observations'
+    if result == 'PASS' and not (mutation or replay) and (not coverage.is_file() or not coverage.stat().st_size):
+        result, reason = 'FAIL', 'No successful production functional observations'
     if result == 'PASS' and args.native_coverage and not native.is_file():
         result, reason = 'TOOL_ERROR', 'Missing native coverage database'
     artifacts = {}
@@ -209,6 +214,8 @@ def simulate(run, args, executable, name, workload, seed, edges, replay=None, re
             if not retain_raw:
                 path.unlink()
         artifacts[f'{key}_trace'] = str(artifact)
+    if result == 'PASS' and coverage.is_file():
+        artifacts['functional_observations'] = str(coverage)
     if result == 'PASS' and args.native_coverage and not replay:
         artifacts['native_coverage'] = str(native)
     case.finish(result, reason, parameters={'workload': workload, 'seed': seed, 'active_edges': edges},

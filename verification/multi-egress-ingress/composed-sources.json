@@ -44,7 +44,8 @@
     "dv/multi_egress_ingress/ingress_performance.svh",
     "dv/multi_egress_ingress/ingress_transport.svh",
     "dv/multi_egress_ingress/ingress_abort_overlap.svh",
-    "dv/multi_egress_ingress/ingress_production_sequences.svh"
+    "dv/multi_egress_ingress/ingress_production_sequences.svh",
+    "dv/multi_egress_ingress/ingress_production_bins.svh"
   ],
   "include_dirs": [
     "rtl/include/multi_egress",

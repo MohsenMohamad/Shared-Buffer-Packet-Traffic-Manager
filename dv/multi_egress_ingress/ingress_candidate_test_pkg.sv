@@ -11,6 +11,7 @@ package ingress_candidate_test_pkg;
     `include "ingress_abort_overlap.svh"
     `include "ingress_transport.svh"
     `include "ingress_production_sequences.svh"
+    `include "ingress_production_bins.svh"
 
     class ingress_candidate_scoreboard extends ingress_scoreboard;
         int clean_trace;
@@ -63,6 +64,8 @@ package ingress_candidate_test_pkg;
         ingress_sampler sampler;
         ingress_candidate_scoreboard scoreboard;
         ingress_workload_counts counts;
+        ingress_production_bins observed_bins;
+        string coverage_path;
         ingress_packet_monitor packet_monitor;
         ingress_transport_checker packet_checker;
         ingress_performance_observer performance;
@@ -110,10 +113,18 @@ package ingress_candidate_test_pkg;
             scoreboard = new("scoreboard", this);
             scoreboard.cfg = cfg;
             counts = ingress_workload_counts::type_id::create("counts", this);
+            if ($value$plusargs("functional_record=%s", coverage_path)) begin
+                observed_bins = new("observed_bins", this);
+                observed_bins.ports = streams.cfg.ports;
+            end
             void'(uvm_config_db #(bit)::get(this, "", "component_boundary", component_boundary));
             if (!component_boundary) begin
                 packet_monitor = ingress_packet_monitor::type_id::create("packet_monitor", this);
                 packet_checker = new("packet_checker", this);
+                if (observed_bins != null &&
+                    (!uvm_config_db #(virtual ingress_packet_observe_if)::get(this, "", "packet_pins", observed_bins.packets) ||
+                     !uvm_config_db #(virtual ingress_transport_if)::get(this, "", "transport", observed_bins.transport)))
+                    `uvm_fatal("PRODUCTION_COVERAGE", "Missing composed coverage observations")
             end
             if (cfg.workload_name.substr(0, 3) == "perf") begin
                 if (component_boundary)
@@ -130,6 +141,8 @@ package ingress_candidate_test_pkg;
             super.connect_phase(phase);
             sampler.samples.connect(scoreboard.analysis_export);
             scoreboard.checked.connect(counts.analysis_export);
+            if (observed_bins != null)
+                scoreboard.checked.connect(observed_bins.analysis_export);
             if (packet_monitor != null)
                 packet_monitor.observations.connect(packet_checker.analysis_export);
             if (performance != null)
@@ -185,6 +198,8 @@ package ingress_candidate_test_pkg;
                 packet_checker.reference.delivered_packets == 0)) ||
                 uvm_report_server::get_server().get_severity_count(UVM_ERROR) != 0)
                 `uvm_fatal("PACKET_CHECKS", "Production packet checking did not complete successfully")
+            if (observed_bins != null)
+                observed_bins.report(coverage_path);
             `uvm_info("TM20_PRODUCTION_PASS",
                       $sformatf("checked=%0d delivered=%0d",
                                 scoreboard.observed, packet_checker != null ?
