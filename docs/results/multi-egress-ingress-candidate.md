@@ -2,12 +2,16 @@
 
 | Gate | Result |
 | --- | --- |
-| Verdict | **HOLD**. RTL `f0fd31b867ab1bdcae5ff36b088855fc7bb02c3f`. |
-| Base | `cae6a7f8e13a8438cdbf6d47d29a7c8566eeffee` includes #54 and #55. Doctor passed. #54 main-push CI passed. GitHub returned no main-push run or check for the #55 SHA. |
-| Designer | Verilator, Slang, declarations and repository checks passed. Seeds 17, 31 and 53 and seed-17 replay passed at both latencies in both profiles. |
-| PERF-01 | 9,216 captures per ingress and 9,216 transfers per egress for all four workloads at L=1 and L=2. Zero blocked-capture and ready-idle egress edges during measurement. |
-| Hosted | Full hosted CI failed. All four ingress designer jobs passed. Ingress preparation and 24 Memory/TX registered-merge validation jobs failed. [Exact RTL run](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/50321754541) |
-| Independent binding | Source-free candidate command returned nonzero NOT_RUN. TM20 owns binding. |
+| Verdict | **CANDIDATE READY FOR INDEPENDENT DV** |
+| Original identity | RTL `f0fd31b867ab1bdcae5ff36b088855fc7bb02c3f`. Prior PR head `b6c140bd00c6463177c40e2e98c6b06ac18df7db`. |
+| Refreshed identity | `f7a135ede38edb34b040cead6d8fb83d6237243b`. Its tree matches the hosted merge tree `aae6bc72c2726785fcdecca5751ce007ae4ad6a6`. |
+| Source identity | The original and refreshed `rtl/` trees both hash to `c2168411d0ede00f79f5ac0597c5aa685087189c`. Both `dv/designer/` trees hash to `a989eb1303a5b9f5b76b690db34f504acbc2830c`. |
+| Base | PR #57 merge `d423a1afe25e6c5e6f821a155f54741eecfd2894`. Pinned doctor passed. Main-push Tier 3 passed, including all 368 TM18 cases. [Main CI](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/50478470725) |
+| Registration | Tier 1 uses small L=1 ingress smoke. Tiers 2 and 3 use all four registered configurations when selected. The registration and shared workflow changes selected Tier 3 for the refreshed draft. [Hosted CI](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/50479324288) |
+| Local checks | Doctor, repository and lightweight checks, registration and 25 focused CI tests passed. Verilator and Slang declarations and elaboration passed. Seeds 17, 31 and 53, seed-17 replay and complete drain passed in all four configurations. |
+| PERF-01 | All eight executions passed with 9,216 captures per ingress and 9,216 transfers per egress. All frame and byte totals matched through drain. |
+| Hosted | All four ingress designer jobs and 368/368 TM18 cases passed. All 24 Memory/TX jobs passed scoped identity validation and production qualification. All applicable qualification campaigns and the required repository, registration and Tier 3 summary gates passed. This resolves the prior TM18 freeze ancestry and Memory/TX whole-tree identity failures. |
+| Independent binding | The refreshed public candidate command returned nonzero with `NOT_RUN`. TM20 owns production binding. |
 
 | Configuration | Area / incremental (µm²) | Setup / hold / reset removal (ns) | Capacitance count / worst (fF) | Transition count / worst (ns) | Clock / reset / data fanout |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -35,7 +39,7 @@
 
 PERF-01 sampled edges 2,048–11,263. Mixed window boundaries differ by interface. Peak capture/stage/status occupancy was 1/3/2 per ingress. Peak assigned cells were 108.
 R01 used Nangate45 typical, 10 ns, 2 ns max and 0.2 ns min data I/O, 0.10 ns uncertainty and reference reset release. Recovery slack was +7.93947 ns in all four maps. Fanout limit is undefined. Hold, removal and electrical checks are diagnostic.
-All 15 focused setup groups had valid paths in each configuration. The primary maps constrain 1,830 outputs and 63,277/63,283 registers. The small maps constrain 596 outputs and 22,674/23,704 registers.
+The reruns matched the original mapped area, paths, endpoint counts and electrical reports in all four configurations. All 15 focused setup groups had valid paths in each configuration. The primary maps constrain 1,830 outputs and 63,277/63,283 registers. The small maps constrain 596 outputs and 22,674/23,704 registers.
 Incremental area subtracts the separately mapped pooled path and, in small, the identical mapped store. It includes four staged cells per ingress, capture and context state, and speculative admission logic. Primary L=1 area increased 30,669.3 µm² over the serial-prefix trial. The primary map treats the 524,288 payload bits as external SRAM. Small maps 8,192 payload bits.
 
 ## Commands
@@ -44,7 +48,12 @@ Incremental area subtracts the separately mapped pooled path and, in small, the 
 export CXX=g++-14
 source .tools/activate.sh
 make doctor
-make multi-egress-declarations lint repo-check
+make lint multi-egress-declarations
+python3 tools/check_repository.py
+python3 tools/check_light.py
+python3 tools/check_ci_registration.py --base d423a1afe25e6c5e6f821a155f54741eecfd2894
+python3 -m unittest discover -s tests/toolchain -p 'test_ci_*.py'
+git diff --exit-code f0fd31b867ab1bdcae5ff36b088855fc7bb02c3f f7a135ede38edb34b040cead6d8fb83d6237243b -- rtl/ dv/designer/
 for profile in primary small; do
   for latency in 1 2; do
     python3 dv/designer/ingress_smoke.py --profile "$profile" --latency "$latency"
@@ -52,10 +61,10 @@ for profile in primary small; do
     python3 dv/designer/ingress_sta.py --profile "$profile" --latency "$latency" --baseline-only
   done
 done
-make multi-egress-ingress-candidate RUN_ARGS="--candidate-revision f0fd31b867ab1bdcae5ff36b088855fc7bb02c3f"
+make multi-egress-ingress-candidate RUN_ARGS="--candidate-revision f7a135ede38edb34b040cead6d8fb83d6237243b"
 ```
 
-[Production source order and transitive headers](../../dv/designer/ingress_sources.py). [Pinned tool identities](../../tools/dependencies.json). CI artifacts include exact source digests, endpoint counts, path reports and netlists.
+[Production source order and transitive headers](../../dv/designer/ingress_sources.py). [Pinned tool identities](../../tools/dependencies.json). All four designer jobs published CI artifacts with source digests, endpoint counts, path reports and netlists.
 
 ## Open items
 
@@ -63,4 +72,3 @@ make multi-egress-ingress-candidate RUN_ARGS="--candidate-revision f0fd31b867ab1
 - Capture declines full exchange. Staging exchanges with an accepted local write. A granted prefix write commits on a coincident abort. Cleanup completes on the last reclaim or first zero-cell grant. Dynamic minimums are prepared on stopped edges, including the RUN commit edge.
 - The largest primary capacitance violation is at a NOR4 driver feeding ten mux loads. Clock and reset fanout in the table are ideal-clock reference diagnostics.
 - Primary SRAM macro timing and area, physical electrical repair, post-CTS hold, raw reset release and CSR integration remain open.
-- Hosted ingress preparation failed while executing the reviewed projection. All 35 published input blobs matched their reviewed IDs, and the hosted merge tree matched the candidate tree. Memory/TX qualification failed at installation and registered-merge validation. [Hosted job results](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/50321754541)
