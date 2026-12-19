@@ -22,10 +22,20 @@
                    new_excess <= (int'(policy[queue_id].alpha) * next_shared) / 256;
         endfunction
 
-        always @(posedge clk) if (history && active) begin : ordered_prefix
-            int cells_left, descriptors_left, prior_position, grants;
+        logic [N_RX-1:0] ordered, header_ok, result_ok, commit_ok, amount_ok, empty_ok;
+        int grants;
+        bit first_rejected;
+
+        always_comb begin : ordered_prefix
+            int cells_left, descriptors_left, prior_position;
             held_vector_t prefix;
-            bit absent, first_rejected;
+            bit absent;
+            ordered = '1;
+            header_ok = '1;
+            result_ok = '1;
+            commit_ok = '1;
+            amount_ok = '1;
+            empty_ok = '1;
             prefix = held;
             cells_left = int'(unreserved);
             descriptors_left = int'(free_desc);
@@ -63,19 +73,19 @@
                     else
                         grant = 1;
 
-                    a_dense_order: assert (!absent && position > prior_position);
-                    a_header_validity: assert (decision[j].route_valid == route_valid &&
+                    ordered[j] = !absent && position > prior_position;
+                    header_ok[j] = decision[j].route_valid == route_valid &&
                         (!route_valid || int'(decision[j].qid) == qid) &&
-                        (!route_valid || !length_valid || int'(decision[j].requested) == cells));
-                    a_drop_result: assert (decision[j].result == (grant ? RX_GRANT : RX_REJECT) &&
-                                            (grant || decision[j].reason == reason));
-                    a_prefix_commit: assert (dut.reserve_commit[j] == grant);
+                        (!route_valid || !length_valid || int'(decision[j].requested) == cells);
+                    result_ok[j] = decision[j].result == (grant ? RX_GRANT : RX_REJECT) &&
+                                   (grant || decision[j].reason == reason);
+                    commit_ok[j] = dut.reserve_commit[j] == grant;
                     if (j == 0)
                         first_rejected = !grant;
                     if (grant) begin
-                        a_prefix_amount: assert (int'(dut.reserve_cells[j]) == cells &&
+                        amount_ok[j] = int'(dut.reserve_cells[j]) == cells &&
                                                   int'(dut.reserve_qid[j]) == qid &&
-                                                  dut.grant_desc[j] == dut.rank_id[grants]);
+                                       dut.grant_desc[j] == dut.rank_id[grants];
                         cells_left -= cells;
                         descriptors_left--;
                         prefix[qid] += cell_count_t'(cells);
@@ -84,9 +94,17 @@
                     prior_position = position;
                 end else begin
                     absent = 1;
-                    a_empty_decision: assert (!dut.reserve_commit[j]);
+                    empty_ok[j] = !dut.reserve_commit[j];
                 end
             end
+        end
+        always @(posedge clk) if (history && active) begin
+            a_dense_order: assert (&ordered);
+            a_header_validity: assert (&header_ok);
+            a_drop_result: assert (&result_ok);
+            a_prefix_commit: assert (&commit_ok);
+            a_prefix_amount: assert (&amount_ok);
+            a_empty_decision: assert (&empty_ok);
             c_rejection_hole: cover (first_rejected && grants != 0);
             c_full_prefix: cover (grants == N_RX);
         end
