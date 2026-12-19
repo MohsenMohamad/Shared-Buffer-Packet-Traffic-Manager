@@ -62,14 +62,16 @@ def formal_case(run, args, combined, sources, dependencies, includes, engine,
         effective = [replacement if file == original else file for file in effective]
         parameters['mutation'] = {**mutation, 'sha256': sha(replacement), 'source': str(replacement)}
     script = ' '.join([*(f'-I{combined / path}' for path in includes), *map(str, effective)])
-    config.write_text(f'[options]\nmode {args.formal}\ndepth {args.formal_depth}\n'
+    config.write_text(f'[options]\nmode {args.formal}\ndepth {args.formal_depth}\ntimeout {args.timeout}\n'
                       f'\n[engines]\n{engine}\n\n[script]\nread_slang --top {TOP} '
                       f'-GPROFILE={number} -GMEM_RD_LATENCY={latency} '
                       f'-GCHECK_GROUP={PROPERTY_GROUP[args.property_group]} {script}\n'
                       f'select -assert-none t:$anyseq t:$anyconst\nprep -top {TOP}\n')
-    step = case.execute(['sby', '-d', proof, config], timeout=args.timeout, cwd=combined, stem='sby')
+    step = case.execute(['sby', '-d', proof, config], timeout=args.timeout + 30, cwd=combined, stem='sby')
     transcript = output(step)
     result, reason = completed(step, 'DONE (PASS,')
+    if 'DONE (TIMEOUT,' in transcript:
+        result, reason = 'TIMEOUT', f'SBY stopped the proof after {args.timeout}s'
     if result != 'TIMEOUT' and 'DONE (FAIL,' in transcript:
         result, reason = 'FAIL', 'Counterexample or required cover not reached'
     if result != 'TIMEOUT' and 'DONE (UNKNOWN,' in transcript:
