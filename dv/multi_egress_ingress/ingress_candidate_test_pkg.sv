@@ -1,0 +1,87 @@
+package ingress_candidate_test_pkg;
+    import uvm_pkg::*;
+    import tm_multi_fixed::*;
+    import ingress_raw_pkg::*;
+    import ingress_uvm_pkg::*;
+    `include "uvm_macros.svh"
+
+    class ingress_candidate_test extends uvm_test;
+        `uvm_component_utils(ingress_candidate_test)
+
+        ingress_test_config cfg;
+        ingress_stream_agent streams;
+        ingress_sampler sampler;
+        ingress_scoreboard scoreboard;
+        ingress_workload_counts counts;
+        ingress_packet_monitor packet_monitor;
+        ingress_packet_checker packet_checker;
+        int active_edges = 8192;
+
+        function new(string name, uvm_component parent);
+            super.new(name, parent);
+        endfunction
+
+        function void build_phase(uvm_phase phase);
+            super.build_phase(phase);
+            cfg = new;
+            cfg.active = 0;
+            if (!uvm_config_db #(int)::get(this, "", "profile", cfg.profile) ||
+                !uvm_config_db #(virtual ingress_trace_if)::get(this, "", "signals", cfg.signals))
+                `uvm_fatal("PRODUCTION_PINS", "Set the production observation interface and profile")
+            if (!$value$plusargs("workload=%s", cfg.workload_name) ||
+                !(cfg.workload_name inside {"mixed", "scarcity", "contention", "malformed",
+                                            "reset_reuse", "length_sweep"}))
+                `uvm_fatal("WORKLOAD", "Select a registered production workload")
+            if (!$value$plusargs("record=%s", cfg.save_path))
+                `uvm_fatal("RECORD", "Set the production observation trace path")
+            void'($value$plusargs("replay=%s", cfg.replay_path));
+            void'($value$plusargs("active_edges=%d", active_edges));
+            if (active_edges <= 0)
+                `uvm_fatal("WORKLOAD", "Production work requires a positive cycle budget")
+
+            streams = ingress_stream_agent::type_id::create("streams", this);
+            streams.cfg = new;
+            streams.cfg.ports = cfg.profile == SMALL ? 2 : 4;
+            streams.cfg.capacity = cfg.profile == SMALL ? 16 : 1024;
+            sampler = ingress_sampler::type_id::create("sampler", this);
+            sampler.cfg = cfg;
+            scoreboard = ingress_scoreboard::type_id::create("scoreboard", this);
+            scoreboard.cfg = cfg;
+            counts = ingress_workload_counts::type_id::create("counts", this);
+            packet_monitor = ingress_packet_monitor::type_id::create("packet_monitor", this);
+            packet_checker = ingress_packet_checker::type_id::create("packet_checker", this);
+        endfunction
+
+        function void connect_phase(uvm_phase phase);
+            super.connect_phase(phase);
+            sampler.samples.connect(scoreboard.analysis_export);
+            scoreboard.checked.connect(counts.analysis_export);
+            packet_monitor.observations.connect(packet_checker.analysis_export);
+        endfunction
+
+        task run_phase(uvm_phase phase);
+            ingress_workload workload;
+            phase.raise_objection(this);
+            workload = ingress_workload::type_id::create("traffic");
+            workload.ports = streams.cfg.ports;
+            workload.capacity = streams.cfg.capacity;
+            workload.max_frame = cfg.profile == SMALL ? 192 : 1536;
+            workload.workload_name = cfg.workload_name;
+            workload.active_budget = active_edges;
+            workload.start(streams.control);
+            scoreboard.verify();
+            if (cfg.workload_name == "length_sweep")
+                counts.verify_length_sweep(workload.max_frame);
+            else
+                counts.verify(active_edges, scoreboard.oracle.canceled_statuses);
+            if (packet_checker.reference.finish() != "" ||
+                packet_checker.reference.delivered_packets == 0 ||
+                uvm_report_server::get_server().get_severity_count(UVM_ERROR) != 0)
+                `uvm_fatal("PACKET_CHECKS", "Production packet checking did not complete successfully")
+            `uvm_info("TM20_PRODUCTION_PASS",
+                      $sformatf("checked=%0d delivered=%0d",
+                                scoreboard.observed, packet_checker.reference.delivered_packets), UVM_NONE)
+            phase.drop_objection(this);
+        endtask
+    endclass
+endpackage
