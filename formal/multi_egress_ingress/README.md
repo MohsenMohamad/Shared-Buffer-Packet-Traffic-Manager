@@ -16,11 +16,13 @@ is used. The profile, latency, proof mode and depth appear in each manifest.
 | --- | --- |
 | cleanup | Observed mark, cyclic grants, deadline from the watched frame's accepted write count, ordered reclaim and exact terminal credit, with turnover covers. |
 | cleanup-rotation | Cursor, registered pending work, cyclic grants and immediate physical action. |
+| prefix | Dense decisions, full header validation, protected/shared arithmetic and exact prefix grants. |
+| descriptor | A fixed symbolic descriptor through physical grant, RX, publication, binding, cleanup and final release. |
 | credit | Old credit availability, merged per-queue and unreserved deltas, conservation and pressure covers. |
 | allocate | Physical and descriptor free-set population, dense grants of distinct old-free ranks, and old allocated returns. |
 | tx | Actual issue and due routing, physical slot updates, earliest presentation, holds and acceptance-qualified returns. |
 | control | Capture/stage bounds, no bypass service, empty stage pointer consistency and publication delay. |
 
-These groups retain separate BMC, prove and cover outcomes. Ordered admission and end-to-end descriptor ownership require additional
-properties. The TX group checks transport and presentation against the bound
-packet record.
+These groups retain separate BMC, prove and cover outcomes. The prefix checks actual decisions. It does not establish mandatory service
+for absent decisions. The TX group checks transport and presentation against
+the bound packet record.

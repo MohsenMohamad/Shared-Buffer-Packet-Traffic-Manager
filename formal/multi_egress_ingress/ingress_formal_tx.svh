@@ -37,7 +37,8 @@
             tx_cell_t [DATA_SLOTS-1:0] expected_owner;
             data_slot_t [DATA_SLOTS-1:0] in_order;
             data_slot_t read_head, write_tail;
-            logic [$clog2(DATA_SLOTS+1)-1:0] count;
+            localparam int COUNT_WIDTH = $clog2(DATA_SLOTS + 1);
+            logic [COUNT_WIDTH-1:0] count;
             logic accepted, final_frame, final_cell, reserve, eligible;
             queue_binding_t owner;
             int remaining, packet_beats;
@@ -62,7 +63,7 @@
                         write_tail <= write_tail == data_slot_t'(DATA_SLOTS-1) ? '0 : write_tail + data_slot_t'(1);
                     if (final_cell)
                         read_head <= read_head == data_slot_t'(DATA_SLOTS-1) ? '0 : read_head + data_slot_t'(1);
-                    count <= count + $bits(count)'(reserve) - $bits(count)'(final_cell);
+                    count <= count + COUNT_WIDTH'(reserve) - COUNT_WIDTH'(final_cell);
                 end
             end
             always @(posedge clk) if (rst_n && reserve)
