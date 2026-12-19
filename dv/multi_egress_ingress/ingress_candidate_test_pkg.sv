@@ -11,13 +11,56 @@ package ingress_candidate_test_pkg;
     `include "ingress_abort_overlap.svh"
     `include "ingress_transport.svh"
 
+    class ingress_candidate_scoreboard extends ingress_scoreboard;
+        int clean_trace;
+
+        function new(string name, uvm_component parent);
+            super.new(name, parent);
+        endfunction
+
+        function void start_of_simulation_phase(uvm_phase phase);
+            string clean_path;
+            super.start_of_simulation_phase(phase);
+            if (cfg.expected_alarm != "") begin
+                if (!$value$plusargs("mutation_clean=%s", clean_path))
+                    `uvm_fatal("MUTATION_CONTROL", "Missing passing clean observation trace")
+                clean_trace = $fopen(clean_path, "r");
+                if (clean_trace == 0)
+                    `uvm_fatal("MUTATION_CONTROL", "Cannot read clean observations")
+            end
+        endfunction
+
+        virtual function void write(sampled_edge item);
+            string line;
+            edge_t clean, current;
+            current = item.record;
+            if (clean_trace != 0) begin
+                if ($fgets(line, clean_trace) == 0 || $sscanf(line, "%h", clean) != 1 ||
+                    {clean.pre_edge, clean.offered, clean.policy, clean.rst_n, clean.run_enable,
+                     clean.reset_assertion} !==
+                    {current.pre_edge, current.offered, current.policy, current.rst_n, current.run_enable,
+                     current.reset_assertion})
+                    `uvm_fatal("MUTATION_STIMULUS", "Public ingress stimulus differs before the intended detector")
+            end
+            super.write(item);
+            if (matched_alarm) begin
+                $fclose(clean_trace);
+                if (trace_file != 0)
+                    $fclose(trace_file);
+                `uvm_info("TM20_MUTATION_DETECTED",
+                          $sformatf("%s edge=%0d", cfg.expected_alarm, cfg.alarm_edge), UVM_NONE)
+                $finish;
+            end
+        endfunction
+    endclass
+
     class ingress_candidate_test extends uvm_test;
         `uvm_component_utils(ingress_candidate_test)
 
         ingress_test_config cfg;
         ingress_stream_agent streams;
         ingress_sampler sampler;
-        ingress_scoreboard scoreboard;
+        ingress_candidate_scoreboard scoreboard;
         ingress_workload_counts counts;
         ingress_packet_monitor packet_monitor;
         ingress_transport_checker packet_checker;
@@ -46,6 +89,9 @@ package ingress_candidate_test_pkg;
                 `uvm_fatal("RECORD", "Set the production observation trace path")
             void'($value$plusargs("replay=%s", cfg.replay_path));
             void'($value$plusargs("active_edges=%d", active_edges));
+            if ($value$plusargs("mutation_detector=%s", cfg.expected_alarm) &&
+                !$value$plusargs("mutation_edge=%d", cfg.alarm_edge))
+                `uvm_fatal("MUTATION_EDGE", "An expected detector requires the frozen edge")
             if (active_edges <= 0)
                 `uvm_fatal("WORKLOAD", "Production work requires a positive cycle budget")
 
@@ -55,7 +101,7 @@ package ingress_candidate_test_pkg;
             streams.cfg.capacity = cfg.profile == SMALL ? 16 : 1024;
             sampler = ingress_sampler::type_id::create("sampler", this);
             sampler.cfg = cfg;
-            scoreboard = ingress_scoreboard::type_id::create("scoreboard", this);
+            scoreboard = new("scoreboard", this);
             scoreboard.cfg = cfg;
             counts = ingress_workload_counts::type_id::create("counts", this);
             void'(uvm_config_db #(bit)::get(this, "", "component_boundary", component_boundary));

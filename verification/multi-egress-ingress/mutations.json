@@ -1,0 +1,29 @@
+{
+  "capture-ready": {
+    "path": "rtl/multi_egress/tm_ingress_lane.sv",
+    "before": "assign ingress_ready = active && capture_count_q < capture_count_t'(CAPTURE_DEPTH);",
+    "after": "assign ingress_ready = active && capture_count_q != '0 && capture_count_q < capture_count_t'(CAPTURE_DEPTH);",
+    "workload": "abort_neighbor",
+    "detector": "READY_MISSING",
+    "edge": 5,
+    "trigger": "First RUN edge with an empty capture FIFO and the first offered beat."
+  },
+  "missing-service": {
+    "path": "rtl/multi_egress/tm_ingress_lane.sv",
+    "before": "service_pop = decision.present;",
+    "after": "service_pop = 1'b0;",
+    "workload": "abort_neighbor",
+    "detector": "SERVICE",
+    "edge": 6,
+    "trigger": "First old captured header is eligible for service on the edge after capture."
+  },
+  "wrong-write-byte": {
+    "path": "rtl/multi_egress/tm_ingress.sv",
+    "before": "enable: 1'b1, address: write_id, data: staged_payload[write_grant.ingress]",
+    "after": "enable: 1'b1, address: write_id, data: staged_payload[write_grant.ingress] ^ cell_payload_t'(1)",
+    "workload": "abort_neighbor",
+    "detector": "WRITE_BYTES",
+    "edge": 16,
+    "trigger": "First accepted write belongs to the good 64-byte packet after the zero-cell abort."
+  }
+}

@@ -20,6 +20,7 @@ from multi_egress_memory_tx import checked_toolchain
 
 REGISTRY = 'verification/multi-egress-ingress/campaigns.json'
 SOURCE_SET = 'verification/multi-egress-ingress/composed-sources.json'
+MUTATIONS = 'verification/multi-egress-ingress/mutations.json'
 TOP = 'ingress_candidate_top'
 PROFILES = {'primary': 0, 'small': 1}
 
@@ -74,9 +75,9 @@ def combined_checkout(root, candidate, registry):
             'effective_tree': tree, 'merge_resolution': resolution, 'dirty': False}
 
 
-def build(run, args, root, identity, uvm, profile, latency, boundary):
+def build(run, args, root, identity, uvm, profile, latency, boundary, plant=None):
     config = f'{boundary}-{profile}-l{latency}'
-    case = Case(run, config + '-build')
+    case = Case(run, config + ('-mutant-build' if plant else '-build'))
     declaration = json.loads((root / SOURCE_SET).read_text())
     component = boundary in ('standalone', 'pools')
     ordered = declaration['sources']
@@ -94,6 +95,20 @@ def build(run, args, root, identity, uvm, profile, latency, boundary):
         inputs, sources, declaration['headers'], include_dirs,
         external={'uvm_macros.svh': str(uvm / 'uvm_macros.svh')}, uvm=uvm,
     )
+    effective_sources = sources
+    mutation = {}
+    if plant:
+        source = plant['path']
+        if source not in sources or not source.startswith('rtl/multi_egress/tm_ingress'):
+            raise ValueError(f'Mutation source outside the registered ingress build: {source}')
+        original = inputs.read(source).decode()
+        if original.count(plant['before']) != 1:
+            raise ValueError(f'Mutation anchor is absent or ambiguous: {source}')
+        replacement = case.path / 'mutated-rtl' / Path(source).name
+        replacement.parent.mkdir()
+        replacement.write_text(original.replace(plant['before'], plant['after'], 1))
+        mutation = {**plant, 'replacement': str(replacement), 'sha256': sha(replacement)}
+        effective_sources = [str(replacement) if name == source else name for name in sources]
     executable = case.path / 'obj' / f'V{TOP}'
     flags = {'external-ram': ['-DTM20_EXTERNAL_RAM'], 'store': [],
              'standalone': ['-DTM20_COMPONENT'],
@@ -113,7 +128,7 @@ def build(run, args, root, identity, uvm, profile, latency, boundary):
         '-DTM_POOL_ASSERTIONS', '-DTM_QUEUE_ASSERTIONS',
         f'-GPROFILE={PROFILES[profile]}', f'-GMEM_RD_LATENCY={latency or 1}', *flags,
         f'-I{uvm}', *(f'-I{directory}' for directory in include_dirs),
-        str(uvm / 'uvm_pkg.sv'), *sources,
+        str(uvm / 'uvm_pkg.sv'), *effective_sources,
     ], timeout=args.build_timeout, cwd=root, stem='compile')
     result, reason = step['result'], step['first_failure']
     if result == 'PASS' and IGNORED.search(output(step)):
@@ -126,13 +141,15 @@ def build(run, args, root, identity, uvm, profile, latency, boundary):
         executable.replace(binary)
         shutil.rmtree(executable.parent)
         artifacts = {'binary': str(binary), 'sha256': sha(binary)}
-    case.finish(result, reason, source_order=[str(uvm / 'uvm_pkg.sv'), *sources],
+    case.finish(result, reason, source_order=[str(uvm / 'uvm_pkg.sv'), *effective_sources],
+                mutation=mutation,
                 source_dependencies=dependencies, artifacts=artifacts,
                 parameters={'profile': profile, 'latency': latency, 'boundary': boundary})
     return binary if result == 'PASS' else None
 
 
-def simulate(run, args, executable, name, workload, seed, edges, replay=None, retain_raw=False):
+def simulate(run, args, executable, name, workload, seed, edges, replay=None, retain_raw=False,
+             mutation=None, clean=None):
     case = Case(run, name, seed=seed)
     samples = {'ingress': case.path / 'observations.hex'}
     command = [str(executable), f'+workload={workload}', f'+active_edges={edges}',
@@ -144,11 +161,17 @@ def simulate(run, args, executable, name, workload, seed, edges, replay=None, re
         command.append(f"+replay={replay['ingress']}")
         if 'transport' in replay:
             command.append(f"+tx_replay={replay['transport']}")
+    if mutation:
+        command.extend([f"+mutation_detector={mutation['detector']}", f"+mutation_edge={mutation['edge']}",
+                        f"+mutation_clean={clean['ingress']}"])
     native = case.path / 'native.dat'
     if args.native_coverage:
         command.append(f'+verilator+coverage+file+{native}')
     step = case.execute(command, timeout=args.timeout, cwd=case.path, stem='simulation')
-    result, reason = completed(step, 'TM20_PRODUCTION_PASS')
+    marker = 'TM20_MUTATION_DETECTED' if mutation else 'TM20_PRODUCTION_PASS'
+    result, reason = completed(step, marker)
+    if mutation and result != 'PASS' and 'Assertion failed' in output(step):
+        result, reason = 'FAIL', 'Designer assertion or infrastructure terminated before independent detection'
     if result == 'PASS' and any(not path.is_file() or path.stat().st_size == 0 for path in samples.values()):
         result, reason = 'FAIL', 'Missing sampled observations'
     if result == 'PASS' and args.native_coverage and not native.is_file():
@@ -168,7 +191,7 @@ def simulate(run, args, executable, name, workload, seed, edges, replay=None, re
     if result == 'PASS' and args.native_coverage and not replay:
         artifacts['native_coverage'] = str(native)
     case.finish(result, reason, parameters={'workload': workload, 'seed': seed, 'active_edges': edges},
-                artifacts=artifacts)
+                artifacts=artifacts, mutation=mutation)
     return samples if result == 'PASS' and retain_raw else None
 
 
@@ -211,6 +234,26 @@ def simulate_pair(run, args, executable, config, workload, seed, edges, cold):
         Case(run, name + '-replay', seed=seed).finish('NOT_RUN', 'Baseline did not pass')
 
 
+def mutation_trial(run, args, root, identity, uvm, plant):
+    boundary, profile, latency = 'store', 'small', 1
+    clean = build(run, args, root, identity, uvm, profile, latency, boundary)
+    if not clean:
+        Case(run, args.mutation).finish('NOT_RUN', 'Clean candidate did not build')
+        return
+    control = simulate(run, args, clean, 'store-mutation-control', plant['workload'], 17, 1, retain_raw=True)
+    if not control:
+        Case(run, args.mutation).finish('NOT_RUN', 'Clean activating case did not pass')
+        return
+    mutant = build(run, args, root, identity, uvm, profile, latency, boundary, plant=plant)
+    if mutant:
+        simulate(run, args, mutant, f'store-mutation-{args.mutation}', plant['workload'], 17, 1,
+                 mutation=plant, clean=control)
+    else:
+        Case(run, args.mutation).finish('NOT_RUN', 'Disposable candidate did not build')
+    for trace in control.values():
+        trace.unlink()
+
+
 def native_review(run, name, profile, latency, boundary):
     case = Case(run, name + '-native-review')
     databases = [record.data['artifacts']['native_coverage'] for record in run.cases
@@ -233,6 +276,7 @@ def native_review(run, name, profile, latency, boundary):
 
 def main(argv=None):
     registry = json.loads((ROOT / REGISTRY).read_text())
+    mutations = json.loads((ROOT / MUTATIONS).read_text())
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--candidate-revision', required=True)
     parser.add_argument('--installation', type=lambda value: Path(value).resolve(), default=ROOT)
@@ -246,6 +290,7 @@ def main(argv=None):
     parser.add_argument('--performance', action='store_true')
     parser.add_argument('--directed', action='store_true')
     parser.add_argument('--native-coverage', action='store_true')
+    parser.add_argument('--mutation', choices=mutations)
     parser.add_argument('--formal', choices=('bmc', 'prove', 'cover'))
     parser.add_argument('--formal-depth', type=int, default=32)
     parser.add_argument('--property-group', choices=PROPERTY_GROUP, default='cleanup')
@@ -260,6 +305,10 @@ def main(argv=None):
         parser.error('The component boundary has no read latency')
     if args.latency is not None and args.boundary is None and not args.formal:
         parser.error('Select a storage-connected boundary to constrain latency')
+    if args.mutation and any((args.boundary, args.profile, args.latency, args.formal,
+                              args.workload, args.seed, args.performance, args.native_coverage,
+                              args.smoke, args.directed)):
+        parser.error('The registered mutations use their pinned small/L=1 storage controls')
     if args.formal:
         if any((args.boundary, args.workload, args.seed, args.performance, args.native_coverage,
                 args.smoke, args.directed)) or args.formal_depth < 1:
@@ -277,7 +326,7 @@ def main(argv=None):
         parser.error('Directed witnesses use seed 17')
 
     run = Run(args.output / f'tm20-{uuid4().hex[:12]}', source_paths=[
-        REGISTRY, SOURCE_SET, 'tools/multi_egress_ingress.py', 'tools/dependencies.json',
+        REGISTRY, SOURCE_SET, MUTATIONS, 'tools/multi_egress_ingress.py', 'tools/dependencies.json',
         'tools/packages.lock.json', 'dv/multi_egress_ingress', 'dv/ingress_preparation',
         'tools/ingress_formal.py', 'formal/multi_egress_ingress',
     ])
@@ -297,7 +346,10 @@ def main(argv=None):
             profiles = {args.profile: PROFILES[args.profile]} if args.profile else PROFILES
             run_formal(run, args, root, identity, SOURCE_SET, profiles,
                        [args.latency] if args.latency else [1, 2])
-        for boundary in (() if args.formal else ([args.boundary] if args.boundary else registry['boundaries'])):
+        if args.mutation:
+            mutation_trial(run, args, root, identity, uvm, mutations[args.mutation])
+        for boundary in (() if args.formal or args.mutation else
+                         ([args.boundary] if args.boundary else registry['boundaries'])):
             for profile in ([args.profile] if args.profile else PROFILES):
                 for latency in ([args.latency] if args.latency else registry['boundaries'][boundary]):
                     executable = build(run, args, root, identity, uvm, profile, latency, boundary)
