@@ -263,6 +263,29 @@ jobs:
           profile_latency=${INGRESS_GATE#ingress-native-}
           make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="--candidate-revision $TM20_CANDIDATE --boundary store --profile ${profile_latency%-*} --latency ${profile_latency##*-} --native-coverage"
 
+      - name: Prove production ingress property group and reach covers
+        id: campaign-ingress-formal
+        if: ${{ contains(fromJSON('["ingress-formal-allocate-small-1","ingress-formal-allocate-small-2","ingress-formal-allocate-primary-1","ingress-formal-allocate-primary-2","ingress-formal-credit-small-1","ingress-formal-credit-small-2","ingress-formal-credit-primary-1","ingress-formal-credit-primary-2","ingress-formal-cleanup-small-1","ingress-formal-cleanup-small-2","ingress-formal-cleanup-primary-1","ingress-formal-cleanup-primary-2","ingress-formal-control-small-1","ingress-formal-control-small-2","ingress-formal-control-primary-1","ingress-formal-control-primary-2"]'), inputs.gate) }}
+        env:
+          INGRESS_GATE: ${{ inputs.gate }}
+        run: |
+          IFS=- read -r block suite group profile latency <<< "$INGRESS_GATE"
+          options="--candidate-revision $TM20_CANDIDATE --property-group $group --profile $profile --latency $latency --timeout 600"
+          result=0
+          make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --formal prove --formal-depth 12" || result=1
+          if [[ "$group" != control ]]; then
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --formal cover --formal-depth 48" || result=1
+          fi
+          exit "$result"
+
+      - name: Challenge the independent checker with a disposable RTL mutation
+        id: campaign-ingress-mutation
+        if: ${{ contains(fromJSON('["ingress-mutation-capture-ready","ingress-mutation-missing-service","ingress-mutation-wrong-write-byte"]'), inputs.gate) }}
+        env:
+          INGRESS_GATE: ${{ inputs.gate }}
+        run: |
+          make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="--candidate-revision $TM20_CANDIDATE --mutation ${INGRESS_GATE#ingress-mutation-}"
+
       - name: Run smoke-core
         id: campaign-smoke-core
         if: ${{ inputs.gate == 'smoke-core' }}

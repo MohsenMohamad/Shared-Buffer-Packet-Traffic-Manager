@@ -129,7 +129,8 @@
       "docs/implementation/ingress-",
       "dv/multi_egress_ingress/",
       "tools/multi_egress_ingress.py",
-      "tools/ingress_native_coverage.py"
+      "tools/ingress_native_coverage.py",
+      "tools/ingress_formal.py"
     ],
     "gates": [
       "ingress-sim-standalone-primary-0",
@@ -149,7 +150,26 @@
       "ingress-native-primary-1",
       "ingress-native-primary-2",
       "ingress-native-small-1",
-      "ingress-native-small-2"
+      "ingress-native-small-2",
+      "ingress-formal-allocate-small-1",
+      "ingress-formal-allocate-small-2",
+      "ingress-formal-allocate-primary-1",
+      "ingress-formal-allocate-primary-2",
+      "ingress-formal-credit-small-1",
+      "ingress-formal-credit-small-2",
+      "ingress-formal-credit-primary-1",
+      "ingress-formal-credit-primary-2",
+      "ingress-formal-cleanup-small-1",
+      "ingress-formal-cleanup-small-2",
+      "ingress-formal-cleanup-primary-1",
+      "ingress-formal-cleanup-primary-2",
+      "ingress-formal-control-small-1",
+      "ingress-formal-control-small-2",
+      "ingress-formal-control-primary-1",
+      "ingress-formal-control-primary-2",
+      "ingress-mutation-capture-ready",
+      "ingress-mutation-missing-service",
+      "ingress-mutation-wrong-write-byte"
     ],
     "jobs": [
       "ingress-preparation"
