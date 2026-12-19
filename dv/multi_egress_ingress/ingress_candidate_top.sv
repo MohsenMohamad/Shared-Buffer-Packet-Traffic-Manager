@@ -23,6 +23,7 @@ module ingress_candidate_top #(
     logic clk, rst_n = 1;
     ingress_trace_if trace();
     ingress_transport_if transport();
+    ingress_schedule_if schedule();
     ingress_stream_if stream();
     ingress_packet_observe_if packets(trace.clk, trace.rst_n);
     ingress_t [N_RX-1:0] ingress;
@@ -41,11 +42,9 @@ module ingress_candidate_top #(
     queue_publication_t publication;
 
     assign ingress = stream.ingress[N_RX-1:0];
-    for (genvar p = 0; p < N_TX; p++) begin : g_schedule
-        assign port_config[p] = '{mode: PACKET_RR, default: '0};
-    end
+    assign port_config = schedule.ports[N_TX-1:0];
+    assign queue_config = schedule.queues[N_Q-1:0];
     for (genvar q = 0; q < N_Q; q++) begin : g_policy
-        assign queue_config[q] = '{quantum: 13'd1536, default: '0};
         assign policy[q] = '{
             cell_count_t'(stream.policy.limit[q]), cell_count_t'(stream.policy.minimum[q]),
             stream.policy.alpha[q], stream.policy.ecn_enable[q],
@@ -108,6 +107,22 @@ module ingress_candidate_top #(
     `undef TM20_DATAPATH
 
     initial begin
+        string workload;
+        void'($value$plusargs("workload=%s", workload));
+        for (int p = 0; p < N_TX; p++)
+            schedule.ports[p] = '{
+                mode: workload == "perf-dual-shape" ? STRICT_DRR : PACKET_RR, strict_class: 0,
+                bucket: '{workload inside {"perf-port-shape", "perf-dual-shape"}, 20'h28000,
+                          16'(MAX_FRAME_BYTES)}
+            };
+        for (int q = 0; q < N_Q; q++)
+            schedule.queues[q] = '{
+                quantum: 13'(MAX_FRAME_BYTES),
+                bucket: '{workload inside {"perf-queue-shape", "perf-dual-shape"},
+                          q % CLASS_COUNT == 0 ? 20'h18000 : 20'h34000, 16'(MAX_FRAME_BYTES)}
+            };
+
+        uvm_config_db #(virtual ingress_schedule_if)::set(null, "*", "schedule", schedule);
         uvm_config_db #(int)::set(null, "*", "profile", PROFILE);
 `ifdef TM20_COMPONENT
         uvm_config_db #(bit)::set(null, "*", "component_boundary", 1);

@@ -35,3 +35,13 @@ endpackage
 interface ingress_transport_if;
     ingress_transport_pkg::transport_edge_t pins;
 endinterface
+
+interface ingress_schedule_if;
+    import ingress_raw_pkg::*;
+    import tm_scheduler_pkg::*;
+
+    queue_schedule_t [QUEUES-1:0] queues;
+    port_schedule_t [PORTS-1:0] ports;
+    balance_t [QUEUES-1:0] queue_balance;
+    balance_t [PORTS-1:0] port_balance;
+endinterface

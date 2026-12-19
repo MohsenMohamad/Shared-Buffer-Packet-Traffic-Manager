@@ -83,7 +83,11 @@ package ingress_candidate_test_pkg;
                 !(cfg.workload_name inside {"mixed", "scarcity", "contention", "malformed",
                                             "reset_reuse", "length_sweep", "perf01-60",
                                             "perf01-65", "perf01-1536", "perf01-mixed",
-                                            "abort_overlap", "abort_neighbor"}))
+                                            "abort_overlap", "abort_neighbor",
+                                            "perf-offset", "perf-independent", "perf-rotate", "perf-stall",
+                                            "perf-incast-short", "perf-incast-long", "perf-queue-shape",
+                                            "perf-port-shape", "perf-dual-shape", "perf-held-final",
+                                            "perf-beat130", "perf-small-max"}))
                 `uvm_fatal("WORKLOAD", "Select a registered production workload")
             if (!$value$plusargs("record=%s", cfg.save_path))
                 `uvm_fatal("RECORD", "Set the production observation trace path")
@@ -109,10 +113,14 @@ package ingress_candidate_test_pkg;
                 packet_monitor = ingress_packet_monitor::type_id::create("packet_monitor", this);
                 packet_checker = new("packet_checker", this);
             end
-            if (cfg.workload_name.substr(0, 6) == "perf01-") begin
-                if (cfg.profile != PRIMARY || component_boundary)
-                    `uvm_fatal("PERFORMANCE_CONFIG", "PERF-01 requires the primary profile")
+            if (cfg.workload_name.substr(0, 3) == "perf") begin
+                if (component_boundary)
+                    `uvm_fatal("PERFORMANCE_CONFIG", "Performance requires the composed datapath")
                 performance = new("performance", this);
+                performance.workload = cfg.workload_name;
+                performance.ports = streams.cfg.ports;
+                if (!uvm_config_db #(virtual ingress_schedule_if)::get(this, "", "schedule", performance.schedule))
+                    `uvm_fatal("PERFORMANCE_CONFIG", "Missing observed scheduler policy")
             end
         endfunction
 
@@ -131,6 +139,8 @@ package ingress_candidate_test_pkg;
             phase.raise_objection(this);
             if (performance != null) begin
                 ingress_performance_workload aligned = new;
+                if (!uvm_config_db #(virtual ingress_packet_observe_if)::get(this, "", "packet_pins", aligned.sink_samples))
+                    `uvm_fatal("PERFORMANCE_CONFIG", "Missing sampled sink transfers")
                 workload = aligned;
             end else if (cfg.workload_name inside {"abort_overlap", "abort_neighbor"}) begin
                 ingress_abort_overlap witness = new;

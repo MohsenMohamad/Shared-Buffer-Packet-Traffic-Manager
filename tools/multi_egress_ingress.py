@@ -6,6 +6,7 @@ import gzip
 import json
 import os
 from pathlib import Path
+from random import Random
 import shutil
 import subprocess
 import sys
@@ -23,6 +24,12 @@ SOURCE_SET = 'verification/multi-egress-ingress/composed-sources.json'
 MUTATIONS = 'verification/multi-egress-ingress/mutations.json'
 TOP = 'ingress_candidate_top'
 PROFILES = {'primary': 0, 'small': 1}
+SUPPLEMENTAL_PERFORMANCE = {
+    'primary': ('perf-offset', 'perf-independent', 'perf-rotate', 'perf-stall',
+                'perf-incast-short', 'perf-incast-long', 'perf-queue-shape', 'perf-port-shape',
+                'perf-dual-shape', 'perf-held-final', 'perf-beat130'),
+    'small': ('perf01-60', 'perf01-65', 'perf-small-max', 'perf01-mixed', 'perf-offset', 'perf-independent'),
+}
 
 
 def git(root, *args, env=None):
@@ -161,6 +168,15 @@ def simulate(run, args, executable, name, workload, seed, edges, replay=None, re
         command.append(f"+replay={replay['ingress']}")
         if 'transport' in replay:
             command.append(f"+tx_replay={replay['transport']}")
+    if workload == 'perf-independent':
+        lengths = case.path / 'ingress-lengths.txt'
+        small = '-small-' in name
+        choices = (60, 64, 65, 72, 129, 192 if small else 1536)
+        with lengths.open('w') as stream:
+            for p in range(2 if small else 4):
+                generator = Random(104729 + p)
+                stream.write(' '.join(str(generator.choice(choices)) for _ in range(edges // 8 + 1)) + '\n')
+        command.append(f'+perf_lengths={lengths}')
     if mutation:
         command.extend([f"+mutation_detector={mutation['detector']}", f"+mutation_edge={mutation['edge']}",
                         f"+mutation_clean={clean['ingress']}"])
@@ -195,7 +211,11 @@ def simulate(run, args, executable, name, workload, seed, edges, replay=None, re
     return samples if result == 'PASS' and retain_raw else None
 
 
-def cases(args, registry, boundary):
+def cases(args, registry, boundary, profile):
+    if args.supplemental_performance:
+        for workload in SUPPLEMENTAL_PERFORMANCE[profile]:
+            yield workload, 17, registry['perf01']['end_edge_exclusive'], False
+        return
     if args.performance:
         for lengths in registry['perf01']['lengths']:
             name = str(lengths[0]) if len(lengths) == 1 else 'mixed'
@@ -288,6 +308,7 @@ def main(argv=None):
     parser.add_argument('--seed', type=int, choices=registry['seeds'])
     parser.add_argument('--smoke', action='store_true')
     parser.add_argument('--performance', action='store_true')
+    parser.add_argument('--supplemental-performance', action='store_true')
     parser.add_argument('--directed', action='store_true')
     parser.add_argument('--native-coverage', action='store_true')
     parser.add_argument('--mutation', choices=mutations)
@@ -303,16 +324,23 @@ def main(argv=None):
         return 64
     if args.latency is not None and args.boundary in ('standalone', 'pools'):
         parser.error('The component boundary has no read latency')
-    if args.latency is not None and args.boundary is None and not args.formal:
+    if (args.latency is not None and args.boundary is None and
+            not (args.formal or args.performance or args.supplemental_performance)):
         parser.error('Select a storage-connected boundary to constrain latency')
     if args.mutation and any((args.boundary, args.profile, args.latency, args.formal,
-                              args.workload, args.seed, args.performance, args.native_coverage,
+                              args.workload, args.seed, args.performance, args.supplemental_performance, args.native_coverage,
                               args.smoke, args.directed)):
         parser.error('The registered mutations use their pinned small/L=1 storage controls')
     if args.formal:
-        if any((args.boundary, args.workload, args.seed, args.performance, args.native_coverage,
+        if any((args.boundary, args.workload, args.seed, args.performance, args.supplemental_performance, args.native_coverage,
                 args.smoke, args.directed)) or args.formal_depth < 1:
             parser.error('Formal uses a distinct production composition and a positive bound')
+    if args.supplemental_performance:
+        if args.performance or args.smoke or args.directed or args.workload or args.seed or args.mutation:
+            parser.error('Supplemental performance has its own workloads and seed')
+        if args.boundary not in (None, 'store'):
+            parser.error('Supplemental performance uses the matching production storage')
+        args.boundary = 'store'
     if args.performance:
         if args.boundary not in (None, 'store') or args.profile not in (None, 'primary'):
             parser.error('PERF-01 requires the primary profile with actual storage')
@@ -357,7 +385,7 @@ def main(argv=None):
                         name = f'{boundary}-{profile}-l{latency}'
                         with ThreadPoolExecutor(max_workers=args.jobs) as workers:
                             tasks = [workers.submit(simulate_pair, run, args, executable, name, *case)
-                                     for case in cases(args, registry, boundary)]
+                                     for case in cases(args, registry, boundary, profile)]
                             for task in tasks:
                                 task.result()
                         if args.native_coverage:

@@ -324,6 +324,10 @@
             pre = sample_ingress();
 `ifndef TM20_COMPONENT
             tx_pre = sample_transport();
+            schedule.queue_balance = '0;
+            schedule.port_balance = '0;
+            schedule.queue_balance[N_Q-1:0] = `TM20_SYSTEM.scheduler.queue_balance;
+            schedule.port_balance[N_TX-1:0] = `TM20_SYSTEM.scheduler.port_balance;
 `endif
             edge_lane = lane_view;
             stream.ready = pre.ready;
