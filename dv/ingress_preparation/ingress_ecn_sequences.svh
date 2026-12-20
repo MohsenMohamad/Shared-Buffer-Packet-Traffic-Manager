@@ -84,7 +84,7 @@ class ingress_targeted_workload extends ingress_workload;
     // The component fixture can return any old cell on the requested
     // edge. Production must accept the earlier seven physical beats first.
     task arm_single_cell_return(int lane, logic [15:0] tag);
-        int accepted_beats;
+        int accepted_beats = 0;
         bit [PORTS-1:0] ready;
         for (int cycle = 0; cycle < 128; cycle++) begin
             ready = '0;
@@ -92,9 +92,10 @@ class ingress_targeted_workload extends ingress_workload;
             sample_edge(ready);
             if (!physical_sink.pins.egress[lane].valid)
                 continue;
-            if (physical_sink.pins.egress[lane].metadata.tag_value != tag ||
+            if (physical_sink.pins.egress_ready[lane] != ready[lane] ||
+                physical_sink.pins.egress[lane].metadata.tag_value != tag ||
                 physical_sink.pins.egress[lane].beat.last != (accepted_beats == 7))
-                $fatal(1, "Physical return setup selected the wrong frame or beat");
+                $fatal(1, "Physical return setup observed unexpected readiness, frame or beat");
             if (accepted_beats == 7)
                 return;
             accepted_beats++;
