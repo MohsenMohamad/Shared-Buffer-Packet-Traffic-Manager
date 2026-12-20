@@ -91,6 +91,7 @@ package ingress_candidate_test_pkg;
                                             "reset_reuse", "length_sweep", "perf01-60",
                                             "perf01-65", "perf01-1536", "perf01-mixed",
                                             "abort_overlap", "abort_neighbor",
+                                            "rejected_drain_overlap", "rejected_drain_neighbor",
                                             "perf-offset", "perf-independent", "perf-rotate", "perf-stall",
                                             "perf-incast-short", "perf-incast-long", "perf-queue-shape",
                                             "perf-port-shape", "perf-dual-shape", "perf-held-final",
@@ -164,6 +165,9 @@ package ingress_candidate_test_pkg;
             end else if (cfg.workload_name inside {"abort_overlap", "abort_neighbor"}) begin
                 ingress_abort_overlap witness = new;
                 workload = witness;
+            end else if (cfg.workload_name inside {"rejected_drain_overlap", "rejected_drain_neighbor"}) begin
+                ingress_rejected_drain_overlap witness = new;
+                workload = witness;
             end else if (targeted != null) begin
                 targeted.observed = cfg.signals;
                 workload = targeted;
@@ -192,6 +196,11 @@ package ingress_candidate_test_pkg;
                 if ((counts.abort_prefix_commit + counts.abort_prefix_cancel != 0) !=
                     (cfg.workload_name == "abort_overlap"))
                     `uvm_fatal("ABORT_PREFIX_TRIGGER", "Write and abort did not occur as selected")
+            end else if (cfg.workload_name inside {"rejected_drain_overlap", "rejected_drain_neighbor"}) begin
+                if (counts.frames != 3 || counts.grants != 2 || counts.rejects != 1 ||
+                    counts.aborts != 0 || counts.statuses != 3 ||
+                    (packet_checker != null && packet_checker.reference.delivered_packets != 2))
+                    `uvm_fatal("REJECTED_DRAIN_COUNT", "Incorrect rejected-drain witness accounting")
             end else
                 counts.verify(workload.active_budget, scoreboard.oracle.canceled_statuses);
             if (performance != null)

@@ -332,3 +332,35 @@ edge 24. The first-beat-abort neighbor passed with one delivered successor.
 
 Bitwuzla BMC with bound 18 independently reached the empty-stage pointer
 violation on lane 1 at step 15 on the same RTL candidate.
+
+## Rejected-frame drain consumes the previous frame's staging suffix count
+
+The existing hosted contention workload, seed 131, stopped in the embedded
+`assert_stage_suffix` at the start of edge 715 on ingress 1 in small/L=1.
+The primary/L=1 run failed on ingress 3 at edge 3817. No abort-prefix
+write preceded either failure. The raw captures show two frames closing
+together, an unrelated writer taking the first grant, a new header
+rejecting on the delayed lane, and that lane's older final cell writing
+on the next edge while the rejected frame drains.
+[Hosted production evidence](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/50501293678)
+
+On small edge 712 the affected lane closes its good frame. Admission
+rejects its successor on edge 713. The affected lane's old final write on
+edge 714 finds the same stored receive slot while service is in drain.
+The receiver had already cleared its count of closed cells belonging to
+the completed receive context. The write classifies itself as a write
+for that context and subtracts one from zero. The design must preserve
+older staged owners while discarding the rejected stream.
+[Ingress service and staging](spec/ingress.md#service-and-space)
+
+To reproduce on an empty initialized small datapath, use default static
+limits and keep both egresses ready. Simultaneously send an eight-beat
+60-byte frame on both ingresses. Use full keep for the first seven beats
+and keep `0f` with TLAST on the eighth. Immediately follow ingress 1
+with a frame whose raw destination is 255, holding TLAST low on the
+first two full beats and raising it on the third. Leave ingress 0 idle
+after its good frame. Both old writes must complete from their original
+contexts, the rejected stream must drain, and both good frames must
+commit and deliver. For the legal neighbor raise the rejected frame's
+TLAST on its first beat so its drain is complete before the second old
+write.

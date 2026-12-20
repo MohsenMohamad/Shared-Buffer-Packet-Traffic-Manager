@@ -15,6 +15,7 @@
         logic [2:0] stage_count, status_head, status_tail;
         logic [3:0] status_count;
         bit assembling, draining, pending;
+        logic [2:0] completed_cells, receiving_suffix;
         bit pop, first, discard, assembly_write, assembly_close, abort_mark;
         bit status_insert, status_pop, owner_insert, take_write;
         logic [7:0] completion;
@@ -104,6 +105,8 @@
         `define TM20_LANE `TM20_RX.g_ingress[p].lane
         assign lane_view[p].capture_count = 2'(`TM20_LANE.capture_count_q);
         assign lane_view[p].stage_count = 3'(`TM20_LANE.stage_used);
+        assign lane_view[p].completed_cells = 3'(`TM20_LANE.closed_q);
+        assign lane_view[p].receiving_suffix = 3'(`TM20_LANE.receiving_closed_q);
         assign lane_view[p].status_head = `TM20_LANE.status_head_q;
         assign lane_view[p].status_tail = `TM20_LANE.status_tail_q;
         assign lane_view[p].status_count = 4'(`TM20_LANE.status_count_q);
@@ -381,6 +384,10 @@
                     pre.installed_owner[p] = owner_destination[p];
                 if (edge_lane[p].abort_mark)
                     pre.abort_mark[p] = abort_destination[p];
+                if (rst_n && (lane_view[p].receiving_suffix > lane_view[p].completed_cells ||
+                    ((!lane_view[p].assembling || lane_view[p].draining) && lane_view[p].receiving_suffix != 0)))
+                    $fatal(1, "RECEIVING_STAGE_SUFFIX edge=%0d ingress=%0d expected_owned=%0d observed_suffix=%0d",
+                           edge_number, p, lane_view[p].completed_cells, lane_view[p].receiving_suffix);
             end
 `ifndef TM20_COMPONENT
             if (rst_n) begin

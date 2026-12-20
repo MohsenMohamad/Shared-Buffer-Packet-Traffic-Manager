@@ -29,7 +29,8 @@ PROFILES = {'primary': 0, 'small': 1}
 TARGETED_FAMILIES = ('ecn', 'dynamic', 'admission', 'prefix', 'primary_prefix', 'reset', 'overlap')
 TARGETED_CASES = tuple(f'targeted_{family}_{category}' for family in TARGETED_FAMILIES
                        for category in ('directed', 'random'))
-DIRECTED_CASES = ('length_sweep', 'abort_neighbor', 'abort_overlap')
+REJECTED_DRAIN_CASES = ('rejected_drain_neighbor', 'rejected_drain_overlap')
+DIRECTED_CASES = ('length_sweep', 'abort_neighbor', 'abort_overlap', *REJECTED_DRAIN_CASES)
 SUPPLEMENTAL_PERFORMANCE = {
     'primary': ('perf-offset', 'perf-independent', 'perf-rotate', 'perf-stall',
                 'perf-incast-short', 'perf-incast-long', 'perf-queue-shape', 'perf-port-shape',
@@ -244,6 +245,10 @@ def cases(args, registry, boundary, profile):
             name = str(lengths[0]) if len(lengths) == 1 else 'mixed'
             yield f'perf01-{name}', 17, registry['perf01']['end_edge_exclusive'], False
         return
+    if args.workload == 'rejected_drain_pair':
+        for workload in REJECTED_DRAIN_CASES:
+            yield workload, 17, 1, False
+        return
     if args.workload in DIRECTED_CASES:
         yield args.workload, 17, 1, False
         return
@@ -339,7 +344,7 @@ def main(argv=None):
     parser.add_argument('--profile', choices=PROFILES)
     parser.add_argument('--latency', type=int, choices=(1, 2))
     parser.add_argument('--boundary', choices=registry['boundaries'])
-    parser.add_argument('--workload', choices=[*registry['workloads'], *DIRECTED_CASES, *TARGETED_CASES, 'closure_hazards'])
+    parser.add_argument('--workload', choices=[*registry['workloads'], *DIRECTED_CASES, *TARGETED_CASES, 'closure_hazards', 'rejected_drain_pair'])
     parser.add_argument('--seed', type=int, choices=registry['seeds'])
     parser.add_argument('--smoke', action='store_true')
     parser.add_argument('--performance', action='store_true')
@@ -392,7 +397,7 @@ def main(argv=None):
         args.profile = 'primary'
     if (args.smoke or args.directed) and (args.workload or args.seed or (args.smoke and args.directed)):
         parser.error('Select one registered smoke, directed, or individual case')
-    if ((args.workload in DIRECTED_CASES or
+    if ((args.workload in (*DIRECTED_CASES, 'rejected_drain_pair') or
          (args.workload and args.workload.endswith('_directed'))) and args.seed):
         parser.error('Directed witnesses use seed 17')
 

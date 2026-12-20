@@ -36,3 +36,35 @@
             `uvm_fatal("ABORT_WITNESS_DRAIN", "Abort and its successor did not drain")
         endtask
     endclass
+
+    class ingress_rejected_drain_overlap extends ingress_abort_overlap;
+        function new(string name = "rejected_drain_overlap");
+            super.new(name);
+        endfunction
+
+        task body();
+            bit reject_started;
+            current_policy = defaults();
+            drive(0, 0, 1, '0);
+            repeat (2)
+                drive(0, 0, 0, '0);
+            drive(1, 0, 0, '0);
+            drive(1, 1, 0, '1);
+            sending[0] = frame(60, -1, 32'hb1752b01);
+            sending[1] = frame(60, -1, 32'hb152b730);
+            for (int edge_index = 0; edge_index < 256; edge_index++) begin
+                if (sending[1] == null && !reject_started) begin
+                    sending[1] = frame(60, workload_name == "rejected_drain_neighbor" ? 0 : 2,
+                                       32'h282fd169);
+                    sending[1].header.destination = 8'hff;
+                    reject_started = 1;
+                end
+                cycle(edge_index, 0);
+                if (reject_started && sending[0] == null && sending[1] == null && idle_seen) begin
+                    drive(1, 0, 0, '1);
+                    return;
+                end
+            end
+            `uvm_fatal("REJECTED_DRAIN_WITNESS", "Concurrent old write and rejected frame did not drain")
+        endtask
+    endclass
