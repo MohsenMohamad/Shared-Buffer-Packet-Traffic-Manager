@@ -328,7 +328,8 @@ publish the following edge and reach egress. For the legal neighbor put
 the early TLAST on the first beat, before any prefix can commit.
 
 The two-frame small/L=1 storage witness reproduced `WRITE_GRANT` at
-edge 24. The first-beat-abort neighbor passed with one delivered successor.
+edge 24. The hosted run reproduced that edge in all 12 boundary and
+configuration pairs. The first-beat-abort neighbor passed in each pair.
 
 Bitwuzla BMC with bound 18 independently reached the empty-stage pointer
 violation on lane 1 at step 15 on the same RTL candidate.
@@ -364,3 +365,11 @@ contexts, the rejected stream must drain, and both good frames must
 commit and deliver. For the legal neighbor raise the rejected frame's
 TLAST on its first beat so its drain is complete before the second old
 write.
+
+The reduced witness reproduced on small/L=1 with production storage.
+The independent `RECEIVING_STAGE_SUFFIX` observer stopped at edge 15
+on ingress 1 with zero completed cells, a receive suffix of seven and
+drain asserted. The first-beat TLAST neighbor checked 36 edges and
+delivered both good frames. The witness used DV
+`3d302ba136a835a46082342b938a6f8ffda57441` and effective tree
+`e89f62eb51552911613b5bd8564c0373be6d4700`.

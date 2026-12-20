@@ -209,7 +209,10 @@ def simulate(run, args, executable, name, workload, seed, edges, replay=None, re
         elif independent:
             detector = independent[1]
         else:
-            observed = re.search(r'%Error: [^\n]*Assertion failed[^\n]*:\s*([A-Z][A-Z_0-9]+) edge=', transcript)
+            observed = re.search(
+                r'%(?:Error|Fatal): [^\n]*Assertion failed[^\n]*:[ \t]*([A-Z][A-Z_0-9]+) edge=',
+                transcript,
+            )
             if observed:
                 detector = observed[1]
                 result, reason = 'FAIL', f'Independent physical observer {detector} terminated first'
