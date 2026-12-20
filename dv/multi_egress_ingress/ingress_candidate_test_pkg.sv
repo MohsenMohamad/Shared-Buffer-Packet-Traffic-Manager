@@ -45,7 +45,9 @@ package ingress_candidate_test_pkg;
                     `uvm_fatal("MUTATION_STIMULUS", "Public ingress stimulus differs before the intended detector")
             end
             super.write(item);
-            if (matched_alarm) begin
+            if (matched_alarm && clean_trace != 0 && cfg.expected_alarm != "" &&
+                oracle.alarm == cfg.expected_alarm && current.pre_edge == cfg.alarm_edge &&
+                uvm_report_server::get_server().get_severity_count(UVM_FATAL) == 0) begin
                 $fclose(clean_trace);
                 if (trace_file != 0)
                     $fclose(trace_file);

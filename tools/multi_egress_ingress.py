@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 from random import Random
+import re
 import shutil
 import subprocess
 import sys
@@ -194,8 +195,18 @@ def simulate(run, args, executable, name, workload, seed, edges, replay=None, re
     step = case.execute(command, timeout=args.timeout, cwd=case.path, stem='simulation')
     marker = 'TM20_MUTATION_DETECTED' if mutation else 'TM20_PRODUCTION_PASS'
     result, reason = completed(step, marker)
-    if mutation and result != 'PASS' and 'Assertion failed' in output(step):
-        result, reason = 'FAIL', 'Designer assertion or infrastructure terminated before independent detection'
+    detector = None
+    if result != 'PASS' and result != 'TIMEOUT':
+        transcript = output(step)
+        designer = re.search(r'Assertion failed in [^\n]*\.(assert_[a-zA-Z0-9_]+):', transcript)
+        independent = re.search(r'UVM_FATAL[^\n]*?\[([A-Z][A-Z0-9_]+)\]', transcript)
+        if designer:
+            detector = designer[1]
+            result = 'FAIL'
+            reason = (f'Independent result censored by embedded assertion {detector}' if mutation else
+                      f'Embedded RTL assertion {detector} terminated first')
+        elif independent:
+            detector = independent[1]
     if result == 'PASS' and any(not path.is_file() or path.stat().st_size == 0 for path in samples.values()):
         result, reason = 'FAIL', 'Missing sampled observations'
     if result == 'PASS' and not (mutation or replay) and (not coverage.is_file() or not coverage.stat().st_size):
@@ -219,7 +230,7 @@ def simulate(run, args, executable, name, workload, seed, edges, replay=None, re
     if result == 'PASS' and args.native_coverage and not replay:
         artifacts['native_coverage'] = str(native)
     case.finish(result, reason, parameters={'workload': workload, 'seed': seed, 'active_edges': edges},
-                artifacts=artifacts, mutation=mutation)
+                artifacts=artifacts, mutation=mutation, first_detector=detector)
     return samples if result == 'PASS' and retain_raw else None
 
 
