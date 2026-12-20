@@ -67,8 +67,9 @@ module tm_ingress_lane #(
     logic [7:0] capture_class_q;
     capture_entry_t head;
 
-    // The slot at the tail holds partial data when the word index is nonzero.
-    // Only closed slots between the head and tail are visible to the arbiter.
+    // The tail follows the completed ring modulo STAGE_DEPTH. The count
+    // distinguishes full from empty when head and tail coincide. A partial
+    // cell occupies the tail without advancing it.
     staged_cell_t stage_metadata [STAGE_DEPTH];
     cell_payload_t stage_data [STAGE_DEPTH];
     stage_slot_t stage_head_q, stage_tail_q;
@@ -93,11 +94,12 @@ module tm_ingress_lane #(
     logic status_pop, status_insert, owner_insert;
     logic service_pop, service_discard, bad_format, expected_last;
     logic assembly_write, assembly_close, abort_mark;
-    logic same_receive_write;
+    logic receiving_live, same_receive_write;
     status_slot_t serviced_slot;
     byte_count_t bytes_left;
     word_index_t assembly_word;
     cell_count_t assembly_position;
+    stage_count_t closed_after_write, receiving_after_write;
     stage_count_t invalidated_closed, aborted_unwritten;
     receive_owner_t granted_owner, abort_owner;
     status_slot_t abort_slot;
@@ -173,9 +175,14 @@ module tm_ingress_lane #(
     assign link_needed = staged_head.position != '0;
     assign link_predecessor = chain_q.tail;
     assign final_slot = staged_head.slot;
-    assign same_receive_write = write_take && !service_first_q &&
+    // Mid-frame service can mean either assembly or discard. Only assembly
+    // owns a receive slot and its contiguous suffix of completed entries.
+    assign receiving_live = !service_first_q && !drain_q;
+    assign same_receive_write = write_take && receiving_live &&
         staged_head.slot == receiving_slot_q;
-    assign invalidated_closed = abort_mark && !service_first_q ? receiving_closed_q : '0;
+    assign closed_after_write = closed_q - stage_count_t'(write_take);
+    assign receiving_after_write = receiving_closed_q - stage_count_t'(same_receive_write);
+    assign invalidated_closed = abort_mark && receiving_live ? receiving_closed_q : '0;
     assign aborted_unwritten = invalidated_closed -
         stage_count_t'(abort_mark && same_receive_write);
 
@@ -295,12 +302,12 @@ module tm_ingress_lane #(
             chain_q <= '0;
             cleanup_q <= '0;
         end else begin
-            // Abort removes a suffix consisting only of the receiving frame.
-            // An accepted write in that suffix has already advanced the head.
-            closed_q <= closed_q + stage_count_t'(assembly_close) - stage_count_t'(write_take)
-                - aborted_unwritten;
-            stage_tail_q <= stage_tail_q + stage_slot_t'(assembly_close) -
-                stage_slot_t'(invalidated_closed);
+            // Pop the accepted old head, discard the remaining aborted suffix,
+            // then account for a closure. Occupancies use the full count width;
+            // only the tail movement wraps modulo STAGE_DEPTH.
+            closed_q <= closed_after_write - aborted_unwritten + stage_count_t'(assembly_close);
+            stage_tail_q <= stage_tail_q - stage_slot_t'(aborted_unwritten) +
+                stage_slot_t'(assembly_close);
             if (write_take) stage_head_q <= stage_head_q + stage_slot_t'(1);
 
             if (assembly_write) begin
@@ -315,8 +322,7 @@ module tm_ingress_lane #(
                 bytes_left_q <= '0;
             end
             if (abort_mark || (assembly_write && head.beat.last)) receiving_closed_q <= '0;
-            else receiving_closed_q <= receiving_closed_q + stage_count_t'(assembly_close) -
-                stage_count_t'(same_receive_write);
+            else receiving_closed_q <= receiving_after_write + stage_count_t'(assembly_close);
 
             chain_q <= chain_after_write;
             if (cleanup_take) begin
@@ -351,6 +357,13 @@ module tm_ingress_lane #(
         if (rst_n) begin
             assert_capture_bound: assert (capture_count_q <= capture_count_t'(CAPTURE_DEPTH));
             assert_stage_bound: assert (stage_used <= stage_count_t'(STAGE_DEPTH));
+            assert_stage_ring: assert (stage_tail_q == stage_head_q + stage_slot_t'(closed_q));
+            assert_write_owns_head: assert (!write_take || closed_q != '0);
+            assert_write_owns_suffix: assert (!same_receive_write || receiving_closed_q != '0);
+            assert_abort_owns_suffix: assert (!abort_mark || aborted_unwritten <= closed_after_write);
+            assert_receive_context: assert (!active || (receiving_live ?
+                (status_count_t'(status_slot_t'(receiving_slot_q - status_head_q)) < status_count_q &&
+                 !status_ready_q[receiving_slot_q]) : (receiving_closed_q == '0 && word_q == '0)));
             assert_status_bound: assert (status_count_q <= status_count_t'(STATUS_DEPTH));
             assert_capture_order: assert (!service_pop || head.first == service_first_q);
             assert_no_fault_bytes: assert (!abort_mark || !assembly_write);
@@ -365,6 +378,17 @@ module tm_ingress_lane #(
             assert_distinct_completions: assert (!(publish_done && cleanup_done &&
                 publish_slot == cleanup_q.slot));
             assert_stage_suffix: assert (receiving_closed_q <= closed_q);
+        end
+    end
+
+    for (genvar slot = 0; slot < STAGE_DEPTH; slot++) begin : g_stage_ownership
+        wire stage_slot_t offset = stage_slot_t'(slot) - stage_head_q;
+        always @(posedge clk) begin
+            if (rst_n && stage_count_t'(offset) < closed_q) begin
+                assert_suffix_partition: assert (
+                    (receiving_live && stage_metadata[slot].slot == receiving_slot_q) ==
+                    (stage_count_t'(offset) >= closed_q - receiving_closed_q));
+            end
         end
     end
 `endif

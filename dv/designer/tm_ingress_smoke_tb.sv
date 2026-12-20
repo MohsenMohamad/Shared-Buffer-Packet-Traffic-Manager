@@ -39,8 +39,12 @@ module tm_ingress_smoke_tb #(
     cell_count_t [N_Q-1:0] held;
     admission_decision_t [N_RX-1:0] decision;
     queue_publication_t publication;
+    bit run_staging_probe, staging_probe_complete;
 
     tm_packet_datapath_with_store #(.PROFILE(PROFILE), .MEM_RD_LATENCY(MEM_RD_LATENCY)) dut (.*);
+    tm_ingress_staging_probe #(.PROFILE(PROFILE), .MEM_RD_LATENCY(MEM_RD_LATENCY)) staging_probe (
+        .clk, .rst_n, .active(run_staging_probe), .complete(staging_probe_complete)
+    );
 
     typedef struct packed {
         ingress_metadata_t metadata;
@@ -50,6 +54,12 @@ module tm_ingress_smoke_tb #(
 
     expected_beat_t expected_beats [N_RX][$];
     disposition_t expected_status [N_RX][$];
+    typedef struct packed {
+        ingress_t offer;
+        bit first;
+        disposition_code_t code;
+    } directed_beat_t;
+    directed_beat_t directed_input [N_RX][$];
     egress_t [N_TX-1:0] held_offer;
     logic [N_TX-1:0] previously_stalled;
     ingress_metadata_t [N_RX-1:0] first_metadata;
@@ -64,7 +74,11 @@ module tm_ingress_smoke_tb #(
     logic [31:0] random_state;
     logic [63:0] signature;
     int replay_in, replay_out;
-    int unsigned max_cleanup, cleanup_edges, abort_count;
+    int unsigned max_cleanup, cleanup_edges, cleanup_cells, abort_count;
+    int unsigned prefix_abort_writes, reject_older_writes, reject_neighbor_writes;
+    int unsigned older_write_on_abort, gap_writes;
+    bit directed_ownership, expect_abort_successor, successor_publish;
+    bit [N_RX-1:0] head_wrapped;
     localparam logic [63:0] FNV = 64'h00000100000001b3;
 
     function automatic int unsigned count_keep(input logic [7:0] keep);
@@ -144,6 +158,7 @@ module tm_ingress_smoke_tb #(
         end
         if (publication.present) published[publication.metadata.source]++;
         if (dut.datapath.cleanup_present) cleanup_edges++;
+        if (dut.datapath.cleanup_has_cell) cleanup_cells++;
         if (dut.datapath.cleanup_done) abort_count++;
         if (int'(dut.datapath.cleanup_released) > max_cleanup)
             max_cleanup = int'(dut.datapath.cleanup_released);
@@ -200,6 +215,43 @@ module tm_ingress_smoke_tb #(
                     peak_stage[port] = int'(dut.datapath.rx.g_ingress[port].lane.stage_used);
                 if (int'(dut.datapath.rx.g_ingress[port].lane.status_count_q) > peak_status[port])
                     peak_status[port] = int'(dut.datapath.rx.g_ingress[port].lane.status_count_q);
+                if (directed_ownership && dut.datapath.rx.g_ingress[port].lane.write_take &&
+                    dut.datapath.rx.g_ingress[port].lane.stage_head_q == 2'(RX_STAGING_CELLS-1))
+                    head_wrapped[port] = 1'b1;
+            end
+        end
+    end
+
+    // Observe the arbitration overlap separately from the stream scoreboard.
+    always @(posedge clk) begin
+        if (rst_n && running && directed_ownership) begin
+            if (dut.datapath.rx.g_ingress[N_RX-1].lane.abort_mark &&
+                dut.datapath.rx.g_ingress[N_RX-1].lane.write_take) begin
+                prefix_abort_writes++;
+                $display("INGRESS_STAGING_EVENT own-prefix-write edge=%0d", edge_index);
+            end
+            if (dut.datapath.rx.g_ingress[1].lane.write_take) begin
+                if (dut.datapath.rx.g_ingress[1].lane.drain_q) begin
+                    reject_older_writes++;
+                    if (!ingress[1].valid) gap_writes++;
+                    $display("INGRESS_STAGING_EVENT older-write-in-drain edge=%0d", edge_index);
+                end
+                else reject_neighbor_writes++;
+                if (dut.datapath.rx.g_ingress[1].lane.abort_mark &&
+                    dut.datapath.rx.g_ingress[1].lane.staged_head.final_cell)
+                    older_write_on_abort++;
+            end
+            if (expect_abort_successor) begin
+                if (successor_publish) begin
+                    assert (publication.present && publication.metadata.source == rx_id_t'(N_RX-1) &&
+                        publication.metadata.cells == cell_count_t'(1) && publication.metadata.length == 16'd64)
+                        else $fatal(1, "missing next-edge successor publication");
+                end
+                successor_publish = dut.datapath.rx.g_ingress[N_RX-1].lane.final_write.present;
+                if (successor_publish) begin
+                    assert (dut.datapath.rx.g_ingress[N_RX-1].lane.staged_head.position == '0 &&
+                        dut.ram_write.enable) else $fatal(1, "successor was not a position-zero RAM write");
+                end
             end
         end
     end
@@ -326,6 +378,154 @@ module tm_ingress_smoke_tb #(
         assert (idle && expected_status[0].size() == 0) else $fatal(1, "directed drain");
     endtask
 
+    task automatic queue_directed(input int port, input int bytes, input int frame,
+        input disposition_code_t code, input int early_last = -1, input int gap_after = -1);
+        directed_beat_t item;
+        for (int index = 0; index < (bytes+7)/8; index++) begin
+            item = '{offer: packet_beat(port, bytes, index, frame), first: index == 0, code: code};
+            if (early_last == index) item.offer.beat.last = 1'b1;
+            if (code == BAD_ROUTE && item.first) item.offer.metadata.destination = 8'hff;
+            directed_input[port].push_back(item);
+            if (item.offer.beat.last) break;
+            if (index == gap_after) repeat (2) directed_input[port].push_back('0);
+        end
+    endtask
+
+    task automatic drive_directed(input int reset_case = 0);
+        directed_beat_t item;
+        bit empty_input, reset_point;
+        for (int step = 0; step < 500; step++) begin
+            @(negedge clk);
+            empty_input = 1'b1;
+            ingress = '0;
+            for (int port = 0; port < N_RX; port++) begin
+                if (directed_input[port].size() != 0) begin
+                    empty_input = 1'b0;
+                    ingress[port] = directed_input[port][0].offer;
+                end
+            end
+            if (empty_input && idle) break;
+            @(posedge clk);
+            for (int port = 0; port < N_RX; port++) begin
+                if (directed_input[port].size() != 0 &&
+                    (!ingress[port].valid || ingress_ready[port])) begin
+                    item = directed_input[port].pop_front();
+                    if (item.offer.valid && item.first) begin
+                        expect_status(port, item.offer.metadata, item.code);
+                        first_metadata[port] = item.offer.metadata;
+                    end
+                    if (item.offer.valid && item.code == COMMITTED)
+                        expected_beats[port].push_back('{
+                            metadata: first_metadata[port], beat: item.offer.beat, mark: 1'b0
+                        });
+                end
+            end
+            monitor_edge(1'b0);
+            #1;
+            reset_point = (reset_case == 1 && dut.datapath.rx.g_ingress[0].lane.staged_ready) ||
+                (reset_case == 2 && dut.datapath.cleanup_present && dut.datapath.cleanup_has_cell);
+            if (reset_point) break;
+        end
+        if (reset_case != 0) begin
+            assert (reset_point) else $fatal(1, "directed reset point not reached");
+            for (int port = 0; port < N_RX; port++) begin
+                directed_input[port].delete();
+                expected_beats[port].delete();
+                expected_status[port].delete();
+            end
+            reset_and_start();
+            return;
+        end
+        for (int port = 0; port < N_RX; port++) begin
+            assert (directed_input[port].size() == 0 && expected_beats[port].size() == 0 &&
+                expected_status[port].size() == 0) else $fatal(1, "directed observations p=%0d", port);
+        end
+        assert (idle && free_cells == cell_count_t'(N_CELL) && unreserved == cell_count_t'(N_CELL) &&
+            reserved_free == '0 && free_desc == desc_count_t'(N_DESC) && held == '0)
+            else $fatal(1, "directed resource drain");
+    endtask
+
+    task automatic staging_ownership(input int scenario);
+        case (scenario)
+            0, 1: begin
+                queue_directed(N_RX-1, 129, 0, FRAME_ERROR, scenario == 0 ? 8 : 0);
+                // packet_beat uses frame % 11 as the tag. Change the data and reuse the tag.
+                queue_directed(N_RX-1, 64, 11, COMMITTED);
+            end
+            2, 3: begin
+                queue_directed(0, 60, 0, COMMITTED);
+                queue_directed(1, 60, 1, COMMITTED);
+                queue_directed(1, 60, 2, BAD_ROUTE, scenario == 2 ? 2 : 0);
+            end
+            4: begin
+                for (int port = 0; port < N_RX; port++) queue_directed(port, 60, port, COMMITTED);
+                queue_directed(1, 60, 7, BAD_ROUTE, 2, 0);
+                queue_directed(1, 60, 8, BAD_ROUTE, 0);
+                queue_directed(1, 64, 9, COMMITTED);
+            end
+            5: begin
+                // Repeat the all-port bursts after draining to reuse status slots
+                // and descriptors. Stay below the small profile's eight descriptors.
+                for (int burst = 0; burst < 9; burst++) begin
+                    for (int port = 0; port < N_RX; port++) begin
+                        for (int frame = 0; frame < (N_RX == 2 ? 3 : 16); frame++)
+                            queue_directed(port, 60, 16*burst+frame, COMMITTED);
+                    end
+                    drive_directed();
+                end
+            end
+            6: begin
+                queue_directed(0, 60, 0, COMMITTED);
+                queue_directed(1, 60, 1, COMMITTED);
+                directed_input[1].push_back('0);
+                queue_directed(1, 129, 2, FRAME_ERROR, 0);
+                queue_directed(1, 60, 3, BAD_ROUTE, 0);
+                queue_directed(1, 64, 4, COMMITTED);
+            end
+            7, 8: begin
+                if (scenario == 7) queue_directed(0, 64, 1, COMMITTED);
+                else queue_directed(0, 129, 1, FRAME_ERROR, 8);
+                drive_directed(scenario == 7 ? 1 : 2);
+                queue_directed(0, 64, 12, COMMITTED);
+            end
+            10: begin
+                // Let both closed prefix cells commit before delivering the bad beat.
+                queue_directed(N_RX-1, 192, 0, FRAME_ERROR, 16, 15);
+                queue_directed(N_RX-1, 64, 11, COMMITTED);
+            end
+            default: $fatal(1, "unknown staging scenario %0d", scenario);
+        endcase
+        drive_directed();
+        if (scenario <= 1) begin
+            assert (prefix_abort_writes == (scenario == 0 ? 1 : 0) && abort_count == 1 &&
+                cleanup_edges == 1 && cleanup_cells == (scenario == 0 ? 1 : 0) &&
+                max_cleanup == 3 && published[N_RX-1] == 1)
+                else $fatal(1, "abort prefix, cleanup or publication absent");
+        end else if (scenario <= 3) begin
+            assert (reject_older_writes == (scenario == 2 ? 1 : 0) &&
+                reject_neighbor_writes == (scenario == 3 ? 1 : 0) &&
+                published[0] == 1 && published[1] == 1 && abort_count == 0)
+                else $fatal(1, "older final write, rejection or publication absent");
+        end else if (scenario == 4) begin
+            assert (gap_writes == 1 && reject_older_writes == 1 && published[1] == 2)
+                else $fatal(1, "older write during rejected source gap absent");
+        end else if (scenario == 5) begin
+            assert (&head_wrapped) else $fatal(1, "staging wrap absent");
+        end else if (scenario == 6) begin
+            assert (older_write_on_abort == 1 && abort_count == 1 && published[0] == 1 && published[1] == 2)
+                else $fatal(1, "older write on younger abort absent");
+        end else if (scenario == 10) begin
+            assert (prefix_abort_writes == 0 && abort_count == 1 && cleanup_cells == 2 &&
+                cleanup_edges == 2 && max_cleanup == 3 && published[N_RX-1] == 1)
+                else $fatal(1, "multi-cell committed prefix cleanup absent");
+        end else begin
+            assert (published[0] == 1) else $fatal(1, "missing post-reset publication");
+        end
+        $display("INGRESS_STAGING_CASE scenario=%0d prefix_abort=%0d reject_overlap=%0d source_gap=%0d older_abort=%0d wraps=%b",
+            scenario, prefix_abort_writes, reject_older_writes, gap_writes, older_write_on_abort,
+            head_wrapped);
+    endtask
+
     task automatic malformed_prefix();
         @(negedge clk);
         for (int port = 0; port < N_RX; port++) begin
@@ -410,14 +610,18 @@ module tm_ingress_smoke_tb #(
     endtask
 
     initial begin : main
-        int workload;
+        int workload, staging_case;
         logic [63:0] replay_signature;
         string replay_path;
         ingress_t bad_header;
         workload = -1;
         seed = 17;
+        staging_case = -1;
         if ($value$plusargs("seed=%d", seed)) begin end
         if ($value$plusargs("workload=%d", workload)) begin end
+        if ($value$plusargs("staging_case=%d", staging_case)) begin end
+        directed_ownership = staging_case >= 0;
+        expect_abort_successor = staging_case inside {0, 1};
         random_state = seed;
         signature = 64'hcbf29ce484222325;
         if ($value$plusargs("replay_out=%s", replay_path)) begin
@@ -433,11 +637,22 @@ module tm_ingress_smoke_tb #(
         for (int queue = 0; queue < N_Q; queue++) begin
             policy[queue] = '{limit: cell_count_t'(N_CELL), minimum: '0, alpha: '0,
                 ecn_enable: workload < 0, ecn_threshold: cell_count_t'(1)};
+            if (staging_case >= 0) policy[queue].ecn_enable = 1'b0;
+            if (staging_case inside {0, 1}) policy[queue].limit = cell_count_t'(16);
             queue_config[queue] = '{quantum: 13'd1536, bucket: '0};
         end
         for (int port = 0; port < N_TX; port++)
             port_config[port] = '{mode: PACKET_RR, strict_class: '0, bucket: '0};
         reset_and_start();
+        if (staging_case >= 0) begin
+            if (staging_case == 9) begin
+                run_staging_probe = 1'b1;
+                for (int cycle = 0; cycle < 100 && !staging_probe_complete; cycle++) @(negedge clk);
+                assert (staging_probe_complete) else $fatal(1, "suffix probe timed out");
+            end else staging_ownership(staging_case);
+            $display("INGRESS_SMOKE_COMPLETE staging_case=%0d", staging_case);
+            $finish;
+        end
         drive_frames(workload);
         if (workload < 0) begin
             cleanup_edges = 0;

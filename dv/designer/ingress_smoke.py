@@ -15,7 +15,12 @@ from frontend import read_sources
 
 HERE = "dv/designer"
 TOP = "tm_ingress_smoke_tb"
-BENCH = f"{HERE}/{TOP}.sv"
+BENCHES = [f"{HERE}/tm_ingress_staging_probe.sv", f"{HERE}/{TOP}.sv"]
+STAGING_CASES = (
+    "abort-prefix", "abort-first-beat", "rejected-drain", "rejected-first-beat",
+    "rejected-source-gap", "staging-wrap", "older-write-younger-abort",
+    "reset-staged", "reset-cleanup", "staging-suffix-and-exchange", "abort-after-committed-prefix",
+)
 
 
 def lint(run, profile, latency):
@@ -42,10 +47,11 @@ def simulate(run, binary, name, seed=17, args=()):
                         stem="simulate")
     status, reason = completed(step, "INGRESS_SMOKE_COMPLETE")
     log = output(step)
-    fatal = re.search(r"(?m)^.*%Fatal: .*", log)
+    fatal = re.search(r"(?m)^.*%(?:Fatal: .*|Error: .*Assertion failed.*)", log)
     if fatal and status == "TOOL_ERROR":
         status, reason = "FAIL", fatal[0]
-    measurements = [line for line in log.splitlines() if line.startswith("INGRESS_COUNTS")]
+    measurements = [line for line in log.splitlines()
+                    if line.startswith(("INGRESS_COUNTS", "INGRESS_STAGING_"))]
     return case.finish(status, reason, measurements=measurements)
 
 
@@ -54,11 +60,13 @@ def main():
     parser.add_argument("--profile", choices=PROFILES, required=True)
     parser.add_argument("--latency", type=int, choices=(1, 2), required=True)
     parser.add_argument("--jobs", type=int, default=2)
-    parser.add_argument("--lint-only", action="store_true")
+    selection = parser.add_mutually_exclusive_group()
+    selection.add_argument("--lint-only", action="store_true")
+    selection.add_argument("--staging-only", action="store_true")
     args = parser.parse_args()
     profile = PROFILES[args.profile]
     path = ROOT / ".build/runs" / f"ingress-designer-{args.profile}-{args.latency}-{uuid4().hex[:8]}"
-    run = Run(path, args.profile, [*RTL, *HEADERS, *LOCKS, WAIVERS, BENCH, __file__,
+    run = Run(path, args.profile, [*RTL, *HEADERS, *LOCKS, WAIVERS, *BENCHES, __file__,
                                   f"{HERE}/ingress_sources.py"])
     run.scope = f"Production ingress and packet datapath at read latency {args.latency}"
     lint(run, profile, args.latency)
@@ -73,7 +81,7 @@ def main():
         f"-GPROFILE={profile}", f"-GMEM_RD_LATENCY={args.latency}",
         "-DTM_INGRESS_ASSERTIONS", "-DTM_POOL_ASSERTIONS",
         "--build-jobs", str(args.jobs), "--output-groups", "4",
-        "-CFLAGS", "-O0", "--Mdir", obj, *RTL, BENCH,
+        "-CFLAGS", "-O0", "--Mdir", obj, *RTL, *BENCHES,
     ], timeout=900, stem="compile")
     binary = obj / f"V{TOP}"
     if step["result"] != "PASS" or not binary.is_file():
@@ -81,6 +89,10 @@ def main():
         Case(run, "simulation").finish("NOT_RUN", "Build failed")
         return run.finish()
     case.finish("PASS")
+    for scenario, name in enumerate(STAGING_CASES):
+        simulate(run, binary, name, args=(f"+staging_case={scenario}",))
+    if args.staging_only:
+        return run.finish()
     replay = run.path / "seed-17-signature.txt"
     if simulate(run, binary, "seed-17", 17, (f"+replay_out={replay}",)):
         simulate(run, binary, "seed-17-replay", 17, (f"+replay_in={replay}",))
