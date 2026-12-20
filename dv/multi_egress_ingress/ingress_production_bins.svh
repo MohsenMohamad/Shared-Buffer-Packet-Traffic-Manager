@@ -51,7 +51,7 @@
                 if (e.status_insert[p] || e.status_pop[p] || (|e.status_ready_write[p]))
                     record($sformatf("disposition/%0d/%0b/%0b/%0d/%0b", e.old.status_depth[p],
                                      e.status_insert[p], e.status_pop[p], $countones(e.status_ready_write[p]),
-                                     e.status_insert[p] && e.old.status_tail[p] == RX_DISPOSITION_DEPTH-1));
+                                     e.status_insert[p] && e.old.status_tail[p] == 3'(RX_DISPOSITION_DEPTH-1)));
                 if (e.installed_owner[p].present) begin
                     int d;
                     d = int'(e.installed_owner[p].descriptor);
