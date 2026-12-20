@@ -23,6 +23,7 @@ endclass
 
 class ingress_targeted_workload extends ingress_workload;
     virtual ingress_trace_if observed;
+    virtual ingress_packet_observe_if physical_sink;
     int active_seen;
 
     function new(string name = "ingress_targeted_workload");
@@ -71,10 +72,34 @@ class ingress_targeted_workload extends ingress_workload;
         for (int cycle = 0; cycle < 16; cycle++) begin
             sample_edge();
             if (observed.pins.publication.present && int'(observed.pins.publication.qid) == qid &&
-                observed.pins.publication.tag_value == tag)
+                observed.pins.publication.tag_value == tag) begin
+                if (physical_sink != null)
+                    arm_single_cell_return(qid / CLASS_COUNT, tag);
                 return;
+            end
         end
         $fatal(1, "ECN setup did not publish the planned TX owner");
+    endtask
+
+    // The component fixture can return any old cell on the requested
+    // edge. Production must accept the earlier seven physical beats first.
+    task arm_single_cell_return(int lane, logic [15:0] tag);
+        int accepted_beats;
+        bit [PORTS-1:0] ready;
+        for (int cycle = 0; cycle < 128; cycle++) begin
+            ready = '0;
+            ready[lane] = accepted_beats < 7;
+            sample_edge(ready);
+            if (!physical_sink.pins.egress[lane].valid)
+                continue;
+            if (physical_sink.pins.egress[lane].metadata.tag_value != tag ||
+                physical_sink.pins.egress[lane].beat.last != (accepted_beats == 7))
+                $fatal(1, "Physical return setup selected the wrong frame or beat");
+            if (accepted_beats == 7)
+                return;
+            accepted_beats++;
+        end
+        $fatal(1, "Physical return setup did not reach the held final beat");
     endtask
 
     task begin_targets();

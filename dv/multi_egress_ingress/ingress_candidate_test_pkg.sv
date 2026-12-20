@@ -170,6 +170,12 @@ package ingress_candidate_test_pkg;
                 workload = witness;
             end else if (targeted != null) begin
                 targeted.observed = cfg.signals;
+                if (!component_boundary &&
+                    (cfg.workload_name inside {"targeted_ecn_directed", "targeted_ecn_random",
+                                               "targeted_overlap_directed", "targeted_overlap_random"}) &&
+                    !uvm_config_db #(virtual ingress_packet_observe_if)::get(
+                        this, "", "packet_pins", targeted.physical_sink))
+                    `uvm_fatal("TARGETED_RETURN", "Missing physical egress observation")
                 workload = targeted;
             end else if (cfg.workload_name == "length_sweep")
                 workload = ingress_workload::type_id::create("traffic");
