@@ -85,10 +85,10 @@
                 NO_DESCRIPTOR: result = DESC_SHORT;
                 NO_CELLS: result = CELL_SHORT;
                 QUEUE_LIMIT: result = permanently_blocked(e.policy, decision) ? PERMANENT : TEMPORARY;
-                default: result = GRANT;
+                default: result = ingress_coverage_pkg::GRANT;
             endcase
             if (decision.result == 0)
-                result = GRANT;
+                result = ingress_coverage_pkg::GRANT;
             offset = (int'(decision.ingress_port) + width_ports - int'(e.old.admit_cursor)) % width_ports;
             gate.observe(randomized, ADM, key("cursor", int'(e.old.admit_cursor), j, offset, first_rejected));
             gate.observe(randomized, ADM, key("reason", j, rank, result, return_mask));
