@@ -385,9 +385,14 @@
                 if (edge_lane[p].abort_mark)
                     pre.abort_mark[p] = abort_destination[p];
                 if (rst_n && (lane_view[p].receiving_suffix > lane_view[p].completed_cells ||
-                    ((!lane_view[p].assembling || lane_view[p].draining) && lane_view[p].receiving_suffix != 0)))
-                    $fatal(1, "RECEIVING_STAGE_SUFFIX edge=%0d ingress=%0d expected_owned=%0d observed_suffix=%0d",
-                           edge_number, p, lane_view[p].completed_cells, lane_view[p].receiving_suffix);
+                    ((!lane_view[p].assembling || lane_view[p].draining) && lane_view[p].receiving_suffix != 0))) begin
+                    pre.settled = sample_state();
+                    pre.settled_edge = edge_number;
+                    $display("RECEIVING_STAGE_SUFFIX_SAMPLE %h", pre);
+                    $fatal(1, "RECEIVING_STAGE_SUFFIX edge=%0d ingress=%0d completed=%0d receive_suffix=%0d drain=%0b",
+                           edge_number, p, lane_view[p].completed_cells, lane_view[p].receiving_suffix,
+                           lane_view[p].draining);
+                end
             end
 `ifndef TM20_COMPONENT
             if (rst_n) begin

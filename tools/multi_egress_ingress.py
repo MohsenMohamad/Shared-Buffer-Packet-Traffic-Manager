@@ -208,6 +208,11 @@ def simulate(run, args, executable, name, workload, seed, edges, replay=None, re
                       f'Embedded RTL assertion {detector} terminated first')
         elif independent:
             detector = independent[1]
+        else:
+            observed = re.search(r'%Error: [^\n]*Assertion failed[^\n]*:\s*([A-Z][A-Z_0-9]+) edge=', transcript)
+            if observed:
+                detector = observed[1]
+                result, reason = 'FAIL', f'Independent physical observer {detector} terminated first'
     if result == 'PASS' and any(not path.is_file() or path.stat().st_size == 0 for path in samples.values()):
         result, reason = 'FAIL', 'Missing sampled observations'
     if result == 'PASS' and not (mutation or replay) and (not coverage.is_file() or not coverage.stat().st_size):
