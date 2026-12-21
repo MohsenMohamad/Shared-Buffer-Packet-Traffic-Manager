@@ -1,4 +1,4 @@
-    if (CHECK_GROUP inside {9, 10, 12, 13}) begin : g_staging_ownership
+    if (CHECK_GROUP inside {9, 10, 12, 13, 14}) begin : g_staging_ownership
         for (genvar p = 0; p < N_RX; p++) begin : g_lane
             `define TM20_STAGE_LANE dut.rx.g_ingress[p].lane
             localparam int POINTER_WIDTH = $clog2(RX_STAGING_CELLS);
@@ -95,7 +95,7 @@
                     end
                     c_drain_with_old_write: cover (`TM20_STAGE_LANE.drain_q && `TM20_STAGE_LANE.write_take);
                 end
-            end else begin : g_drain_isolation
+            end else if (CHECK_GROUP == 12) begin : g_drain_isolation
                 // Prove the drain transition independently of the reachable
                 // membership of the receiving suffix in the staging ring.
                 always @(posedge clk) if (history && rst_n) begin
@@ -109,6 +109,31 @@
                                                           $past(`TM20_STAGE_LANE.receiving_closed_q));
                     c_drain_with_old_final: cover (`TM20_STAGE_LANE.drain_q && `TM20_STAGE_LANE.write_take &&
                                                   `TM20_STAGE_LANE.staged_head.final_cell);
+                end
+            end else begin : g_status_fifo
+                localparam int STATUS_POINTER_WIDTH = $clog2(RX_DISPOSITION_DEPTH);
+                logic old_head_ready;
+                int next_status_count;
+                assign old_head_ready = `TM20_STAGE_LANE.status_count_q != 0 &&
+                    `TM20_STAGE_LANE.status_ready_q[`TM20_STAGE_LANE.status_head_q];
+                assign next_status_count = int'(`TM20_STAGE_LANE.status_count_q) +
+                    int'(`TM20_STAGE_LANE.status_insert) - int'(`TM20_STAGE_LANE.status_pop);
+                always @(posedge clk) if (history && rst_n) begin
+                    a_status_capacity: assert (int'(`TM20_STAGE_LANE.status_count_q) <= RX_DISPOSITION_DEPTH);
+                    a_status_pointer_distance: assert (STATUS_POINTER_WIDTH'(`TM20_STAGE_LANE.status_tail_q -
+                        `TM20_STAGE_LANE.status_head_q) == STATUS_POINTER_WIDTH'(`TM20_STAGE_LANE.status_count_q));
+                    a_status_pops_only_old_ready_head: assert (`TM20_STAGE_LANE.status_pop == (active && old_head_ready));
+                    a_status_insert_has_space: assert (!`TM20_STAGE_LANE.status_insert ||
+                        int'(`TM20_STAGE_LANE.status_count_q) < RX_DISPOSITION_DEPTH || `TM20_STAGE_LANE.status_pop);
+                    if ($past(rst_n)) begin
+                        a_status_count_transition: assert (int'(`TM20_STAGE_LANE.status_count_q) ==
+                                                           $past(next_status_count));
+                        a_status_head_transition: assert (`TM20_STAGE_LANE.status_head_q ==
+                            $past(`TM20_STAGE_LANE.status_head_q + STATUS_POINTER_WIDTH'(`TM20_STAGE_LANE.status_pop)));
+                        a_status_tail_transition: assert (`TM20_STAGE_LANE.status_tail_q ==
+                            $past(`TM20_STAGE_LANE.status_tail_q + STATUS_POINTER_WIDTH'(`TM20_STAGE_LANE.status_insert)));
+                    end
+                    c_status_wrap: cover (`TM20_STAGE_LANE.status_insert && `TM20_STAGE_LANE.status_tail_q == '1);
                 end
             end
             `undef TM20_STAGE_LANE
