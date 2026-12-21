@@ -341,7 +341,11 @@ successor. Small/L=1 mixed 17 matched the original sampled inputs through
 edge 135 and completed through drain at `bedbf7e/faaa122`. Independent
 Bitwuzla control BMC passed at depth 18. The L=1 witness retests used DV
 `8a4824b054cf65565a9cb95621ac09d8a3b1f39d`, effective tree
-`b470cf935747f9375e58b40cf2036b86a6a15bae`. The wider matrix is in progress.
+`b470cf935747f9375e58b40cf2036b86a6a15bae`. The overlap and its neighbor
+subsequently passed all 12 boundary/profile/latency pairs. The last pair,
+external RAM primary/L=2, used DV `61551858e5ed64fc81b044d7e8e1c4f079715285`
+and effective tree `d317fe53d4a430dafd5e4f81287a65d3b0927a36`.
+[Qualification evidence](results/multi-egress-ingress-qualification.md)
 
 ## Rejected-frame drain consumes the previous frame's staging suffix count
 
@@ -391,4 +395,9 @@ checked all three dispositions. Contention 131 passed through drain in
 both L=1 storage profiles with DV `8a4824b054cf65565a9cb95621ac09d8a3b1f39d`,
 effective tree `b470cf935747f9375e58b40cf2036b86a6a15bae`. Production
 Bitwuzla induction proved the drain-count transition in both L=1 profiles
-at `6889c32/a47203f`. General receiving-ownership proof remains open.
+at `6889c32/a47203f` and both L=2 profiles in `tm20-9ddc94a84b73`.
+The overlap and its neighbor passed all 12 boundary/profile/latency pairs.
+The last pair, external RAM primary/L=2, used DV
+`61551858e5ed64fc81b044d7e8e1c4f079715285` and effective tree
+`d317fe53d4a430dafd5e4f81287a65d3b0927a36`. General receiving ownership
+proof remains open. [Qualification evidence](results/multi-egress-ingress-qualification.md)
