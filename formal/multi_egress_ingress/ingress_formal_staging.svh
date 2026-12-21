@@ -1,4 +1,4 @@
-    if (CHECK_GROUP inside {9, 10, 12, 13, 14, 16, 18}) begin : g_staging_ownership
+    if (CHECK_GROUP inside {9, 10, 12, 13, 14, 16, 18, 23}) begin : g_staging_ownership
         for (genvar p = 0; p < N_RX; p++) begin : g_lane
             `define TM20_STAGE_LANE dut.rx.g_ingress[p].lane
             localparam int POINTER_WIDTH = $clog2(RX_STAGING_CELLS);
@@ -170,6 +170,23 @@
                     end
                     c_mark_includes_this_write: cover (installs_prefix && write_commit && !write_owner.final_cell);
                     c_mark_with_no_writes: cover (`TM20_STAGE_LANE.abort_mark && !installs_prefix);
+                end
+            end else if (CHECK_GROUP == 23) begin : g_stage_arrivals
+                logic [6:0] previous_closures;
+                wire closes_cell = `TM20_STAGE_LANE.assembly_close;
+
+                always @(posedge clk or negedge rst_n) begin
+                    if (!rst_n)
+                        previous_closures <= '0;
+                    else
+                        previous_closures <= {previous_closures[5:0], closes_cell};
+                end
+
+                // A full cell and its short final successor can close in a
+                // burst. The next word sequence still comes from actual service.
+                always @(posedge clk) if (history && rst_n) begin
+                    a_two_closures_per_eight_edges: assert ($countones({previous_closures, closes_cell}) <= 2);
+                    c_adjacent_closures: cover (previous_closures[0] && closes_cell);
                 end
             end else begin : g_status_fifo
                 localparam int STATUS_POINTER_WIDTH = $clog2(RX_DISPOSITION_DEPTH);
