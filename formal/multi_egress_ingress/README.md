@@ -34,3 +34,6 @@ The terminal grant completes immediately. The marked-prefix obligation
 ties that cadence to the number of physical writes at the mark edge.
 A pending abort retains drain or a first-beat boundary until completion.
 That invariant excludes a second mark overwriting a pending reclaim.
+## Staging repair partitions
+
+`stage-ring` checks modulo occupancy, disjoint removal of written and invalidated cells, and preservation of the older head. `receive-suffix` checks live assembly and drain isolation. Both reuse the control harness's legal input and reset assumptions. They cover commit on abort, pointer wrap and an older write during drain independently.

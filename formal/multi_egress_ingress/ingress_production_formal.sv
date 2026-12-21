@@ -365,4 +365,5 @@ module ingress_production_formal #(
     end
     `include "ingress_formal_tx.svh"
     `include "ingress_formal_admission.svh"
+    `include "ingress_formal_staging.svh"
 endmodule

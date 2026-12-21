@@ -286,6 +286,13 @@ jobs:
           if [[ "$group" != control && "$group" != cleanup-mark ]]; then
             make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --formal cover --formal-depth 48" || result=1
           fi
+          if [[ "$group" == control ]]; then
+            for staging_group in stage-ring receive-suffix; do
+              staging_options="--candidate-revision $TM20_CANDIDATE --property-group $staging_group --profile $profile --latency $latency --timeout 600"
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$staging_options --formal prove --formal-depth 18" || result=1
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$staging_options --formal cover --formal-depth 48" || result=1
+            done
+          fi
           exit "$result"
 
       - name: Challenge the independent checker with a disposable RTL mutation
