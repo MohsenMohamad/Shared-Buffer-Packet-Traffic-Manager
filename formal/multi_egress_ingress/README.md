@@ -44,3 +44,4 @@ That invariant excludes a second mark overwriting a pending reclaim. `cleanup-de
 `stage-pointers` isolates modulo occupancy. `stage-ring` checks disjoint removal and head preservation. `receive-suffix` reconstructs the receive owner. `drain-isolation` isolates the drain transition and `drain-witness` activates the public reproducer in bounded mode. `status-fifo` and `capture-fifo` check the ordered queues.
 
 `stage-arrivals` checks the local bound of two service-driven cell closures per eight edges and covers consecutive closures. Staging capacity reachability also depends on the write grant cadence and disposal of aborted entries.
+`stage-grant-cadence` verifies arbitration over actual old completed heads with a decreasing cursor distance. Physical acceptance and staged removal remain separate obligations.

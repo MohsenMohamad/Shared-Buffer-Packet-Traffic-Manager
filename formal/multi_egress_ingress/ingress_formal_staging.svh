@@ -218,6 +218,34 @@
         end
     end
 
+    if (CHECK_GROUP == 24) begin : g_stage_grant_cadence
+        logic [N_RX-1:0] completed_heads;
+        wire offered = dut.rx.write_grant.present;
+        wire rx_id_t cursor = dut.rx.write_cursor_q;
+        wire rx_id_t grant_lane = dut.rx.write_grant.ingress;
+        wire rx_id_t grant_rank = grant_lane - cursor;
+
+        always @(posedge clk) if (history && rst_n) begin
+            a_offer_exactly_when_work_exists: assert (offered == (active && (|completed_heads)));
+            a_offer_selects_completed_head: assert (!offered || completed_heads[grant_lane]);
+            if ($past(rst_n))
+                a_offer_advances_cursor_once: assert (cursor == ($past(offered) ?
+                    $past(grant_lane) + rx_id_t'(1) : $past(cursor)));
+            c_competing_heads: cover (offered && $countones(completed_heads) > 1);
+        end
+
+        for (genvar p = 0; p < N_RX; p++) begin : g_lane
+            assign completed_heads[p] = dut.rx.g_ingress[p].lane.closed_q != 0;
+            wire rx_id_t wait_rank = rx_id_t'(p) - cursor;
+            wire selected = offered && grant_lane == rx_id_t'(p);
+            always @(posedge clk) if (history && rst_n) begin
+                a_no_earlier_head_skipped: assert (!offered || !completed_heads[p] || grant_rank <= wait_rank);
+                if (active && $past(rst_n && active && completed_heads[p] && !selected))
+                    a_waiting_rank_decreases: assert (wait_rank < $past(wait_rank));
+            end
+        end
+    end
+
     // Bounded activation of the public three-frame witness. The unrestricted
     // drain-isolation group does not use this stimulus constraint.
     if (CHECK_GROUP == 16) begin : g_rejected_drain_witness
