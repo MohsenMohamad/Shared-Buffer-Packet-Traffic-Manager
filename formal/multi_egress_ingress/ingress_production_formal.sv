@@ -203,7 +203,7 @@ module ingress_production_formal #(
                        (!any_work || dut.rx.cleanup_grant.ingress == winner));
             a_cleanup_immediate: assert (!any_work || (done == (cleanup_remaining[winner] <= cell_count_t'(1))));
             a_cleanup_physical_count: assert (!any_work || dut.cleanup_has_cell == (cleanup_remaining[winner] != '0));
-            if (CHECK_GROUP inside {0, 8, 11}) begin
+            if (CHECK_GROUP inside {0, 8}) begin
                 a_mark_grant_excludes_old_write: assert (!(watched_grant && watched_write));
                 for (int p = 0; p < N_RX; p++)
                     if (mark[p] && abort_desc[p] == witness)
@@ -212,7 +212,7 @@ module ingress_production_formal #(
                     a_marked_physical_prefix: assert (pending[tracked_lane] &&
                         cleanup_remaining[tracked_lane] == $past(assigned_at_mark));
             end
-            if (CHECK_GROUP inside {0, 11}) begin
+            if (CHECK_GROUP == 0) begin
                 a_cleanup_mark_ownership: assert (!watched_mark || (!tracked && int'(assigned_at_mark) <= FRAME_CELLS));
                 if (tracked) begin
                     a_tracked_cleanup_pending: assert (pending[tracked_lane]);
@@ -262,6 +262,38 @@ module ingress_production_formal #(
                 if ($past(rst_n && pending[p] && selected && !done))
                     a_cleanup_one_cell_progress: assert (pending[p] &&
                         cleanup_remaining[p] == $past(cleanup_remaining[p]) - cell_count_t'(1));
+            end
+            if (CHECK_GROUP == 11) begin : g_installed_deadline
+                logic previously_pending;
+                logic [7:0] remaining_edges;
+                int edge_budget, rounds_after_next_grant, service_rank;
+
+                always_comb begin
+                    rounds_after_next_grant = cleanup_remaining[p] == 0 ? 0 :
+                                              int'(cleanup_remaining[p]) - 1;
+                    service_rank = N_RX * rounds_after_next_grant + int'(distance) + 1;
+                    edge_budget = int'(remaining_edges);
+                    if (!previously_pending)
+                        edge_budget = 4 * (cleanup_remaining[p] == 0 ? 1 : int'(cleanup_remaining[p]));
+                end
+
+                always @(posedge clk or negedge rst_n) begin
+                    if (!rst_n) begin
+                        previously_pending <= 0;
+                        remaining_edges <= '0;
+                    end else begin
+                        previously_pending <= pending[p];
+                        remaining_edges <= !pending[p] || (selected && done) ? 8'd0 : 8'(edge_budget - 1);
+                    end
+                end
+
+                always @(posedge clk) if (history && rst_n && pending[p]) begin
+                    if (!previously_pending)
+                        a_enqueued_on_mark: assert ($past(mark[p]));
+                    a_installed_count_budget: assert (edge_budget >= service_rank);
+                    a_installed_count_deadline: assert (edge_budget > 0 &&
+                        (edge_budget != 1 || (selected && done)));
+                end
             end
         end
         if (CHECK_GROUP == 0)
