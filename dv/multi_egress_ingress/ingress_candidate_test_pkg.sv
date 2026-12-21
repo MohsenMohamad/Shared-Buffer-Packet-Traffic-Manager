@@ -210,6 +210,12 @@ package ingress_candidate_test_pkg;
                 if ((counts.abort_prefix_commit + counts.abort_prefix_cancel != 0) !=
                     (cfg.workload_name == "abort_overlap"))
                     `uvm_fatal("ABORT_PREFIX_TRIGGER", "Write and abort did not occur as selected")
+            end else if (cfg.workload_name == "status_metadata_reuse") begin
+                int rejected = 3 * RX_DISPOSITION_DEPTH * workload.ports;
+                if (counts.rejects != rejected || counts.grants != workload.ports || counts.aborts != 0 ||
+                    counts.statuses != rejected + workload.ports ||
+                    (packet_checker != null && packet_checker.reference.delivered_packets != workload.ports))
+                    `uvm_fatal("STATUS_METADATA_REUSE", "Raw rejected headers or their legal successors were lost")
             end else if (cfg.workload_name inside {"rejected_drain_overlap", "rejected_drain_neighbor"}) begin
                 if (counts.frames != 3 || counts.grants != 2 || counts.rejects != 1 ||
                     counts.aborts != 0 || counts.statuses != 3 ||

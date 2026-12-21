@@ -30,7 +30,7 @@ TARGETED_FAMILIES = ('ecn', 'dynamic', 'admission', 'prefix', 'primary_prefix', 
 TARGETED_CASES = tuple(f'targeted_{family}_{category}' for family in TARGETED_FAMILIES
                        for category in ('directed', 'random'))
 REJECTED_DRAIN_CASES = ('rejected_drain_neighbor', 'rejected_drain_overlap')
-DIRECTED_CASES = ('length_sweep', 'abort_neighbor', 'abort_overlap', *REJECTED_DRAIN_CASES)
+DIRECTED_CASES = ('length_sweep', 'abort_neighbor', 'abort_overlap', *REJECTED_DRAIN_CASES, 'status_metadata_reuse')
 SUPPLEMENTAL_PERFORMANCE = {
     'primary': ('perf-offset', 'perf-independent', 'perf-rotate', 'perf-stall',
                 'perf-incast-short', 'perf-incast-long', 'perf-queue-shape', 'perf-port-shape',

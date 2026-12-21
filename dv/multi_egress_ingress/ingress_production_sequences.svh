@@ -30,8 +30,46 @@
         endtask
     endclass
 
+    class ingress_status_metadata_reuse extends ingress_targeted_workload;
+        function new(string name = "ingress_status_metadata_reuse");
+            super.new(name);
+        endfunction
+
+        task body();
+            ingress_ecn_plan good = new;
+            good.tag_seed = 16'h4bef;
+            good.payload_seed = 32'hc0d364a5;
+            begin_targets();
+            sample_edge('1);
+
+            // Write both polarities in every physical status slot. Rejected
+            // headers must retain their raw fields in the ordered disposition.
+            for (int pass = 0; pass < 3; pass++) begin
+                for (int slot = 0; slot < RX_DISPOSITION_DEPTH; slot++) begin
+                    for (int lane = 0; lane < ports; lane++) begin
+                        offers[lane].valid = 1;
+                        offers[lane].beat = '{64'd0, 8'hff, 1'b1};
+                        offers[lane].metadata = pass == 1 ? '1 : '0;
+                    end
+                    sample_edge('1);
+                end
+            end
+            for (int beat = 0; beat < 8; beat++) begin
+                for (int lane = 0; lane < ports; lane++)
+                    offers[lane] = wire_word(60, beat, good, lane, 0, lane * CLASS_COUNT);
+                sample_edge('1);
+            end
+            offers = '0;
+            stop_when_drained(96);
+        endtask
+    endclass
+
     function automatic ingress_targeted_workload targeted_ingress(string name);
         case (name)
+            "status_metadata_reuse": begin
+                ingress_status_metadata_reuse seq = new;
+                return seq;
+            end
             "targeted_ecn_directed", "targeted_ecn_random": begin
                 ingress_ecn_sequence seq = new;
                 return seq;
