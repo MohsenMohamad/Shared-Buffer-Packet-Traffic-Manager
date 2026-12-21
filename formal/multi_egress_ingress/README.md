@@ -21,6 +21,7 @@ is used. The profile, latency, proof mode and depth appear in each manifest.
 | cleanup-mark | Physical prefix at mark, including a concurrent write, and the original reservation captured at grant. |
 | credit | Old credit availability, merged per-queue and unreserved deltas, conservation and pressure covers. |
 | credit-deltas | Merged reserve, release and physical free-count transitions at the stored count width. Range, ownership and conservation remain in the full credit checks. |
+| pool-credit-transitions | The same transition checker on the production resource-pool instance with arbitrary encoded inputs after initial reset. Caller legality, range and ownership remain composed obligations. |
 | allocate | Physical and descriptor free-set population, dense grants of distinct old-free ranks, and old allocated returns. |
 | allocation-offers | Old-free allocation and distinct dense grants, independent of the return-ownership and population proofs. |
 | pool-selection | Physical acceptance and unique offered ranks from the actual old-free bitmap. The separate composed proof connects the advertised count to that bitmap and validates returns. |

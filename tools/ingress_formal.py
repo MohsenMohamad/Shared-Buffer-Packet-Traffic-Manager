@@ -13,17 +13,23 @@ PROPERTY_GROUP = {
     'tx': 5, 'prefix': 6, 'descriptor': 7, 'cleanup-mark': 8, 'stage-ring': 9, 'receive-suffix': 10,
     'cleanup-deadline': 11, 'drain-isolation': 12, 'stage-pointers': 13, 'status-fifo': 14,
     'capture-fifo': 15, 'drain-witness': 16, 'cleanup-release': 17, 'cleanup-physical-mark': 18,
-    'allocation-offers': 19, 'pool-selection': 20, 'credit-deltas': 21,
+    'allocation-offers': 19, 'pool-selection': 20, 'credit-deltas': 21, 'pool-credit-transitions': 22,
 }
 TOP = 'ingress_production_formal'
 HARNESS = f'formal/multi_egress_ingress/{TOP}.sv'
+POOL_TOP = 'ingress_pool_transition_formal'
+POOL_HARNESS = f'formal/multi_egress_ingress/{POOL_TOP}.sv'
 FORMAL_MUTATIONS = 'verification/multi-egress-ingress/formal-mutations.json'
 
 
 def run_formal(run, args, combined, identity, source_set, profiles, latencies):
     declarations = json.loads((combined / source_set).read_text())
     sources = [file for file in declarations['sources'] if file.startswith('rtl/')]
-    sources += [*declarations['composed'], HARNESS]
+    top = POOL_TOP if args.property_group == 'pool-credit-transitions' else TOP
+    if top == POOL_TOP:
+        sources += [*declarations['pool'], POOL_HARNESS]
+    else:
+        sources += [*declarations['composed'], POOL_HARNESS, HARNESS]
     headers = [file for file in declarations['headers'] if file.startswith('rtl/')]
     headers.extend(['formal/multi_egress_ingress/ingress_formal_tx.svh',
                     'formal/multi_egress_ingress/ingress_formal_admission.svh',
@@ -38,25 +44,25 @@ def run_formal(run, args, combined, identity, source_set, profiles, latencies):
         for latency in latencies:
             name = f'formal-{args.property_group}-{args.formal}-{profile}-l{latency}'
             clean_passed = formal_case(run, args, combined, sources, dependencies, includes,
-                                       engine, name, profile, number, latency)
+                                       engine, top, name, profile, number, latency)
             if args.formal_mutation:
                 mutation = json.loads((combined / FORMAL_MUTATIONS).read_text())[args.formal_mutation]
                 mutant_name = name + '-' + args.formal_mutation
                 if clean_passed:
                     formal_case(run, args, combined, sources, dependencies, includes,
-                                engine, mutant_name, profile, number, latency, mutation=mutation)
+                                engine, top, mutant_name, profile, number, latency, mutation=mutation)
                 else:
                     Case(run, mutant_name).finish('NOT_RUN', 'Clean formal control did not pass')
 
 
 def formal_case(run, args, combined, sources, dependencies, includes, engine,
-                name, profile, number, latency, mutation=None):
+                top, name, profile, number, latency, mutation=None):
     case = Case(run, name)
     config = case.path / 'proof.sby'
     proof = case.path / 'proof'
     parameters = {
         'group': args.property_group, 'mode': args.formal, 'depth': args.formal_depth,
-        'engine': engine, 'profile': profile, 'latency': latency, 'timeout_seconds': args.timeout,
+        'engine': engine, 'top': top, 'profile': profile, 'latency': latency, 'timeout_seconds': args.timeout,
     }
     effective = [combined / path for path in sources]
     if mutation:
@@ -70,11 +76,12 @@ def formal_case(run, args, combined, sources, dependencies, includes, engine,
         effective = [replacement if file == original else file for file in effective]
         parameters['mutation'] = {**mutation, 'sha256': sha(replacement), 'source': str(replacement)}
     script = ' '.join([*(f'-I{combined / path}' for path in includes), *map(str, effective)])
+    group = f'-GCHECK_GROUP={PROPERTY_GROUP[args.property_group]} ' if top == TOP else ''
     config.write_text(f'[options]\nmode {args.formal}\ndepth {args.formal_depth}\ntimeout {args.timeout}\n'
-                      f'\n[engines]\n{engine}\n\n[script]\nread_slang --top {TOP} '
+                      f'\n[engines]\n{engine}\n\n[script]\nread_slang --top {top} '
                       f'-GPROFILE={number} -GMEM_RD_LATENCY={latency} '
-                      f'-GCHECK_GROUP={PROPERTY_GROUP[args.property_group]} {script}\n'
-                      f'select -assert-none t:$anyseq t:$anyconst\nprep -top {TOP}\n')
+                      f'{group}{script}\n'
+                      f'select -assert-none t:$anyseq t:$anyconst\nprep -top {top}\n')
     step = case.execute(['sby', '-d', proof, config], timeout=args.timeout + 30, cwd=combined, stem='sby')
     transcript = output(step)
     result, reason = completed(step, 'DONE (PASS,')

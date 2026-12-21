@@ -326,10 +326,19 @@ module ingress_production_formal #(
     end
 
 
-    if (CHECK_GROUP inside {1, 21}) begin : g_credit
+    if (CHECK_GROUP == 21) begin : g_credit_deltas
+        ingress_pool_delta_check #(.PROFILE(PROFILE), .MEM_RD_LATENCY(MEM_RD_LATENCY)) check_deltas (
+            .clk, .rst_n, .ready(dut.pooled.pools.ready), .write_accept(dut.write_accept),
+            .reserve_commit(dut.reserve_commit), .reserve_cells(dut.reserve_cells), .reserve_qid(dut.reserve_qid),
+            .tx_present(dut.pooled.tx_present), .tx_qid(dut.pooled.tx_qid), .cleanup_present(dut.cleanup_present),
+            .cleanup_has_cell(dut.cleanup_has_cell), .cleanup_done(dut.cleanup_done), .cleanup_qid(dut.cleanup_qid),
+            .cleanup_released(dut.cleanup_released), .free_cells, .unreserved, .held
+        );
+    end
+
+    if (CHECK_GROUP == 1) begin : g_credit
         int signed expected_held[N_Q];
         int signed expected_u;
-        cell_count_t expected_free;
         cell_count_t spent[N_Q], released[N_Q];
         always_comb begin
             foreach (spent[q]) begin
@@ -353,21 +362,12 @@ module ingress_production_formal #(
                 held_total += int'(held[q]);
                 grants += int'(spent[q]);
             end
-            if (CHECK_GROUP == 1) begin
-                a_disjoint_credits: assert (int'(free_cells) == int'(unreserved) + int'(reserved_free));
-                a_held_conservation: assert (int'(unreserved) + held_total == N_CELL);
-                a_no_grant_overbook: assert (grants <= int'(unreserved));
-                a_no_zero_reserved_write: assert (!dut.write_accept || reserved_free != '0);
-                if ($past(rst_n && initialized))
-                    a_merged_u: assert (int'(unreserved) == expected_u);
-            end else begin
-                // Check the storage-width transition separately from the
-                // proof that these deltas stay in the legal integer range.
-                if ($past(rst_n && initialized)) begin
-                    a_merged_u_update: assert (unreserved == cell_count_t'(expected_u));
-                    a_physical_free_update: assert (free_cells == expected_free);
-                end
-            end
+            a_disjoint_credits: assert (int'(free_cells) == int'(unreserved) + int'(reserved_free));
+            a_held_conservation: assert (int'(unreserved) + held_total == N_CELL);
+            a_no_grant_overbook: assert (grants <= int'(unreserved));
+            a_no_zero_reserved_write: assert (!dut.write_accept || reserved_free != '0);
+            if ($past(rst_n && initialized))
+                a_merged_u: assert (int'(unreserved) == expected_u);
             c_zero_u_write: cover (unreserved == '0 && dut.write_accept);
             c_grants_and_returns: cover ((|dut.reserve_commit) && (|dut.pooled.tx_present) &&
                                          dut.cleanup_present);
@@ -380,16 +380,10 @@ module ingress_production_formal #(
                 total += int'(released[q]) - int'(spent[q]);
             end
             expected_u <= total;
-            expected_free <= free_cells - cell_count_t'(dut.write_accept) +
-                             cell_count_t'($countones(dut.pooled.pools.cell_present));
         end
         for (genvar q = 0; q < N_Q; q++) begin : g_held
-            always @(posedge clk) if (history && rst_n && initialized && $past(rst_n && initialized)) begin
-                if (CHECK_GROUP == 1)
-                    a_merged_held: assert (int'(held[q]) == expected_held[q]);
-                else
-                    a_merged_held_update: assert (held[q] == cell_count_t'(expected_held[q]));
-            end
+            always @(posedge clk) if (history && rst_n && initialized && $past(rst_n && initialized))
+                a_merged_held: assert (int'(held[q]) == expected_held[q]);
         end
     end
 
