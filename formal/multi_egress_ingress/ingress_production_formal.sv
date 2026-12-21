@@ -285,8 +285,11 @@ module ingress_production_formal #(
                 end
             end
             if (CHECK_GROUP == 11) begin : g_installed_deadline
+                // This partition begins at installation. Cover the full
+                // encoded counter range until the mark-to-count proof holds.
+                localparam int BUDGET_WIDTH = $bits(cell_count_t) + 2;
                 logic previously_pending;
-                logic [7:0] remaining_edges;
+                logic [BUDGET_WIDTH-1:0] remaining_edges;
                 int edge_budget, rounds_after_next_grant, service_rank;
 
                 always_comb begin
@@ -304,7 +307,7 @@ module ingress_production_formal #(
                         remaining_edges <= '0;
                     end else begin
                         previously_pending <= pending[p];
-                        remaining_edges <= !pending[p] || (selected && done) ? 8'd0 : 8'(edge_budget - 1);
+                        remaining_edges <= !pending[p] || (selected && done) ? '0 : BUDGET_WIDTH'(edge_budget - 1);
                     end
                 end
 
