@@ -64,8 +64,51 @@
         endtask
     endclass
 
+    class ingress_older_write_younger_frame extends ingress_targeted_workload;
+        function new(string name = "ingress_older_write_younger_frame");
+            super.new(name);
+        endfunction
+
+        task body();
+            ingress_ecn_plan older = new;
+            ingress_ecn_plan younger = new;
+            bit abort_younger = workload_name == "older_write_younger_abort";
+            older.tag_seed = 16'hb4e7;
+            older.payload_seed = 32'h11ca26d2;
+            younger.tag_seed = older.tag_seed;
+            younger.payload_seed = 32'hd280f453;
+            begin_targets();
+            sample_edge('1);
+
+            // All old final cells close together. With the reset write cursor,
+            // lane p writes p edges after lane zero. Capturing the next header
+            // one edge earlier puts its old-head service on that write edge.
+            for (int cycle = 0; cycle < 16 + ports; cycle++) begin
+                for (int lane = 0; lane < ports; lane++) begin
+                    int younger_beat = cycle - 8 - lane;
+                    offers[lane] = '0;
+                    if (cycle < 8)
+                        offers[lane] = wire_word(64, cycle, older, lane, 0, lane * CLASS_COUNT);
+                    else if (younger_beat == 0 && abort_younger) begin
+                        offers[lane] = wire_word(60, 0, younger, lane, 0, lane * CLASS_COUNT);
+                        offers[lane].beat.last = 1;
+                        offers[lane].beat.keep = 8'h01;
+                    end else if (!abort_younger && younger_beat inside {[0:7]})
+                        offers[lane] = wire_word(60, younger_beat, younger, lane, 0, lane * CLASS_COUNT);
+                end
+                sample_edge('1);
+            end
+            offers = '0;
+            stop_when_drained(160);
+        endtask
+    endclass
+
     function automatic ingress_targeted_workload targeted_ingress(string name);
         case (name)
+            "older_write_younger_abort", "older_write_younger_neighbor": begin
+                ingress_older_write_younger_frame seq = new;
+                return seq;
+            end
             "status_metadata_reuse": begin
                 ingress_status_metadata_reuse seq = new;
                 return seq;

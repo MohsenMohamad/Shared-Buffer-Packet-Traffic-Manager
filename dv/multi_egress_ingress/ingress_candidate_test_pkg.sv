@@ -16,6 +16,7 @@ package ingress_candidate_test_pkg;
     class ingress_candidate_scoreboard extends ingress_scoreboard;
         int clean_trace;
         int older_final_writes_during_drain;
+        int older_final_writes_during_younger_abort[PORTS];
 
         function new(string name, uvm_component parent);
             super.new(name, parent);
@@ -51,6 +52,9 @@ package ingress_candidate_test_pkg;
             if (current.write_accept && current.write_grant.final_cell &&
                 current.old.draining[write_lane] && current.discard[write_lane] && current.pop[write_lane])
                 older_final_writes_during_drain++;
+            if (current.write_accept && current.write_grant.final_cell && current.abort_mark[write_lane].present &&
+                current.write_grant.descriptor != current.abort_mark[write_lane].descriptor)
+                older_final_writes_during_younger_abort[write_lane]++;
             if (matched_alarm && clean_trace != 0 && cfg.expected_alarm != "" &&
                 oracle.alarm == cfg.expected_alarm && current.pre_edge == cfg.alarm_edge &&
                 uvm_report_server::get_server().get_severity_count(UVM_FATAL) == 0) begin
@@ -216,6 +220,16 @@ package ingress_candidate_test_pkg;
                     counts.statuses != rejected + workload.ports ||
                     (packet_checker != null && packet_checker.reference.delivered_packets != workload.ports))
                     `uvm_fatal("STATUS_METADATA_REUSE", "Raw rejected headers or their legal successors were lost")
+            end else if (cfg.workload_name inside {"older_write_younger_abort", "older_write_younger_neighbor"}) begin
+                int expected_aborts = cfg.workload_name == "older_write_younger_abort" ? workload.ports : 0;
+                int expected_deliveries = 2 * workload.ports - expected_aborts;
+                if (counts.frames != 2 * workload.ports || counts.grants != counts.frames ||
+                    counts.aborts != expected_aborts || counts.statuses != counts.frames ||
+                    (packet_checker != null && packet_checker.reference.delivered_packets != expected_deliveries))
+                    `uvm_fatal("OLDER_WRITE_COUNTS", "Younger abort or older delivery accounting did not match")
+                for (int lane = 0; lane < workload.ports; lane++)
+                    if (scoreboard.older_final_writes_during_younger_abort[lane] != int'(expected_aborts != 0))
+                        `uvm_fatal("OLDER_WRITE_OVERLAP", $sformatf("Expected overlap absent or duplicated on lane %0d", lane))
             end else if (cfg.workload_name inside {"rejected_drain_overlap", "rejected_drain_neighbor"}) begin
                 if (counts.frames != 3 || counts.grants != 2 || counts.rejects != 1 ||
                     counts.aborts != 0 || counts.statuses != 3 ||
