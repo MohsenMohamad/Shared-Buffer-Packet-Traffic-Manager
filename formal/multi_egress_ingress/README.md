@@ -37,4 +37,4 @@ That invariant excludes a second mark overwriting a pending reclaim. `cleanup-de
 
 ## Staging repair partitions
 
-`stage-ring` checks modulo occupancy, disjoint removal of written and invalidated cells, and preservation of the older head. `receive-suffix` reconstructs the receive owner from the four live ring positions and checks drain isolation. Both reuse the control harness's legal input and reset assumptions and cover the disputed overlaps independently.
+`stage-ring` checks modulo occupancy, disjoint removal and preservation of the older head. `receive-suffix` reconstructs the receive owner from the live ring. `drain-isolation` proves the local transition under the same legal input and reset assumptions without requiring the reachable suffix membership proof.

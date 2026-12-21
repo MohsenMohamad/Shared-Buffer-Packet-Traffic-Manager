@@ -1,4 +1,4 @@
-    if (CHECK_GROUP inside {9, 10}) begin : g_staging_ownership
+    if (CHECK_GROUP inside {9, 10, 12}) begin : g_staging_ownership
         for (genvar p = 0; p < N_RX; p++) begin : g_lane
             `define TM20_STAGE_LANE dut.rx.g_ingress[p].lane
             localparam int POINTER_WIDTH = $clog2(RX_STAGING_CELLS);
@@ -44,7 +44,7 @@
                     c_commit_on_abort: cover (`TM20_STAGE_LANE.abort_mark && write_from_receiving_frame);
                     c_write_wrap: cover (`TM20_STAGE_LANE.write_take && `TM20_STAGE_LANE.stage_head_q == '1);
                 end
-            end else begin : g_suffix
+            end else if (CHECK_GROUP == 10) begin : g_suffix
                 localparam int STATUS_POINTER_WIDTH = $clog2(RX_DISPOSITION_DEPTH);
                 int receiving_entries;
                 logic receiving_context, contiguous_suffix, live_stage_owners;
@@ -90,6 +90,21 @@
                                                      $past(next_receive_suffix));
                     end
                     c_drain_with_old_write: cover (`TM20_STAGE_LANE.drain_q && `TM20_STAGE_LANE.write_take);
+                end
+            end else begin : g_drain_isolation
+                // Prove the drain transition independently of the reachable
+                // membership of the receiving suffix in the staging ring.
+                always @(posedge clk) if (history && rst_n) begin
+                    if (`TM20_STAGE_LANE.drain_q) begin
+                        a_drain_cannot_debit_receiver: assert (!`TM20_STAGE_LANE.same_receive_write);
+                        a_drain_cannot_assemble: assert (!`TM20_STAGE_LANE.assembly_write &&
+                                                         !`TM20_STAGE_LANE.abort_mark);
+                    end
+                    if ($past(rst_n && `TM20_STAGE_LANE.drain_q))
+                        a_drain_preserves_suffix: assert (`TM20_STAGE_LANE.receiving_closed_q ==
+                                                          $past(`TM20_STAGE_LANE.receiving_closed_q));
+                    c_drain_with_old_final: cover (`TM20_STAGE_LANE.drain_q && `TM20_STAGE_LANE.write_take &&
+                                                  `TM20_STAGE_LANE.staged_head.final_cell);
                 end
             end
             `undef TM20_STAGE_LANE
