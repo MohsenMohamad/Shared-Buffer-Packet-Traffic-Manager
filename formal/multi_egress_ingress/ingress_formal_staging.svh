@@ -1,4 +1,4 @@
-    if (CHECK_GROUP inside {9, 10, 12, 13, 14, 16}) begin : g_staging_ownership
+    if (CHECK_GROUP inside {9, 10, 12, 13, 14, 16, 18}) begin : g_staging_ownership
         for (genvar p = 0; p < N_RX; p++) begin : g_lane
             `define TM20_STAGE_LANE dut.rx.g_ingress[p].lane
             localparam int POINTER_WIDTH = $clog2(RX_STAGING_CELLS);
@@ -112,6 +112,64 @@
                     always @(posedge clk) if (history && rst_n)
                         c_drain_with_old_final: cover (`TM20_STAGE_LANE.drain_q && `TM20_STAGE_LANE.write_take &&
                                                       `TM20_STAGE_LANE.staged_head.final_cell);
+                end
+            end else if (CHECK_GROUP == 18) begin : g_physical_mark
+                // Count accepted physical writes for the current unfinished
+                // chain, including a write on the same edge as its mark.
+                staged_cell_t write_owner;
+                status_slot_t prefix_slot, updated_slot;
+                cell_count_t prefix_writes, updated_writes;
+                cell_id_t prefix_first, updated_first;
+                logic write_commit, installs_prefix;
+
+                assign write_owner = `TM20_STAGE_LANE.staged_head;
+                assign write_commit = `TM20_STAGE_LANE.write_take && ram_write.enable;
+                assign installs_prefix = `TM20_STAGE_LANE.abort_mark && updated_writes != 0 &&
+                                         `TM20_STAGE_LANE.abort_slot == updated_slot;
+
+                always_comb begin
+                    updated_slot = prefix_slot;
+                    updated_writes = prefix_writes;
+                    updated_first = prefix_first;
+                    if (write_commit) begin
+                        updated_slot = write_owner.slot;
+                        updated_writes = write_owner.final_cell ? '0 : prefix_writes + cell_count_t'(1);
+                        if (prefix_writes == 0)
+                            updated_first = ram_write.address;
+                    end
+                end
+
+                always @(posedge clk or negedge rst_n) begin
+                    if (!rst_n) begin
+                        prefix_slot <= '0;
+                        prefix_writes <= '0;
+                        prefix_first <= '0;
+                    end else begin
+                        prefix_slot <= updated_slot;
+                        prefix_writes <= installs_prefix ? '0 : updated_writes;
+                        prefix_first <= updated_first;
+                    end
+                end
+
+                always @(posedge clk) if (history && rst_n) begin
+                    a_physical_write_on_take: assert (!`TM20_STAGE_LANE.write_take || ram_write.enable);
+                    a_single_open_prefix: assert (!write_commit || prefix_writes == 0 || prefix_slot == write_owner.slot);
+                    a_write_after_prefix: assert (!write_commit || write_owner.position == prefix_writes);
+                    a_prefix_size_within_frame: assert (int'(prefix_writes) < FRAME_CELLS);
+                    a_prefix_present_after_write: assert (`TM20_STAGE_LANE.chain_q.present == (prefix_writes != 0));
+                    if (prefix_writes != 0) begin
+                        a_prefix_keeps_identity: assert (`TM20_STAGE_LANE.chain_q.slot == prefix_slot);
+                        a_prefix_keeps_physical_head: assert (`TM20_STAGE_LANE.chain_q.head == prefix_first);
+                        a_prefix_matches_physical_count: assert (`TM20_STAGE_LANE.chain_q.assigned == prefix_writes);
+                    end
+                    if ($past(rst_n && `TM20_STAGE_LANE.abort_mark)) begin
+                        a_mark_installs_physical_count: assert (pending[p] && cleanup_remaining[p] ==
+                            ($past(installs_prefix) ? $past(updated_writes) : cell_count_t'(0)));
+                        a_mark_installs_physical_head: assert (!$past(installs_prefix) ||
+                                                               cleanup_head[p] == $past(updated_first));
+                    end
+                    c_mark_includes_this_write: cover (installs_prefix && write_commit && !write_owner.final_cell);
+                    c_mark_with_no_writes: cover (`TM20_STAGE_LANE.abort_mark && !installs_prefix);
                 end
             end else begin : g_status_fifo
                 localparam int STATUS_POINTER_WIDTH = $clog2(RX_DISPOSITION_DEPTH);
