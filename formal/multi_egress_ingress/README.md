@@ -26,6 +26,7 @@ is used. The profile, latency, proof mode and depth appear in each manifest.
 | allocation-offers | Old-free allocation and distinct dense grants, independent of the return-ownership and population proofs. |
 | pool-selection | Physical acceptance and unique offered ranks from the actual old-free bitmap. The separate composed proof connects the advertised count to that bitmap and validates returns. |
 | tx | Actual issue and due routing, physical slot updates, earliest presentation, holds and acceptance-qualified returns. |
+| tx-due-route | Actual RAM issue and fixed-latency due route, including the physical capture destination and sampled payload bus. Slot ownership and accepted retirement remain composed obligations. |
 | control | Capture/stage bounds, no bypass service, empty stage pointer consistency and publication delay. |
 
 These groups retain separate BMC, prove and cover outcomes. The prefix checks actual decisions. It does not establish mandatory service

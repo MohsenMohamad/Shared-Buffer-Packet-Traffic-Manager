@@ -1,4 +1,4 @@
-    if (CHECK_GROUP == 5) begin : g_composed_tx
+    if (CHECK_GROUP inside {5, 25}) begin : g_composed_tx
         import tm_memory_tx_pkg::*;
         typedef struct packed {
             bit valid;
@@ -25,13 +25,30 @@
             a_tx_due_exact: assert (captured.enable == due.valid &&
                                    (!due.valid || {captured.egress, captured.slot} == {due.port, due.slot}));
             a_tx_read_exact: assert (ram_read.enable == issue.enable &&
-                (!issue.enable || (ram_read.address == issue.cell_ref.address &&
-                 !dut.pooled.pools.cells.free_bits[issue.cell_ref.address])));
-            a_tx_memory_distinct: assert (!ram_read.enable || !ram_write.enable ||
-                                           ram_read.address != ram_write.address);
+                (!issue.enable || ram_read.address == issue.cell_ref.address));
+            if (CHECK_GROUP == 5) begin
+                a_tx_issue_old_owned: assert (!issue.enable ||
+                    !dut.pooled.pools.cells.free_bits[issue.cell_ref.address]);
+                a_tx_memory_distinct: assert (!ram_read.enable || !ram_write.enable ||
+                                               ram_read.address != ram_write.address);
+            end else begin
+                a_due_payload_is_sampled_bus: assert (!due.valid || captured.data == ram_data);
+                c_actual_response_capture: cover (due.valid && captured.enable);
+            end
         end
 
-        for (genvar p = 0; p < N_TX; p++) begin : g_lane
+        if (CHECK_GROUP == 25) begin : g_due_destination
+            for (genvar p = 0; p < N_TX; p++) begin : g_lane
+                for (genvar s = 0; s < DATA_SLOTS; s++) begin : g_slot
+                    always @(posedge clk) if (history && rst_n)
+                        a_due_writes_only_expected_slot: assert (
+                            dut.pooled.system.controller.g_tx[p].slots.g_slot[s].capture_here ==
+                            (due.valid && due.port == tx_id_t'(p) && due.slot == data_slot_t'(s)));
+                end
+            end
+        end
+
+        if (CHECK_GROUP == 5) for (genvar p = 0; p < N_TX; p++) begin : g_lane
             `define TM20_FORMAL_SLOTS dut.pooled.system.controller.g_tx[p].slots
             slot_state_t [DATA_SLOTS-1:0] expected_state;
             tx_cell_t [DATA_SLOTS-1:0] expected_owner;
