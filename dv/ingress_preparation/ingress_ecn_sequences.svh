@@ -124,6 +124,12 @@ class ingress_targeted_workload extends ingress_workload;
         end
         $fatal(1, "State-targeted epoch did not drain");
     endtask
+
+    function int populated_drain_bound();
+        // Physical egress serializes eight beats per cell. Allow two
+        // additional edges per cell and the final idle transition.
+        return (physical_sink != null ? 10 : 2)*capacity + 32;
+    endfunction
 endclass
 
 class ingress_ecn_sequence extends ingress_targeted_workload;

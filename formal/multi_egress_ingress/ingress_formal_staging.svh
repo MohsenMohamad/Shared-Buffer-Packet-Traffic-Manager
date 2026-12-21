@@ -143,6 +143,10 @@
     // Bounded activation of the public three-frame witness. The unrestricted
     // drain-isolation group does not use this stimulus constraint.
     if (CHECK_GROUP == 16) begin : g_rejected_drain_witness
+        localparam admission_policy_t WITNESS_POLICY = '{limit: 16, minimum: '0, alpha: '0,
+                                                         ecn_threshold: 16, ecn_enable: 0};
+        localparam ingress_metadata_t GOOD_HEADER = '{16'd60, 8'd0, 8'd0, 16'd9, 2'b01};
+        localparam ingress_metadata_t REJECTED_HEADER = '{16'd60, 8'd255, 8'd0, 16'd9, 2'b01};
         logic [4:0] cycle = 0;
         always @(posedge clk) begin
             if (cycle != '1)
@@ -151,14 +155,14 @@
             assume (run_enable == (cycle >= 4));
             assume (!dynamic_policy && (&egress_ready));
             for (int q = 0; q < N_Q; q++)
-                assume (policy[q] == '{limit: 11'd16, minimum: '0, alpha: '0, ecn_threshold: 11'd16, ecn_enable: 1'b0});
+                assume (policy[q] == WITNESS_POLICY);
             for (int p = 0; p < N_RX; p++) begin
                 if (p < 2 && cycle inside {[5:12]}) begin
-                    assume (ingress[p].valid && ingress[p].metadata == '{16'd60, 8'd0, 8'd0, 16'd9, 2'b01});
+                    assume (ingress[p].valid && ingress[p].metadata == GOOD_HEADER);
                     assume (ingress[p].beat.last == (cycle == 12));
                     assume (ingress[p].beat.keep == (cycle == 12 ? 8'h0f : 8'hff));
                 end else if (p == 1 && cycle inside {[13:15]}) begin
-                    assume (ingress[p].valid && ingress[p].metadata == '{16'd60, 8'd255, 8'd0, 16'd9, 2'b01});
+                    assume (ingress[p].valid && ingress[p].metadata == REJECTED_HEADER);
                     assume (ingress[p].beat.last == (cycle == 15) && ingress[p].beat.keep == 8'hff);
                 end else begin
                     assume (!ingress[p].valid);

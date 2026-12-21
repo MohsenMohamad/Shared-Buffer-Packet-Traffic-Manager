@@ -179,6 +179,7 @@ package ingress_candidate_test_pkg;
                 if (!component_boundary &&
                     (cfg.workload_name inside {"targeted_ecn_directed", "targeted_ecn_random",
                                                "targeted_admission_directed", "targeted_admission_random",
+                                               "targeted_dynamic_directed", "targeted_dynamic_random",
                                                "targeted_reset_directed", "targeted_reset_random",
                                                "targeted_overlap_directed", "targeted_overlap_random"}) &&
                     !uvm_config_db #(virtual ingress_packet_observe_if)::get(

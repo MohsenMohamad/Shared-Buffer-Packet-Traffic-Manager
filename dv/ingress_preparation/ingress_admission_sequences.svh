@@ -107,9 +107,7 @@ class ingress_admission_sequence extends ingress_targeted_workload;
         for (int p = 0; p < ports; p++)
             if (lengths[p] > 8)
                 send_tail(p, 1, lengths[p], plan, 1024+p, 0, queues[p]);
-        // Physical storage serializes up to eight transfers per cell. The
-        // component caller returns whole cells on a single sampled edge.
-        stop_when_drained((physical_sink != null ? 10 : 2)*capacity+32);
+        stop_when_drained(populated_drain_bound());
         batches++;
     endtask
 
