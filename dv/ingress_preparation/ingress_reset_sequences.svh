@@ -75,7 +75,7 @@ class ingress_reset_sequence extends ingress_targeted_workload;
         if (!observed.pins.ram_write.present)
             $fatal(1, "Reuse prefix did not write useful bytes to physical RAM");
         before_word = observed.pins.ram_write.data;
-        wait_old_owner(qid, plan.tag_seed ^ 16'd1);
+        wait_old_owner(qid, plan.tag_seed ^ 16'd1, 0);
         old_owner = observed.pins.publication;
         case (plan.phase)
             0: begin
@@ -130,7 +130,7 @@ class ingress_reset_sequence extends ingress_targeted_workload;
         if (!observed.pins.ram_write.present)
             $fatal(1, "Reuse successor did not write after reset");
         after_word = observed.pins.ram_write.data;
-        wait_old_owner(qid, plan.tag_seed ^ 16'd1);
+        wait_old_owner(qid, plan.tag_seed ^ 16'd1, 0);
         new_owner = observed.pins.publication;
         if (new_owner.descriptor != old_owner.descriptor || new_owner.first_cell != old_owner.first_cell ||
             new_owner.tag_value != old_owner.tag_value || before_word[479:0] == after_word[479:0])

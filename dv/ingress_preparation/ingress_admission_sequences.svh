@@ -41,7 +41,7 @@ class ingress_admission_sequence extends ingress_targeted_workload;
 
     task publish_owner(ingress_admission_plan plan, int queue_id, int length, int ordinal);
         send_tail((int'(plan.first_owner) + ordinal) % ports, 0, length, plan, ordinal, 0, queue_id);
-        wait_old_owner(queue_id, plan.tag_seed ^ 16'(ordinal));
+        wait_old_owner(queue_id, plan.tag_seed ^ 16'(ordinal), 0);
     endtask
 
     task drive_batch(ingress_admission_plan plan, int target, int peer, int demand,
@@ -52,6 +52,8 @@ class ingress_admission_sequence extends ingress_targeted_workload;
         int queues[PORTS];
         bit [PORTS-1:0] retire;
         edge_t actual;
+        if (expected_return != 0 && physical_sink != null)
+            arm_cell_return(retire_qid / CLASS_COUNT, plan.tag_seed ^ 16'd1, expected_return == 2);
         // The planner varies physical holes separately from position and
         // queue relationship. Ordinals come from sampled scan order.
         first_lane = -1;
@@ -105,7 +107,9 @@ class ingress_admission_sequence extends ingress_targeted_workload;
         for (int p = 0; p < ports; p++)
             if (lengths[p] > 8)
                 send_tail(p, 1, lengths[p], plan, 1024+p, 0, queues[p]);
-        stop_when_drained(2*capacity+32);
+        // Physical storage serializes up to eight transfers per cell. The
+        // component caller returns whole cells on a single sampled edge.
+        stop_when_drained((physical_sink != null ? 10 : 2)*capacity+32);
         batches++;
     endtask
 

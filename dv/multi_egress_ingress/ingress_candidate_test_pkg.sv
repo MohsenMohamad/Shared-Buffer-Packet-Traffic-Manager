@@ -15,6 +15,7 @@ package ingress_candidate_test_pkg;
 
     class ingress_candidate_scoreboard extends ingress_scoreboard;
         int clean_trace;
+        int older_final_writes_during_drain;
 
         function new(string name, uvm_component parent);
             super.new(name, parent);
@@ -35,6 +36,7 @@ package ingress_candidate_test_pkg;
         virtual function void write(sampled_edge item);
             string line;
             edge_t clean, current;
+            int write_lane;
             current = item.record;
             if (clean_trace != 0) begin
                 if ($fgets(line, clean_trace) == 0 || $sscanf(line, "%h", clean) != 1 ||
@@ -45,6 +47,10 @@ package ingress_candidate_test_pkg;
                     `uvm_fatal("MUTATION_STIMULUS", "Public ingress stimulus differs before the intended detector")
             end
             super.write(item);
+            write_lane = int'(current.write_grant.ingress_port);
+            if (current.write_accept && current.write_grant.final_cell &&
+                current.old.draining[write_lane] && current.discard[write_lane] && current.pop[write_lane])
+                older_final_writes_during_drain++;
             if (matched_alarm && clean_trace != 0 && cfg.expected_alarm != "" &&
                 oracle.alarm == cfg.expected_alarm && current.pre_edge == cfg.alarm_edge &&
                 uvm_report_server::get_server().get_severity_count(UVM_FATAL) == 0) begin
@@ -172,17 +178,18 @@ package ingress_candidate_test_pkg;
                 targeted.observed = cfg.signals;
                 if (!component_boundary &&
                     (cfg.workload_name inside {"targeted_ecn_directed", "targeted_ecn_random",
+                                               "targeted_admission_directed", "targeted_admission_random",
+                                               "targeted_reset_directed", "targeted_reset_random",
                                                "targeted_overlap_directed", "targeted_overlap_random"}) &&
                     !uvm_config_db #(virtual ingress_packet_observe_if)::get(
                         this, "", "packet_pins", targeted.physical_sink))
                     `uvm_fatal("TARGETED_RETURN", "Missing physical egress observation")
                 workload = targeted;
-            end else if (cfg.workload_name == "length_sweep")
-                workload = ingress_workload::type_id::create("traffic");
-            else begin
+            end else if (cfg.workload_name == "reset_reuse") begin
                 ingress_production_workload traffic = new;
                 workload = traffic;
-            end
+            end else
+                workload = ingress_workload::type_id::create("traffic");
             workload.ports = streams.cfg.ports;
             workload.capacity = streams.cfg.capacity;
             workload.max_frame = cfg.profile == SMALL ? 192 : 1536;
@@ -207,6 +214,8 @@ package ingress_candidate_test_pkg;
                     counts.aborts != 0 || counts.statuses != 3 ||
                     (packet_checker != null && packet_checker.reference.delivered_packets != 2))
                     `uvm_fatal("REJECTED_DRAIN_COUNT", "Incorrect rejected-drain witness accounting")
+                if (scoreboard.older_final_writes_during_drain != int'(cfg.workload_name == "rejected_drain_overlap"))
+                    `uvm_fatal("REJECTED_DRAIN_TRIGGER", "Older final write and rejected drain did not occur as selected")
             end else
                 counts.verify(workload.active_budget, scoreboard.oracle.canceled_statuses);
             if (performance != null)
