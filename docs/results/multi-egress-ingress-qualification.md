@@ -2,9 +2,11 @@
 
 | Qualification | Status | Evidence |
 | --- | --- | --- |
-| Repair retest, abort prefix | PASS in tested scope | Both witnesses passed on L=1 storage for both profiles. The small overlap retained the real committed prefix at edge 14. Small/L=1 mixed 17 passed through drain and exact cold replay. The original production control BMC passed at depth 18. |
-| Repair retest, rejected drain | PASS in tested scope | Both witnesses passed on L=1 storage for both profiles. Small/L=1 accepted the older write at edge 15 with drain active, checked three dispositions and delivered both good frames. Small/L=1 contention 131 passed through drain. |
+| Repair retest, abort prefix | PASS in tested scope | Both witnesses passed in all four storage configurations. The small overlap retained the real committed prefix at edge 14. Small/L=1 mixed 17 matched the original sampled inputs through edge 135 and passed through drain. The original production control BMC passed at depth 18. |
+| Repair retest, rejected drain | PASS in tested scope | Both witnesses passed in all four storage configurations. Small/L=1 accepted the older write at edge 15 with drain active, checked three dispositions and delivered both good frames. Contention 131 completed through drain in both L=1 storage profiles. |
 | Repair candidate | In progress | RTL `93aa7e8262b7733addc23b9d9189385547d41115`, DV `8a4824b054cf65565a9cb95621ac09d8a3b1f39d`, effective tree `b470cf935747f9375e58b40cf2036b86a6a15bae`. PR #56 documentation head `3e8a205f8ba55511226ae5155ee266404b61ab1a` preserves the candidate inputs. |
+| Repaired stimulus and performance | Partial | Small/L=1 admission passed all 29 directed batches and reset passed all six epochs after arming actual physical returns. Primary/L=1 PERF-01 60-byte, beat-130 supplemental and short incast passed. |
+| Repaired formal and detector | Partial | Drain isolation and cleanup rotation proved by induction for both L=1 profiles. Small/L=1 installed-count deadline also proved. Cleanup-cursor mutation detected with a passing clean BMC. End-to-end FMT-06 and general suffix ownership remain open. |
 
 | First discovery on `f7a135e` | Historical status | Evidence |
 | --- | --- | --- |
@@ -29,7 +31,8 @@ make doctor
 make multi-egress-ingress-preparation
 make multi-egress-ingress-candidate RUN_ARGS="--candidate-revision $rtl --workload abort_overlap"
 make multi-egress-ingress-candidate RUN_ARGS="--candidate-revision $rtl --workload abort_neighbor"
-make multi-egress-ingress-candidate RUN_ARGS="--candidate-revision $rtl --profile small --boundary store --latency 1 --workload rejected_drain_pair"
+make multi-egress-ingress-candidate RUN_ARGS="--candidate-revision $rtl --workload rejected_drain_pair"
+make multi-egress-ingress-candidate RUN_ARGS="--candidate-revision $rtl --profile small --boundary store --latency 1 --workload contention --seed 907"
 for latency in 1 2; do make multi-egress-ingress-candidate RUN_ARGS="--candidate-revision $rtl --latency $latency --performance"; done
 for target in ecn overlap; do make multi-egress-ingress-candidate RUN_ARGS="--candidate-revision $rtl --profile primary --boundary store --latency 2 --workload targeted_${target}_directed"; done
 make multi-egress-ingress-candidate RUN_ARGS="--candidate-revision $rtl --profile small --latency 1 --formal bmc --property-group control --formal-depth 18 --timeout 180"
@@ -41,6 +44,10 @@ pins the TM18 freeze, reviewed preparation and merged preparation identities.
 
 ## Discovery evidence
 
+- The repaired L=2 storage witnesses used the same stimulus and checked a passing legal-length sweep at both profiles. All six representative L=1 cases and all three later small/L=1 scarcity seeds passed through drain on the repair-confirmation build. The restored stimulus path at `bedbf7e/faaa122` matched the archived `WRITE_BYTES` input schedule through edge 215 in small contention 71, which passed through drain.
+- Repaired cleanup rotation used `b3cffa1/8ddbe38` in `tm20-3fd0c932cf8c` and `tm20-61e10b141fdf`. The isolated drain proof used `6889c32/a47203f`. The small/L=1 installed-deadline proof used `bf5a3bd/801a3f0`. The budget proof starts with the actual installed cleanup count, and its connection to the exact number of physically assigned cells remains a separate obligation.
+- The repaired full suffix BMC timed out checking step 17 after 180 seconds. Depth-8 induction passed its base case. Its induction witness had an overfull disposition ring and inconsistent staging pointers. A strengthened induction trial with those ring invariants timed out after 240 seconds at step 0. The isolated drain transition converged after separating it from full suffix membership.
+- Fresh frozen comparison from successful repaired storage traces reported missing directed, random and combined counts of 205/249, 139/223, 434/674 on small/L=1 and 250/296, 281/350, 788/1,017 on primary/L=1. This comparison preserves the frozen denominator. Actual production reachability review and the extension acceptance gate remain open.
 - The abort-tail failure preceded sampled `WRITE_BYTES` failures (small contention 71 and primary malformed 257), `TX_WRITE_ASSOCIATION` failures (small mixed 17 and primary contention 257) and `assert_chain_tail` failures (small contention 269 and primary contention 17). The artifacts retain separate signatures for all configurations and seeds. [Abort-prefix witness](../bugs.md#ingress-stage-tail-rewinds-a-prefix-that-committed-on-the-abort-edge) · [Rejected-drain witness](../bugs.md#rejected-frame-drain-consumes-the-previous-frames-staging-suffix-count)
 - Among 1,200 hosted ordinary seeded cases, 24 passed and 1,176 terminated early. The ordinary first alarms were 402 `assert_stage_suffix`, 364 `assert_chain_tail`, 185 `WRITE_GRANT`, 150 `TX_WRITE_ASSOCIATION` and 75 `WRITE_BYTES`. The former total of 410 suffix alarms included all eight seed-907 soaks. The original directed sweep ran 36 cases with 24 passes and 12 `WRITE_GRANT` failures. All 60 ordinary cold replays were unexecuted.
 - All 38 ingress artifacts in the existing hosted run were reviewed. They record attempted cases, failures, runtime limits and unexecuted replays. Hosted DV was `6cdea4e8c992b799fab57da50c0d42e0054753c5` and the effective tree was `f32297f5718babdb7668cf9cb968a5ccff0887d1`. RTL PR #56's `ed48b542` changes only its results document relative to the tested candidate. [Hosted evidence](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/50501293678)
