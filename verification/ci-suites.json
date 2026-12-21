@@ -191,6 +191,8 @@
       "ingress-mutation-lost-zero-cell-completion",
       "ingress-mutation-wrong-write-address",
       "ingress-mutation-cancel-unrelated-write",
+      "ingress-mutation-omit-chain-append",
+      "ingress-mutation-hold-admission-cursor",
       "ingress-formal-cleanupmark-small-1",
       "ingress-formal-cleanupmark-primary-1",
       "ingress-formal-cleanupmark-small-2",

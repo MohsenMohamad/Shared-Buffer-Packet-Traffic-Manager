@@ -61,5 +61,24 @@
     "detector": "WRITE_CANCEL",
     "edge": 16,
     "trigger": "The eligible successor write is suppressed even though that frame has no coincident abort."
+  },
+  "omit-chain-append": {
+    "path": "rtl/multi_egress/tm_ingress.sv",
+    "before": "enable: 1'b1, predecessor: link_predecessor[write_grant.ingress],",
+    "after": "enable: 1'b0, predecessor: link_predecessor[write_grant.ingress],",
+    "workload": "length_sweep",
+    "neighbor": "abort_neighbor",
+    "detector": "LINK_PRESENCE",
+    "edge": 32,
+    "trigger": "Lane one accepts the first position-one write in the legal length sweep. Its old chain requires a physical successor append on the accepting edge."
+  },
+  "hold-admission-cursor": {
+    "path": "rtl/multi_egress/tm_ingress_admission.sv",
+    "before": "else if (decision[0].present) cursor_q <= decision[0].ingress + rx_id_t'(1);",
+    "after": "else if (decision[0].present) cursor_q <= cursor_q;",
+    "workload": "abort_neighbor",
+    "detector": "NEXT_CURSOR",
+    "edge": 6,
+    "trigger": "The first active decision services ingress zero and must advance the settled admission cursor to ingress one."
   }
 }

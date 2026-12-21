@@ -164,7 +164,7 @@ def build(run, args, root, identity, uvm, profile, latency, boundary, plant=None
 
 
 def simulate(run, args, executable, name, workload, seed, edges, replay=None, retain_raw=False,
-             mutation=None, clean=None):
+             mutation=None, clean=None, expect_mutation=True):
     case = Case(run, name, seed=seed)
     samples = {'ingress': case.path / 'observations.hex'}
     command = [str(executable), f'+workload={workload}', f'+active_edges={edges}',
@@ -185,7 +185,7 @@ def simulate(run, args, executable, name, workload, seed, edges, replay=None, re
                 generator = Random(104729 + p)
                 stream.write(' '.join(str(generator.choice(choices)) for _ in range(edges // 8 + 1)) + '\n')
         command.append(f'+perf_lengths={lengths}')
-    if mutation:
+    if mutation and expect_mutation:
         command.extend([f"+mutation_detector={mutation['detector']}", f"+mutation_edge={mutation['edge']}",
                         f"+mutation_clean={clean['ingress']}"])
     coverage = case.path / 'production-functional.txt'
@@ -195,7 +195,7 @@ def simulate(run, args, executable, name, workload, seed, edges, replay=None, re
     if args.native_coverage:
         command.append(f'+verilator+coverage+file+{native}')
     step = case.execute(command, timeout=args.timeout, cwd=case.path, stem='simulation')
-    marker = 'TM20_MUTATION_DETECTED' if mutation else 'TM20_PRODUCTION_PASS'
+    marker = 'TM20_MUTATION_DETECTED' if mutation and expect_mutation else 'TM20_PRODUCTION_PASS'
     result, reason = completed(step, marker)
     detector = None
     if result != 'PASS' and result != 'TIMEOUT':
@@ -319,6 +319,9 @@ def mutation_trial(run, args, root, identity, uvm, plant):
     if mutant:
         simulate(run, args, mutant, f'store-mutation-{args.mutation}', plant['workload'], 17, 1,
                  mutation=plant, clean=control)
+        if 'neighbor' in plant:
+            simulate(run, args, mutant, f'store-mutation-{args.mutation}-neighbor', plant['neighbor'], 17, 1,
+                     mutation=plant, expect_mutation=False)
     else:
         Case(run, args.mutation).finish('NOT_RUN', 'Disposable candidate did not build')
     for trace in control.values():

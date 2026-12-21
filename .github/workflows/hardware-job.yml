@@ -305,7 +305,7 @@ jobs:
 
       - name: Challenge the independent checker with a disposable RTL mutation
         id: campaign-ingress-mutation
-        if: ${{ contains(fromJSON('["ingress-mutation-capture-ready","ingress-mutation-missing-service","ingress-mutation-wrong-write-byte","ingress-mutation-early-disposition","ingress-mutation-lost-zero-cell-completion","ingress-mutation-wrong-write-address","ingress-mutation-cancel-unrelated-write"]'), inputs.gate) }}
+        if: ${{ contains(fromJSON('["ingress-mutation-capture-ready","ingress-mutation-missing-service","ingress-mutation-wrong-write-byte","ingress-mutation-early-disposition","ingress-mutation-lost-zero-cell-completion","ingress-mutation-wrong-write-address","ingress-mutation-cancel-unrelated-write","ingress-mutation-omit-chain-append","ingress-mutation-hold-admission-cursor"]'), inputs.gate) }}
         env:
           INGRESS_GATE: ${{ inputs.gate }}
         run: |
