@@ -113,6 +113,20 @@ class PolicyTests(unittest.TestCase):
         needs['prepare']['result'] = 'failure'
         self.assertFalse(qualification(needs, jobs)[0])
 
+    def test_full_summary_requires_every_ingress_designer_configuration(self):
+        selection = plan('push', {}, None, None, ROOT)
+        needs, jobs = self.results(selection)
+        expected = {
+            f'block-gate-designer-rx-{profile}-{latency}'
+            for profile in ('primary', 'small') for latency in (1, 2)
+        }
+        self.assertEqual({name for name in selection['matrix'] if 'designer-rx-' in name}, expected)
+        self.assertTrue(selection['expected']['ingress-preparation'])
+        self.assertTrue(qualification(needs, jobs)[0])
+        for omitted in expected:
+            with self.subTest(omitted=omitted):
+                self.assertFalse(qualification(needs, [job for job in jobs if job['name'] != omitted])[0])
+
     def test_light_and_smoke_summary_scope(self):
         for tier, inputs in ((0, None), (1, {'ci_tier': 'smoke'})):
             selection = (plan('pull_request', self.event(draft=True), None, None, ROOT) if inputs is None
@@ -154,18 +168,20 @@ class PolicyTests(unittest.TestCase):
             git('commit', '-qm', 'Baseline')
             base = git('rev-parse', 'HEAD')
             cases = (
-                ('rtl/pools.sv', {'pools', 'pools-designer', 'datapath'}, 2),
-                ('rtl/queues.sv', {'queues', 'queues-designer', 'datapath'}, 2),
-                ('rtl/scheduler.sv', {'scheduler', 'scheduler-designer', 'datapath'}, 2),
-                ('rtl/memory.sv', {'memory', 'memory-designer', 'datapath'}, 2),
-                ('rtl/multi_egress/tm_ingress.sv', {'ingress', 'datapath'}, 2),
-                ('rtl/multi_egress/tm_packet_datapath.sv', {'datapath'}, 2),
+                ('rtl/pools.sv', {'pools', 'pools-designer', 'datapath', 'ingress-designer'}, 2),
+                ('rtl/queues.sv', {'queues', 'queues-designer', 'datapath', 'ingress-designer'}, 2),
+                ('rtl/scheduler.sv', {'scheduler', 'scheduler-designer', 'datapath', 'ingress-designer'}, 2),
+                ('rtl/memory.sv', {'memory', 'memory-designer', 'datapath', 'ingress-designer'}, 2),
+                ('rtl/multi_egress/tm_ingress.sv', {'ingress', 'datapath', 'ingress-designer'}, 2),
+                ('rtl/multi_egress/tm_packet_datapath.sv', {'datapath', 'ingress-designer'}, 2),
+                ('dv/designer/ingress_smoke.py', {'ingress', 'ingress-designer', 'datapath'}, 2),
+                ('dv/designer/memory_tx_sources.py', {'memory-designer', 'ingress-designer'}, 2),
                 ('rtl/unused.sv', set(), 2),
                 ('dv/designer/scheduler_park_witness.py', {'scheduler-designer'}, 2),
                 ('docs/results/multi-egress-scheduler.md', set(), 2),
-                ('docs/spec/ingress.md', {'ingress','datapath'}, 2),
+                ('docs/spec/ingress.md', {'ingress', 'datapath', 'ingress-designer'}, 2),
                 ('rtl/include/leaf.svh', {'pools','queues','scheduler','memory',
-                                         'pools-designer','queues-designer','scheduler-designer','memory-designer','datapath'}, 2),
+                                         'pools-designer','queues-designer','scheduler-designer','memory-designer','datapath','ingress-designer'}, 2),
                 ('shared.svh', set(campaigns(registry)) - {'blind-study'}, 3),
                 ('tools/setup.sh', set(campaigns(registry)) - {'blind-study'}, 3),
                 ('.github/workflows/toolchain.yml', set(campaigns(registry)) - {'blind-study'}, 3),
@@ -182,6 +198,15 @@ class PolicyTests(unittest.TestCase):
                     selected = plan('pull_request', event, paths_between(root, base, head), (base, head), root)
                     self.assertEqual(selected['tier'], tier)
                     self.assertEqual({suite for suite, row in selected['scopes'].items() if row['requested']}, expected)
+                    if 'ingress-designer' in expected:
+                        ingress = registry['ingress-designer']
+                        self.assertLessEqual(set(ingress['gates']), set(selected['block_gates']))
+                        smoke = self.event(draft=True, labels=['smoke-ci'])
+                        smoke['pull_request']['base']['sha'] = base
+                        smoke_plan = plan('pull_request', smoke, [filename], (base, head), root)
+                        self.assertEqual(smoke_plan['tier'], 1)
+                        self.assertIn('smoke-ingress', smoke_plan['capability'])
+                        self.assertFalse(smoke_plan['block_gates'])
             git('switch', '--detach', base)
             git('mv', 'rtl/pools.sv', 'rtl/renamed.sv')
             git('commit', '-qm', 'Rename required source')

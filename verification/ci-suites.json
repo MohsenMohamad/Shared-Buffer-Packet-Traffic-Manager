@@ -139,6 +139,32 @@
     ],
     "class": "hosted"
   },
+  "ingress-designer": {
+    "manifests": [],
+    "paths": [
+      "dv/designer/ingress_",
+      "dv/designer/tm_ingress_",
+      "dv/designer/memory_tx_sources.py",
+      "dv/designer/multi_egress_memory_tx.vlt",
+      "dv/designer/pool_sources.py",
+      "dv/designer/queue_sources.py",
+      "dv/designer/scheduler_sources.py"
+    ],
+    "observes": [
+      "datapath"
+    ],
+    "gates": [
+      "designer-rx-primary-1",
+      "designer-rx-primary-2",
+      "designer-rx-small-1",
+      "designer-rx-small-2"
+    ],
+    "jobs": [],
+    "smoke": [
+      "smoke-ingress"
+    ],
+    "class": "hosted"
+  },
   "datapath": {
     "manifests": [],
     "paths": [

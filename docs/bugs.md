@@ -296,3 +296,23 @@ The toolchain cleanup previously deleted the handoff after consumer failure.
 Cleanup now follows a successful aggregate of all requested checks. Failed-job
 reruns use the successful producer's original artifact identity and rerun
 installation validation. [Full retry with checkout failure](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/50402003987)
+
+## TM19 serial admission prefix misses the primary clock target
+
+**found by: designer**. The first primary L=1 R01 map reported −7.34685 ns
+setup slack from policy input to dense admission decision. The original
+rotating loop propagated the outcome of each stage into the next stage's
+dynamic calculation, placing several dependent products and credit
+updates on one path.
+
+The replacement evaluates the possible earlier-grant sets in parallel.
+Each set accounts for protected credit once per queue. A consistency
+check selects the unique set that obeys the rotating prefix, and dense
+ordering follows that selection. The first parallel map improved primary
+L=1 to −0.59156 ns. Its worst path started at a policy minimum. Preparing
+the minimum and empty shared capacity on the idle RUN-commit edge removes
+the input path through the active prefix. Parallel ranks pack the actual
+decisions. Reproduce with
+`python3 dv/designer/ingress_sta.py --profile primary --latency 1`.
+Designer failure evidence identifies the original and intermediate maps. The [candidate report](results/multi-egress-ingress-candidate.md)
+records the mapped retest and any remaining timing violations.

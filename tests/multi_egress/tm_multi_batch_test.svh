@@ -152,11 +152,11 @@
         check(observation == expected, "admission-reject-layout");
         observation_stim.admission[0] = '{1'b1, frame_owner.frame,
             '{16'd65, 8'd0, 8'd0, 16'h9955, 2'b10},
-            WAIT_PENDING, NO_DESCRIPTOR, 1'b1, '0, K'(2), '0};
+            admission_result_t'(2'd2), NO_DESCRIPTOR, 1'b1, '0, K'(2), '0};
         expected[ADMISSION_BASE+:ADMISSION_LANE_W] = {1'b1, EPOCH, P'(0), 64'd0,
             16'd65, 8'd0, 8'd0, 16'h9955, 2'b10, 2'd2, 3'd4, 1'b1, Q'(0), K'(2), D'(0)};
         #1;
-        check(observation == expected, "admission-wait-layout");
+        check(observation == expected, "admission-reserved-layout");
     endtask
 
     task automatic check_correlation();

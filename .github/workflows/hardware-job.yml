@@ -131,6 +131,31 @@ jobs:
           source .tools/activate.sh
           variant=${DESIGNER_TX_GATE#designer-tx-}
           python3 dv/designer/memory_tx_sta.py --profile "${variant%-*}" --latency "${variant##*-}"
+      - name: Run ingress designer simulation, lint and PERF-01
+        id: campaign-ingress-designer
+        if: ${{ contains(fromJSON('["designer-rx-primary-1","designer-rx-primary-2","designer-rx-small-1","designer-rx-small-2"]'), inputs.gate) }}
+        env:
+          DESIGNER_RX_GATE: ${{ inputs.gate }}
+        run: |
+          source .tools/activate.sh
+          variant=${DESIGNER_RX_GATE#designer-rx-}
+          python3 dv/designer/ingress_smoke.py --profile "${variant%-*}" --latency "${variant##*-}" --jobs 2
+      - name: Map the packet datapath and measure R01
+        if: ${{ !cancelled() && steps.validation.outcome == 'success' && startsWith(inputs.gate, 'designer-rx-') }}
+        env:
+          DESIGNER_RX_GATE: ${{ inputs.gate }}
+        run: |
+          source .tools/activate.sh
+          variant=${DESIGNER_RX_GATE#designer-rx-}
+          python3 dv/designer/ingress_sta.py --profile "${variant%-*}" --latency "${variant##*-}"
+      - name: Map the matched pooled and payload area baseline
+        if: ${{ !cancelled() && steps.validation.outcome == 'success' && startsWith(inputs.gate, 'designer-rx-') }}
+        env:
+          DESIGNER_RX_GATE: ${{ inputs.gate }}
+        run: |
+          source .tools/activate.sh
+          variant=${DESIGNER_RX_GATE#designer-rx-}
+          python3 dv/designer/ingress_sta.py --profile "${variant%-*}" --latency "${variant##*-}" --baseline-only
       - name: Run independent memory and TX preparation
         id: campaign-memory
         if: ${{ contains(fromJSON('["memory-tx-primary-1","memory-tx-primary-2","memory-tx-small-1","memory-tx-small-2"]'), inputs.gate) }}
@@ -252,6 +277,12 @@ jobs:
         run: |
           source .tools/activate.sh
           python3 dv/designer/memory_tx_smoke.py --profile small --latency 1 --jobs 2
+      - name: Run small flat ingress designer smoke
+        id: campaign-smoke-ingress
+        if: ${{ inputs.gate == 'smoke-ingress' }}
+        run: |
+          source .tools/activate.sh
+          python3 dv/designer/ingress_smoke.py --profile small --latency 1 --jobs 2
       - name: Retain manifests, separate logs, coverage, traces and mapped netlists
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -263,6 +294,7 @@ jobs:
             !.build/runs/multi-egress-scheduler-preparation-*/uvm-build/obj/**
             !.build/runs/multi-egress-memory-tx-preparation-*/uvm-build/obj/**
             !.build/runs/memory-tx-designer-*/*-uvm-build/obj/**
+            !.build/runs/ingress-designer-*/composed-build/obj/**
             !.build/runs/scheduler-designer-*/uvm-build/obj/**
             !.build/runs/scheduler-park-*/park-witness-build/obj/**
             .build/setup-cache/
