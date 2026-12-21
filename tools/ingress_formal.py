@@ -13,7 +13,7 @@ PROPERTY_GROUP = {
     'tx': 5, 'prefix': 6, 'descriptor': 7, 'cleanup-mark': 8, 'stage-ring': 9, 'receive-suffix': 10,
     'cleanup-deadline': 11, 'drain-isolation': 12, 'stage-pointers': 13, 'status-fifo': 14,
     'capture-fifo': 15, 'drain-witness': 16, 'cleanup-release': 17, 'cleanup-physical-mark': 18,
-    'allocation-offers': 19,
+    'allocation-offers': 19, 'pool-selection': 20,
 }
 TOP = 'ingress_production_formal'
 HARNESS = f'formal/multi_egress_ingress/{TOP}.sv'
