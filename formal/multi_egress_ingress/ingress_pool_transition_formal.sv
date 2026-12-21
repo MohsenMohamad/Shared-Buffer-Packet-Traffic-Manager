@@ -17,39 +17,43 @@ module ingress_pool_delta_check #(
 );
     logic history = 0;
     cell_count_t expected_free, expected_unreserved;
-    cell_count_t [N_Q-1:0] expected_held;
 
     // The storage-width transition holds for arbitrary encoded inputs.
     // Range and ownership of the caller's transactions are separate claims.
     always @(posedge clk) begin : count_operations
-        cell_count_t [N_Q-1:0] next_held;
         cell_count_t next_unreserved;
-        next_held = held;
-        next_unreserved = unreserved;
+        next_unreserved = unreserved + cell_count_t'($countones(tx_present));
         for (int lane = 0; lane < N_RX; lane++)
-            if (reserve_commit[lane]) begin
-                next_held[reserve_qid[lane]] += reserve_cells[lane];
+            if (reserve_commit[lane])
                 next_unreserved -= reserve_cells[lane];
-            end
-        for (int lane = 0; lane < N_TX; lane++)
-            if (tx_present[lane]) begin
-                next_held[tx_qid[lane]] -= cell_count_t'(1);
-                next_unreserved += cell_count_t'(1);
-            end
-        if (cleanup_present && cleanup_done) begin
-            next_held[cleanup_qid] -= cleanup_released;
+        if (cleanup_present && cleanup_done)
             next_unreserved += cleanup_released;
-        end
         history <= 1;
-        expected_held <= next_held;
         expected_unreserved <= next_unreserved;
         expected_free <= free_cells - cell_count_t'(write_accept) + cell_count_t'($countones(tx_present)) +
                          cell_count_t'(cleanup_present && cleanup_has_cell);
 
         if (history && rst_n && $past(rst_n && ready)) begin
-            a_merged_held_update: assert (held == expected_held);
             a_merged_unreserved_update: assert (unreserved == expected_unreserved);
             a_merged_free_update: assert (free_cells == expected_free);
+        end
+    end
+    for (genvar queue_id = 0; queue_id < N_Q; queue_id++) begin : g_held_delta
+        cell_count_t expected_held;
+        always @(posedge clk) begin : count_queue_operations
+            cell_count_t next_held;
+            next_held = held[queue_id];
+            for (int lane = 0; lane < N_RX; lane++)
+                if (reserve_commit[lane] && reserve_qid[lane] == qid_t'(queue_id))
+                    next_held += reserve_cells[lane];
+            for (int lane = 0; lane < N_TX; lane++)
+                if (tx_present[lane] && tx_qid[lane] == qid_t'(queue_id))
+                    next_held -= cell_count_t'(1);
+            if (cleanup_present && cleanup_done && cleanup_qid == qid_t'(queue_id))
+                next_held -= cleanup_released;
+            expected_held <= next_held;
+            if (history && rst_n && $past(rst_n && ready))
+                a_merged_held_update: assert (held[queue_id] == expected_held);
         end
     end
 endmodule
