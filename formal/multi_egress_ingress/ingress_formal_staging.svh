@@ -1,4 +1,4 @@
-    if (CHECK_GROUP inside {9, 10, 12}) begin : g_staging_ownership
+    if (CHECK_GROUP inside {9, 10, 12, 13}) begin : g_staging_ownership
         for (genvar p = 0; p < N_RX; p++) begin : g_lane
             `define TM20_STAGE_LANE dut.rx.g_ingress[p].lane
             localparam int POINTER_WIDTH = $clog2(RX_STAGING_CELLS);
@@ -25,7 +25,11 @@
                     next_receive_suffix = 0;
             end
 
-            if (CHECK_GROUP == 9) begin : g_ring
+            if (CHECK_GROUP == 13) begin : g_pointers
+                always @(posedge clk) if (history && rst_n)
+                    a_pointer_distance_equals_closed: assert (POINTER_WIDTH'(`TM20_STAGE_LANE.stage_tail_q -
+                        `TM20_STAGE_LANE.stage_head_q) == POINTER_WIDTH'(`TM20_STAGE_LANE.closed_q));
+            end else if (CHECK_GROUP == 9) begin : g_ring
                 always @(posedge clk) if (history && rst_n) begin
                     a_ring_occupancy: assert (POINTER_WIDTH'(`TM20_STAGE_LANE.stage_tail_q -
                         `TM20_STAGE_LANE.stage_head_q) == POINTER_WIDTH'(`TM20_STAGE_LANE.closed_q));

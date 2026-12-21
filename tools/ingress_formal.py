@@ -11,7 +11,7 @@ from hdl_dependencies import GitInputs, WorktreeInputs, hdl_dependencies
 PROPERTY_GROUP = {
     'cleanup': 0, 'credit': 1, 'allocate': 2, 'control': 3, 'cleanup-rotation': 4,
     'tx': 5, 'prefix': 6, 'descriptor': 7, 'cleanup-mark': 8, 'stage-ring': 9, 'receive-suffix': 10,
-    'cleanup-deadline': 11, 'drain-isolation': 12,
+    'cleanup-deadline': 11, 'drain-isolation': 12, 'stage-pointers': 13,
 }
 TOP = 'ingress_production_formal'
 HARNESS = f'formal/multi_egress_ingress/{TOP}.sv'

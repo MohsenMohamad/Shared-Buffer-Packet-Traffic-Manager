@@ -292,6 +292,7 @@ jobs:
               make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$staging_options --formal prove --formal-depth 18" || result=1
               make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$staging_options --formal cover --formal-depth 48" || result=1
             done
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="--candidate-revision $TM20_CANDIDATE --property-group stage-pointers --profile $profile --latency $latency --formal prove --formal-depth 4 --timeout 600" || result=1
           fi
           if [[ "$group" == cleanup ]]; then
             make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="--candidate-revision $TM20_CANDIDATE --property-group cleanup-deadline --profile $profile --latency $latency --formal prove --formal-depth 12 --timeout 600" || result=1
