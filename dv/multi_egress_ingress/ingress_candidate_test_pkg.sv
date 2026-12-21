@@ -15,6 +15,7 @@ package ingress_candidate_test_pkg;
 
     class ingress_candidate_scoreboard extends ingress_scoreboard;
         int clean_trace;
+        int older_final_writes_during_drain;
 
         function new(string name, uvm_component parent);
             super.new(name, parent);
@@ -35,6 +36,7 @@ package ingress_candidate_test_pkg;
         virtual function void write(sampled_edge item);
             string line;
             edge_t clean, current;
+            int write_lane;
             current = item.record;
             if (clean_trace != 0) begin
                 if ($fgets(line, clean_trace) == 0 || $sscanf(line, "%h", clean) != 1 ||
@@ -45,6 +47,10 @@ package ingress_candidate_test_pkg;
                     `uvm_fatal("MUTATION_STIMULUS", "Public ingress stimulus differs before the intended detector")
             end
             super.write(item);
+            write_lane = int'(current.write_grant.ingress_port);
+            if (current.write_accept && current.write_grant.final_cell &&
+                current.old.draining[write_lane] && current.discard[write_lane] && current.pop[write_lane])
+                older_final_writes_during_drain++;
             if (matched_alarm && clean_trace != 0 && cfg.expected_alarm != "" &&
                 oracle.alarm == cfg.expected_alarm && current.pre_edge == cfg.alarm_edge &&
                 uvm_report_server::get_server().get_severity_count(UVM_FATAL) == 0) begin
@@ -208,6 +214,8 @@ package ingress_candidate_test_pkg;
                     counts.aborts != 0 || counts.statuses != 3 ||
                     (packet_checker != null && packet_checker.reference.delivered_packets != 2))
                     `uvm_fatal("REJECTED_DRAIN_COUNT", "Incorrect rejected-drain witness accounting")
+                if (scoreboard.older_final_writes_during_drain != int'(cfg.workload_name == "rejected_drain_overlap"))
+                    `uvm_fatal("REJECTED_DRAIN_TRIGGER", "Older final write and rejected drain did not occur as selected")
             end else
                 counts.verify(workload.active_budget, scoreboard.oracle.canceled_statuses);
             if (performance != null)
