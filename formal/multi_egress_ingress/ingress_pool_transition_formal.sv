@@ -1,9 +1,7 @@
 module ingress_pool_delta_check #(
 `include "tm_multi_parameters.svh"
 `define TM_MULTI_ANSI_TYPES
-`define TM_MULTI_GEOMETRY_ONLY
 `include "tm_multi_types.svh"
-`undef TM_MULTI_GEOMETRY_ONLY
 `undef TM_MULTI_ANSI_TYPES
 )(
     input logic clk, rst_n, ready, write_accept,
@@ -59,9 +57,7 @@ endmodule
 module ingress_pool_transition_formal #(
 `include "tm_multi_parameters.svh"
 `define TM_MULTI_ANSI_TYPES
-`define TM_MULTI_GEOMETRY_ONLY
 `include "tm_multi_types.svh"
-`undef TM_MULTI_GEOMETRY_ONLY
 `undef TM_MULTI_ANSI_TYPES
 )(
     input logic clk, rst_n, write_offer,
