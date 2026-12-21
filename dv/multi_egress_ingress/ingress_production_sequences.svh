@@ -7,7 +7,8 @@
             int next_reset;
             bit pending_source;
             restart();
-            next_reset = 128 + $urandom_range(383);
+            if (workload_name == "reset_reuse")
+                next_reset = 128 + $urandom_range(383);
             for (int edge_number = 0; edge_number < active_budget; edge_number++) begin
                 if (workload_name == "reset_reuse" && edge_number == next_reset) begin
                     restart();

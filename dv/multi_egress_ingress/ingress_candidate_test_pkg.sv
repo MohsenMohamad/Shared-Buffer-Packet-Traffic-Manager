@@ -177,12 +177,11 @@ package ingress_candidate_test_pkg;
                         this, "", "packet_pins", targeted.physical_sink))
                     `uvm_fatal("TARGETED_RETURN", "Missing physical egress observation")
                 workload = targeted;
-            end else if (cfg.workload_name == "length_sweep")
-                workload = ingress_workload::type_id::create("traffic");
-            else begin
+            end else if (cfg.workload_name == "reset_reuse") begin
                 ingress_production_workload traffic = new;
                 workload = traffic;
-            end
+            end else
+                workload = ingress_workload::type_id::create("traffic");
             workload.ports = streams.cfg.ports;
             workload.capacity = streams.cfg.capacity;
             workload.max_frame = cfg.profile == SMALL ? 192 : 1536;
