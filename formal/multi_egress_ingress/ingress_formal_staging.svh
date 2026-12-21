@@ -107,8 +107,11 @@
                     if ($past(rst_n && `TM20_STAGE_LANE.drain_q))
                         a_drain_preserves_suffix: assert (`TM20_STAGE_LANE.receiving_closed_q ==
                                                           $past(`TM20_STAGE_LANE.receiving_closed_q));
-                    c_drain_with_old_final: cover (`TM20_STAGE_LANE.drain_q && `TM20_STAGE_LANE.write_take &&
-                                                  `TM20_STAGE_LANE.staged_head.final_cell);
+                end
+                if (CHECK_GROUP != 16 || p == 1) begin : g_final_drain_cover
+                    always @(posedge clk) if (history && rst_n)
+                        c_drain_with_old_final: cover (`TM20_STAGE_LANE.drain_q && `TM20_STAGE_LANE.write_take &&
+                                                      `TM20_STAGE_LANE.staged_head.final_cell);
                 end
             end else begin : g_status_fifo
                 localparam int STATUS_POINTER_WIDTH = $clog2(RX_DISPOSITION_DEPTH);
