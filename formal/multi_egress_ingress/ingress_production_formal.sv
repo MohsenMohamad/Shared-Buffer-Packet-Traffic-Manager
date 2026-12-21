@@ -422,17 +422,23 @@ module ingress_production_formal #(
     if (CHECK_GROUP == 20) begin : g_pool_selection
         wire [N_CELL-1:0] cell_free = dut.pooled.pools.cells.free_bits;
         wire [N_DESC-1:0] desc_free = dut.pooled.pools.descriptors.free_bits;
-        always @(posedge clk) if (history && rst_n && initialized) begin
+        always @(posedge clk) if (history && rst_n && initialized) begin : observe_selection
+            bit valid_matches_population, offered_are_free, offered_are_distinct;
+            valid_matches_population = 1;
+            offered_are_free = 1;
+            offered_are_distinct = 1;
             a_allocate_old_physical_cell: assert (!dut.write_accept || cell_free[dut.write_id]);
             for (int rank = 0; rank < N_RX; rank++) begin
-                a_rank_from_old_population: assert (dut.rank_valid[rank] == (rank < $countones(desc_free)));
+                valid_matches_population &= dut.rank_valid[rank] == (rank < $countones(desc_free));
                 if (dut.rank_valid[rank]) begin
-                    a_offered_rank_is_old_free: assert (desc_free[dut.rank_id[rank]]);
+                    offered_are_free &= desc_free[dut.rank_id[rank]];
                     for (int earlier = 0; earlier < rank; earlier++)
-                        a_offered_rank_is_distinct: assert (!dut.rank_valid[earlier] ||
-                                                          dut.rank_id[rank] != dut.rank_id[earlier]);
+                        offered_are_distinct &= !dut.rank_valid[earlier] || dut.rank_id[rank] != dut.rank_id[earlier];
                 end
             end
+            a_rank_from_old_population: assert (valid_matches_population);
+            a_offered_rank_is_old_free: assert (offered_are_free);
+            a_offered_rank_is_distinct: assert (offered_are_distinct);
             c_full_rank_offer: cover (&dut.rank_valid);
             c_physical_allocation: cover (dut.write_accept);
         end
