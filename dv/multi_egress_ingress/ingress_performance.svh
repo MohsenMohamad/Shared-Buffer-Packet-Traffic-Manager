@@ -150,8 +150,10 @@
         string workload;
         int ports, cycle_number;
         int accepted_bindings[PORTS], shaped_dispatches, simultaneous_finals, unaffected_idle;
+        int fractional_refills, saturation_events, strict_competitions;
         virtual ingress_schedule_if schedule;
         longint unsigned queue_balance[QUEUES], port_balance[PORTS];
+        int queued_length[QUEUES][$];
         int capture_beats[PORTS], transfer_beats[PORTS];
         int capture_bytes[PORTS], transfer_bytes[PORTS];
         int capture_finals[PORTS], transfer_finals[PORTS];
@@ -174,7 +176,43 @@
             if (debit > balance)
                 `uvm_fatal("PERF_BIND_CREDIT", "A binding exceeded pre-edge shaping tokens")
             refill = balance - debit + 64'(config_value.rate);
+            fractional_refills += int'(refill < capacity && config_value.rate[15:0] != 0);
+            saturation_events += int'(refill > capacity && balance - debit < capacity);
             return refill < capacity ? refill : capacity;
+        endfunction
+
+        function bit head_has_tokens(int port, int queue_id);
+            longint unsigned charge;
+            if (queued_length[queue_id].size() == 0)
+                return 0;
+            charge = 64'(queued_length[queue_id][0]) << 16;
+            return (!schedule.ports[port].bucket.enabled || charge <= 64'(schedule.port_balance[port])) &&
+                   (!schedule.queues[queue_id].bucket.enabled || charge <= 64'(schedule.queue_balance[queue_id]));
+        endfunction
+
+        function void observe_strict_priority(packet_edge_t sample);
+            for (int port = 0; port < ports; port++) begin
+                int high_qid, bound_qid;
+                bit lower_eligible;
+                if (!sample.binding[port].present)
+                    continue;
+                bound_qid = int'(sample.binding[port].qid);
+                high_qid = port * CLASS_COUNT + int'(schedule.ports[port].strict_class);
+                lower_eligible = 0;
+                for (int q = port * CLASS_COUNT; q < (port + 1) * CLASS_COUNT; q++)
+                    lower_eligible |= q != high_qid && head_has_tokens(port, q);
+                if (head_has_tokens(port, high_qid)) begin
+                    if (bound_qid != high_qid)
+                        `uvm_fatal("PERF_STRICT_PRIORITY", "A lower head bound ahead of a token-eligible strict head")
+                    strict_competitions += int'(lower_eligible);
+                end
+                if (queued_length[bound_qid].size() == 0)
+                    `uvm_fatal("PERF_STRICT_QUEUE", "A binding has no previously published frame")
+                void'(queued_length[bound_qid].pop_front());
+            end
+            // A publication on this edge is visible to later bindings.
+            if (sample.publication.present)
+                queued_length[int'(sample.publication.qid)].push_back(int'(sample.publication.length));
         endfunction
 
         function void observe_bindings(packet_edge_t sample);
@@ -214,6 +252,8 @@
             edge_sample = item.sampled;
             if (!edge_sample.active)
                 return;
+            if (workload == "perf-dual-shape")
+                observe_strict_priority(edge_sample);
             observe_bindings(edge_sample);
             in_window = cycle_number >= WARMUP && cycle_number < WINDOW_END;
             for (int p = 0; p < ports; p++) begin
@@ -272,11 +312,15 @@
                 `uvm_fatal("PERF01_WINDOW", "Incomplete scoring window")
             if (workload == "perf-held-final" && simultaneous_finals == 0)
                 `uvm_fatal("PERF_HELD_FINAL", "No simultaneous accepted final beats after the hold")
-            if (workload inside {"perf-queue-shape", "perf-port-shape", "perf-dual-shape"} && shaped_dispatches == 0)
-                `uvm_fatal("PERF_SHAPING", "No checked binding charged an enabled shaping bucket")
+            if (workload inside {"perf-queue-shape", "perf-port-shape", "perf-dual-shape"} &&
+                (shaped_dispatches == 0 || fractional_refills == 0 || saturation_events == 0))
+                `uvm_fatal("PERF_SHAPING", "Missing charged binding, fractional refill or saturation")
+            if (workload == "perf-dual-shape" && strict_competitions == 0)
+                `uvm_fatal("PERF_STRICT_TRIGGER", "No dispatch with eligible strict and lower heads")
             `uvm_info("PERFORMANCE_SUPPLEMENT",
-                      $sformatf("workload=%s shaped_dispatches=%0d simultaneous_finals=%0d unaffected_idle=%0d",
-                                workload, shaped_dispatches, simultaneous_finals, unaffected_idle), UVM_NONE)
+                      $sformatf("workload=%s shaped_dispatches=%0d simultaneous_finals=%0d unaffected_idle=%0d fractional_refills=%0d saturation_events=%0d strict_competitions=%0d",
+                                workload, shaped_dispatches, simultaneous_finals, unaffected_idle,
+                                fractional_refills, saturation_events, strict_competitions), UVM_NONE)
             if (!rate_gate)
                 return;
             if (first_missed_edge != -1)
