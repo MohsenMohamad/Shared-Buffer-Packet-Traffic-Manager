@@ -338,7 +338,8 @@ def native_review(run, name, profile, latency, boundary):
     if step['result'] != 'PASS':
         case.finish(step['result'], step['first_failure'])
         return
-    open_points = review(combined, point_report, {'profile': profile, 'latency': latency, 'boundary': boundary})
+    open_points = review(combined, point_report, {'profile': profile, 'latency': latency, 'boundary': boundary,
+                                                 'production_revision': run.provenance['production_revision']})
     case.finish('FAIL' if open_points else 'PASS',
                 f'{open_points} unexplained production points' if open_points else None,
                 artifacts={'point_report': str(point_report), 'merged_coverage': str(combined)})

@@ -3,6 +3,7 @@
 from collections import defaultdict
 import json
 from pathlib import Path
+import re
 
 from memory_tx_native import coverage_fields, coverage_totals
 
@@ -10,6 +11,20 @@ from memory_tx_native import coverage_fields, coverage_totals
 def in_scope(name):
     path = Path(name)
     return 'rtl' in path.parts and path.stem.startswith(('tm_ingress', 'tm_packet_datapath'))
+
+
+def exclusion(point, parameters):
+    """Apply the contract bound to the reviewed production reduction tree."""
+    if (parameters.get('production_revision') != '93aa7e8262b7733addc23b9d9189385547d41115' or
+            point['f'] != 'rtl/multi_egress/tm_ingress_admission.sv' or
+            point.get('l') != '52' or point['t'] != 'toggle'):
+        return None
+    capacity = {'small': 16, 'primary': 1024}.get(parameters.get('profile'))
+    bit = re.fullmatch(r'deficit_tree\[\d+\]\[(\d+)\]:(?:0->1|1->0)', point['o'])
+    if capacity and bit and int(bit[1]) >= capacity.bit_length():
+        return ('Each deficit is bounded by its sampled protected minimum and fixed mode stores zero. '
+                f'Every subtree sum is bounded by the contractual sum of protected minima ({capacity} cells).')
+    return None
 
 
 def review(database, artifact, parameters):
@@ -28,12 +43,25 @@ def review(database, artifact, parameters):
     if not points:
         raise ValueError('No native coverage points in the production ingress scope')
     unresolved = []
+    excluded = []
     summary = {}
     for module, entries in sorted(points.items()):
-        zeros = [coverage_fields(key) for key, count in entries.items() if count == 0]
-        unresolved.extend(zeros)
-        totals = coverage_totals(entries)
-        summary[module] = {'raw': totals, 'adjusted': totals, 'exclusions': 0, 'unresolved': len(zeros)}
+        adjusted = {}
+        module_excluded, module_unresolved = 0, 0
+        for key, count in entries.items():
+            if count == 0:
+                point = coverage_fields(key)
+                reason = exclusion(point, parameters)
+                if reason:
+                    excluded.append({**point, 'reason': reason})
+                    module_excluded += 1
+                    continue
+                unresolved.append(point)
+                module_unresolved += 1
+            adjusted[key] = count
+        summary[module] = {'raw': coverage_totals(entries), 'adjusted': coverage_totals(adjusted),
+                           'exclusions': module_excluded, 'unresolved': module_unresolved}
     artifact.write_text(json.dumps({'parameters': parameters, 'module_totals': summary,
+                                    'excluded_points': excluded,
                                     'unresolved_points': unresolved}, indent=2) + '\n')
     return len(unresolved)
