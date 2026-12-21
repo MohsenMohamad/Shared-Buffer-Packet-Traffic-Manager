@@ -334,6 +334,14 @@ configuration pairs. The first-beat-abort neighbor passed in each pair.
 Bitwuzla BMC with bound 18 independently reached the empty-stage pointer
 violation on lane 1 at step 15 on the same RTL candidate.
 
+RTL owner repair `93aa7e8262b7733addc23b9d9189385547d41115` passed both
+unchanged witnesses on production storage at L=1 in both profiles. The
+small trace still committed its prefix at edge 14, then delivered the
+successor. Small/L=1 mixed 17 completed through drain and exact cold replay.
+Independent Bitwuzla control BMC passed at depth 18. The retests used DV
+`8a4824b054cf65565a9cb95621ac09d8a3b1f39d`, effective tree
+`b470cf935747f9375e58b40cf2036b86a6a15bae`. The wider matrix is in progress.
+
 ## Rejected-frame drain consumes the previous frame's staging suffix count
 
 The existing hosted contention workload, seed 131, stopped in the embedded
@@ -373,3 +381,11 @@ drain asserted. The first-beat TLAST neighbor checked 36 edges and
 delivered both good frames. The witness used DV
 `3d302ba136a835a46082342b938a6f8ffda57441` and effective tree
 `e89f62eb51552911613b5bd8564c0373be6d4700`.
+
+RTL owner repair `93aa7e8262b7733addc23b9d9189385547d41115` passed both
+unchanged witnesses on production storage at L=1 in both profiles. The
+small trace still accepted the older final write on ingress 1 at edge 15
+while the rejected stream drained, delivered both good frames and checked
+all three dispositions. Small/L=1 contention 131 completed through drain.
+Independent retest DV was `8a4824b054cf65565a9cb95621ac09d8a3b1f39d`,
+effective tree `b470cf935747f9375e58b40cf2036b86a6a15bae`.

@@ -1,6 +1,12 @@
-# TM20 discovery hold
+# TM20 production repair qualification
 
 | Qualification | Status | Evidence |
+| --- | --- | --- |
+| Repair retest, abort prefix | PASS in tested scope | Both witnesses passed on L=1 storage for both profiles. The small overlap retained the real committed prefix at edge 14. Small/L=1 mixed 17 passed through drain and exact cold replay. The original production control BMC passed at depth 18. |
+| Repair retest, rejected drain | PASS in tested scope | Both witnesses passed on L=1 storage for both profiles. Small/L=1 accepted the older write at edge 15 with drain active, checked three dispositions and delivered both good frames. Small/L=1 contention 131 passed through drain. |
+| Repair candidate | In progress | RTL `93aa7e8262b7733addc23b9d9189385547d41115`, DV `8a4824b054cf65565a9cb95621ac09d8a3b1f39d`, effective tree `b470cf935747f9375e58b40cf2036b86a6a15bae`. PR #56 documentation head `3e8a205f8ba55511226ae5155ee266404b61ab1a` preserves the candidate inputs. |
+
+| First discovery on `f7a135e` | Historical status | Evidence |
 | --- | --- | --- |
 | Pinned main and TM18 preparation | PASS | Main `d423a1a` includes #55 and #57. Pinned doctor passed. All 368 TM18 cases passed locally and in the existing hosted preparation gate. |
 | Production boundaries | PASS, scoped | Standalone, real pools, external RAM and actual storage built in all 12 boundary/configuration pairs. Legal-length sweeps and the abort neighbor passed in each. |
@@ -18,7 +24,7 @@
 ## Commands
 
 ```sh
-rtl=f7a135ede38edb34b040cead6d8fb83d6237243b
+rtl=93aa7e8262b7733addc23b9d9189385547d41115
 make doctor
 make multi-egress-ingress-preparation
 make multi-egress-ingress-candidate RUN_ARGS="--candidate-revision $rtl --workload abort_overlap"
@@ -36,7 +42,7 @@ pins the TM18 freeze, reviewed preparation and merged preparation identities.
 ## Discovery evidence
 
 - The abort-tail failure preceded sampled `WRITE_BYTES` failures (small contention 71 and primary malformed 257), `TX_WRITE_ASSOCIATION` failures (small mixed 17 and primary contention 257) and `assert_chain_tail` failures (small contention 269 and primary contention 17). The artifacts retain separate signatures for all configurations and seeds. [Abort-prefix witness](../bugs.md#ingress-stage-tail-rewinds-a-prefix-that-committed-on-the-abort-edge) · [Rejected-drain witness](../bugs.md#rejected-frame-drain-consumes-the-previous-frames-staging-suffix-count)
-- The 1,176 early hosted random exits comprised 410 `assert_stage_suffix`, 364 `assert_chain_tail`, 185 `WRITE_GRANT`, 150 `TX_WRITE_ASSOCIATION` and 75 `WRITE_BYTES` first alarms. All eight seed-907 soaks hit `assert_stage_suffix`. Root-cause attribution applies to the diagnosed traces above. The per-case manifests retain the remaining diagnoses as open.
+- Among 1,200 hosted ordinary seeded cases, 24 passed and 1,176 terminated early. The ordinary first alarms were 402 `assert_stage_suffix`, 364 `assert_chain_tail`, 185 `WRITE_GRANT`, 150 `TX_WRITE_ASSOCIATION` and 75 `WRITE_BYTES`. The former total of 410 suffix alarms included all eight seed-907 soaks. The original directed sweep ran 36 cases with 24 passes and 12 `WRITE_GRANT` failures. All 60 ordinary cold replays were unexecuted.
 - All 38 ingress artifacts in the existing hosted run were reviewed. They record attempted cases, failures, runtime limits and unexecuted replays. Hosted DV was `6cdea4e8c992b799fab57da50c0d42e0054753c5` and the effective tree was `f32297f5718babdb7668cf9cb968a5ccff0887d1`. RTL PR #56's `ed48b542` changes only its results document relative to the tested candidate. [Hosted evidence](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/50501293678)
 - Selected hosted artifacts contain the seed-131 traces and cleanup proof logs. [Small storage](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/50501293678/artifacts/17315900567) · [Primary storage](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/50501293678/artifacts/17316315011) · [Small/L=1 cleanup](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/50501293678/artifacts/17315518884) · [Small/L=2 cleanup](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/50501293678/artifacts/17315093412)
 - Local run IDs and DV/effective-tree pairs are `tm20-bb41162882a3` (`dbff1fd/1ba3c9d`, mixed 17), `tm20-c0f821c1cad9` (`63558a2/a23f97e`, abort pair), `tm20-b0f32daa839c` (`611df59/eb23d8e`, staging counterexample) and `tm20-b74d5b14a30c` (`3d302ba/e89f62e`, drain pair).
@@ -49,7 +55,7 @@ pins the TM18 freeze, reviewed preparation and merged preparation identities.
 
 ## Open items and repair retests
 
-1. Pin the repaired #56 source. Run both directed pairs across the four boundaries in both profiles and both applicable latencies. Require clean pairs and exact delivered bytes and dispositions. Replay store/small/L=1 mixed 17 and both store/L=1 contention 131 traces. Check that a committed abort prefix remains accounted for and that a rejected drain cannot charge an older write to the receiving suffix. Replay the six named representative configurations above through drain and rerun small/L=1 `control` BMC at 18.
+1. Finish both witness pairs across the four production boundaries and remaining configurations. Complete both contention 131 cases, all six representative failure configurations above and small/L=1 scarcity seeds 257, 353 and 653. Compare archived pre-alarm stimulus so that a matching seed alone carries no exact historical replay credit. The original small/L=1 `control` BMC passed at depth 18 in `tm20-f480dad28e72`.
 2. Complete all 12 configurations, the frozen directed and production overlap matrix, 1,200 ordinary seeded executions (20 seeds × five workloads × 12 pairs), 60 cold replays and all eight 65,536-edge seed-907 soaks. Correct the DV overlap fixtures with physical return timing and validate their legal neighbors. Diagnose distinct signatures whose causes are still open.
 3. Finish FMT-06 for arbitrary future traffic and reset epochs, with mark-edge assignments, bounded cleanup, repeated turnover and exactly-once release. Bitwuzla small/L=1 passed the full cleanup base case at 12 and timed out during induction at step 2 after 240 seconds. Primary/L=1 strengthened cadence passed the depth-8 base case and timed out at induction step 3 after 180 seconds. Small/L=2 TX cover at depth 27 timed out after 120 seconds. Small/L=1 credit and prefix BMC timed out after 120 seconds while checking steps 11 and 6. Prove the mark-to-grant and reclaim invariants compositionally, then discharge FP-ALLOC, FP-DESC, FP-CREDIT, control and composed FP-TX caller assumptions and reach the mandatory covers in the applicable profiles and latencies.
 4. Requalify all eight PERF-01 cases. Complete supplemental small-profile and L=2 comparisons that remain unexecuted, and rerun the interrupted primary/L=1 incast, shaping and beat-130 cases. Check refill, saturation, competition and exact functional effects through drain.
