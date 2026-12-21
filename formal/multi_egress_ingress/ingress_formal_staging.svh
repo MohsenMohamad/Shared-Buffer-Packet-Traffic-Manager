@@ -45,8 +45,29 @@
                     c_write_wrap: cover (`TM20_STAGE_LANE.write_take && `TM20_STAGE_LANE.stage_head_q == '1);
                 end
             end else begin : g_suffix
+                int receiving_entries;
+                logic receiving_context, contiguous_suffix;
+                always_comb begin
+                    receiving_context = !`TM20_STAGE_LANE.service_first_q && !`TM20_STAGE_LANE.drain_q;
+                    receiving_entries = 0;
+                    contiguous_suffix = 1;
+                    for (int offset = 0; offset < RX_STAGING_CELLS; offset++) begin
+                        logic [POINTER_WIDTH-1:0] address;
+                        logic same_owner;
+                        address = `TM20_STAGE_LANE.stage_head_q + POINTER_WIDTH'(offset);
+                        same_owner = receiving_context &&
+                            `TM20_STAGE_LANE.stage_metadata[address].slot == `TM20_STAGE_LANE.receiving_slot_q;
+                        if (offset < int'(`TM20_STAGE_LANE.closed_q)) begin
+                            receiving_entries += int'(same_owner);
+                            contiguous_suffix &= same_owner == (offset >= int'(`TM20_STAGE_LANE.closed_q) -
+                                int'(`TM20_STAGE_LANE.receiving_closed_q));
+                        end
+                    end
+                end
                 always @(posedge clk) if (history && rst_n) begin
                     a_suffix_within_closed: assert (`TM20_STAGE_LANE.receiving_closed_q <= `TM20_STAGE_LANE.closed_q);
+                    a_count_live_receive_owner: assert (int'(`TM20_STAGE_LANE.receiving_closed_q) == receiving_entries);
+                    a_receive_owner_suffix_is_contiguous: assert (contiguous_suffix);
                     a_drain_has_no_suffix: assert (!`TM20_STAGE_LANE.drain_q ||
                         `TM20_STAGE_LANE.receiving_closed_q == 0);
                     a_drain_is_discard_only: assert (!`TM20_STAGE_LANE.drain_q ||
