@@ -33,7 +33,7 @@ gets strictly closer to that lane, so it is selected within N_RX edges.
 The terminal grant completes immediately. The marked-prefix obligation
 ties that cadence to the number of physical writes at the mark edge.
 A pending abort retains drain or a first-beat boundary until completion.
-That invariant excludes a second mark overwriting a pending reclaim. `cleanup-deadline` starts at the pending entry's installed count. `cleanup-mark` checks that count against physical writes.
+That invariant excludes a second mark overwriting a pending reclaim. `cleanup-deadline` and `cleanup-release` start from the installed context. `cleanup-mark` checks that context against physical writes and the original reservation.
 
 ## Staging repair partitions
 

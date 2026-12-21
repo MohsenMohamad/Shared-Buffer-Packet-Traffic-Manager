@@ -104,7 +104,7 @@ module ingress_production_formal #(
             dut.rx.g_ingress[p].lane.owner[dut.rx.g_ingress[p].lane.staged_head.slot].desc;
     end
 
-    if (CHECK_GROUP inside {0, 4, 8, 11}) begin : g_cleanup
+    if (CHECK_GROUP inside {0, 4, 8, 11, 17}) begin : g_cleanup
         logic [N_RX-1:0] expected_pending;
         rx_id_t cursor, winner, tracked_lane;
         logic any_work, watched_mark, watched_grant, watched_write, watched_return, tracked;
@@ -203,6 +203,8 @@ module ingress_production_formal #(
                        (!any_work || dut.rx.cleanup_grant.ingress == winner));
             a_cleanup_immediate: assert (!any_work || (done == (cleanup_remaining[winner] <= cell_count_t'(1))));
             a_cleanup_physical_count: assert (!any_work || dut.cleanup_has_cell == (cleanup_remaining[winner] != '0));
+            if (CHECK_GROUP == 17)
+                a_no_credit_release_before_done: assert (done || dut.cleanup_released == 0);
             if (CHECK_GROUP inside {0, 8}) begin
                 a_mark_grant_excludes_old_write: assert (!(watched_grant && watched_write));
                 for (int p = 0; p < N_RX; p++)
@@ -262,6 +264,25 @@ module ingress_production_formal #(
                 if ($past(rst_n && pending[p] && selected && !done))
                     a_cleanup_one_cell_progress: assert (pending[p] &&
                         cleanup_remaining[p] == $past(cleanup_remaining[p]) - cell_count_t'(1));
+            end
+            if (CHECK_GROUP == 17) begin : g_installed_owner_release
+                wire receive_owner_t installed_owner = dut.rx.g_ingress[p].lane.cleanup_q.owner;
+                always @(posedge clk) if (history && rst_n) begin
+                    if (selected) begin
+                        a_cleanup_keeps_installed_identity: assert (dut.cleanup_desc == installed_owner.desc &&
+                                                                     dut.cleanup_qid == installed_owner.qid);
+                        a_terminal_releases_installed_credit: assert (!done || dut.cleanup_released == installed_owner.cells);
+                        a_reclaim_installed_head: assert (!dut.cleanup_has_cell || dut.cleanup_cell == cleanup_head[p]);
+                        a_cleanup_looks_up_nonfinal: assert (dut.cleanup_lookup.enable == (cleanup_remaining[p] > 1) &&
+                            (!dut.cleanup_lookup.enable || dut.cleanup_lookup.address == cleanup_head[p]));
+                    end
+                    if ($past(rst_n && pending[p] && !(selected && done)))
+                        a_installed_owner_stays_live: assert (pending[p] && installed_owner == $past(installed_owner));
+                    if ($past(rst_n && selected && !done))
+                        a_cleanup_follows_old_successor: assert (cleanup_head[p] == $past(dut.cleanup_next));
+                    if ($past(rst_n && selected && done))
+                        a_terminal_clears_context: assert (!pending[p]);
+                end
             end
             if (CHECK_GROUP == 11) begin : g_installed_deadline
                 logic previously_pending;

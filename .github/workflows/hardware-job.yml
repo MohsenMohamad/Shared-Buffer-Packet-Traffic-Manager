@@ -296,6 +296,7 @@ jobs:
           fi
           if [[ "$group" == cleanup ]]; then
             make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="--candidate-revision $TM20_CANDIDATE --property-group cleanup-deadline --profile $profile --latency $latency --formal prove --formal-depth 12 --timeout 600" || result=1
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="--candidate-revision $TM20_CANDIDATE --property-group cleanup-release --profile $profile --latency $latency --formal prove --formal-depth 8 --timeout 600" || result=1
           fi
           exit "$result"
 
