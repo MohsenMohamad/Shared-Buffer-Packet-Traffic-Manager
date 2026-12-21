@@ -1,0 +1,58 @@
+    if (CHECK_GROUP == 15) begin : g_capture_fifo
+        for (genvar p = 0; p < N_RX; p++) begin : g_lane
+            `define TM20_CAPTURE_LANE dut.rx.g_ingress[p].lane
+            capture_entry_t oldest, second, incoming;
+            logic [1:0] count;
+            logic next_capture_first, next_service_first;
+            logic accepted, popped;
+
+            assign accepted = ingress[p].valid && ingress_ready[p];
+            assign popped = `TM20_CAPTURE_LANE.service_pop;
+            assign incoming = '{first: next_capture_first, beat: ingress[p].beat, metadata: ingress[p].metadata};
+
+            always @(posedge clk or negedge rst_n) begin
+                if (!rst_n) begin
+                    oldest <= '0;
+                    second <= '0;
+                    count <= '0;
+                    next_capture_first <= 1;
+                    next_service_first <= 1;
+                end else begin
+                    count <= count + 2'(accepted) - 2'(popped);
+                    if (popped) begin
+                        next_service_first <= oldest.beat.last;
+                        if (count == 2)
+                            oldest <= second;
+                    end
+                    if (accepted) begin
+                        next_capture_first <= ingress[p].beat.last;
+                        if (count == 0 || (count == 1 && popped))
+                            oldest <= incoming;
+                        else
+                            second <= incoming;
+                    end
+                end
+            end
+
+            always @(posedge clk) if (history && rst_n) begin
+                a_capture_depth_tracks_handshakes: assert (`TM20_CAPTURE_LANE.capture_count_q == count && count <= 2);
+                a_capture_pointer_distance: assert (1'(`TM20_CAPTURE_LANE.capture_tail_q -
+                                                        `TM20_CAPTURE_LANE.capture_head_q) == 1'(count));
+                a_capture_pulse: assert (capture_push[p] == accepted);
+                a_capture_ready_below_full: assert (!active || count == 2 || ingress_ready[p]);
+                a_capture_ready_with_space: assert (!ingress_ready[p] || (active && (count < 2 || popped)));
+                a_no_capture_bypass: assert (!popped || (active && count != 0));
+                a_capture_framing: assert (`TM20_CAPTURE_LANE.capture_first_q == next_capture_first);
+                a_service_framing: assert (`TM20_CAPTURE_LANE.service_first_q == next_service_first);
+                if (count != 0)
+                    a_capture_oldest_record: assert (`TM20_CAPTURE_LANE.head == oldest);
+                if (count == 2)
+                    a_capture_second_record: assert (`TM20_CAPTURE_LANE.capture_mem[1'(~`TM20_CAPTURE_LANE.capture_head_q)]
+                                                     == second);
+                c_full_capture: cover (count == 2);
+                c_old_pop_while_capturing: cover (popped && accepted);
+                c_service_crosses_frame_boundary: cover (popped && count == 2 && oldest.beat.last && second.first);
+            end
+            `undef TM20_CAPTURE_LANE
+        end
+    end

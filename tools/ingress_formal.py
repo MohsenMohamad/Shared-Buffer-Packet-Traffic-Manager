@@ -12,6 +12,7 @@ PROPERTY_GROUP = {
     'cleanup': 0, 'credit': 1, 'allocate': 2, 'control': 3, 'cleanup-rotation': 4,
     'tx': 5, 'prefix': 6, 'descriptor': 7, 'cleanup-mark': 8, 'stage-ring': 9, 'receive-suffix': 10,
     'cleanup-deadline': 11, 'drain-isolation': 12, 'stage-pointers': 13, 'status-fifo': 14,
+    'capture-fifo': 15,
 }
 TOP = 'ingress_production_formal'
 HARNESS = f'formal/multi_egress_ingress/{TOP}.sv'
@@ -25,7 +26,8 @@ def run_formal(run, args, combined, identity, source_set, profiles, latencies):
     headers = [file for file in declarations['headers'] if file.startswith('rtl/')]
     headers.extend(['formal/multi_egress_ingress/ingress_formal_tx.svh',
                     'formal/multi_egress_ingress/ingress_formal_admission.svh',
-                    'formal/multi_egress_ingress/ingress_formal_staging.svh'])
+                    'formal/multi_egress_ingress/ingress_formal_staging.svh',
+                    'formal/multi_egress_ingress/ingress_formal_capture.svh'])
     includes = [directory for directory in declarations['include_dirs'] if directory.startswith('rtl/')]
     check_sources([combined / path for path in (*sources, *headers)], [combined / path for path in includes])
     inputs = WorktreeInputs(combined, GitInputs(combined, identity['combined_revision']))
