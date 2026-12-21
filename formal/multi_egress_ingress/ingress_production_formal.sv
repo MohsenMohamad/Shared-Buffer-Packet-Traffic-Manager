@@ -104,7 +104,7 @@ module ingress_production_formal #(
             dut.rx.g_ingress[p].lane.owner[dut.rx.g_ingress[p].lane.staged_head.slot].desc;
     end
 
-    if (CHECK_GROUP inside {0, 4, 8}) begin : g_cleanup
+    if (CHECK_GROUP inside {0, 4, 8, 11}) begin : g_cleanup
         logic [N_RX-1:0] expected_pending;
         rx_id_t cursor, winner, tracked_lane;
         logic any_work, watched_mark, watched_grant, watched_write, watched_return, tracked;
@@ -115,6 +115,8 @@ module ingress_production_formal #(
         cell_count_t assigned_at_mark;
         logic watched_mark_seen, completed_before;
         logic done;
+        rx_id_t watched_distance;
+        int remaining_cleanup_rounds, cleanup_edges_needed;
 
         always_comb begin
             any_work = 0;
@@ -141,6 +143,10 @@ module ingress_production_formal #(
         end
         assign watched_write = dut.write_accept && staged_desc[dut.rx.write_grant.ingress] == witness;
         assign watched_return = any_work && winner == tracked_lane && tracked;
+        assign watched_distance = tracked_lane - cursor;
+        assign remaining_cleanup_rounds = cleanup_remaining[tracked_lane] == 0 ? 0 :
+                                          int'(cleanup_remaining[tracked_lane]) - 1;
+        assign cleanup_edges_needed = N_RX * remaining_cleanup_rounds + int'(watched_distance) + 1;
         assign assigned_at_mark = (watched_grant ? cell_count_t'(0) : written) + cell_count_t'(watched_write);
         assign done = dut.cleanup_present && dut.cleanup_done;
 
@@ -197,7 +203,7 @@ module ingress_production_formal #(
                        (!any_work || dut.rx.cleanup_grant.ingress == winner));
             a_cleanup_immediate: assert (!any_work || (done == (cleanup_remaining[winner] <= cell_count_t'(1))));
             a_cleanup_physical_count: assert (!any_work || dut.cleanup_has_cell == (cleanup_remaining[winner] != '0));
-            if (CHECK_GROUP inside {0, 8}) begin
+            if (CHECK_GROUP inside {0, 8, 11}) begin
                 a_mark_grant_excludes_old_write: assert (!(watched_grant && watched_write));
                 for (int p = 0; p < N_RX; p++)
                     if (mark[p] && abort_desc[p] == witness)
@@ -206,10 +212,18 @@ module ingress_production_formal #(
                     a_marked_physical_prefix: assert (pending[tracked_lane] &&
                         cleanup_remaining[tracked_lane] == $past(assigned_at_mark));
             end
-            if (CHECK_GROUP == 0) begin
+            if (CHECK_GROUP inside {0, 11}) begin
                 a_cleanup_mark_ownership: assert (!watched_mark || (!tracked && int'(assigned_at_mark) <= FRAME_CELLS));
                 if (tracked) begin
+                    a_tracked_cleanup_pending: assert (pending[tracked_lane]);
+                    // Wait at most distance+1 for the next grant. Each
+                    // further reclaim needs at most one rotation.
+                    a_cleanup_budget_rank: assert (int'(budget) >= cleanup_edges_needed);
                     a_frame_deadline: assert (budget != '0 && (budget != 8'd1 || (watched_return && done)));
+                end
+            end
+            if (CHECK_GROUP == 0) begin
+                if (tracked) begin
                     a_frame_remaining: assert (pending[tracked_lane] && written >= reclaimed &&
                                                 cleanup_remaining[tracked_lane] == written - reclaimed);
                     a_reclaim_address: assert (!watched_return || !dut.cleanup_has_cell ||
