@@ -1,46 +1,55 @@
-# TM19 ingress candidate
+# TM19 ingress staging repair candidate
 
 | Gate | Result |
 | --- | --- |
-| Verdict | **CANDIDATE READY FOR INDEPENDENT DV** |
-| Original identity | RTL `f0fd31b867ab1bdcae5ff36b088855fc7bb02c3f`. Prior PR head `b6c140bd00c6463177c40e2e98c6b06ac18df7db`. |
-| Refreshed identity | `f7a135ede38edb34b040cead6d8fb83d6237243b`. Its tree matches the hosted merge tree `aae6bc72c2726785fcdecca5751ce007ae4ad6a6`. |
-| Source identity | The original and refreshed `rtl/` trees both hash to `c2168411d0ede00f79f5ac0597c5aa685087189c`. Both `dv/designer/` trees hash to `a989eb1303a5b9f5b76b690db34f504acbc2830c`. |
-| Base | PR #57 merge `d423a1afe25e6c5e6f821a155f54741eecfd2894`. Pinned doctor passed. Main-push Tier 3 passed, including all 368 TM18 cases. [Main CI](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/50478470725) |
-| Registration | Tier 1 uses small L=1 ingress smoke. Tiers 2 and 3 use all four registered configurations when selected. The registration and shared workflow changes selected Tier 3 for the refreshed draft. [Hosted CI](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/50479324288) |
-| Local checks | Doctor, repository and lightweight checks, registration and 25 focused CI tests passed. Verilator and Slang declarations and elaboration passed. Seeds 17, 31 and 53, seed-17 replay and complete drain passed in all four configurations. |
-| PERF-01 | All eight executions passed with 9,216 captures per ingress and 9,216 transfers per egress. All frame and byte totals matched through drain. |
-| Hosted | All four ingress designer jobs and 368/368 TM18 cases passed. All 24 Memory/TX jobs passed scoped identity validation and production qualification. All applicable qualification campaigns and the required repository, registration and Tier 3 summary gates passed. This resolves the prior TM18 freeze ancestry and Memory/TX whole-tree identity failures. |
-| Independent binding | The refreshed public candidate command returned nonzero with `NOT_RUN`. TM20 owns production binding. |
+| Verdict | **REPAIRED CANDIDATE READY FOR INDEPENDENT RETEST** |
+| Tested identities | Original `f7a135ede38edb34b040cead6d8fb83d6237243b`. Repaired `93aa7e8262b7733addc23b9d9189385547d41115`. Base `d423a1afe25e6c5e6f821a155f54741eecfd2894`. Hosted merge tree `4afa4f8be0c74b541dc01fc4aa79f9f9a2d4bb6d` matches the repaired tree. |
+| Production change | `rtl/multi_egress/tm_ingress_lane.sv` is the sole production file changed. The abort-edge prefix still commits on a granted write. |
+| Abort prefix | The count excluded the accepted head from the abort suffix, but the tail stepped back over it. The original small L=1 case accepted the prefix at edge 10 and stranded the valid same-tag successor. The repair passed all four configurations, including exact successor payload, position-zero write and next-edge publication, one physical reclaim and one FRAME_ERROR. The first-beat legal neighbor passed before and after with zero physical reclaims. |
+| Rejected drain | An older write matched a stale receiving slot after rejection and decremented the zero suffix count. The original small L=1 case accepted the older write at edge 11 and failed the suffix assertion. The repair passed all four configurations, including both older frames committing and delivering once and one BAD_ROUTE. The first-beat TLAST neighbor passed before and after. |
+| Invariants | Tail equals head plus completed occupancy modulo four. For a write W, closure C, and remaining abort suffix A, head advances by W, tail by C−A, and occupancy by C−W−A. Completed entries plus any partial fit in four slots. A live receiving context owns a contiguous suffix. Drain owns no receive slot or assembly. |
+| Directed and random | All four profile and latency configurations passed seeds 17, 31 and 53, exact seed-17 replay, and complete drain. Directed cases also passed for multi-cell committed prefixes, gap/reject overlap, competing older write and younger abort, consecutive rejects, successor admission, wrap and reuse across all ingresses, staged reset and cleanup reset. The isolated lane probe verified multiple unwritten suffix entries, a full-ring exchange and simultaneous old write and closing cell. |
+| PERF-01 | All eight primary datapath workloads passed. Each ingress captured and each egress transferred exactly 9,216 beats during edges 2,048–11,263. Frame and byte totals matched through drain. |
+| PERF-01 drain | Per port at both latencies, 60 B drained 1,408 frames / 84,480 bytes, 65 B drained 1,252 / 81,380, 1,536 B drained 59 / 90,624, and mixed drained 182 / 90,184. |
+| Local gates | Pinned doctor, repository, 96 lightweight tests, registration, 25 focused CI tests, Verilator lint and Slang declarations and elaboration passed. |
+| Hosted Tier 3 | All 58 required jobs passed, including all four ingress designer campaigns, all 24 Memory/TX entries and scoped merge identity checks, all 368 TM18 cases, and the repository, registration and summary gates. |
+| Findings | The two ownership defects are pending independent retest. The designer checks found no additional production RTL defect. |
 
-| Configuration | Area / incremental (µm²) | Setup / hold / reset removal (ns) | Capacitance count / worst (fF) | Transition count / worst (ns) | Clock / reset / data fanout |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| Primary L=1 | 751,459.0 / +170,847.0 | +0.99681 / -0.00935 / -0.14368 | 621 / -8.72812 (_474127_/ZN) | 2 / -0.01014 (_474127_/ZN) | 63,277 / 4,235 / 10 |
-| Primary L=2 | 751,506.1 / +170,862.2 | +0.95900 / -0.01969 / -0.14368 | 619 / -8.72812 (_474128_/ZN) | 2 / -0.01014 (_474128_/ZN) | 63,283 / 4,241 / 10 |
-| Small L=1 | 205,011.5 / +56,426.6 | +3.56606 / -0.00935 / -0.14368 | 11 / -7.19829 (_99675_/ZN) | 0 / — | 22,674 / 1,125 / 10 |
-| Small L=2 | 210,735.3 / +56,103.7 | +3.61124 / -0.01969 / -0.14368 | 10 / -5.82573 (_97758_/ZN) | 0 / — | 23,704 / 1,130 / 10 |
+The area and timing tables show original → repaired. Incremental area excludes the matched mapped pooled path and, for small, the identical mapped store. All 15 focused path groups have valid setup paths in every configuration.
 
-| Focused setup slack (ns) | Primary L=1 / L=2 | Small L=1 / L=2 |
-| --- | ---: | ---: |
-| Admission dynamic | +2.788 / +2.804 | +5.491 / +5.588 |
-| Prefix accounting / descriptor projection | +2.542, +3.261 / +2.557, +3.300 | +6.291, +6.654 / +6.385, +6.730 |
-| Capture and staging eligibility | +2.801 / +2.818 | +6.356 / +6.412 |
-| Write address / data / link append | +5.771, +6.960, +8.546 / +5.771, +6.951, +8.546 | +9.006, +9.096, +9.044 / +9.036, +9.106, +9.044 |
-| Final write / publication ECN | +8.814, +6.928 / +8.814, +6.928 | +9.108, +7.162 / +9.121, +7.162 |
-| Cleanup address, link data, credit return | +8.793, +9.135, +5.685 / +8.793, +9.135, +5.687 | +9.263, +9.467, +8.393 / +9.263, +9.467, +8.513 |
-| TX return / read path | +6.582, +5.159 / +6.608, +5.159 | +7.077, +6.903 / +7.075, +6.994 |
-
-| Workload | Frames per port through drain | Bytes per port through drain | Window bytes, ingress / egress |
+| Config | Mapped area (µm²) | Incremental area (µm²) | Worst setup (ns) |
 | --- | ---: | ---: | ---: |
-| 60 B | 1,408 | 84,480 | 69,120 / 69,120 |
-| 65 B | 1,252 | 81,380 | 66,560 / 66,560 |
-| 1,536 B | 59 | 90,624 | 73,728 / 73,728 |
-| Mixed | 182 | 90,184 | 73,181 / 73,165 |
+| Primary L=1 | 751,459.0 → 752,229.9 | +170,847.0 → +171,617.9 | +0.99681 → +1.05646 |
+| Primary L=2 | 751,506.1 → 751,902.7 | +170,862.2 → +171,258.8 | +0.95900 → +1.04729 |
+| Small L=1 | 205,011.5 → 205,032.5 | +56,426.6 → +56,447.6 | +3.56606 → +3.62456 |
+| Small L=2 | 210,735.3 → 210,709.8 | +56,103.7 → +56,078.1 | +3.61124 → +3.58265 |
 
-PERF-01 sampled edges 2,048–11,263. Mixed window boundaries differ by interface. Peak capture/stage/status occupancy was 1/3/2 per ingress. Peak assigned cells were 108.
-R01 used Nangate45 typical, 10 ns, 2 ns max and 0.2 ns min data I/O, 0.10 ns uncertainty and reference reset release. Recovery slack was +7.93947 ns in all four maps. Fanout limit is undefined. Hold, removal and electrical checks are diagnostic.
-The reruns matched the original mapped area, paths, endpoint counts and electrical reports in all four configurations. All 15 focused setup groups had valid paths in each configuration. The primary maps constrain 1,830 outputs and 63,277/63,283 registers. The small maps constrain 596 outputs and 22,674/23,704 registers.
-Incremental area subtracts the separately mapped pooled path and, in small, the identical mapped store. It includes four staged cells per ingress, capture and context state, and speculative admission logic. Primary L=1 area increased 30,669.3 µm² over the serial-prefix trial. The primary map treats the 524,288 payload bits as external SRAM. Small maps 8,192 payload bits.
+| Focused paths (ns) | Primary L=1 | Primary L=2 | Small L=1 | Small L=2 |
+| --- | ---: | ---: | ---: | ---: |
+| Admission | 2.788 → 2.803 | 2.804 → 2.799 | 5.491 → 5.531 | 5.588 → 5.525 |
+| Prefix accounting | 2.542 → 2.573 | 2.557 → 2.577 | 6.291 → 6.373 | 6.385 → 6.340 |
+| Descriptor projection | 3.261 → 3.289 | 3.300 → 3.293 | 6.654 → 6.710 | 6.730 → 6.666 |
+| Capture / staging | 2.801 → 2.761 | 2.818 → 2.778 | 6.356 → 6.426 | 6.412 → 6.356 |
+| Write arbitration to RAM | 6.960 → 6.946 | 6.951 → 6.948 | 9.096 → 9.082 | 9.106 → 9.090 |
+| RAM write address | 5.771 → 5.766 | 5.771 → 5.766 | 9.006 → 9.006 | 9.036 → 9.036 |
+| RAM write data | 6.960 → 6.946 | 6.951 → 6.948 | 9.096 → 9.082 | 9.106 → 9.090 |
+| Link append | 8.546 → 8.541 | 8.546 → 8.542 | 9.044 → 8.974 | 9.044 → 8.976 |
+| Final write / publication | 8.814 → 8.799 | 8.814 → 8.800 | 9.108 → 9.110 | 9.121 → 9.111 |
+| Publication ECN | 6.928 → 6.928 | 6.928 → 6.928 | 7.162 → 7.162 | 7.162 → 7.162 |
+| Cleanup traversal | 8.793 → 8.793 | 8.793 → 8.793 | 9.263 → 9.235 | 9.263 → 9.262 |
+| Cleanup link data | 9.135 → 9.135 | 9.135 → 9.135 | 9.467 → 9.439 | 9.467 → 9.466 |
+| Cleanup credit return | 5.685 → 5.660 | 5.687 → 5.652 | 8.393 → 8.465 | 8.513 → 8.460 |
+| TX credit return | 6.582 → 6.594 | 6.608 → 6.594 | 7.077 → 7.080 | 7.075 → 7.076 |
+| RAM read | 5.159 → 5.139 | 5.159 → 5.158 | 6.903 → 6.897 | 6.994 → 6.994 |
+
+| Config | Hold / reset removal (ns) | Capacitance count / worst (fF) | Transition count / worst (ns) | Clock / reset / data sinks |
+| --- | ---: | ---: | ---: | ---: |
+| Primary L=1 | -0.00935 / -0.14368 | 621 / -8.72812 → 617 / -8.72812 | 2 / -0.01014 → 2 / -0.01014 | 63277 / 4235 / 10 |
+| Primary L=2 | -0.01969 / -0.14368 | 619 / -8.72812 → 616 / -8.72812 | 2 / -0.01014 → 2 / -0.01014 | 63283 / 4241 / 10 |
+| Small L=1 | -0.00935 / -0.14368 | 11 / -7.19829 → 10 / -4.73195 | 0 / — → 0 / — | 22674 / 1125 / 10 |
+| Small L=2 | -0.01969 / -0.14368 | 10 / -5.82573 → 10 / -5.82573 | 0 / — → 0 / — | 23704 / 1130 / 10 |
+
+R01 uses Nangate45 typical, a 10 ns clock, 2 ns max and 0.2 ns min data I/O, 0.10 ns uncertainty and reference reset release. Recovery remained +7.93947 ns. Hold and removal values are unchanged. Liberty has no fanout limit. Primary uses an external 524,288-bit payload SRAM interface and small maps 8,192 bits. The reports include the electrical endpoints and net names.
 
 ## Commands
 
@@ -53,7 +62,6 @@ python3 tools/check_repository.py
 python3 tools/check_light.py
 python3 tools/check_ci_registration.py --base d423a1afe25e6c5e6f821a155f54741eecfd2894
 python3 -m unittest discover -s tests/toolchain -p 'test_ci_*.py'
-git diff --exit-code f0fd31b867ab1bdcae5ff36b088855fc7bb02c3f f7a135ede38edb34b040cead6d8fb83d6237243b -- rtl/ dv/designer/
 for profile in primary small; do
   for latency in 1 2; do
     python3 dv/designer/ingress_smoke.py --profile "$profile" --latency "$latency"
@@ -61,14 +69,11 @@ for profile in primary small; do
     python3 dv/designer/ingress_sta.py --profile "$profile" --latency "$latency" --baseline-only
   done
 done
-make multi-egress-ingress-candidate RUN_ARGS="--candidate-revision f7a135ede38edb34b040cead6d8fb83d6237243b"
 ```
 
-[Production source order and transitive headers](../../dv/designer/ingress_sources.py). [Pinned tool identities](../../tools/dependencies.json). All four designer jobs published CI artifacts with source digests, endpoint counts, path reports and netlists.
+Use `--staging-only` for the focused simulator cases. Replay the before comparison in a disposable checkout of the repaired commit with the sole production file restored from the original SHA. Select the two failing witnesses and their first-beat neighbors by case index 0–3 in the simulator. CI artifacts hold manifests, logs, endpoint reports and netlists. [Hosted evidence](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/50696806829)
 
 ## Open items
 
-- Sample pre-edge actions and post-edge state. Use `datapath.rx.g_ingress[*].lane`, `datapath.pooled.system`, `datapath.pooled.pools` and the actual RAM pins. [Ingress observation contract](../spec/ingress.md#passive-observation)
-- Capture declines full exchange. Staging exchanges with an accepted local write. A granted prefix write commits on a coincident abort. Cleanup completes on the last reclaim or first zero-cell grant. Dynamic minimums are prepared on stopped edges, including the RUN commit edge.
-- The largest primary capacitance violation is at a NOR4 driver feeding ten mux loads. Clock and reset fanout in the table are ideal-clock reference diagnostics.
+- Independently retest both repairs against the frozen verification on the exact repaired source and close the two defect records with that evidence.
 - Primary SRAM macro timing and area, physical electrical repair, post-CTS hold, raw reset release and CSR integration remain open.
