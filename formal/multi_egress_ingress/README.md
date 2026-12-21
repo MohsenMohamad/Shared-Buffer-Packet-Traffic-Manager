@@ -21,6 +21,7 @@ is used. The profile, latency, proof mode and depth appear in each manifest.
 | cleanup-mark | Physical prefix at mark, including a concurrent write, and the original reservation captured at grant. |
 | credit | Old credit availability, merged per-queue and unreserved deltas, conservation and pressure covers. |
 | allocate | Physical and descriptor free-set population, dense grants of distinct old-free ranks, and old allocated returns. |
+| allocation-offers | Old-free allocation and distinct dense grants, independent of the return-ownership and population proofs. |
 | tx | Actual issue and due routing, physical slot updates, earliest presentation, holds and acceptance-qualified returns. |
 | control | Capture/stage bounds, no bypass service, empty stage pointer consistency and publication delay. |
 

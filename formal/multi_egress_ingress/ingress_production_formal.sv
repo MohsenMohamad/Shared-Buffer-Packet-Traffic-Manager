@@ -374,7 +374,7 @@ module ingress_production_formal #(
         end
     end
 
-    if (CHECK_GROUP == 2) begin : g_allocate
+    if (CHECK_GROUP inside {2, 19}) begin : g_allocate
         wire [N_CELL-1:0] cell_free = dut.pooled.pools.cells.free_bits;
         wire [N_DESC-1:0] desc_free = dut.pooled.pools.descriptors.free_bits;
         always @(posedge clk) if (history && rst_n && initialized) begin : observe_pool
@@ -385,8 +385,6 @@ module ingress_production_formal #(
             grants_distinct = 1;
             cells_owned = 1;
             descriptors_owned = 1;
-            a_physical_population: assert ($countones(cell_free) == int'(free_cells));
-            a_descriptor_population: assert ($countones(desc_free) == int'(free_desc));
             a_allocate_old_free: assert (!dut.write_accept || cell_free[dut.write_id]);
             for (int j = 0; j < N_RX; j++) begin
                 if (dut.reserve_commit[j]) begin
@@ -398,19 +396,26 @@ module ingress_production_formal #(
                     rank++;
                 end
             end
-            for (int p = 0; p <= N_TX; p++) begin
-                if (dut.pooled.pools.cell_present[p])
-                    cells_owned &= !cell_free[dut.pooled.pools.return_cell[p]];
-                if (dut.pooled.pools.desc_present[p])
-                    descriptors_owned &= !desc_free[dut.pooled.pools.return_desc[p]];
-            end
             a_dense_old_free_rank: assert (ranks_valid);
             a_distinct_grant: assert (grants_distinct);
-            a_return_old_allocated: assert (cells_owned);
-            a_return_old_owned: assert (descriptors_owned);
-            c_all_returns: cover (&dut.pooled.pools.cell_present);
-            c_descriptor_reuse: cover (dut.reserve_commit[0] && dut.grant_desc[0] == witness &&
-                                       $past(rst_n && !desc_free[witness]));
+            if (CHECK_GROUP == 2) begin
+                for (int p = 0; p <= N_TX; p++) begin
+                    if (dut.pooled.pools.cell_present[p])
+                        cells_owned &= !cell_free[dut.pooled.pools.return_cell[p]];
+                    if (dut.pooled.pools.desc_present[p])
+                        descriptors_owned &= !desc_free[dut.pooled.pools.return_desc[p]];
+                end
+                a_physical_population: assert ($countones(cell_free) == int'(free_cells));
+                a_descriptor_population: assert ($countones(desc_free) == int'(free_desc));
+                a_return_old_allocated: assert (cells_owned);
+                a_return_old_owned: assert (descriptors_owned);
+                c_all_returns: cover (&dut.pooled.pools.cell_present);
+                c_descriptor_reuse: cover (dut.reserve_commit[0] && dut.grant_desc[0] == witness &&
+                                           $past(rst_n && !desc_free[witness]));
+            end else begin
+                c_dense_full_grant: cover (rank == N_RX);
+                c_physical_allocation: cover (dut.write_accept);
+            end
         end
     end
 
