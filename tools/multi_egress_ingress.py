@@ -244,6 +244,7 @@ def simulate(run, args, executable, name, workload, seed, edges, replay=None, re
 
 
 def cases(args, registry, boundary, profile):
+    long_run = registry['long_contention']
     if args.supplemental_performance:
         for workload in SUPPLEMENTAL_PERFORMANCE[profile]:
             yield workload, 17, registry['perf01']['end_edge_exclusive'], False
@@ -273,6 +274,9 @@ def cases(args, registry, boundary, profile):
         yield 'abort_neighbor', 17, 1, False
         yield 'mixed', 17, 256, False
         return
+    if args.seed == long_run['seed']:
+        yield 'contention', long_run['seed'], long_run['run_edges'], False
+        return
     for workload in ([args.workload] if args.workload else registry['workloads']):
         for seed in ([args.seed] if args.seed else registry['seeds']):
             yield workload, seed, registry['run_edges'], seed == registry['cold_replay_seed']
@@ -285,8 +289,7 @@ def cases(args, registry, boundary, profile):
             if randomized:
                 yield workload, 53, 1, False
         yield 'closure_hazards', 17, registry['run_edges'], True
-    if not args.workload and not args.seed and boundary in registry['long_contention']['boundaries']:
-        long_run = registry['long_contention']
+    if not args.workload and not args.seed and boundary in long_run['boundaries']:
         yield 'contention', long_run['seed'], long_run['run_edges'], False
 
 
@@ -343,6 +346,7 @@ def native_review(run, name, profile, latency, boundary):
 
 def main(argv=None):
     registry = json.loads((ROOT / REGISTRY).read_text())
+    long_run = registry['long_contention']
     mutations = json.loads((ROOT / MUTATIONS).read_text())
     formal_mutations = json.loads((ROOT / FORMAL_MUTATIONS).read_text())
     parser = argparse.ArgumentParser(description=__doc__)
@@ -353,7 +357,7 @@ def main(argv=None):
     parser.add_argument('--latency', type=int, choices=(1, 2))
     parser.add_argument('--boundary', choices=registry['boundaries'])
     parser.add_argument('--workload', choices=[*registry['workloads'], *DIRECTED_CASES, *TARGETED_CASES, 'closure_hazards', 'rejected_drain_pair'])
-    parser.add_argument('--seed', type=int, choices=registry['seeds'])
+    parser.add_argument('--seed', type=int, choices=[*registry['seeds'], long_run['seed']])
     parser.add_argument('--smoke', action='store_true')
     parser.add_argument('--performance', action='store_true')
     parser.add_argument('--supplemental-performance', action='store_true')
@@ -374,6 +378,9 @@ def main(argv=None):
         return 64
     if args.latency is not None and args.boundary in ('standalone', 'pools'):
         parser.error('The component boundary has no read latency')
+    if args.seed == long_run['seed'] and (args.workload != 'contention' or
+            (args.boundary is not None and args.boundary not in long_run['boundaries'])):
+        parser.error('The long seed selects contention at a composed boundary')
     if (args.latency is not None and args.boundary is None and
             not (args.formal or args.performance or args.supplemental_performance)):
         parser.error('Select a storage-connected boundary to constrain latency')
@@ -437,8 +444,8 @@ def main(argv=None):
                        [args.latency] if args.latency else [1, 2])
         if args.mutation:
             mutation_trial(run, args, root, identity, uvm, mutations[args.mutation])
-        for boundary in (() if args.formal or args.mutation else
-                         ([args.boundary] if args.boundary else registry['boundaries'])):
+        boundaries = registry['boundaries'] if args.seed != long_run['seed'] else long_run['boundaries']
+        for boundary in (() if args.formal or args.mutation else ([args.boundary] if args.boundary else boundaries)):
             for profile in ([args.profile] if args.profile else PROFILES):
                 for latency in ([args.latency] if args.latency else registry['boundaries'][boundary]):
                     executable = build(run, args, root, identity, uvm, profile, latency, boundary)
