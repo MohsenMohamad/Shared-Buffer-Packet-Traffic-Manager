@@ -197,6 +197,8 @@
                 if (!sample.binding[port].present)
                     continue;
                 bound_qid = int'(sample.binding[port].qid);
+                if (bound_qid < port * CLASS_COUNT || bound_qid >= (port + 1) * CLASS_COUNT)
+                    `uvm_fatal("PERF_STRICT_QUEUE", "Binding queue is outside the observed port")
                 high_qid = port * CLASS_COUNT + int'(schedule.ports[port].strict_class);
                 lower_eligible = 0;
                 for (int q = port * CLASS_COUNT; q < (port + 1) * CLASS_COUNT; q++)
