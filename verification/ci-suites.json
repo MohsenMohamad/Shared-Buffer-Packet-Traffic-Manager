@@ -195,7 +195,9 @@
       "ingress-formal-cleanupmark-primary-1",
       "ingress-formal-cleanupmark-small-2",
       "ingress-formal-cleanupmark-primary-2",
-      "ingress-formal-mutation-cursor"
+      "ingress-formal-mutation-cursor",
+      "ingress-formal-mutation-stage-tail",
+      "ingress-formal-mutation-rejected-drain"
     ],
     "jobs": [
       "ingress-preparation"

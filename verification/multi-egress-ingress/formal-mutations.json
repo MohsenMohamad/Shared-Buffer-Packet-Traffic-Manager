@@ -6,5 +6,23 @@
     "after": "if (cleanup_grant.present) cleanup_cursor_q <= cleanup_cursor_q;",
     "property": "a_cleanup_cursor",
     "trigger": "The first legal cleanup grant whose successor differs from the old cursor."
+  },
+  "stage-tail-double-removal": {
+    "group": "stage-pointers",
+    "path": "rtl/multi_egress/tm_ingress_lane.sv",
+    "before": "stage_tail_q <= stage_tail_q - stage_slot_t'(aborted_unwritten) +",
+    "after": "stage_tail_q <= stage_tail_q - stage_slot_t'(invalidated_closed) +",
+    "property": "a_pointer_distance_equals_closed",
+    "expected_step": 15,
+    "trigger": "The abort and committed own-head write share an edge, leaving unmatched pointer distance on the next state."
+  },
+  "rejected-drain-debit": {
+    "group": "drain-witness",
+    "path": "rtl/multi_egress/tm_ingress_lane.sv",
+    "before": "assign same_receive_write = write_take && receiving_live &&",
+    "after": "assign same_receive_write = write_take && !service_first_q &&",
+    "property": "a_drain_cannot_debit_receiver",
+    "expected_step": 16,
+    "trigger": "Ingress one accepts the older final write while the next rejected frame drains."
   }
 }

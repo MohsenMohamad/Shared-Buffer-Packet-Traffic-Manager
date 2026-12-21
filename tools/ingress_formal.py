@@ -87,10 +87,16 @@ def formal_case(run, args, combined, sources, dependencies, includes, engine,
         failing = {label.strip().split('.')[-1] for label in
                    re.findall(r'Assert failed in [^:\n]+: ([^\n]+)', transcript)}
         witness = proof / 'engine_0/trace.vcd'
-        if failing == {mutation['property']} and step['returncode'] == 2 and witness.is_file():
+        expected_step = mutation.get('expected_step')
+        property_name = re.escape(mutation['property'])
+        step_matches = expected_step is None or re.search(
+            rf'failed assertion [^\n]*\.{property_name}\b[^\n]*\bstep {expected_step}\b', transcript,
+        )
+        if failing == {mutation['property']} and step['returncode'] == 2 and witness.is_file() and step_matches:
             result, reason = 'PASS', None
         else:
-            result, reason = 'FAIL', f"Expected only {mutation['property']} on a reachable counterexample"
+            expected = f' at step {expected_step}' if expected_step is not None else ''
+            result, reason = 'FAIL', f"Expected only {mutation['property']}{expected} on a reachable counterexample"
     result, reason = verify_solver(case, engine, transcript, result, reason)
     case.finish(result, reason, parameters=parameters, source_order=list(map(str, effective)),
                 source_dependencies=dependencies, sby_sha256=sha(config),

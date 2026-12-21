@@ -308,11 +308,18 @@ jobs:
         run: |
           make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="--candidate-revision $TM20_CANDIDATE --mutation ${INGRESS_GATE#ingress-mutation-}"
 
-      - name: Challenge the cleanup cursor property
+      - name: Challenge independent production ingress properties
         id: campaign-ingress-formal-mutation
-        if: ${{ inputs.gate == 'ingress-formal-mutation-cursor' }}
+        if: ${{ contains(fromJSON('["ingress-formal-mutation-cursor","ingress-formal-mutation-stage-tail","ingress-formal-mutation-rejected-drain"]'), inputs.gate) }}
+        env:
+          INGRESS_GATE: ${{ inputs.gate }}
         run: |
-          make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="--candidate-revision $TM20_CANDIDATE --profile small --latency 1 --formal bmc --property-group cleanup-rotation --formal-mutation cleanup-cursor --formal-depth 14 --timeout 150"
+          case "$INGRESS_GATE" in
+            ingress-formal-mutation-cursor) group=cleanup-rotation; mutant=cleanup-cursor; depth=14 ;;
+            ingress-formal-mutation-stage-tail) group=stage-pointers; mutant=stage-tail-double-removal; depth=18 ;;
+            ingress-formal-mutation-rejected-drain) group=drain-witness; mutant=rejected-drain-debit; depth=22 ;;
+          esac
+          make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="--candidate-revision $TM20_CANDIDATE --profile small --latency 1 --formal bmc --property-group $group --formal-mutation $mutant --formal-depth $depth --timeout 180"
 
       - name: Run smoke-core
         id: campaign-smoke-core
