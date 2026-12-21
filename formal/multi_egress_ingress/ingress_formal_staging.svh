@@ -1,4 +1,4 @@
-    if (CHECK_GROUP inside {9, 10, 12, 13, 14}) begin : g_staging_ownership
+    if (CHECK_GROUP inside {9, 10, 12, 13, 14, 16}) begin : g_staging_ownership
         for (genvar p = 0; p < N_RX; p++) begin : g_lane
             `define TM20_STAGE_LANE dut.rx.g_ingress[p].lane
             localparam int POINTER_WIDTH = $clog2(RX_STAGING_CELLS);
@@ -95,7 +95,7 @@
                     end
                     c_drain_with_old_write: cover (`TM20_STAGE_LANE.drain_q && `TM20_STAGE_LANE.write_take);
                 end
-            end else if (CHECK_GROUP == 12) begin : g_drain_isolation
+            end else if (CHECK_GROUP inside {12, 16}) begin : g_drain_isolation
                 // Prove the drain transition independently of the reachable
                 // membership of the receiving suffix in the staging ring.
                 always @(posedge clk) if (history && rst_n) begin
@@ -137,5 +137,32 @@
                 end
             end
             `undef TM20_STAGE_LANE
+        end
+    end
+
+    // Bounded activation of the public three-frame witness. The unrestricted
+    // drain-isolation group does not use this stimulus constraint.
+    if (CHECK_GROUP == 16) begin : g_rejected_drain_witness
+        logic [4:0] cycle = 0;
+        always @(posedge clk) begin
+            if (cycle != '1)
+                cycle <= cycle + 5'd1;
+            assume (rst_n == (cycle >= 3));
+            assume (run_enable == (cycle >= 4));
+            assume (!dynamic_policy && (&egress_ready));
+            for (int q = 0; q < N_Q; q++)
+                assume (policy[q] == '{limit: 11'd16, minimum: '0, alpha: '0, ecn_threshold: 11'd16, ecn_enable: 1'b0});
+            for (int p = 0; p < N_RX; p++) begin
+                if (p < 2 && cycle inside {[5:12]}) begin
+                    assume (ingress[p].valid && ingress[p].metadata == '{16'd60, 8'd0, 8'd0, 16'd9, 2'b01});
+                    assume (ingress[p].beat.last == (cycle == 12));
+                    assume (ingress[p].beat.keep == (cycle == 12 ? 8'h0f : 8'hff));
+                end else if (p == 1 && cycle inside {[13:15]}) begin
+                    assume (ingress[p].valid && ingress[p].metadata == '{16'd60, 8'd255, 8'd0, 16'd9, 2'b01});
+                    assume (ingress[p].beat.last == (cycle == 15) && ingress[p].beat.keep == 8'hff);
+                end else begin
+                    assume (!ingress[p].valid);
+                end
+            end
         end
     end

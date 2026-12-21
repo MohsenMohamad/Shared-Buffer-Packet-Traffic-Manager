@@ -393,6 +393,8 @@ def main(argv=None):
             args.property_group != formal_mutations[args.formal_mutation]['group']):
         parser.error('Select the registered bounded property group for the formal mutation')
     if args.formal:
+        if args.property_group == 'drain-witness' and args.formal == 'prove':
+            parser.error('The fixed drain trace is a bounded witness, not an unbounded proof')
         if any((args.boundary, args.workload, args.seed, args.performance, args.supplemental_performance, args.native_coverage,
                               args.functional_comparison,
                 args.smoke, args.directed)) or args.formal_depth < 1:

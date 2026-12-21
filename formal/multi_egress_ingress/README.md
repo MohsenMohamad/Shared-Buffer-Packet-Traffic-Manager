@@ -37,4 +37,4 @@ That invariant excludes a second mark overwriting a pending reclaim. `cleanup-de
 
 ## Staging repair partitions
 
-`stage-pointers` isolates modulo occupancy from the `stage-ring` checks of disjoint removal and head preservation. `receive-suffix` reconstructs the receive owner from the live ring. `drain-isolation` isolates the drain transition. `status-fifo` proves the disposition ring's no-bypass and occupancy updates.
+`stage-pointers` isolates modulo occupancy. `stage-ring` checks disjoint removal and head preservation. `receive-suffix` reconstructs the receive owner. `drain-isolation` isolates the drain transition and `drain-witness` activates the public reproducer in bounded mode. `status-fifo` and `capture-fifo` check the ordered queues.
