@@ -1,0 +1,60 @@
+"""Exercise the frozen simulation selection and scoped collection verdict."""
+import json
+from pathlib import Path
+import sys
+from tempfile import TemporaryDirectory
+from types import SimpleNamespace
+import unittest
+from unittest.mock import patch
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / 'tools'))
+from evidence import Case, Run
+from ingress_functional_coverage import finish_collection
+from multi_egress_ingress import cases, PROFILES, REGISTRY
+
+
+class IngressCollectionTests(unittest.TestCase):
+    def test_frozen_simulation_selection_keeps_replay_and_soak_obligations(self):
+        registry = json.loads((ROOT / REGISTRY).read_text())
+        args = SimpleNamespace(supplemental_performance=False, performance=False, workload=None,
+                               seed=None, directed=False, smoke=False)
+        totals = [0, 0, 0, 0]
+        for boundary, latencies in registry['boundaries'].items():
+            for _ in latencies:
+                for profile in PROFILES:
+                    rows = list(cases(args, registry, boundary, profile))
+                    self.assertEqual(len(rows), len({(workload, seed) for workload, seed, _, _ in rows}))
+                    frozen = [(workload, seed, replay) for workload, seed, edges, replay in rows
+                              if workload in registry['workloads'] and edges == registry['run_edges']]
+                    self.assertEqual(len(frozen), 100)
+                    self.assertEqual({seed for _, seed, replay in frozen if replay}, {registry['cold_replay_seed']})
+                    totals[0] += 1
+                    totals[1] += len(frozen)
+                    totals[2] += sum(replay for _, _, replay in frozen)
+                    totals[3] += sum(edges == registry['long_contention']['run_edges'] for _, _, edges, _ in rows)
+        self.assertEqual(totals, [12, 1200, 60, 8])
+
+    def test_coverage_remains_inconclusive_and_failed_or_missing_cases_fail_execution(self):
+        for baseline, replay, input_count in (('PASS', 'PASS', 1), ('FAIL', 'NOT_RUN', 1),
+                                              ('PASS', None, 1), ('PASS', 'PASS', 0)):
+            with self.subTest(baseline=baseline, replay=replay, input_count=input_count), TemporaryDirectory() as temp:
+                with patch('evidence.provenance', return_value={}), patch('failure_capture.capture_failure') as capture:
+                    capture.return_value = 'fixture'
+                    run = Run(temp)
+                    Case(run, 'baseline').finish(baseline)
+                    if replay is not None:
+                        Case(run, 'baseline-replay').finish(replay)
+                    comparison = Case(run, 'comparison')
+                    comparison.finish('INCONCLUSIVE', observations_collected=True, input_count=input_count)
+                    expected = {'baseline', 'baseline-replay', 'comparison'}
+                    code = finish_collection(run, expected, comparison, 1)
+                summary = json.loads((Path(temp) / 'summary.json').read_text())
+                passed = baseline == replay == 'PASS' and input_count == 1
+                self.assertEqual(code, 0 if passed else 1)
+                self.assertEqual(summary['result'], 'INCONCLUSIVE' if baseline == 'PASS' else 'FAIL')
+                self.assertEqual(summary['execution_result'], 'PASS' if passed else 'INCOMPLETE')
+                self.assertEqual(summary['functional_observations'], 'PASS' if input_count else 'INCOMPLETE')
+                self.assertEqual(summary['functional_coverage'], 'INCONCLUSIVE')
+                self.assertEqual(summary['native_coverage'], 'NOT_RUN')
+                self.assertEqual(summary['production_qualification'], 'NOT_RUN')

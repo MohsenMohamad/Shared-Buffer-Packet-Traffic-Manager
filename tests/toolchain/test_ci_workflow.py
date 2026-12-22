@@ -107,6 +107,16 @@ class WorkflowTests(unittest.TestCase):
         self.assertNotIn('make setup', body)
         self.assertNotIn('toolchain_cache.py prepare', body)
 
+    def test_ingress_collection_uses_existing_matrix_and_full_gate_stays_strict(self):
+        hardware = (ROOT / '.github/workflows/hardware-job.yml').read_text()
+        block = self.jobs['block-gates']
+        self.assertIn("ingress-collection: ${{ needs.policy.outputs.ingress_collection == 'true' }}", block)
+        self.assertNotIn('ingress-collection', self.jobs['capability'])
+        simulation = hardware.split('id: campaign-ingress-simulation', 1)[1].split('      - name:', 1)[0]
+        self.assertIn('coverage=--functional-comparison', simulation)
+        self.assertIn('if [[ "$INGRESS_COLLECTION" == true ]]; then\n            coverage=--functional-collection', simulation)
+        self.assertEqual(simulation.count('make multi-egress-ingress-candidate'), 1)
+
     def test_exact_restore_is_identified_and_save_requires_success(self):
         prepare = self.jobs['prepare']
         self.assertIn('--restored-key', prepare)

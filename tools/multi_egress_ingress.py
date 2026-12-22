@@ -18,7 +18,7 @@ from evidence import Case, IGNORED, ROOT, Run, completed, output, sha
 from hdl_dependencies import GitInputs, WorktreeInputs, hdl_dependencies
 from ingress_native_coverage import review
 from ingress_formal import FORMAL_MUTATIONS, PROPERTY_GROUP, run_formal
-from ingress_functional_coverage import functional_comparison
+from ingress_functional_coverage import finish_collection, functional_comparison
 from multi_egress_memory_tx import checked_toolchain
 
 REGISTRY = 'verification/multi-egress-ingress/campaigns.json'
@@ -369,6 +369,8 @@ def main(argv=None):
     parser.add_argument('--directed', action='store_true')
     parser.add_argument('--native-coverage', action='store_true')
     parser.add_argument('--functional-comparison', action='store_true')
+    parser.add_argument('--functional-collection', action='store_true',
+                        help='Execute one full simulation shard and report coverage closure separately')
     parser.add_argument('--mutation', choices=mutations)
     parser.add_argument('--formal', choices=('bmc', 'prove', 'cover'))
     parser.add_argument('--formal-mutation', choices=formal_mutations)
@@ -383,6 +385,11 @@ def main(argv=None):
         return 64
     if args.latency is not None and args.boundary in ('standalone', 'pools'):
         parser.error('The component boundary has no read latency')
+    if args.functional_collection and (not args.profile or not args.boundary or
+            (args.boundary in long_run['boundaries'] and args.latency is None) or
+            any((args.performance, args.supplemental_performance, args.native_coverage, args.functional_comparison,
+                 args.formal, args.formal_mutation, args.mutation, args.smoke, args.directed, args.workload, args.seed))):
+        parser.error('Functional collection requires one complete simulation configuration')
     if args.seed == long_run['seed'] and (args.workload != 'contention' or
             (args.boundary is not None and args.boundary not in long_run['boundaries'])):
         parser.error('The long seed selects contention at a composed boundary')
@@ -431,9 +438,17 @@ def main(argv=None):
     run = Run(args.output / f'tm20-{uuid4().hex[:12]}', source_paths=[
         REGISTRY, SOURCE_SET, MUTATIONS, FORMAL_MUTATIONS, 'tools/multi_egress_ingress.py', 'tools/dependencies.json',
         'tools/packages.lock.json', 'dv/multi_egress_ingress', 'dv/ingress_preparation',
-        'tools/ingress_formal.py', 'formal/multi_egress_ingress',
+        'tools/ingress_formal.py', 'tools/ingress_functional_coverage.py', 'formal/multi_egress_ingress',
     ])
     run.scope = 'Independent production ingress composition at the pinned RTL revision'
+    comparison = None
+    if args.functional_collection:
+        name = f'{args.boundary}-{args.profile}-l{args.latency or 0}'
+        workloads = list(cases(args, registry, args.boundary, args.profile))
+        baselines = [f'{name}-{workload}-{seed}' for workload, seed, _, _ in workloads]
+        expected_cases = {'candidate-identity', f'{name}-build', f'{name}-functional-build',
+                          f'{name}-functional-comparison', *baselines,
+                          *(f'{case}-replay' for case, (_, _, _, cold) in zip(baselines, workloads) if cold)}
     root = run.path / 'sources'
     binding = Case(run, 'candidate-identity')
     try:
@@ -465,16 +480,18 @@ def main(argv=None):
                                 task.result()
                         if args.native_coverage:
                             native_review(run, name, profile, latency, boundary)
-                        if args.functional_comparison:
+                        if args.functional_comparison or args.functional_collection:
                             random_workloads = [*registry['workloads'], 'closure_hazards',
                                                 *(case for case in TARGETED_CASES if case.endswith('_random'))]
-                            functional_comparison(run, args, root, name, PROFILES[profile], random_workloads)
+                            comparison = functional_comparison(run, args, root, name, PROFILES[profile], random_workloads)
     except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
         failure = binding if 'result' not in binding.data else Case(run, 'execution')
         failure.finish('TOOL_ERROR', str(error))
     finally:
         if root.is_dir():
             git(ROOT, 'worktree', 'remove', str(root))
+    if args.functional_collection:
+        return finish_collection(run, expected_cases, comparison, len(baselines))
     return run.finish()
 
 

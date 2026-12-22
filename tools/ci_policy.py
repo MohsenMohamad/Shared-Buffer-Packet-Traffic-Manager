@@ -9,7 +9,7 @@ import time
 from urllib.error import HTTPError, URLError
 
 from ci_dependencies import REGISTRY, impact
-from ci_registration import campaigns, read_registry
+from ci_registration import INGRESS_DISPATCH, campaigns, ingress_dispatch_gates, read_registry
 from cleanup_toolchain_artifact import api_request
 
 # Only orientation/prose documents are cosmetic. Never allow all docs or *.md.
@@ -59,6 +59,16 @@ def request(name, event, paths):
         inputs = event.get('inputs', {})
         final = inputs.get('memory_tx_final_qualification') in (True, 'true')
         baseline, archive = (inputs.get(f'memory_tx_native_{field}') for field in ('baseline', 'source'))
+        choice = inputs.get('ci_tier', 'complete')
+        if choice in INGRESS_DISPATCH:
+            if (any((final, baseline, archive, inputs.get('pool_candidate_revision'),
+                     inputs.get('queue_candidate_revision')))
+                    or inputs.get('scheduler_safety') not in (None, '', 'partitioned')
+                    or inputs.get('memory_tx_final_qualification') not in (None, '', False, 'false')):
+                raise ValueError('A partial ingress campaign cannot request another qualification route')
+            return 2, choice, 'Manual partial ingress campaign'
+        if choice not in ('smoke', 'affected', 'complete'):
+            raise ValueError(f'Empty or unknown CI selection {choice!r}')
         if archive and (not baseline or final):
             raise ValueError('Historical archive review requires a baseline and a separate dispatch')
         if archive:
@@ -67,7 +77,6 @@ def request(name, event, paths):
             return 3 if final else 2, 'final' if final else 'coverage', 'registered Memory/TX dispatch'
         if final or inputs.get('pool_candidate_revision') or inputs.get('queue_candidate_revision'):
             return 3, 'normal-final' if final else 'normal', 'explicit candidate qualification'
-        choice = inputs.get('ci_tier') or 'complete'
         return {'smoke': 1, 'affected': 2, 'complete': 3}[choice], 'normal', 'manual tier request'
     if name != 'pull_request':
         raise ValueError('Unsupported CI event: ' + name)
@@ -139,6 +148,9 @@ def plan(name, event, paths, revisions, root):
     if ordinary and tier == 1:
         cap = [*execution['smoke'], *(case for suite in sorted(selected) for case in registry[suite]['smoke'])]
     blocks = sorted({gate for suite in selected for gate in registry[suite]['gates']}) if tier >= 2 else []
+    partial = route in INGRESS_DISPATCH
+    if partial:
+        blocks = ingress_dispatch_gates(registry, route)
     if ('scheduler' in selected and tier >= 2
             and event.get('inputs', {}).get('scheduler_safety') == 'composed'):
         blocks.extend(registry['scheduler'].get('composed', []))
@@ -161,7 +173,9 @@ def plan(name, event, paths, revisions, root):
                       for boundary in boundaries)
     scopes = {}
     for suite in registry:
-        if suite in selected:
+        if partial:
+            why = 'registered partial campaign' if suite == 'ingress' else 'outside the partial ingress campaign'
+        elif suite in selected:
             why = 'complete regression' if tier == 3 else 'affected by registered inputs'
         elif suite == 'memory' and not ordinary:
             why = 'specialized Memory/TX route'
@@ -169,7 +183,8 @@ def plan(name, event, paths, revisions, root):
             why = 'dedicated workflow'
         else:
             why = 'outside the requested tier' if tier < 2 or not ordinary else 'verified independence'
-        scopes[suite] = {'requested': suite in selected or (suite == 'memory' and not ordinary),
+        scopes[suite] = {'requested': (suite == 'ingress' if partial else
+                                       suite in selected or (suite == 'memory' and not ordinary)),
                          'reason': why, 'paths': affected[suite]}
     return dict(tier=tier, requested_tier=requested, reason=reason, route=route, capability=cap, block_gates=blocks,
                 memory_tx=mode, memory_tx_final=final, expected=expected, matrix=matrix, scopes=scopes,
@@ -198,11 +213,19 @@ def run_jobs(repository, run_id, token):
     raise ValueError('GitHub job listing exceeded the supported page limit')
 
 
-def qualification(needs, jobs):
+def qualification(needs, jobs, scoped_selection=None):
     output = needs.get('policy', {}).get('outputs', {}).get('plan')
     if needs.get('policy', {}).get('result') != 'success' or not output:
         return False, 'FAIL: missing or failed CI policy', None
-    selection = json.loads(output)
+    try:
+        selection = json.loads(output)
+    except (TypeError, ValueError):
+        return False, 'FAIL: invalid CI policy plan', None
+    if not isinstance(selection, dict):
+        return False, 'FAIL: invalid CI policy plan', None
+    if scoped_selection is not None or selection.get('route') in INGRESS_DISPATCH:
+        if selection != scoped_selection:
+            return False, 'FAIL: policy plan does not match the dispatched ingress campaign', None
     problems = []
     for name, requested in selection['expected'].items():
         required = 'success' if requested else 'skipped'
@@ -216,7 +239,8 @@ def qualification(needs, jobs):
     actual = {}
     for job in jobs:
         name = re.sub(r' / run$', '', job['name'])
-        if name in required_jobs or re.match(r'^(?:capability-|block-gate-|memory-tx-(?:small|primary)-)', name):
+        if (name in required_jobs or re.match(r'^(?:capability-|block-gate-|memory-tx-(?:small|primary)-)', name)
+                or scoped_selection is not None and name in selection['expected'] and job['conclusion'] != 'skipped'):
             if job['conclusion'] == 'skipped' and '${{' in name:
                 continue
             if name in actual:
@@ -230,6 +254,9 @@ def qualification(needs, jobs):
             problems.append(f'{name} ({result}, expected success)')
     if problems:
         return False, 'FAIL: ' + ', '.join(problems), selection
+    if scoped_selection is not None:
+        return True, ('PARTIAL: the requested ingress jobs completed successfully. '
+                      'Complete production qualification remains open.'), selection
     if selection['tier'] <= 1 and selection['route'] == 'normal':
         return True, f'Tier {selection["tier"]} checks passed. Production qualification unrequested.', selection
     return True, 'PASS: all requested jobs executed and passed', selection
@@ -240,8 +267,12 @@ def write_summary(message, selection=None, jobs=()):
     with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as stream:
         stream.write(message + '\n')
         if selection:
-            stream.write(f'\nRequested tier **{selection["requested_tier"]}**, selected tier **{selection["tier"]}** '
-                         f'({selection["route"]}). {selection["reason"]}.\n\n')
+            if selection['route'] in INGRESS_DISPATCH:
+                stream.write(f'\nPartial campaign **{selection["route"]}**. '
+                             f'{len(selection["block_gates"])} registered shards requested.\n\n')
+            else:
+                stream.write(f'\nRequested tier **{selection["requested_tier"]}**, selected tier **{selection["tier"]}** '
+                             f'({selection["route"]}). {selection["reason"]}.\n\n')
             for suite, scope in selection['scopes'].items():
                 state = 'selected' if scope['requested'] else 'unrequested'
                 stream.write(f'- **{suite}** {state} ({scope["reason"]})')
@@ -261,16 +292,19 @@ def write_summary(message, selection=None, jobs=()):
 
 
 def main():
-    if os.environ.get('CI_SUMMARY_NEEDS'):
-        needs = json.loads(os.environ['CI_SUMMARY_NEEDS'])
-        jobs = run_jobs(os.environ['GITHUB_REPOSITORY'], os.environ['GITHUB_RUN_ID'], os.environ['GITHUB_TOKEN'])
-        ok, message, selection = qualification(needs, jobs)
-        print(message)
-        write_summary(message, selection, jobs)
-        raise SystemExit(0 if ok else 1)
     event = json.loads(Path(os.environ['GITHUB_EVENT_PATH']).read_text())
     name = os.environ['GITHUB_EVENT_NAME']
     root = Path(__file__).resolve().parents[1]
+    if os.environ.get('CI_SUMMARY_NEEDS'):
+        needs = json.loads(os.environ['CI_SUMMARY_NEEDS'])
+        jobs = run_jobs(os.environ['GITHUB_REPOSITORY'], os.environ['GITHUB_RUN_ID'], os.environ['GITHUB_TOKEN'])
+        scoped_selection = None
+        if name == 'workflow_dispatch' and event.get('inputs', {}).get('ci_tier') in INGRESS_DISPATCH:
+            scoped_selection = plan(name, event, None, None, root)
+        ok, message, selection = qualification(needs, jobs, scoped_selection)
+        print(message)
+        write_summary(message, selection, jobs)
+        raise SystemExit(0 if ok else 1)
     paths, revisions = None, None
     try:
         if name == 'pull_request':
@@ -288,6 +322,7 @@ def main():
     selection = plan(name, event, paths, revisions, root)
     output = {key: selection[key] for key in ('capability', 'block_gates', 'memory_tx', 'memory_tx_final', 'jobs')}
     output['prepare'] = selection['expected']['prepare']
+    output['ingress_collection'] = selection['route'] == 'ingress-simulation'
     output['plan'] = selection
     with open(os.environ['GITHUB_OUTPUT'], 'a') as stream:
         for key, value in output.items():

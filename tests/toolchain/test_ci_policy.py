@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'tools'))
 from ci_policy import DEDICATED_BRANCH, complete_paths, paths_between, plan, qualification, request
 from ci_dependencies import REGISTRY
-from ci_registration import campaigns
+from ci_registration import INGRESS_DISPATCH, campaigns, ingress_dispatch_gates
 from check_light import syntax, units
 import toolchain_cache as cache
 
@@ -126,6 +126,65 @@ class PolicyTests(unittest.TestCase):
         self.assertFalse(archive['expected']['prepare'])
         self.assertTrue(archive['expected']['memory-tx-native-review'])
         self.assertFalse(archive['expected']['memory-tx-final-gate'])
+
+    def test_ingress_dispatch_selects_only_registered_group(self):
+        all_ingress = set()
+        sizes = dict(zip(INGRESS_DISPATCH, (12, 4, 6, 32, 12)))
+        normal = plan('workflow_dispatch', {'inputs': {'ci_tier': 'complete'}}, None, None, ROOT)
+        registered = {gate for gate in normal['block_gates'] if gate.startswith('ingress-')}
+        for group, count in sizes.items():
+            with self.subTest(group=group):
+                event = {'inputs': {'ci_tier': group, 'scheduler_safety': 'partitioned',
+                                    'memory_tx_final_qualification': 'false'}}
+                selection = plan('workflow_dispatch', event, [REGISTRY], None, ROOT)
+                gates = set(selection['block_gates'])
+                self.assertEqual(len(gates), count)
+                self.assertFalse(gates & all_ingress)
+                all_ingress.update(gates)
+                self.assertEqual({name for name, enabled in selection['expected'].items() if enabled},
+                                 {'repository', 'policy', 'prepare', 'block-gates'})
+                self.assertEqual({suite for suite, scope in selection['scopes'].items() if scope['requested']},
+                                 {'ingress'})
+                if group == 'ingress-formal':
+                    self.assertFalse(any(gate.startswith('ingress-formal-mutation-') for gate in gates))
+                if group == 'ingress-mutations':
+                    self.assertEqual(sum(gate.startswith('ingress-formal-mutation-') for gate in gates), 3)
+        self.assertEqual(all_ingress, registered)
+        self.assertEqual(normal['tier'], 3)
+        self.assertTrue(normal['expected']['ingress-preparation'])
+        self.assertTrue(normal['expected']['capability'])
+
+    def test_ingress_dispatch_rejects_empty_unknown_and_incompatible_requests(self):
+        for choice in ('', None, 'ingress-all', 'ingress-simulation,ingress-native'):
+            with self.subTest(choice=choice), self.assertRaises(ValueError):
+                request('workflow_dispatch', {'inputs': {'ci_tier': choice}}, None)
+        for key, value in (('scheduler_safety', 'composed'), ('memory_tx_final_qualification', 'true'),
+                           ('memory_tx_native_baseline', '1234'), ('memory_tx_native_source', '1234'),
+                           ('pool_candidate_revision', 'a' * 40), ('queue_candidate_revision', 'b' * 40)):
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                request('workflow_dispatch', {'inputs': {'ci_tier': 'ingress-simulation', key: value}}, None)
+        with self.assertRaisesRegex(ValueError, 'Empty or unknown'):
+            ingress_dispatch_gates({'ingress': {'gates': []}}, 'ingress-simulation')
+        with self.assertRaisesRegex(ValueError, 'No manual ingress group'):
+            ingress_dispatch_gates({'ingress': {'gates': ['ingress-new-boundary']}}, 'ingress-simulation')
+
+    def test_ingress_summary_rechecks_dispatch_and_requires_every_job(self):
+        event = {'inputs': {'ci_tier': 'ingress-simulation'}}
+        selection = plan('workflow_dispatch', event, None, None, ROOT)
+        needs, jobs = self.results(selection)
+        ok, message, _ = qualification(needs, jobs, selection)
+        self.assertTrue(ok)
+        self.assertTrue(message.startswith('PARTIAL:'))
+        self.assertIn('Complete production qualification remains open', message)
+        self.assertFalse(qualification(needs, jobs)[0])
+        for subset in (jobs[1:], [dict(jobs[0], conclusion='failure'), *jobs[1:]],
+                       jobs + [jobs[0]], jobs + [{'name': 'block-gate-ingress-unselected / run',
+                                                'conclusion': 'success'}]):
+            self.assertFalse(qualification(needs, subset, selection)[0])
+        for damaged in ('{', json.dumps(dict(selection, route='normal', tier=3)),
+                        json.dumps(dict(selection, matrix=selection['matrix'][1:]))):
+            needs['policy']['outputs']['plan'] = damaged
+            self.assertFalse(qualification(needs, jobs, selection)[0])
 
     def test_impact_from_complete_git_diff(self):
         with tempfile.TemporaryDirectory() as temp:

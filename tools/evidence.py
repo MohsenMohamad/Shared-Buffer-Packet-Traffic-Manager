@@ -119,7 +119,7 @@ class Run:
         self.provenance = provenance(source_paths)
         self.versions, self.cases = {'python': sys.version.splitlines()[0]}, []
 
-    def finish(self):
+    def finish(self, **summary_fields):
         for case in self.cases:
             if 'result' not in case.data:
                 case.finish('TOOL_ERROR', 'Case did not finish')
@@ -129,7 +129,7 @@ class Run:
                       'PASS' if self.cases else 'TOOL_ERROR')
         summary = dict(schema_version=1, result=result, scope=getattr(self, 'scope', 'Toolchain capability fixtures only'),
                        cases=[dict(test=c.data['test'], result=c.data['result'],
-                                   manifest=str(c.path / 'manifest.json')) for c in self.cases])
+                                   manifest=str(c.path / 'manifest.json')) for c in self.cases], **summary_fields)
         (self.path / 'summary.json').write_text(json.dumps(summary, indent=2) + '\n')
         print(f'{result}: {self.path / "summary.json"}', flush=True)
         return 0 if result == 'PASS' else 1

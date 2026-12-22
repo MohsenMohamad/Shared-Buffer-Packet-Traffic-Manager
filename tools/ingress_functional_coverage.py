@@ -53,9 +53,33 @@ def functional_comparison(run, args, root, configuration, profile, random_worklo
                          binary, listing, case.path, str(profile)], timeout=args.timeout,
                         cwd=root, stem='compare-frozen')
     result, reason = completed(step, 'TM20_FROZEN_CROSS_COMPARISON')
-    outputs = {'inputs': str(listing), 'comparison': str(case.path / 'component-coverage.jsonl')}
+    report = case.path / 'component-coverage.jsonl'
+    outputs = {'inputs': str(listing), 'comparison': str(report)}
+    if result == 'PASS' and (not report.is_file() or not report.stat().st_size):
+        result, reason = 'TOOL_ERROR', 'Missing the frozen SV coverage report'
+    collected = result == 'PASS'
     if result == 'PASS':
-        print(next(line for line in output(step).splitlines() if line.startswith(
-            'TM18_COMPONENT_HIT_COUNTS')), flush=True)
+        for line in output(step).splitlines():
+            if line.startswith('TM18_COMPONENT_HIT_COUNTS'):
+                print(line, flush=True)
         result, reason = 'INCONCLUSIVE', 'Production mandatory-bin and reachable-denominator review remains open'
-    case.finish(result, reason, artifacts=outputs)
+    case.finish(result, reason, artifacts=outputs, observations_collected=collected, input_count=len(traces))
+    return case if collected else None
+
+
+def finish_collection(run, expected_cases, comparison, expected_inputs):
+    observed = {case.data['test'] for case in run.cases}
+    input_count = comparison.data['input_count'] if comparison is not None else 0
+    collected = (comparison is not None and comparison.data.get('observations_collected')
+                 and comparison.data['result'] == 'INCONCLUSIVE' and input_count == expected_inputs)
+    execution_ok = (collected and observed == expected_cases
+                    and len(run.cases) == len(expected_cases)
+                    and all(case.data.get('result') == 'PASS' for case in run.cases if case is not comparison))
+    if not execution_ok and all(case.data.get('result') in ('PASS', 'INCONCLUSIVE') for case in run.cases):
+        Case(run, 'collection-validation').finish('NOT_RUN', 'Incomplete registered simulation or observation set')
+    run.finish(execution_result='PASS' if execution_ok else 'INCOMPLETE',
+               functional_observations='PASS' if collected else 'INCOMPLETE', functional_coverage='INCONCLUSIVE',
+               functional_inputs={'completed': input_count, 'required': expected_inputs},
+               native_coverage='NOT_RUN', production_qualification='NOT_RUN',
+               missing_cases=sorted(expected_cases - observed), unexpected_cases=sorted(observed - expected_cases))
+    return 0 if execution_ok else 1

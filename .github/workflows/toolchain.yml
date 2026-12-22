@@ -7,10 +7,10 @@ on:
   workflow_dispatch:
     inputs:
       ci_tier:
-        description: Scope for a standard manual run
+        description: Standard tier or one partial production ingress campaign
         type: choice
         default: complete
-        options: [smoke, affected, complete]
+        options: [smoke, affected, complete, ingress-simulation, ingress-native, ingress-performance, ingress-formal, ingress-mutations]
       memory_tx_native_baseline:
         description: Prior run ID for a coverage-only A/B/C qualification
         required: false
@@ -57,6 +57,7 @@ jobs:
       jobs: ${{ steps.decision.outputs.jobs }}
       memory_tx: ${{ steps.decision.outputs.memory_tx }}
       memory_tx_final: ${{ steps.decision.outputs.memory_tx_final }}
+      ingress_collection: ${{ steps.decision.outputs.ingress_collection }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -181,6 +182,7 @@ jobs:
     with:
       gate: ${{ matrix.gate }}
       artifact: ${{ needs.prepare.outputs.artifact }}
+      ingress-collection: ${{ needs.policy.outputs.ingress_collection == 'true' }}
   pool-preparation:
     needs: [policy, prepare]
     if: ${{ contains(fromJSON(needs.policy.outputs.jobs || '[]'), 'pool-preparation') }}
