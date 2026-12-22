@@ -218,6 +218,57 @@
         end
     end
 
+    if (CHECK_GROUP == 27) begin : g_abort_reservation
+        for (genvar p = 0; p < N_RX; p++) begin : g_lane
+            `define TM20_ABORT_LANE dut.rx.g_ingress[p].lane
+            logic granted, receiving;
+            receive_owner_t grant_record, reservation, expected_abort_owner;
+            wire accepted_last = `TM20_ABORT_LANE.assembly_write && `TM20_ABORT_LANE.head.beat.last;
+            wire status_slot_t receive_slot = `TM20_ABORT_LANE.receiving_slot_q;
+
+            always_comb begin
+                granted = 0;
+                grant_record = '0;
+                for (int rank = 0; rank < N_RX; rank++) begin
+                    if (dut.reserve_commit[rank] && decision[rank].ingress == rx_id_t'(p)) begin
+                        granted = 1;
+                        grant_record |= receive_owner_t'{desc: dut.grant_desc[rank], qid: dut.reserve_qid[rank],
+                                                         cells: dut.reserve_cells[rank]};
+                    end
+                end
+            end
+            assign expected_abort_owner = granted ? grant_record : reservation;
+
+            always @(posedge clk or negedge rst_n) begin
+                if (!rst_n) begin
+                    receiving <= 0;
+                    reservation <= '0;
+                end else begin
+                    if (mark[p] || accepted_last)
+                        receiving <= 0;
+                    else if (granted)
+                        receiving <= 1;
+                    if (granted)
+                        reservation <= grant_record;
+                end
+            end
+
+            always @(posedge clk) if (history && rst_n) begin
+                a_receive_reservation_live: assert (receiving == `TM20_ABORT_LANE.receiving_live);
+                a_receive_keeps_original_reservation: assert (!receiving ||
+                    `TM20_ABORT_LANE.owner[receive_slot] == reservation);
+                a_mark_has_original_reservation: assert (!mark[p] || ((receiving ^ granted) &&
+                    `TM20_ABORT_LANE.abort_owner == expected_abort_owner));
+                if ($past(rst_n && mark[p]))
+                    a_mark_installs_original_reservation: assert (pending[p] &&
+                        `TM20_ABORT_LANE.cleanup_q.owner == $past(expected_abort_owner));
+                c_grant_and_mark: cover (granted && mark[p]);
+                c_mark_after_prior_reservation: cover (receiving && mark[p]);
+            end
+            `undef TM20_ABORT_LANE
+        end
+    end
+
     if (CHECK_GROUP == 24) begin : g_stage_grant_cadence
         logic [N_RX-1:0] completed_heads;
         wire offered = dut.rx.write_grant.present;
