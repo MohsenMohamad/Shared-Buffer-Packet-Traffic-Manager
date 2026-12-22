@@ -333,6 +333,11 @@ jobs:
               make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$mark_options --formal cover --formal-depth 48" || result=1
             done
           fi
+          if [[ "$group" == prefix ]]; then
+            assembly_options="--candidate-revision $TM20_CANDIDATE --property-group assembly-position --profile $profile --latency $latency --timeout 600"
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$assembly_options --formal prove --formal-depth 4" || result=1
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$assembly_options --formal cover --formal-depth 48" || result=1
+          fi
           exit "$result"
 
       - name: Challenge the independent checker with a disposable RTL mutation
