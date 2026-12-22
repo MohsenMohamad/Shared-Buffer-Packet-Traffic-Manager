@@ -17,6 +17,7 @@ PROPERTY_GROUP = {
     'stage-arrivals': 23, 'stage-grant-cadence': 24, 'tx-due-route': 25, 'tx-read-service': 26,
     'abort-reservation': 27, 'abort-installation': 28, 'assembly-position': 29,
     'protected-minimum-bound': 30,
+    'capture-declines-full-exchange': 34,
 }
 TOP = 'ingress_production_formal'
 HARNESS = f'formal/multi_egress_ingress/{TOP}.sv'

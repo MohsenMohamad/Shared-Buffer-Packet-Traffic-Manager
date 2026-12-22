@@ -56,3 +56,17 @@
             `undef TM20_CAPTURE_LANE
         end
     end
+
+    if (CHECK_GROUP == 34) begin : g_production_capture_full
+        for (genvar p = 0; p < N_RX; p++) begin : g_lane
+            wire full = dut.rx.g_ingress[p].lane.capture_count_q == 2;
+            wire pop = dut.rx.g_ingress[p].lane.service_pop;
+            always @(posedge clk) if (history && rst_n) begin
+                // This covers the selected production alternative. The generic
+                // capture FIFO property continues to accept legal exchange.
+                a_declines_full_exchange: assert (!full || (!ingress_ready[p] && !capture_push[p]));
+                c_active_full_head_pops_with_offer: cover (active && full && pop && ingress[p].valid);
+                c_active_full_head_pops_without_offer: cover (active && full && pop && !ingress[p].valid);
+            end
+        end
+    end
