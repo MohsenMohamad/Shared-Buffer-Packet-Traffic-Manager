@@ -64,11 +64,14 @@ def request(name, event, paths):
         choice = inputs.get('ci_tier', 'complete')
         archive_run = inputs.get('ingress_observation_run', '')
         split_only = inputs.get('ingress_split_only') in (True, 'true')
+        native_configuration = inputs.get('ingress_native_configuration_only') in (True, 'true')
         if archive_run and (choice != 'ingress-simulation' or split_only or
                             not isinstance(archive_run, str) or not re.fullmatch(r'[1-9][0-9]*', archive_run)):
             raise ValueError('Ingress observation replay requires a numeric run ID and the simulation route')
         if split_only and choice != 'ingress-simulation':
             raise ValueError('Partition selection requires the ingress simulation route')
+        if native_configuration and choice != 'ingress-native':
+            raise ValueError('Configuration-only selection requires the ingress native route')
         if choice in INGRESS_DISPATCH:
             if (any((final, baseline, archive, inputs.get('pool_candidate_revision'),
                      inputs.get('queue_candidate_revision')))
@@ -160,6 +163,8 @@ def plan(name, event, paths, revisions, root):
     partial = route in INGRESS_DISPATCH
     if partial:
         blocks = ingress_dispatch_gates(registry, route)
+    native_configuration = (route == 'ingress-native' and
+                            event['inputs'].get('ingress_native_configuration_only') in (True, 'true'))
     ingress_scans = []
     ingress_parts = []
     ingress_archive = ''
@@ -215,6 +220,7 @@ def plan(name, event, paths, revisions, root):
     return dict(tier=tier, requested_tier=requested, reason=reason, route=route, capability=cap, block_gates=blocks,
                 memory_tx=mode, memory_tx_final=final, expected=expected, matrix=matrix, scopes=scopes,
                 ingress_parts=ingress_parts, ingress_scans=ingress_scans, ingress_archive=ingress_archive,
+                ingress_native_configuration=native_configuration,
                 jobs=sorted(jobs & set(normal_jobs)))
 
 
@@ -348,7 +354,8 @@ def main():
         print('Diff unavailable:', error)
     selection = plan(name, event, paths, revisions, root)
     output = {key: selection[key] for key in ('capability', 'block_gates', 'memory_tx', 'memory_tx_final', 'jobs',
-                                              'ingress_parts', 'ingress_scans', 'ingress_archive')}
+                                              'ingress_parts', 'ingress_scans', 'ingress_archive',
+                                              'ingress_native_configuration')}
     output['prepare'] = selection['expected']['prepare']
     output['ingress_partial'] = selection['route'] in INGRESS_DISPATCH
     output['ingress_collection'] = selection['route'] == 'ingress-simulation'

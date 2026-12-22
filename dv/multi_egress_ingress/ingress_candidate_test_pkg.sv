@@ -183,6 +183,12 @@ package ingress_candidate_test_pkg;
                 workload = witness;
             end else if (targeted != null) begin
                 targeted.observed = cfg.signals;
+                if (cfg.workload_name == "native_configuration") begin
+                    ingress_native_configuration configuration;
+                    if (component_boundary || !$cast(configuration, targeted) ||
+                        !uvm_config_db #(virtual ingress_schedule_if)::get(this, "", "schedule", configuration.schedule))
+                        `uvm_fatal("NATIVE_CONFIG", "The native configuration sweep requires production scheduling")
+                end
                 if (!component_boundary &&
                     (cfg.workload_name inside {"targeted_ecn_directed", "targeted_ecn_random",
                                                "targeted_admission_directed", "targeted_admission_random",
@@ -216,6 +222,12 @@ package ingress_candidate_test_pkg;
                     counts.rejects != int'(cfg.workload_name == "mutation_reject_only") ||
                     (packet_checker != null && packet_checker.reference.delivered_packets != int'(!quiet_neighbor)))
                     `uvm_fatal("MUTATION_NEIGHBOR", "Legal neighbor did not produce its required outcomes")
+            end else if (cfg.workload_name == "native_configuration") begin
+                int expected_frames = workload.ports * CLASS_COUNT;
+                if (counts.frames != expected_frames || counts.grants != expected_frames ||
+                    counts.statuses != expected_frames || counts.aborts != 0 || counts.rejects != 0 ||
+                    packet_checker.reference.delivered_packets != expected_frames)
+                    `uvm_fatal("NATIVE_CONFIG", "Every configured queue must deliver its checked frame")
             end else if (cfg.workload_name == "length_sweep")
                 counts.verify_length_sweep(workload.max_frame);
             else if (cfg.workload_name inside {"abort_overlap", "abort_neighbor"}) begin

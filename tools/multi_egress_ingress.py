@@ -34,6 +34,7 @@ REJECTED_DRAIN_CASES = ('rejected_drain_neighbor', 'rejected_drain_overlap')
 DIRECTED_CASES = ('length_sweep', 'abort_neighbor', 'abort_overlap', *REJECTED_DRAIN_CASES,
                   'status_metadata_reuse', 'older_write_younger_abort', 'older_write_younger_neighbor')
 MUTATION_NEIGHBORS = ('mutation_idle_disabled', 'mutation_idle_run', 'mutation_reject_only', 'mutation_cursor_last')
+NATIVE_CONFIGURATION = 'native_configuration'
 SUPPLEMENTAL_PERFORMANCE = {
     'primary': ('perf-offset', 'perf-independent', 'perf-rotate', 'perf-stall',
                 'perf-incast-short', 'perf-incast-long', 'perf-queue-shape', 'perf-port-shape',
@@ -261,7 +262,7 @@ def cases(args, registry, boundary, profile):
         for workload in REJECTED_DRAIN_CASES:
             yield workload, 17, 1, False
         return
-    if args.workload in (*DIRECTED_CASES, *MUTATION_NEIGHBORS):
+    if args.workload in (*DIRECTED_CASES, *MUTATION_NEIGHBORS, NATIVE_CONFIGURATION):
         yield args.workload, 17, 1, False
         return
     if args.workload in TARGETED_CASES:
@@ -294,6 +295,8 @@ def cases(args, registry, boundary, profile):
         yield 'closure_hazards', 17, registry['run_edges'], True
     if not args.workload and not args.seed and boundary in long_run['boundaries']:
         yield 'contention', long_run['seed'], long_run['run_edges'], False
+        if args.native_coverage:
+            yield NATIVE_CONFIGURATION, 17, 1, False
 
 
 def simulation_partitions(workloads, registry):
@@ -377,7 +380,8 @@ def main(argv=None):
     parser.add_argument('--latency', type=int, choices=(1, 2))
     parser.add_argument('--boundary', choices=registry['boundaries'])
     parser.add_argument('--workload', choices=[*registry['workloads'], *DIRECTED_CASES, *MUTATION_NEIGHBORS,
-                                               *TARGETED_CASES, 'closure_hazards', 'rejected_drain_pair'])
+                                               *TARGETED_CASES, NATIVE_CONFIGURATION,
+                                               'closure_hazards', 'rejected_drain_pair'])
     parser.add_argument('--seed', type=int, choices=[*registry['seeds'], long_run['seed']])
     parser.add_argument('--smoke', action='store_true')
     parser.add_argument('--performance', action='store_true')
@@ -405,6 +409,8 @@ def main(argv=None):
     if args.candidate_revision != registry['production_revision']:
         print('NOT_RUN: candidate revision does not match the pinned production commit')
         return 64
+    if args.workload == NATIVE_CONFIGURATION and (args.boundary not in long_run['boundaries'] or args.seed):
+        parser.error('The native configuration sweep uses a composed boundary and the registered seed')
     if args.latency is not None and args.boundary in ('standalone', 'pools'):
         parser.error('The component boundary has no read latency')
     partial = (args.functional_collection, args.simulation_part, args.functional_archive)

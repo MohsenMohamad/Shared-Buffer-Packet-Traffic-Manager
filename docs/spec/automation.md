@@ -100,6 +100,9 @@ both partitions feed one frozen SV coverage comparison per configuration.
 `ingress_split_only` limits the dispatch to those two configurations.
 `ingress_observation_run` instead compares their checked observations from a
 prior unpartitioned run and validates the archived DV, RTL, and case identities.
+`ingress_native_configuration_only` selects the legal configuration workload
+for each registered native configuration. Its coverage report retains the open
+points and verdict of the targeted review.
 
 ### Register a campaign
 

@@ -142,8 +142,57 @@
         endtask
     endclass
 
+    class ingress_native_configuration extends ingress_targeted_workload;
+        virtual ingress_schedule_if schedule;
+
+        function new(string name = "ingress_native_configuration");
+            super.new(name);
+        endfunction
+
+        task body();
+            ingress_ecn_plan plan = new;
+            int queues = ports * CLASS_COUNT;
+            begin_targets();
+            plan.tag_seed = 16'hc915;
+            plan.payload_seed = 32'h5ab0e7d1;
+            for (int target = 0; target < queues; target++) begin
+                bit phase_b = target[0];
+                int lane = target / CLASS_COUNT;
+                tm_scheduler_pkg::bucket_config_t bucket = '{1'b1,
+                    phase_b ? 20'h80000 : 20'h7ffff, phase_b ? 16'haaaa : 16'h5555};
+                // Each setting starts stopped and idle. Only the target queue
+                // receives a protected minimum, and it receives the only frame.
+                current_policy.dynamic_policy = 1;
+                for (int q = 0; q < queues; q++) begin
+                    current_policy.limit[q] = 11'(capacity - int'(phase_b));
+                    current_policy.minimum[q] = q == target ? 11'(capacity) : '0;
+                    current_policy.alpha[q] = phase_b ? 13'd4096 : 13'd4095;
+                    current_policy.threshold[q] = 11'(capacity - int'(phase_b));
+                    current_policy.ecn_enable[q] = phase_b;
+                    schedule.queues[q] = '{phase_b ? 13'd4096 : 13'd4095, bucket};
+                end
+                for (int p = 0; p < ports; p++)
+                    schedule.ports[p] = '{phase_b ? STRICT_DRR : PURE_DRR, 2'(target % CLASS_COUNT), bucket};
+                sample_edge('1, 0);
+                sample_edge('1);
+                for (int beat = 0; beat < 8; beat++) begin
+                    offers[lane] = wire_word(60, beat, plan, target, 2'b01, target);
+                    sample_edge('1);
+                end
+                offers = '0;
+                stop_when_drained(128);
+            end
+            current_policy = defaults();
+            sample_edge('1, 0);
+        endtask
+    endclass
+
     function automatic ingress_targeted_workload targeted_ingress(string name);
         case (name)
+            "native_configuration": begin
+                ingress_native_configuration seq = new;
+                return seq;
+            end
             "mutation_idle_disabled", "mutation_idle_run", "mutation_reject_only", "mutation_cursor_last": begin
                 ingress_mutation_neighbor seq = new;
                 return seq;

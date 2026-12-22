@@ -18,6 +18,9 @@ on:
         default: false
       ingress-observation-run:
         type: string
+      ingress-native-configuration:
+        type: boolean
+        default: false
 permissions:
   contents: read
   actions: read
@@ -327,9 +330,12 @@ jobs:
         if: ${{ contains(fromJSON('["ingress-native-primary-1","ingress-native-primary-2","ingress-native-small-1","ingress-native-small-2"]'), inputs.gate) }}
         env:
           INGRESS_GATE: ${{ inputs.gate }}
+          NATIVE_CONFIGURATION_ONLY: ${{ inputs.ingress-native-configuration }}
         run: |
           profile_latency=${INGRESS_GATE#ingress-native-}
-          make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="--candidate-revision $TM20_CANDIDATE --boundary store --profile ${profile_latency%-*} --latency ${profile_latency##*-} --native-coverage"
+          workload=""
+          if [[ "$NATIVE_CONFIGURATION_ONLY" == true ]]; then workload="--workload native_configuration"; fi
+          make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="--candidate-revision $TM20_CANDIDATE --boundary store --profile ${profile_latency%-*} --latency ${profile_latency##*-} --native-coverage $workload"
 
       - name: Score supplemental ingress performance workloads
         id: campaign-ingress-supplemental
@@ -464,5 +470,17 @@ jobs:
             .build/source-acquisition/fetch-*.log
             .build/source-acquisition/identity.txt
           include-hidden-files: true
+          retention-days: 14
+          if-no-files-found: error
+      - name: Publish compact native ingress point evidence
+        if: ${{ always() && startsWith(inputs.gate, 'ingress-native-') }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: native-points-${{ inputs.gate }}-${{ github.sha }}
+          overwrite: true
+          path: |
+            .build/runs/tm20-*/candidate-identity/manifest.json
+            .build/runs/tm20-*/*-native-review/points.json
+            .build/runs/tm20-*/summary.json
           retention-days: 14
           if-no-files-found: error

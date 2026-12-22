@@ -13,7 +13,7 @@ from evidence import Case, Run, sha
 from ingress_functional_coverage import archived_observations, finish_collection, PREPARATION, SOURCES
 from ingress_native_coverage import exclusion
 from multi_egress_ingress import (cases, DIRECTED_CASES, MUTATION_NEIGHBORS, MUTATIONS, PROFILES, REGISTRY,
-                                 simulation_partitions)
+                                 NATIVE_CONFIGURATION, simulation_partitions)
 
 
 class IngressCollectionTests(unittest.TestCase):
@@ -43,7 +43,7 @@ class IngressCollectionTests(unittest.TestCase):
     def test_frozen_simulation_selection_keeps_replay_and_soak_obligations(self):
         registry = json.loads((ROOT / REGISTRY).read_text())
         args = SimpleNamespace(supplemental_performance=False, performance=False, workload=None,
-                               seed=None, directed=False, smoke=False)
+                               seed=None, directed=False, smoke=False, native_coverage=False)
         totals = [0, 0, 0, 0]
         for boundary, latencies in registry['boundaries'].items():
             for _ in latencies:
@@ -63,6 +63,9 @@ class IngressCollectionTests(unittest.TestCase):
                     totals[2] += sum(replay for _, _, replay in frozen)
                     totals[3] += sum(edges == registry['long_contention']['run_edges'] for _, _, edges, _ in rows)
         self.assertEqual(totals, [12, 1200, 60, 8])
+        args.native_coverage = True
+        rows = list(cases(args, registry, 'store', 'primary'))
+        self.assertEqual(rows[-1], (NATIVE_CONFIGURATION, 17, 1, False))
 
     def test_archive_requires_every_case_and_matching_reader_identity(self):
         config = 'store-primary-l1'

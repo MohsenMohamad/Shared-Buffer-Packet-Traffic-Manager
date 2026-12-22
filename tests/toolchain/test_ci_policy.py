@@ -197,6 +197,15 @@ class PolicyTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'No manual ingress group'):
             ingress_dispatch_gates({'ingress': {'gates': ['ingress-new-boundary']}}, 'ingress-simulation')
 
+    def test_native_configuration_selection_is_manual_and_scoped(self):
+        inputs = {'ci_tier': 'ingress-native', 'ingress_native_configuration_only': 'true'}
+        selection = plan('workflow_dispatch', {'inputs': inputs}, None, None, ROOT)
+        self.assertTrue(selection['ingress_native_configuration'])
+        self.assertEqual(len(selection['block_gates']), 4)
+        self.assertFalse(plan('push', {}, None, None, ROOT)['ingress_native_configuration'])
+        with self.assertRaises(ValueError):
+            request('workflow_dispatch', {'inputs': dict(inputs, ci_tier='complete')}, None)
+
     def test_ingress_summary_rechecks_dispatch_and_requires_every_job(self):
         event = {'inputs': {'ci_tier': 'ingress-simulation'}}
         selection = plan('workflow_dispatch', event, None, None, ROOT)

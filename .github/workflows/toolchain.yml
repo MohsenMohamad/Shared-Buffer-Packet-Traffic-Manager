@@ -45,6 +45,10 @@ on:
         description: Run only the two partitioned simulation configurations
         type: boolean
         default: false
+      ingress_native_configuration_only:
+        description: Exercise only the native configuration coverage workload
+        type: boolean
+        default: false
 permissions:
   contents: read
   actions: read
@@ -70,6 +74,7 @@ jobs:
       ingress_parts: ${{ steps.decision.outputs.ingress_parts }}
       ingress_scans: ${{ steps.decision.outputs.ingress_scans }}
       ingress_archive: ${{ steps.decision.outputs.ingress_archive }}
+      ingress_native_configuration: ${{ steps.decision.outputs.ingress_native_configuration }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -195,6 +200,7 @@ jobs:
       gate: ${{ matrix.gate }}
       artifact: ${{ needs.prepare.outputs.artifact }}
       ingress-collection: ${{ needs.policy.outputs.ingress_collection == 'true' }}
+      ingress-native-configuration: ${{ needs.policy.outputs.ingress_native_configuration == 'true' }}
   ingress-simulation-parts:
     needs: [policy, prepare]
     if: ${{ needs.policy.outputs.ingress_parts != '' && needs.policy.outputs.ingress_parts != '[]' }}
