@@ -1,4 +1,4 @@
-    if (CHECK_GROUP inside {5, 26}) begin : g_tx_read_service
+    if (CHECK_GROUP == 26) begin : g_tx_read_service
         import tm_memory_tx_pkg::*;
         wire tx_issue_t issued = dut.pooled.system.issue;
         wire [N_TX-1:0] eligible = dut.pooled.system.controller.eligible;

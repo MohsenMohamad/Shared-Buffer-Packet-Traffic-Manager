@@ -319,6 +319,13 @@ jobs:
           if [[ "$group" == allocate ]]; then
             make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="--candidate-revision $TM20_CANDIDATE --property-group pool-selection --profile $profile --latency $latency --formal prove --formal-depth 4 --timeout 600" || result=1
           fi
+          if [[ "$group" == tx ]]; then
+            for tx_group in tx-due-route tx-read-service; do
+              tx_options="--candidate-revision $TM20_CANDIDATE --property-group $tx_group --profile $profile --latency $latency --timeout 600"
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$tx_options --formal prove --formal-depth 5" || result=1
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$tx_options --formal cover --formal-depth 48" || result=1
+            done
+          fi
           exit "$result"
 
       - name: Challenge the independent checker with a disposable RTL mutation

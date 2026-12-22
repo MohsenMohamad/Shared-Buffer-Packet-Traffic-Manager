@@ -49,10 +49,11 @@ class IngressCollectionTests(unittest.TestCase):
                     comparison.finish('INCONCLUSIVE', observations_collected=True, input_count=input_count)
                     expected = {'baseline', 'baseline-replay', 'comparison'}
                     code = finish_collection(run, expected, comparison, 1)
-                summary = json.loads((Path(temp) / 'summary.json').read_text())
+                summary = json.loads((Path(temp) / 'collection-summary.json').read_text())
+                run_summary = json.loads((Path(temp) / summary['run_summary']).read_text())
                 passed = baseline == replay == 'PASS' and input_count == 1
                 self.assertEqual(code, 0 if passed else 1)
-                self.assertEqual(summary['result'], 'INCONCLUSIVE' if baseline == 'PASS' else 'FAIL')
+                self.assertEqual(run_summary['result'], 'INCONCLUSIVE' if baseline == 'PASS' else 'FAIL')
                 self.assertEqual(summary['execution_result'], 'PASS' if passed else 'INCOMPLETE')
                 self.assertEqual(summary['functional_observations'], 'PASS' if input_count else 'INCOMPLETE')
                 self.assertEqual(summary['functional_coverage'], 'INCONCLUSIVE')

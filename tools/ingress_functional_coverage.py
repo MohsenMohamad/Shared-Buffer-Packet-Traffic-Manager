@@ -77,9 +77,14 @@ def finish_collection(run, expected_cases, comparison, expected_inputs):
                     and all(case.data.get('result') == 'PASS' for case in run.cases if case is not comparison))
     if not execution_ok and all(case.data.get('result') in ('PASS', 'INCONCLUSIVE') for case in run.cases):
         Case(run, 'collection-validation').finish('NOT_RUN', 'Incomplete registered simulation or observation set')
-    run.finish(execution_result='PASS' if execution_ok else 'INCOMPLETE',
-               functional_observations='PASS' if collected else 'INCOMPLETE', functional_coverage='INCONCLUSIVE',
-               functional_inputs={'completed': input_count, 'required': expected_inputs},
-               native_coverage='NOT_RUN', production_qualification='NOT_RUN',
-               missing_cases=sorted(expected_cases - observed), unexpected_cases=sorted(observed - expected_cases))
+    run.finish()
+    collection = dict(schema_version=1, execution_result='PASS' if execution_ok else 'INCOMPLETE',
+                      functional_observations='PASS' if collected else 'INCOMPLETE', functional_coverage='INCONCLUSIVE',
+                      functional_inputs={'completed': input_count, 'required': expected_inputs},
+                      native_coverage='NOT_RUN', production_qualification='NOT_RUN',
+                      missing_cases=sorted(expected_cases - observed), unexpected_cases=sorted(observed - expected_cases),
+                      run_summary='summary.json')
+    result_path = run.path / 'collection-summary.json'
+    result_path.write_text(json.dumps(collection, indent=2) + '\n')
+    print(f'Partial simulation execution {collection["execution_result"]}: {result_path}', flush=True)
     return 0 if execution_ok else 1
