@@ -326,6 +326,13 @@ jobs:
               make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$tx_options --formal cover --formal-depth 48" || result=1
             done
           fi
+          if [[ "$group" == cleanup-mark ]]; then
+            for mark_group in abort-reservation abort-installation; do
+              mark_options="--candidate-revision $TM20_CANDIDATE --property-group $mark_group --profile $profile --latency $latency --timeout 600"
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$mark_options --formal prove --formal-depth 6" || result=1
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$mark_options --formal cover --formal-depth 48" || result=1
+            done
+          fi
           exit "$result"
 
       - name: Challenge the independent checker with a disposable RTL mutation
