@@ -11,10 +11,17 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'tools'))
 from evidence import Case, Run
 from ingress_functional_coverage import finish_collection
-from multi_egress_ingress import cases, PROFILES, REGISTRY
+from multi_egress_ingress import cases, DIRECTED_CASES, MUTATION_NEIGHBORS, MUTATIONS, PROFILES, REGISTRY
 
 
 class IngressCollectionTests(unittest.TestCase):
+    def test_each_mutation_has_a_distinct_registered_legal_neighbor(self):
+        plants = json.loads((ROOT / MUTATIONS).read_text())
+        for name, plant in plants.items():
+            with self.subTest(name=name):
+                self.assertIn(plant['neighbor'], (*DIRECTED_CASES, *MUTATION_NEIGHBORS))
+                self.assertNotEqual(plant['neighbor'], plant['workload'])
+
     def test_frozen_simulation_selection_keeps_replay_and_soak_obligations(self):
         registry = json.loads((ROOT / REGISTRY).read_text())
         args = SimpleNamespace(supplemental_performance=False, performance=False, workload=None,

@@ -278,8 +278,9 @@
             super.write(item);
         endfunction
 
-        function void verify();
+        function void verify(bit expect_tx = 1);
             string extra;
+            bit observed_transfer;
             $fclose(observed_file);
             if (replay_file != 0) begin
                 if ($fgets(extra, replay_file) != 0)
@@ -287,8 +288,11 @@
                 $fclose(replay_file);
                 `uvm_info("TM20_TX_REPLAY_EXACT", "Physical packet and transport observations match", UVM_NONE)
             end
-            if (transport_model.state_view() != '0 || transport_model.issued == 0 ||
-                transport_model.captured == 0 || transport_model.retired == 0)
-                `uvm_fatal("TRANSPORT_DRAIN", "Outstanding or empty TX slot observations")
+            observed_transfer = transport_model.issued != 0 || transport_model.captured != 0 ||
+                                transport_model.retired != 0;
+            if (transport_model.state_view() != '0 ||
+                (expect_tx && (transport_model.issued == 0 || transport_model.captured == 0 ||
+                               transport_model.retired == 0)) || (!expect_tx && observed_transfer))
+                `uvm_fatal("TRANSPORT_DRAIN", "TX slot observations violate the required traffic and drain")
         endfunction
     endclass

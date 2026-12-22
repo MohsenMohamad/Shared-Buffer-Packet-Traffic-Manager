@@ -103,8 +103,51 @@
         endtask
     endclass
 
+    class ingress_mutation_neighbor extends ingress_targeted_workload;
+        function new(string name = "ingress_mutation_neighbor");
+            super.new(name);
+        endfunction
+
+        task body();
+            ingress_ecn_plan plan = new;
+            int lane = ports - 1;
+            begin_targets();
+            if (workload_name inside {"mutation_idle_disabled", "mutation_idle_run"}) begin
+                repeat (8)
+                    sample_edge('1, workload_name == "mutation_idle_run");
+                if ((active_seen != 0) != (workload_name == "mutation_idle_run"))
+                    `uvm_fatal("MUTATION_NEIGHBOR", "Idle neighbor missed its required RUN state")
+                sample_edge('1, 0);
+                return;
+            end
+
+            plan.tag_seed = 16'h6270;
+            plan.payload_seed = 32'hc6a18f20;
+            sample_edge('1);
+            if (workload_name == "mutation_reject_only") begin
+                plan.egress = 255;
+                offers[lane] = wire_word(60, 0, plan, 0, 0);
+                offers[lane].beat.last = 1;
+                offers[lane].beat.keep = 8'h01;
+                sample_edge('1);
+            end else begin
+                // Service of the last physical ingress wraps the reset cursor to zero.
+                for (int beat = 0; beat < 8; beat++) begin
+                    offers[lane] = wire_word(60, beat, plan, 0, 0, lane * CLASS_COUNT);
+                    sample_edge('1);
+                end
+            end
+            offers = '0;
+            stop_when_drained(128);
+        endtask
+    endclass
+
     function automatic ingress_targeted_workload targeted_ingress(string name);
         case (name)
+            "mutation_idle_disabled", "mutation_idle_run", "mutation_reject_only", "mutation_cursor_last": begin
+                ingress_mutation_neighbor seq = new;
+                return seq;
+            end
             "older_write_younger_abort", "older_write_younger_neighbor": begin
                 ingress_older_write_younger_frame seq = new;
                 return seq;

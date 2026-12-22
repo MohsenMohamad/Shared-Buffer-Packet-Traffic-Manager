@@ -165,6 +165,9 @@ package ingress_candidate_test_pkg;
         task run_phase(uvm_phase phase);
             ingress_workload workload;
             ingress_targeted_workload targeted;
+            bit quiet_neighbor, mutation_neighbor;
+            quiet_neighbor = cfg.workload_name inside {"mutation_idle_disabled", "mutation_idle_run", "mutation_reject_only"};
+            mutation_neighbor = quiet_neighbor || cfg.workload_name == "mutation_cursor_last";
             phase.raise_objection(this);
             targeted = targeted_ingress(cfg.workload_name);
             if (performance != null) begin
@@ -205,8 +208,15 @@ package ingress_candidate_test_pkg;
             workload.start(streams.control);
             scoreboard.verify();
             if (packet_checker != null)
-                packet_checker.verify();
-            if (cfg.workload_name == "length_sweep")
+                packet_checker.verify(!quiet_neighbor);
+            if (mutation_neighbor) begin
+                int expected_frames = cfg.workload_name inside {"mutation_reject_only", "mutation_cursor_last"} ? 1 : 0;
+                if (counts.frames != expected_frames || counts.statuses != expected_frames || counts.aborts != 0 ||
+                    counts.grants != int'(!quiet_neighbor) ||
+                    counts.rejects != int'(cfg.workload_name == "mutation_reject_only") ||
+                    (packet_checker != null && packet_checker.reference.delivered_packets != int'(!quiet_neighbor)))
+                    `uvm_fatal("MUTATION_NEIGHBOR", "Legal neighbor did not produce its required outcomes")
+            end else if (cfg.workload_name == "length_sweep")
                 counts.verify_length_sweep(workload.max_frame);
             else if (cfg.workload_name inside {"abort_overlap", "abort_neighbor"}) begin
                 if (counts.frames != 2 || counts.grants != 2 || counts.aborts != 1 ||
@@ -244,7 +254,7 @@ package ingress_candidate_test_pkg;
             if (performance != null)
                 performance.verify();
             if ((packet_checker != null && (packet_checker.reference.finish() != "" ||
-                packet_checker.reference.delivered_packets == 0)) ||
+                (!quiet_neighbor && packet_checker.reference.delivered_packets == 0))) ||
                 uvm_report_server::get_server().get_severity_count(UVM_ERROR) != 0)
                 `uvm_fatal("PACKET_CHECKS", "Production packet checking did not complete successfully")
             if (observed_bins != null)

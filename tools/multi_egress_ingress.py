@@ -32,6 +32,7 @@ TARGETED_CASES = tuple(f'targeted_{family}_{category}' for family in TARGETED_FA
 REJECTED_DRAIN_CASES = ('rejected_drain_neighbor', 'rejected_drain_overlap')
 DIRECTED_CASES = ('length_sweep', 'abort_neighbor', 'abort_overlap', *REJECTED_DRAIN_CASES,
                   'status_metadata_reuse', 'older_write_younger_abort', 'older_write_younger_neighbor')
+MUTATION_NEIGHBORS = ('mutation_idle_disabled', 'mutation_idle_run', 'mutation_reject_only', 'mutation_cursor_last')
 SUPPLEMENTAL_PERFORMANCE = {
     'primary': ('perf-offset', 'perf-independent', 'perf-rotate', 'perf-stall',
                 'perf-incast-short', 'perf-incast-long', 'perf-queue-shape', 'perf-port-shape',
@@ -259,7 +260,7 @@ def cases(args, registry, boundary, profile):
         for workload in REJECTED_DRAIN_CASES:
             yield workload, 17, 1, False
         return
-    if args.workload in DIRECTED_CASES:
+    if args.workload in (*DIRECTED_CASES, *MUTATION_NEIGHBORS):
         yield args.workload, 17, 1, False
         return
     if args.workload in TARGETED_CASES:
@@ -319,9 +320,8 @@ def mutation_trial(run, args, root, identity, uvm, plant):
     if mutant:
         simulate(run, args, mutant, f'store-mutation-{args.mutation}', plant['workload'], 17, 1,
                  mutation=plant, clean=control)
-        if 'neighbor' in plant:
-            simulate(run, args, mutant, f'store-mutation-{args.mutation}-neighbor', plant['neighbor'], 17, 1,
-                     mutation=plant, expect_mutation=False)
+        simulate(run, args, mutant, f'store-mutation-{args.mutation}-neighbor', plant['neighbor'], 17, 1,
+                 mutation=plant, expect_mutation=False)
     else:
         Case(run, args.mutation).finish('NOT_RUN', 'Disposable candidate did not build')
     for trace in control.values():
@@ -361,7 +361,8 @@ def main(argv=None):
     parser.add_argument('--profile', choices=PROFILES)
     parser.add_argument('--latency', type=int, choices=(1, 2))
     parser.add_argument('--boundary', choices=registry['boundaries'])
-    parser.add_argument('--workload', choices=[*registry['workloads'], *DIRECTED_CASES, *TARGETED_CASES, 'closure_hazards', 'rejected_drain_pair'])
+    parser.add_argument('--workload', choices=[*registry['workloads'], *DIRECTED_CASES, *MUTATION_NEIGHBORS,
+                                               *TARGETED_CASES, 'closure_hazards', 'rejected_drain_pair'])
     parser.add_argument('--seed', type=int, choices=[*registry['seeds'], long_run['seed']])
     parser.add_argument('--smoke', action='store_true')
     parser.add_argument('--performance', action='store_true')
@@ -426,7 +427,7 @@ def main(argv=None):
         args.profile = 'primary'
     if (args.smoke or args.directed) and (args.workload or args.seed or (args.smoke and args.directed)):
         parser.error('Select one registered smoke, directed, or individual case')
-    if ((args.workload in (*DIRECTED_CASES, 'rejected_drain_pair') or
+    if ((args.workload in (*DIRECTED_CASES, *MUTATION_NEIGHBORS, 'rejected_drain_pair') or
          (args.workload and args.workload.endswith('_directed'))) and args.seed):
         parser.error('Directed witnesses use seed 17')
 
