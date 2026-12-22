@@ -384,6 +384,18 @@
             "gate": "${{ fromJSON(needs.policy.outputs.block_gates) }}"
           }
         },
+        "ingress-simulation-parts": {
+          "class": "executor",
+          "matrix": {
+            "include": "${{ fromJSON(needs.policy.outputs.ingress_parts) }}"
+          }
+        },
+        "ingress-simulation-scans": {
+          "class": "executor",
+          "matrix": {
+            "gate": "${{ fromJSON(needs.policy.outputs.ingress_scans) }}"
+          }
+        },
         "memory-tx-qualification": {
           "class": "hosted",
           "campaign": "memory",

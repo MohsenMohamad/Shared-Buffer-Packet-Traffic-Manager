@@ -10,7 +10,7 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'tools'))
-from ci_policy import DEDICATED_BRANCH, complete_paths, paths_between, plan, qualification, request
+from ci_policy import DEDICATED_BRANCH, INGRESS_SPLIT_GATES, complete_paths, paths_between, plan, qualification, request
 from ci_dependencies import REGISTRY
 from ci_registration import INGRESS_DISPATCH, campaigns, ingress_dispatch_gates
 from check_light import syntax, units
@@ -89,7 +89,8 @@ class PolicyTests(unittest.TestCase):
                  for job, requested in selection['expected'].items()}
         needs['policy']['outputs'] = {'plan': json.dumps(selection)}
         jobs = [{'name': name, 'conclusion': 'success'} for name in selection['matrix']]
-        names = {'repository', 'capability', 'block-gates', 'memory-tx-qualification'}
+        names = {'repository', 'capability', 'block-gates', 'memory-tx-qualification',
+                 'ingress-simulation-parts', 'ingress-simulation-scans'}
         physical = [job if job != 'prepare' else 'prepare-toolchain'
                     for job, selected in selection['expected'].items() if selected and job not in names]
         jobs.extend({'name': name, 'conclusion': 'success'} for name in
@@ -137,12 +138,16 @@ class PolicyTests(unittest.TestCase):
                 event = {'inputs': {'ci_tier': group, 'scheduler_safety': 'partitioned',
                                     'memory_tx_final_qualification': 'false'}}
                 selection = plan('workflow_dispatch', event, [REGISTRY], None, ROOT)
-                gates = set(selection['block_gates'])
+                gates = set(selection['block_gates']) | set(selection['ingress_scans'])
                 self.assertEqual(len(gates), count)
                 self.assertFalse(gates & all_ingress)
                 all_ingress.update(gates)
-                self.assertEqual({name for name, enabled in selection['expected'].items() if enabled},
-                                 {'repository', 'policy', 'prepare', 'block-gates'})
+                expected = {'repository', 'policy', 'prepare', 'block-gates'}
+                if group == 'ingress-simulation':
+                    expected.update(('ingress-simulation-parts', 'ingress-simulation-scans'))
+                    self.assertEqual({(part['gate'], part['part']) for part in selection['ingress_parts']},
+                                     {(gate, part) for gate in INGRESS_SPLIT_GATES for part in ('first', 'second')})
+                self.assertEqual({name for name, enabled in selection['expected'].items() if enabled}, expected)
                 self.assertEqual({suite for suite, scope in selection['scopes'].items() if scope['requested']},
                                  {'ingress'})
                 if group == 'ingress-formal':
@@ -153,6 +158,30 @@ class PolicyTests(unittest.TestCase):
         self.assertEqual(normal['tier'], 3)
         self.assertTrue(normal['expected']['ingress-preparation'])
         self.assertTrue(normal['expected']['capability'])
+        self.assertFalse(normal['expected']['ingress-simulation-parts'])
+        self.assertFalse(normal['expected']['ingress-simulation-scans'])
+
+    def test_ingress_archive_requires_only_exact_comparison_jobs(self):
+        event = {'inputs': {'ci_tier': 'ingress-simulation', 'ingress_observation_run': '51047671218'}}
+        selection = plan('workflow_dispatch', event, None, None, ROOT)
+        self.assertEqual(selection['ingress_archive'], '51047671218')
+        self.assertFalse(selection['block_gates'])
+        self.assertFalse(selection['ingress_parts'])
+        self.assertEqual(selection['matrix'], [f'block-gate-{gate}-comparison' for gate in INGRESS_SPLIT_GATES])
+        needs, jobs = self.results(selection)
+        self.assertTrue(qualification(needs, jobs, selection)[0])
+        self.assertFalse(qualification(needs, jobs[1:], selection)[0])
+        for choice, source in (('ingress-native', '51047671218'), ('ingress-simulation', '../run')):
+            with self.assertRaises(ValueError):
+                request('workflow_dispatch', {'inputs': {'ci_tier': choice, 'ingress_observation_run': source}}, None)
+
+        selection = plan('workflow_dispatch', {'inputs': {'ci_tier': 'ingress-simulation',
+                                                            'ingress_split_only': 'true'}}, None, None, ROOT)
+        self.assertFalse(selection['block_gates'])
+        self.assertEqual(len(selection['ingress_parts']), 4)
+        self.assertEqual(len(selection['matrix']), 6)
+        with self.assertRaises(ValueError):
+            request('workflow_dispatch', {'inputs': dict(event['inputs'], ingress_split_only=True)}, None)
 
     def test_ingress_dispatch_rejects_empty_unknown_and_incompatible_requests(self):
         for choice in ('', None, 'ingress-all', 'ingress-simulation,ingress-native'):

@@ -9,10 +9,11 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'tools'))
-from evidence import Case, Run
-from ingress_functional_coverage import finish_collection
+from evidence import Case, Run, sha
+from ingress_functional_coverage import archived_observations, finish_collection, PREPARATION, SOURCES
 from ingress_native_coverage import exclusion
-from multi_egress_ingress import cases, DIRECTED_CASES, MUTATION_NEIGHBORS, MUTATIONS, PROFILES, REGISTRY
+from multi_egress_ingress import (cases, DIRECTED_CASES, MUTATION_NEIGHBORS, MUTATIONS, PROFILES, REGISTRY,
+                                 simulation_partitions)
 
 
 class IngressCollectionTests(unittest.TestCase):
@@ -48,6 +49,10 @@ class IngressCollectionTests(unittest.TestCase):
             for _ in latencies:
                 for profile in PROFILES:
                     rows = list(cases(args, registry, boundary, profile))
+                    partitions = simulation_partitions(rows, registry)
+                    self.assertEqual([len([case for case in cases_ if case[0] in registry['workloads'] and
+                                           case[1] in registry['seeds']]) for cases_ in partitions.values()], [50, 50])
+                    self.assertCountEqual([case for part in partitions.values() for case in part], rows)
                     self.assertEqual(len(rows), len({(workload, seed) for workload, seed, _, _ in rows}))
                     frozen = [(workload, seed, replay) for workload, seed, edges, replay in rows
                               if workload in registry['workloads'] and edges == registry['run_edges']]
@@ -58,6 +63,42 @@ class IngressCollectionTests(unittest.TestCase):
                     totals[2] += sum(replay for _, _, replay in frozen)
                     totals[3] += sum(edges == registry['long_contention']['run_edges'] for _, _, edges, _ in rows)
         self.assertEqual(totals, [12, 1200, 60, 8])
+
+    def test_archive_requires_every_case_and_matching_reader_identity(self):
+        config = 'store-primary-l1'
+        identity = dict(dv_revision='a' * 40, production_revision='b' * 40, effective_tree='c' * 40,
+                        dirty=False, result='PASS')
+        files = [PREPARATION / (source + '.sv') for source in SOURCES] + [PREPARATION / 'coverage_stream.py']
+        parts = {'first': [('mixed', 17, 8192, True)], 'second': [('length_sweep', 17, 1, False)]}
+        with TemporaryDirectory() as temp:
+            directory = Path(temp)
+            for part, ((workload, seed, edges, cold),) in parts.items():
+                run = directory / ('artifact-' + part) / 'runs' / 'tm20-fixture'
+                binding = run / 'candidate-identity' / 'manifest.json'
+                binding.parent.mkdir(parents=True)
+                binding.write_text(json.dumps(dict(identity, source_digests={str(file): sha(ROOT / file)
+                                                                              for file in files})))
+                name = f'{config}-{workload}-{seed}'
+                for case in (name, name + '-replay') if cold else (name,):
+                    output = run / case
+                    output.mkdir()
+                    (output / 'manifest.json').write_text(json.dumps(dict(
+                        identity, test=case, parameters=dict(workload=workload, seed=seed, active_edges=edges))))
+                    for trace in ('observations.hex.gz', 'transport.hex.gz'):
+                        (output / trace).write_bytes(b'archived checked trace')
+            args = (directory, ROOT, config, identity['dv_revision'], identity['production_revision'], parts, {'mixed'})
+            traces, tree = archived_observations(*args)
+            self.assertEqual([trace['random'] for trace in traces], [True, False])
+            self.assertEqual(tree, identity['effective_tree'])
+            replay = next(directory.rglob('*-replay/manifest.json'))
+            record = json.loads(replay.read_text())
+            replay.write_text(json.dumps(dict(record, result='FAIL')))
+            with self.assertRaisesRegex(ValueError, 'Unchecked or mismatched archived case'):
+                archived_observations(*args)
+            replay.write_text(json.dumps(record))
+            binding.write_text(json.dumps(dict(identity, source_digests={})))
+            with self.assertRaisesRegex(ValueError, 'frozen reader identity mismatch'):
+                archived_observations(*args)
 
     def test_coverage_remains_inconclusive_and_failed_or_missing_cases_fail_execution(self):
         for baseline, replay, input_count in (('PASS', 'PASS', 1), ('FAIL', 'NOT_RUN', 1),

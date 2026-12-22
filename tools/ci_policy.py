@@ -19,6 +19,8 @@ MEMORY_TX = 'memory-tx-qualification'
 FINAL_GATE = 'memory-tx-final-gate'
 NATIVE_REVIEW = 'memory-tx-native-review'
 DEDICATED_BRANCH = 'dv/multi-egress-memory-tx-qualification'
+INGRESS_SPLIT_GATES = ('ingress-sim-ram-primary-2', 'ingress-sim-store-primary-1')
+INGRESS_PARTS = ('first', 'second')
 
 
 def pr_revisions(event, root):
@@ -60,6 +62,13 @@ def request(name, event, paths):
         final = inputs.get('memory_tx_final_qualification') in (True, 'true')
         baseline, archive = (inputs.get(f'memory_tx_native_{field}') for field in ('baseline', 'source'))
         choice = inputs.get('ci_tier', 'complete')
+        archive_run = inputs.get('ingress_observation_run', '')
+        split_only = inputs.get('ingress_split_only') in (True, 'true')
+        if archive_run and (choice != 'ingress-simulation' or split_only or
+                            not isinstance(archive_run, str) or not re.fullmatch(r'[1-9][0-9]*', archive_run)):
+            raise ValueError('Ingress observation replay requires a numeric run ID and the simulation route')
+        if split_only and choice != 'ingress-simulation':
+            raise ValueError('Partition selection requires the ingress simulation route')
         if choice in INGRESS_DISPATCH:
             if (any((final, baseline, archive, inputs.get('pool_candidate_revision'),
                      inputs.get('queue_candidate_revision')))
@@ -151,6 +160,20 @@ def plan(name, event, paths, revisions, root):
     partial = route in INGRESS_DISPATCH
     if partial:
         blocks = ingress_dispatch_gates(registry, route)
+    ingress_scans = []
+    ingress_parts = []
+    ingress_archive = ''
+    if route == 'ingress-simulation':
+        if not set(INGRESS_SPLIT_GATES) <= set(blocks):
+            raise ValueError('The split ingress simulation gates must be registered')
+        ingress_scans = list(INGRESS_SPLIT_GATES)
+        ingress_archive = event['inputs'].get('ingress_observation_run', '')
+        if ingress_archive:
+            blocks = []
+        else:
+            blocks = ([] if event['inputs'].get('ingress_split_only') in (True, 'true') else
+                      [gate for gate in blocks if gate not in INGRESS_SPLIT_GATES])
+            ingress_parts = [dict(gate=gate, part=part) for gate in ingress_scans for part in INGRESS_PARTS]
     if ('scheduler' in selected and tier >= 2
             and event.get('inputs', {}).get('scheduler_safety') == 'composed'):
         blocks.extend(registry['scheduler'].get('composed', []))
@@ -160,10 +183,13 @@ def plan(name, event, paths, revisions, root):
             else 'complete' if MEMORY_TX in jobs or final else 'independent' if tier >= 2 else 'light')
     expected = {'repository': True, 'policy': True, 'prepare': tier > 0,
                 'capability': bool(cap), 'block-gates': bool(blocks),
+                'ingress-simulation-parts': bool(ingress_parts), 'ingress-simulation-scans': bool(ingress_scans),
                 **{job: job in jobs for job in normal_jobs},
                 MEMORY_TX: mode in ('complete', 'coverage'), NATIVE_REVIEW: final or mode in ('coverage', 'archive'),
                 FINAL_GATE: final}
     matrix = [f'{prefix}-{case}' for prefix, cases in (('capability', cap), ('block-gate', blocks)) for case in cases]
+    matrix.extend(f'block-gate-{item["gate"]}-{item["part"]}' for item in ingress_parts)
+    matrix.extend(f'block-gate-{gate}-comparison' for gate in ingress_scans)
     if expected[MEMORY_TX]:
         memory_matrix = execution['workflows']['toolchain.yml'][MEMORY_TX]['matrix']
         coverage, complete = [json.loads(value) for value in re.findall(r"'(\[[^']+\])'", memory_matrix['boundary'])]
@@ -188,6 +214,7 @@ def plan(name, event, paths, revisions, root):
                          'reason': why, 'paths': affected[suite]}
     return dict(tier=tier, requested_tier=requested, reason=reason, route=route, capability=cap, block_gates=blocks,
                 memory_tx=mode, memory_tx_final=final, expected=expected, matrix=matrix, scopes=scopes,
+                ingress_parts=ingress_parts, ingress_scans=ingress_scans, ingress_archive=ingress_archive,
                 jobs=sorted(jobs & set(normal_jobs)))
 
 
@@ -269,7 +296,7 @@ def write_summary(message, selection=None, jobs=()):
         if selection:
             if selection['route'] in INGRESS_DISPATCH:
                 stream.write(f'\nPartial campaign **{selection["route"]}**. '
-                             f'{len(selection["block_gates"])} registered shards requested.\n\n')
+                             f'{len(selection["matrix"])} registered jobs requested.\n\n')
             else:
                 stream.write(f'\nRequested tier **{selection["requested_tier"]}**, selected tier **{selection["tier"]}** '
                              f'({selection["route"]}). {selection["reason"]}.\n\n')
@@ -320,7 +347,8 @@ def main():
     except (KeyError, TypeError, OSError, ValueError, subprocess.SubprocessError) as error:
         print('Diff unavailable:', error)
     selection = plan(name, event, paths, revisions, root)
-    output = {key: selection[key] for key in ('capability', 'block_gates', 'memory_tx', 'memory_tx_final', 'jobs')}
+    output = {key: selection[key] for key in ('capability', 'block_gates', 'memory_tx', 'memory_tx_final', 'jobs',
+                                              'ingress_parts', 'ingress_scans', 'ingress_archive')}
     output['prepare'] = selection['expected']['prepare']
     output['ingress_partial'] = selection['route'] in INGRESS_DISPATCH
     output['ingress_collection'] = selection['route'] == 'ingress-simulation'

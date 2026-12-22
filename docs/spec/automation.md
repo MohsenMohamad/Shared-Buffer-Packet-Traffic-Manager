@@ -93,6 +93,14 @@ with other qualification routes. The simulation artifacts report checked executi
 and observation collection separately from the functional coverage verdict.
 All complete qualification gates and coverage obligations still apply.
 
+The scoped simulation splits the two primary configurations that reached the
+90-minute limit into alternating seed cohorts. Directed and extension workloads
+are divided in registered order. Exact replays stay with their baselines, and
+both partitions feed one frozen SV coverage comparison per configuration.
+`ingress_split_only` limits the dispatch to those two configurations.
+`ingress_observation_run` instead compares their checked observations from a
+prior unpartitioned run and validates the archived DV, RTL, and case identities.
+
 ### Register a campaign
 
 Register each hardware block, hosted campaign, job and executable matrix

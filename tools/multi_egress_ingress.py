@@ -18,7 +18,8 @@ from evidence import Case, IGNORED, ROOT, Run, completed, output, sha
 from hdl_dependencies import GitInputs, WorktreeInputs, hdl_dependencies
 from ingress_native_coverage import review
 from ingress_formal import FORMAL_MUTATIONS, PROPERTY_GROUP, run_formal
-from ingress_functional_coverage import finish_collection, functional_comparison
+from ingress_functional_coverage import (archived_observations, compare_checked_traces, finish_collection,
+                                         functional_comparison)
 from multi_egress_memory_tx import checked_toolchain
 
 REGISTRY = 'verification/multi-egress-ingress/campaigns.json'
@@ -295,6 +296,20 @@ def cases(args, registry, boundary, profile):
         yield 'contention', long_run['seed'], long_run['run_edges'], False
 
 
+def simulation_partitions(workloads, registry):
+    """Keep every cold replay in its baseline's deterministic partition."""
+    partitions = {'first': [], 'second': []}
+    first_seeds = set(registry['seeds'][::2])
+    for index, case in enumerate(workloads):
+        workload, seed, _, _ = case
+        if workload in registry['workloads']:
+            first = seed in first_seeds or seed == registry['long_contention']['seed']
+        else:
+            first = index % 2 == 0
+        partitions['first' if first else 'second'].append(case)
+    return partitions
+
+
 def simulate_pair(run, args, executable, config, workload, seed, edges, cold):
     name = f'{config}-{workload}-{seed}'
     baseline = simulate(run, args, executable, name, workload, seed, edges, retain_raw=cold)
@@ -372,6 +387,12 @@ def main(argv=None):
     parser.add_argument('--functional-comparison', action='store_true')
     parser.add_argument('--functional-collection', action='store_true',
                         help='Execute one full simulation shard and report coverage closure separately')
+    parser.add_argument('--simulation-part', choices=('first', 'second'))
+    parser.add_argument('--functional-archive', type=lambda value: Path(value).resolve())
+    parser.add_argument('--archive-dv')
+    parser.add_argument('--archive-run')
+    parser.add_argument('--archive-whole', action='store_true',
+                        help='Review a prior unpartitioned simulation artifact')
     parser.add_argument('--mutation', choices=mutations)
     parser.add_argument('--formal', choices=('bmc', 'prove', 'cover'))
     parser.add_argument('--formal-mutation', choices=formal_mutations)
@@ -386,11 +407,18 @@ def main(argv=None):
         return 64
     if args.latency is not None and args.boundary in ('standalone', 'pools'):
         parser.error('The component boundary has no read latency')
-    if args.functional_collection and (not args.profile or not args.boundary or
+    partial = (args.functional_collection, args.simulation_part, args.functional_archive)
+    if any(partial) and (sum(bool(value) for value in partial) != 1 or not args.profile or not args.boundary or
             (args.boundary in long_run['boundaries'] and args.latency is None) or
             any((args.performance, args.supplemental_performance, args.native_coverage, args.functional_comparison,
                  args.formal, args.formal_mutation, args.mutation, args.smoke, args.directed, args.workload, args.seed))):
         parser.error('Functional collection requires one complete simulation configuration')
+    if args.functional_archive:
+        if not (re.fullmatch(r'[0-9a-f]{40}', args.archive_dv or '') and
+                re.fullmatch(r'[1-9][0-9]*', args.archive_run or '')):
+            parser.error('Archived observations require the immutable DV revision and source run ID')
+    elif args.archive_dv or args.archive_run or args.archive_whole:
+        parser.error('Archive provenance is only valid when reviewing archived observations')
     if args.seed == long_run['seed'] and (args.workload != 'contention' or
             (args.boundary is not None and args.boundary not in long_run['boundaries'])):
         parser.error('The long seed selects contention at a composed boundary')
@@ -443,13 +471,20 @@ def main(argv=None):
     ])
     run.scope = 'Independent production ingress composition at the pinned RTL revision'
     comparison = None
-    if args.functional_collection:
+    if any(partial):
         name = f'{args.boundary}-{args.profile}-l{args.latency or 0}'
         workloads = list(cases(args, registry, args.boundary, args.profile))
+        partitions = simulation_partitions(workloads, registry)
+        if args.simulation_part:
+            workloads = partitions[args.simulation_part]
         baselines = [f'{name}-{workload}-{seed}' for workload, seed, _, _ in workloads]
-        expected_cases = {'candidate-identity', f'{name}-build', f'{name}-functional-build',
-                          f'{name}-functional-comparison', *baselines,
+        expected_cases = {'candidate-identity', f'{name}-build', *baselines,
                           *(f'{case}-replay' for case, (_, _, _, cold) in zip(baselines, workloads) if cold)}
+        if args.functional_collection:
+            expected_cases.update((f'{name}-functional-build', f'{name}-functional-comparison'))
+        elif args.functional_archive:
+            expected_cases = {'candidate-identity', 'archived-observations', f'{name}-functional-build',
+                              f'{name}-functional-comparison'}
     root = run.path / 'sources'
     binding = Case(run, 'candidate-identity')
     try:
@@ -467,23 +502,37 @@ def main(argv=None):
                        [args.latency] if args.latency else [1, 2])
         if args.mutation:
             mutation_trial(run, args, root, identity, uvm, mutations[args.mutation])
+        random_workloads = [*registry['workloads'], 'closure_hazards',
+                            *(case for case in TARGETED_CASES if case.endswith('_random'))]
+        if args.functional_archive:
+            source = Case(run, 'archived-observations')
+            tree, _ = combined_tree(root, args.candidate_revision, args.archive_dv)
+            traces, archived_tree = archived_observations(
+                args.functional_archive, root, name, args.archive_dv, args.candidate_revision,
+                {'whole': workloads} if args.archive_whole else partitions, random_workloads,
+            )
+            if tree != archived_tree:
+                raise ValueError('Archived effective tree does not match the recorded DV and RTL revisions')
+            source.finish('PASS', observation_dv_revision=args.archive_dv, observation_effective_tree=archived_tree,
+                          observation_run=args.archive_run, input_count=len(traces))
+            comparison = compare_checked_traces(run, args, root, name, PROFILES[args.profile], traces)
         boundaries = registry['boundaries'] if args.seed != long_run['seed'] else long_run['boundaries']
-        for boundary in (() if args.formal or args.mutation else ([args.boundary] if args.boundary else boundaries)):
+        for boundary in (() if args.formal or args.mutation or args.functional_archive else
+                         ([args.boundary] if args.boundary else boundaries)):
             for profile in ([args.profile] if args.profile else PROFILES):
                 for latency in ([args.latency] if args.latency else registry['boundaries'][boundary]):
                     executable = build(run, args, root, identity, uvm, profile, latency, boundary)
                     if executable:
                         name = f'{boundary}-{profile}-l{latency}'
+                        selected_cases = workloads if args.simulation_part else cases(args, registry, boundary, profile)
                         with ThreadPoolExecutor(max_workers=args.jobs) as workers:
                             tasks = [workers.submit(simulate_pair, run, args, executable, name, *case)
-                                     for case in cases(args, registry, boundary, profile)]
+                                     for case in selected_cases]
                             for task in tasks:
                                 task.result()
                         if args.native_coverage:
                             native_review(run, name, profile, latency, boundary)
                         if args.functional_comparison or args.functional_collection:
-                            random_workloads = [*registry['workloads'], 'closure_hazards',
-                                                *(case for case in TARGETED_CASES if case.endswith('_random'))]
                             comparison = functional_comparison(run, args, root, name, PROFILES[profile], random_workloads)
     except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
         failure = binding if 'result' not in binding.data else Case(run, 'execution')
@@ -491,8 +540,11 @@ def main(argv=None):
     finally:
         if root.is_dir():
             git(ROOT, 'worktree', 'remove', str(root))
-    if args.functional_collection:
+    if args.functional_collection or args.functional_archive:
         return finish_collection(run, expected_cases, comparison, len(baselines))
+    if args.simulation_part and (not workloads or {case.data['test'] for case in run.cases} != expected_cases
+                                or len(run.cases) != len(expected_cases)):
+        Case(run, 'partition-validation').finish('NOT_RUN', 'Incomplete registered simulation partition')
     return run.finish()
 
 

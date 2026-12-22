@@ -50,7 +50,8 @@ class WorkflowTests(unittest.TestCase):
         consumers = {name for name, body in self.jobs.items()
                      if 'needs.prepare.outputs.artifact' in body and name != 'cleanup-handoff'}
         self.assertEqual(consumers, {'capability', 'block-gates', 'pool-preparation', 'queue-qualification',
-                                     'memory-tx-qualification', 'ingress-preparation'})
+                                     'memory-tx-qualification', 'ingress-preparation',
+                                     'ingress-simulation-parts', 'ingress-simulation-scans'})
         summary = self.jobs['full-ci-summary']
         dependencies = re.search(r'^    needs: \[([^]]+)\]$', summary, re.M).group(1)
         self.assertTrue(consumers <= set(dependencies.split(', ')))
@@ -114,7 +115,9 @@ class WorkflowTests(unittest.TestCase):
         self.assertNotIn('ingress-collection', self.jobs['capability'])
         simulation = hardware.split('id: campaign-ingress-simulation', 1)[1].split('      - name:', 1)[0]
         self.assertIn('coverage=--functional-comparison', simulation)
-        self.assertIn('if [[ "$INGRESS_COLLECTION" == true ]]; then\n            coverage=--functional-collection', simulation)
+        self.assertIn('coverage=--functional-collection', simulation)
+        self.assertIn('coverage="--simulation-part $INGRESS_PART"', simulation)
+        self.assertIn('coverage="--functional-archive ', simulation)
         self.assertEqual(simulation.count('make multi-egress-ingress-candidate'), 1)
 
     def test_scoped_dispatch_publishes_a_distinct_check_context(self):

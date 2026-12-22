@@ -37,6 +37,14 @@ on:
         type: choice
         default: partitioned
         options: [partitioned, composed]
+      ingress_observation_run:
+        description: Prior simulation run ID to rescan the two split configurations
+        type: string
+        required: false
+      ingress_split_only:
+        description: Run only the two partitioned simulation configurations
+        type: boolean
+        default: false
 permissions:
   contents: read
   actions: read
@@ -59,6 +67,9 @@ jobs:
       memory_tx_final: ${{ steps.decision.outputs.memory_tx_final }}
       ingress_collection: ${{ steps.decision.outputs.ingress_collection }}
       ingress_partial: ${{ steps.decision.outputs.ingress_partial }}
+      ingress_parts: ${{ steps.decision.outputs.ingress_parts }}
+      ingress_scans: ${{ steps.decision.outputs.ingress_scans }}
+      ingress_archive: ${{ steps.decision.outputs.ingress_archive }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -184,6 +195,33 @@ jobs:
       gate: ${{ matrix.gate }}
       artifact: ${{ needs.prepare.outputs.artifact }}
       ingress-collection: ${{ needs.policy.outputs.ingress_collection == 'true' }}
+  ingress-simulation-parts:
+    needs: [policy, prepare]
+    if: ${{ needs.policy.outputs.ingress_parts != '' && needs.policy.outputs.ingress_parts != '[]' }}
+    name: block-gate-${{ matrix.gate }}-${{ matrix.part }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.policy.outputs.ingress_parts) }}
+    uses: ./.github/workflows/hardware-job.yml
+    with:
+      gate: ${{ matrix.gate }}
+      artifact: ${{ needs.prepare.outputs.artifact }}
+      ingress-part: ${{ matrix.part }}
+  ingress-simulation-scans:
+    needs: [policy, prepare, ingress-simulation-parts]
+    if: ${{ always() && needs.prepare.result == 'success' && needs.policy.outputs.ingress_scans != '' && needs.policy.outputs.ingress_scans != '[]' && (needs.ingress-simulation-parts.result == 'success' || (needs.ingress-simulation-parts.result == 'skipped' && needs.policy.outputs.ingress_archive != '')) }}
+    name: block-gate-${{ matrix.gate }}-comparison
+    strategy:
+      fail-fast: false
+      matrix:
+        gate: ${{ fromJSON(needs.policy.outputs.ingress_scans) }}
+    uses: ./.github/workflows/hardware-job.yml
+    with:
+      gate: ${{ matrix.gate }}
+      artifact: ${{ needs.prepare.outputs.artifact }}
+      ingress-scan: true
+      ingress-observation-run: ${{ needs.policy.outputs.ingress_archive }}
   pool-preparation:
     needs: [policy, prepare]
     if: ${{ contains(fromJSON(needs.policy.outputs.jobs || '[]'), 'pool-preparation') }}
@@ -665,7 +703,7 @@ jobs:
   full-ci-summary:
     name: ${{ needs.policy.outputs.ingress_partial == 'true' && 'partial-ingress-summary' || 'full-ci-summary' }}
     if: ${{ always() }}
-    needs: [repository, policy, prepare, capability, block-gates, pool-preparation, queue-qualification, ingress-preparation, memory-tx-qualification, memory-tx-native-review, memory-tx-final-gate]
+    needs: [repository, policy, prepare, capability, block-gates, ingress-simulation-parts, ingress-simulation-scans, pool-preparation, queue-qualification, ingress-preparation, memory-tx-qualification, memory-tx-native-review, memory-tx-final-gate]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
