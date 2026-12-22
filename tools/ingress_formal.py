@@ -14,7 +14,7 @@ PROPERTY_GROUP = {
     'cleanup-deadline': 11, 'drain-isolation': 12, 'stage-pointers': 13, 'status-fifo': 14,
     'capture-fifo': 15, 'drain-witness': 16, 'cleanup-release': 17, 'cleanup-physical-mark': 18,
     'allocation-offers': 19, 'pool-selection': 20, 'credit-deltas': 21, 'pool-credit-transitions': 22,
-    'stage-arrivals': 23, 'stage-grant-cadence': 24, 'tx-due-route': 25,
+    'stage-arrivals': 23, 'stage-grant-cadence': 24, 'tx-due-route': 25, 'tx-read-service': 26,
 }
 TOP = 'ingress_production_formal'
 HARNESS = f'formal/multi_egress_ingress/{TOP}.sv'

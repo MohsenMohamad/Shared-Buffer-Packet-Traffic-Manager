@@ -1,3 +1,55 @@
+    if (CHECK_GROUP inside {5, 26}) begin : g_tx_read_service
+        import tm_memory_tx_pkg::*;
+        wire tx_issue_t issued = dut.pooled.system.issue;
+        wire [N_TX-1:0] eligible = dut.pooled.system.controller.eligible;
+        tx_id_t cursor, winner;
+        logic served;
+
+        always_comb begin
+            winner = '0;
+            served = 0;
+            for (int distance = 0; distance < N_TX; distance++) begin
+                tx_id_t lane;
+                lane = tx_id_t'((int'(cursor) + distance) % N_TX);
+                if (eligible[lane] && !served) begin
+                    winner = lane;
+                    served = 1;
+                end
+            end
+        end
+        always @(posedge clk or negedge rst_n) begin
+            if (!rst_n)
+                cursor <= '0;
+            else if (served)
+                cursor <= tx_id_t'((int'(winner) + 1) % N_TX);
+        end
+        always @(posedge clk) if (history && rst_n) begin
+            a_read_cursor_history: assert (dut.pooled.system.controller.arbiter.cursor == cursor);
+            a_issue_first_eligible: assert (issued.enable == served && (!served || issued.egress == winner));
+            a_issue_only_in_run: assert (!issued.enable || active);
+            c_read_arbiter_contention: cover (served && $countones(eligible) > 1);
+        end
+
+        for (genvar p = 0; p < N_TX; p++) begin : g_lane
+            logic [$clog2(N_TX+1)-1:0] waited;
+            wire delivered = issued.enable && issued.egress == tx_id_t'(p);
+            wire [31:0] distance = (p + N_TX - int'(cursor)) % N_TX;
+            always @(posedge clk or negedge rst_n) begin
+                if (!rst_n)
+                    waited <= '0;
+                else if (!eligible[p] || delivered)
+                    waited <= '0;
+                else
+                    waited <= waited + 1'b1;
+            end
+            always @(posedge clk) if (history && rst_n) begin
+                a_read_service_rank: assert (int'(waited) + int'(distance) < N_TX);
+                a_read_service_bound: assert (!eligible[p] || int'(waited) < N_TX - 1 || delivered);
+                c_continuous_request_waits_then_issues: cover (eligible[p] && delivered && waited != 0);
+            end
+        end
+    end
+
     if (CHECK_GROUP inside {5, 25}) begin : g_composed_tx
         import tm_memory_tx_pkg::*;
         typedef struct packed {
