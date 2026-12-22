@@ -280,7 +280,7 @@ def write_summary(message, selection=None, jobs=()):
                     stream.write(' — ' + ', '.join(json.dumps(path) for path in scope['paths']))
                 stream.write('\n')
         for job in jobs:
-            if job['name'] in ('full-ci-summary', 'cleanup-handoff'):
+            if job['name'] in ('full-ci-summary', 'partial-ingress-summary', 'cleanup-handoff'):
                 continue
             start, end, queued = (job.get(key) for key in ('started_at', 'completed_at', 'created_at'))
             def duration(first, last):
@@ -322,6 +322,7 @@ def main():
     selection = plan(name, event, paths, revisions, root)
     output = {key: selection[key] for key in ('capability', 'block_gates', 'memory_tx', 'memory_tx_final', 'jobs')}
     output['prepare'] = selection['expected']['prepare']
+    output['ingress_partial'] = selection['route'] in INGRESS_DISPATCH
     output['ingress_collection'] = selection['route'] == 'ingress-simulation'
     output['plan'] = selection
     with open(os.environ['GITHUB_OUTPUT'], 'a') as stream:

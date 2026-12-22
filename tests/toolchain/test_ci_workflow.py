@@ -117,6 +117,11 @@ class WorkflowTests(unittest.TestCase):
         self.assertIn('if [[ "$INGRESS_COLLECTION" == true ]]; then\n            coverage=--functional-collection', simulation)
         self.assertEqual(simulation.count('make multi-egress-ingress-candidate'), 1)
 
+    def test_scoped_dispatch_publishes_a_distinct_check_context(self):
+        self.assertIn("name: ${{ needs.policy.outputs.ingress_partial == 'true' && "
+                      "'partial-ingress-summary' || 'full-ci-summary' }}", self.jobs['full-ci-summary'])
+        self.assertIn('ingress_partial: ${{ steps.decision.outputs.ingress_partial }}', self.jobs['policy'])
+
     def test_exact_restore_is_identified_and_save_requires_success(self):
         prepare = self.jobs['prepare']
         self.assertIn('--restored-key', prepare)

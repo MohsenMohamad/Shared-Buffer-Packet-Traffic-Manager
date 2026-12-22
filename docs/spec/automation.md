@@ -88,8 +88,8 @@ Manual `ci_tier` choices `ingress-simulation`, `ingress-native`,
 `ingress-performance`, `ingress-formal` and `ingress-mutations` each select
 one group of registered production ingress gates at the dispatched DV commit.
 The gates use the production commit pinned in the TM20 registry. These runs
-report partial execution, use independent run IDs and cannot be combined with
-other qualification routes. The simulation artifacts report checked execution
+publish `partial-ingress-summary`, use independent run IDs and cannot be combined
+with other qualification routes. The simulation artifacts report checked execution
 and observation collection separately from the functional coverage verdict.
 All complete qualification gates and coverage obligations still apply.
 

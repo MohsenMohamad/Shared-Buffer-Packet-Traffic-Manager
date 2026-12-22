@@ -58,6 +58,7 @@ jobs:
       memory_tx: ${{ steps.decision.outputs.memory_tx }}
       memory_tx_final: ${{ steps.decision.outputs.memory_tx_final }}
       ingress_collection: ${{ steps.decision.outputs.ingress_collection }}
+      ingress_partial: ${{ steps.decision.outputs.ingress_partial }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -662,7 +663,7 @@ jobs:
       - name: Handoff ${{ steps.cleanup.outputs.status }}
         run: echo "Diagnostic and result artifacts are preserved."
   full-ci-summary:
-    name: full-ci-summary
+    name: ${{ needs.policy.outputs.ingress_partial == 'true' && 'partial-ingress-summary' || 'full-ci-summary' }}
     if: ${{ always() }}
     needs: [repository, policy, prepare, capability, block-gates, pool-preparation, queue-qualification, ingress-preparation, memory-tx-qualification, memory-tx-native-review, memory-tx-final-gate]
     runs-on: ubuntu-24.04
