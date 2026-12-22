@@ -218,6 +218,55 @@
         end
     end
 
+    if (CHECK_GROUP == 29) begin : g_assembly_position
+        for (genvar p = 0; p < N_RX; p++) begin : g_lane
+            `define TM20_ASSEMBLY_LANE dut.rx.g_ingress[p].lane
+            localparam int BEATS_PER_CELL = CELL_W / DATA_W;
+            localparam int WORD_WIDTH = $clog2(BEATS_PER_CELL);
+            localparam int POINTER_WIDTH = $clog2(RX_STAGING_CELLS);
+            logic [WORD_WIDTH-1:0] word_no;
+            cell_count_t cell_no;
+            wire accepted = `TM20_ASSEMBLY_LANE.assembly_write;
+            wire last = `TM20_ASSEMBLY_LANE.head.beat.last;
+            wire closes = accepted && (last || word_no == WORD_WIDTH'(BEATS_PER_CELL-1));
+            wire [POINTER_WIDTH-1:0] stage_address = `TM20_ASSEMBLY_LANE.stage_tail_q;
+
+            always @(posedge clk or negedge rst_n) begin
+                if (!rst_n) begin
+                    word_no <= '0;
+                    cell_no <= '0;
+                end else if (mark[p] || (accepted && last)) begin
+                    word_no <= '0;
+                    cell_no <= '0;
+                end else if (accepted) begin
+                    word_no <= closes ? '0 : word_no + 1'b1;
+                    if (closes)
+                        cell_no <= cell_no + cell_count_t'(1);
+                end
+            end
+
+            always @(posedge clk) if (history && rst_n) begin
+                a_position_registers_track_accepted_words: assert (`TM20_ASSEMBLY_LANE.word_q == word_no &&
+                    `TM20_ASSEMBLY_LANE.position_q == cell_no);
+                a_fresh_or_draining_context_has_no_partial_cell: assert (
+                    !(`TM20_ASSEMBLY_LANE.service_first_q || `TM20_ASSEMBLY_LANE.drain_q) ||
+                    (word_no == 0 && cell_no == 0));
+                a_word_from_accepted_assembly: assert (`TM20_ASSEMBLY_LANE.assembly_word == word_no);
+                a_cell_from_accepted_assembly: assert (`TM20_ASSEMBLY_LANE.assembly_position == cell_no);
+                a_assembly_closes_on_frame_or_cell_boundary: assert (`TM20_ASSEMBLY_LANE.assembly_close == closes);
+                if ($past(rst_n && closes)) begin
+                    a_closed_stage_records_position: assert (
+                        `TM20_ASSEMBLY_LANE.stage_metadata[$past(stage_address)].position == $past(cell_no));
+                    a_closed_stage_records_last: assert (
+                        `TM20_ASSEMBLY_LANE.stage_metadata[$past(stage_address)].final_cell == $past(last));
+                end
+                c_partial_final_cell_after_full_cell: cover (closes && last &&
+                    word_no < WORD_WIDTH'(BEATS_PER_CELL-1) && cell_no != 0);
+            end
+            `undef TM20_ASSEMBLY_LANE
+        end
+    end
+
     if (CHECK_GROUP == 28) begin : g_abort_installation
         for (genvar p = 0; p < N_RX; p++) begin : g_lane
             `define TM20_MARK_LANE dut.rx.g_ingress[p].lane
