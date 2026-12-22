@@ -218,6 +218,37 @@
         end
     end
 
+    if (CHECK_GROUP == 28) begin : g_abort_installation
+        for (genvar p = 0; p < N_RX; p++) begin : g_lane
+            `define TM20_MARK_LANE dut.rx.g_ingress[p].lane
+            wire wrote = ram_write.enable && dut.rx.write_grant.ingress == rx_id_t'(p);
+            wire staged_cell_t written = `TM20_MARK_LANE.staged_head;
+            wire status_slot_t live_slot = wrote ? written.slot : `TM20_MARK_LANE.chain_q.slot;
+            wire new_prefix = wrote && !written.final_cell;
+            wire live_prefix = wrote ? new_prefix : `TM20_MARK_LANE.chain_q.present;
+            wire moved = mark[p] && live_prefix && live_slot == `TM20_MARK_LANE.abort_slot;
+            wire cell_id_t first_address = wrote && written.position == 0 ?
+                ram_write.address : `TM20_MARK_LANE.chain_q.head;
+            wire cell_count_t length = wrote ? written.position + cell_count_t'(1) :
+                `TM20_MARK_LANE.chain_q.assigned;
+
+            always @(posedge clk) if (history && rst_n) begin
+                a_physical_write_matches_lane: assert (wrote == `TM20_MARK_LANE.write_take);
+                if ($past(rst_n && mark[p])) begin
+                    a_mark_installs_selected_prefix: assert (pending[p] &&
+                        cleanup_remaining[p] == ($past(moved) ? $past(length) : cell_count_t'(0)));
+                    a_mark_keeps_prefix_first_address: assert (!$past(moved) ||
+                        cleanup_head[p] == $past(first_address));
+                    a_mark_preserves_other_prefix: assert (`TM20_MARK_LANE.chain_q.present ==
+                        $past(live_prefix && !moved));
+                end
+                c_move_same_edge_write: cover (moved && wrote);
+                c_zero_prefix_preserves_other: cover (mark[p] && live_prefix && !moved);
+            end
+            `undef TM20_MARK_LANE
+        end
+    end
+
     if (CHECK_GROUP == 27) begin : g_abort_reservation
         for (genvar p = 0; p < N_RX; p++) begin : g_lane
             `define TM20_ABORT_LANE dut.rx.g_ingress[p].lane
