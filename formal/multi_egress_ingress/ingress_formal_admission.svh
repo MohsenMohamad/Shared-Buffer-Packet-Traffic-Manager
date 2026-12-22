@@ -182,3 +182,27 @@
             c_desc_abort_turnover: cover (seen_release && abort_release);
         end
     end
+    if (CHECK_GROUP == 30) begin : g_protected_minimum_bound
+        for (genvar node = 1; node < N_Q; node++) begin : g_subtree
+            localparam int LEVEL = $clog2(node + 1) - 1;
+            localparam int QUEUE_COUNT = N_Q >> LEVEL;
+            localparam int FIRST_QUEUE = (node - (1 << LEVEL)) * QUEUE_COUNT;
+            int unsigned total_minimum;
+            always_comb begin
+                total_minimum = 0;
+                for (int q = FIRST_QUEUE; q < FIRST_QUEUE + QUEUE_COUNT; q++)
+                    total_minimum += int'(policy[q].minimum);
+            end
+            always @(posedge clk) if (history && rst_n) begin
+                a_tree_sums_only_subtree_queues: assert (
+                    int'(dut.rx.admission.minimum_tree[node]) == total_minimum);
+                a_legal_subtree_total_fits_capacity: assert (total_minimum <= N_CELL);
+                if (node == 1) begin
+                    if ($past(rst_n && !active))
+                        a_stopped_policy_samples_empty_shared: assert (dut.rx.admission.empty_shared_q ==
+                            cell_count_t'(N_CELL - $past(total_minimum)));
+                    c_maximum_legal_protection: cover (active && total_minimum == N_CELL);
+                end
+            end
+        end
+    end

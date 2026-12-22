@@ -11,10 +11,27 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'tools'))
 from evidence import Case, Run
 from ingress_functional_coverage import finish_collection
+from ingress_native_coverage import exclusion
 from multi_egress_ingress import cases, DIRECTED_CASES, MUTATION_NEIGHBORS, MUTATIONS, PROFILES, REGISTRY
 
 
 class IngressCollectionTests(unittest.TestCase):
+    def test_native_minimum_tree_excludes_only_contract_unreachable_points(self):
+        registry = json.loads((ROOT / REGISTRY).read_text())
+        params = {'production_revision': registry['production_revision'], 'profile': 'small'}
+        point = {'f': 'rtl/multi_egress/tm_ingress_admission.sv', 'l': '52', 't': 'toggle', 'o': ''}
+        for tree in ('minimum_tree', 'deficit_tree'):
+            self.assertIsNotNone(exclusion(dict(point, o=f'{tree}[1][5]:0->1'), params))
+            self.assertIsNone(exclusion(dict(point, o=f'{tree}[1][4]:0->1'), params))
+        self.assertIsNone(exclusion(dict(point, o='minimum_tree[1][10]:0->1'), dict(params, profile='primary')))
+        self.assertIsNotNone(exclusion(dict(point, o='minimum_tree[1][11]:1->0'), dict(params, profile='primary')))
+        self.assertIsNotNone(exclusion(dict(point, l='91', t='branch', o='cond_else'), params))
+        expression = "((minimum_tree[(32'h8 * 32'sh0)[5:0]+:8] <= N_CELL[7:0])==0) => 0"
+        self.assertIsNotNone(exclusion(dict(point, l='90', t='expr', o=expression), params))
+        self.assertIsNone(exclusion(dict(point, l='90', t='expr', o=expression.replace(')==0', ')==1')), params))
+        self.assertIsNone(exclusion(dict(point, l='91', t='branch', o='cond_else'),
+                                    dict(params, production_revision='0' * 40)))
+
     def test_each_mutation_has_a_distinct_registered_legal_neighbor(self):
         plants = json.loads((ROOT / MUTATIONS).read_text())
         for name, plant in plants.items():

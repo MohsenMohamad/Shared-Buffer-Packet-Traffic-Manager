@@ -16,14 +16,24 @@ def in_scope(name):
 def exclusion(point, parameters):
     """Apply the contract bound to the reviewed production reduction tree."""
     if (parameters.get('production_revision') != '93aa7e8262b7733addc23b9d9189385547d41115' or
-            point['f'] != 'rtl/multi_egress/tm_ingress_admission.sv' or
-            point.get('l') != '52' or point['t'] != 'toggle'):
+            point['f'] != 'rtl/multi_egress/tm_ingress_admission.sv'):
         return None
     capacity = {'small': 16, 'primary': 1024}.get(parameters.get('profile'))
-    bit = re.fullmatch(r'deficit_tree\[\d+\]\[(\d+)\]:(?:0->1|1->0)', point['o'])
-    if capacity and bit and int(bit[1]) >= capacity.bit_length():
-        return ('Each deficit is bounded by its sampled protected minimum and fixed mode stores zero. '
-                f'Every subtree sum is bounded by the contractual sum of protected minima ({capacity} cells).')
+    if capacity is None:
+        return None
+    line, kind, observation = point.get('l'), point['t'], point['o']
+    if line == '52' and kind == 'toggle':
+        bit = re.fullmatch(r'(deficit_tree|minimum_tree)\[\d+\]\[(\d+)\]:(?:0->1|1->0)', observation)
+        if bit and int(bit[2]) >= capacity.bit_length():
+            if bit[1] == 'deficit_tree':
+                return ('Each deficit is bounded by its sampled protected minimum and fixed mode stores zero. '
+                        f'Every subtree sum is bounded by the contractual sum of protected minima ({capacity} cells).')
+            return (f'Each subtree sums a subset of nonnegative configured protected minima, whose legal '
+                    f'total is at most {capacity} cells.')
+    if ((line == '91' and kind == 'branch' and observation == 'cond_else') or
+            (line == '90' and kind == 'expr' and re.fullmatch(
+                r'\(\(minimum_tree\[[^\n]+\] <= N_CELL\[\d+:0\]\)==0\) => 0', observation))):
+        return f'The root sums all configured protected minima. The legal total is at most {capacity} cells.'
     return None
 
 
