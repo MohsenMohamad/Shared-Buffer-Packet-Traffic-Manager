@@ -218,6 +218,48 @@
         end
     end
 
+    if (CHECK_GROUP == 38) begin : g_receiving_physical_count
+        for (genvar p = 0; p < N_RX; p++) begin : g_lane
+            `define TM20_RECEIVE_LANE dut.rx.g_ingress[p].lane
+            cell_count_t accepted_writes;
+            wire receiving = !`TM20_RECEIVE_LANE.service_first_q && !`TM20_RECEIVE_LANE.drain_q;
+            wire wrote = ram_write.enable && dut.rx.write_grant.ingress == rx_id_t'(p);
+            wire wrote_receiving = wrote && receiving &&
+                `TM20_RECEIVE_LANE.staged_head.slot == `TM20_RECEIVE_LANE.receiving_slot_q;
+            wire current_chain = `TM20_RECEIVE_LANE.chain_q.present &&
+                `TM20_RECEIVE_LANE.chain_q.slot == `TM20_RECEIVE_LANE.receiving_slot_q;
+            wire closed_frame = `TM20_RECEIVE_LANE.assembly_write && `TM20_RECEIVE_LANE.head.beat.last;
+            wire cell_count_t on_mark = receiving ? accepted_writes + cell_count_t'(wrote_receiving) : '0;
+
+            always @(posedge clk or negedge rst_n) begin
+                if (!rst_n)
+                    accepted_writes <= '0;
+                else if (mark[p] || closed_frame)
+                    accepted_writes <= '0;
+                else if (wrote_receiving)
+                    accepted_writes <= accepted_writes + cell_count_t'(1);
+            end
+            always @(posedge clk) if (history && rst_n) begin
+                a_write_reaches_physical_ram: assert (wrote == `TM20_RECEIVE_LANE.write_take);
+                if (receiving) begin
+                    a_receive_physical_prefix_plus_suffix: assert (
+                        int'(accepted_writes) + int'(`TM20_RECEIVE_LANE.receiving_closed_q) ==
+                        int'(`TM20_RECEIVE_LANE.position_q));
+                    a_receiving_chain_tracks_physical_writes: assert (
+                        current_chain == (accepted_writes != 0) &&
+                        (!current_chain || `TM20_RECEIVE_LANE.chain_q.assigned == accepted_writes));
+                end else
+                    a_new_receive_has_no_accepted_writes: assert (accepted_writes == 0);
+                if ($past(rst_n && mark[p]))
+                    a_mark_installs_physical_receiving_count: assert (
+                        pending[p] && cleanup_remaining[p] == $past(on_mark));
+                c_mark_after_accept: cover (mark[p] && wrote_receiving && accepted_writes != 0);
+                c_empty_mark_with_other_write: cover (mark[p] && !receiving && wrote);
+            end
+            `undef TM20_RECEIVE_LANE
+        end
+    end
+
     if (CHECK_GROUP == 29) begin : g_assembly_position
         for (genvar p = 0; p < N_RX; p++) begin : g_lane
             `define TM20_ASSEMBLY_LANE dut.rx.g_ingress[p].lane

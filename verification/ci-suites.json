@@ -197,6 +197,8 @@
       "ingress-mutation-missing-cleanup-grant",
       "ingress-mutation-wrong-grant-destination",
       "ingress-mutation-rejection-consumes-rank",
+      "ingress-mutation-wrong-write-cursor",
+      "ingress-mutation-early-publication",
       "ingress-formal-cleanupmark-small-1",
       "ingress-formal-cleanupmark-primary-1",
       "ingress-formal-cleanupmark-small-2",

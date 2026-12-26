@@ -143,5 +143,30 @@
       "path": "rtl/multi_egress/tm_ingress.sv",
       "before": "assert_project_rank: assert (ranks < N_RX && rank_valid[ranks] &&\n                        grant_desc[lane] == rank_id[ranks]);"
     }
+  },
+  "wrong-write-cursor": {
+    "path": "rtl/multi_egress/tm_ingress.sv",
+    "before": "assign write_grant = active ? rotate(staged_ready, write_cursor_q) : '0;",
+    "after": "assign write_grant = active ? rotate(staged_ready, write_cursor_q + rx_id_t'(1)) : '0;",
+    "workload": "status_depth_pressure",
+    "neighbor": "mutation_cursor_last",
+    "detector": "WRITE_GRANT",
+    "edge": 14,
+    "trigger": "Both old final cells are eligible together. Starting one ingress past the reset write cursor selects the wrong physical writer."
+  },
+  "early-publication": {
+    "path": "rtl/multi_egress/tm_ingress.sv",
+    "before": "if (active && publication_valid_q) begin\n            publication = publication_q;\n            publication.present = 1'b1;\n            publication.metadata.mark_request = policy[publication_q.qid].ecn_enable &&\n                held[publication_q.qid] >= policy[publication_q.qid].ecn_threshold &&\n                (^publication_q.metadata.original_ecn);",
+    "after": "if (active && final_record.present) begin\n            publication = final_record;\n            publication.present = 1'b1;\n            publication.metadata.mark_request = policy[final_record.qid].ecn_enable &&\n                held[final_record.qid] >= policy[final_record.qid].ecn_threshold &&\n                (^final_record.metadata.original_ecn);",
+    "workload": "abort_neighbor",
+    "neighbor": "mutation_reject_only",
+    "detector": "PUBLICATION",
+    "edge": 16,
+    "trigger": "The good successor's final cell accepts at edge 16. The publication attempts to leave on the same edge instead of one edge later.",
+    "diagnostic_assertion": {
+      "name": "assert_publication_timing",
+      "path": "rtl/multi_egress/tm_ingress.sv",
+      "before": "assert_publication_timing: assert (publication.present == expected_publication);"
+    }
   }
 }

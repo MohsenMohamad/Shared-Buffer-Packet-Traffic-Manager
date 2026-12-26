@@ -38,7 +38,7 @@ on:
         default: partitioned
         options: [partitioned, composed]
       ingress_observation_run:
-        description: Simulation run ID or directed, native baseline:extension, formal tx-configured, mutations closeout or grants
+        description: Simulation run ID or directed, native baseline:extension, formal tx-configured or physical-mark, mutations closeout, grants or write
         type: string
         required: false
       ingress_split_only:
@@ -77,7 +77,7 @@ jobs:
       ingress_native_configuration: ${{ steps.decision.outputs.ingress_native_configuration }}
       ingress_native_archive: ${{ steps.decision.outputs.ingress_native_archive }}
       ingress_directed_only: ${{ steps.decision.outputs.ingress_directed_only }}
-      ingress_configured_tx_only: ${{ steps.decision.outputs.ingress_configured_tx_only }}
+      ingress_formal_focus: ${{ steps.decision.outputs.ingress_formal_focus }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -216,7 +216,7 @@ jobs:
       ingress-native-configuration: ${{ needs.policy.outputs.ingress_native_configuration == 'true' }}
       ingress-native-archive: ${{ needs.policy.outputs.ingress_native_archive }}
       ingress-directed-only: ${{ needs.policy.outputs.ingress_directed_only == 'true' }}
-      ingress-configured-tx-only: ${{ needs.policy.outputs.ingress_configured_tx_only == 'true' }}
+      ingress-formal-focus: ${{ needs.policy.outputs.ingress_formal_focus }}
       ingress-closure-directed: ${{ needs.policy.outputs.ingress_partial == 'false' }}
   ingress-simulation-parts:
     needs: [policy, prepare]

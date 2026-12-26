@@ -130,7 +130,7 @@ class PolicyTests(unittest.TestCase):
 
     def test_ingress_dispatch_selects_only_registered_group(self):
         all_ingress = set()
-        sizes = dict(zip(INGRESS_DISPATCH, (12, 4, 6, 32, 17)))
+        sizes = dict(zip(INGRESS_DISPATCH, (12, 4, 6, 32, 19)))
         normal = plan('workflow_dispatch', {'inputs': {'ci_tier': 'complete'}}, None, None, ROOT)
         registered = {gate for gate in normal['block_gates'] if gate.startswith('ingress-')} | set(normal['ingress_scans'])
         for group, count in sizes.items():
@@ -276,7 +276,13 @@ class PolicyTests(unittest.TestCase):
         self.assertEqual(set(selection['block_gates']), {
             f'ingress-formal-tx-{profile}-{latency}' for profile in ('primary', 'small') for latency in (1, 2)
         })
-        self.assertTrue(selection['ingress_configured_tx_only'])
+        self.assertEqual(selection['ingress_formal_focus'], 'tx-configured')
+        inputs['ingress_observation_run'] = 'physical-mark'
+        selection = plan('workflow_dispatch', {'inputs': inputs}, None, None, ROOT)
+        self.assertEqual(set(selection['block_gates']), {
+            f'ingress-formal-cleanupmark-{profile}-{latency}' for profile in ('primary', 'small') for latency in (1, 2)
+        })
+        self.assertEqual(selection['ingress_formal_focus'], 'physical-mark')
 
     def test_impact_from_complete_git_diff(self):
         with tempfile.TemporaryDirectory() as temp:

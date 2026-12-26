@@ -26,9 +26,9 @@ INGRESS_MUTATION_SELECTIONS = {
                  'ingress-formal-mutation-descriptor-count'),
     'grants': ('ingress-mutation-wrong-grant-destination', 'ingress-mutation-rejection-consumes-rank',
                 'ingress-formal-mutation-descriptor-count'),
+    'write': ('ingress-mutation-wrong-write-cursor', 'ingress-mutation-early-publication'),
 }
-INGRESS_CONFIGURED_TX = tuple(f'ingress-formal-tx-{profile}-{latency}'
-                              for profile in ('primary', 'small') for latency in (1, 2))
+INGRESS_FORMAL_FOCUS = {'tx-configured': 'tx', 'physical-mark': 'cleanupmark'}
 
 
 def pr_revisions(event, root):
@@ -76,8 +76,8 @@ def request(name, event, paths):
         if archive_run:
             patterns = {'ingress-simulation': r'(?:[1-9][0-9]*|directed)',
                         'ingress-native': r'[1-9][0-9]*:[1-9][0-9]*',
-                        'ingress-formal': r'tx-configured',
-                        'ingress-mutations': r'(?:closeout|grants)'}
+                        'ingress-formal': r'(?:tx-configured|physical-mark)',
+                        'ingress-mutations': r'(?:closeout|grants|write)'}
             if (choice not in patterns or split_only or native_configuration or not isinstance(archive_run, str)
                     or not re.fullmatch(patterns[choice], archive_run)):
                 raise ValueError('Invalid observation, archive or closeout selection for the ingress route')
@@ -174,7 +174,7 @@ def plan(name, event, paths, revisions, root):
         cap = [*execution['smoke'], *(case for suite in sorted(selected) for case in registry[suite]['smoke'])]
     blocks = sorted({gate for suite in selected for gate in registry[suite]['gates']}) if tier >= 2 else []
     partial = route in INGRESS_DISPATCH
-    configured_tx_only = (route == 'ingress-formal' and event['inputs'].get('ingress_observation_run') == 'tx-configured')
+    formal_focus = event['inputs'].get('ingress_observation_run', '') if route == 'ingress-formal' else ''
     if partial:
         blocks = ingress_dispatch_gates(registry, route)
         if route == 'ingress-mutations':
@@ -183,10 +183,13 @@ def plan(name, event, paths, revisions, root):
                 if not set(mutation_selection) <= set(blocks):
                     raise ValueError('The selected ingress mutation gates must be registered')
                 blocks = list(mutation_selection)
-        if configured_tx_only:
-            if not set(INGRESS_CONFIGURED_TX) <= set(blocks):
-                raise ValueError('The configured TX ingress proof gates must be registered')
-            blocks = list(INGRESS_CONFIGURED_TX)
+        if formal_focus:
+            group = INGRESS_FORMAL_FOCUS[formal_focus]
+            focused_gates = [f'ingress-formal-{group}-{profile}-{latency}'
+                             for profile in ('primary', 'small') for latency in (1, 2)]
+            if not set(focused_gates) <= set(blocks):
+                raise ValueError('The requested focused ingress proof gates must be registered')
+            blocks = focused_gates
     native_configuration = (route == 'ingress-native' and
                             event['inputs'].get('ingress_native_configuration_only') in (True, 'true'))
     ingress_scans = []
@@ -256,7 +259,7 @@ def plan(name, event, paths, revisions, root):
                 ingress_parts=ingress_parts, ingress_scans=ingress_scans, ingress_archive=ingress_archive,
                 ingress_native_configuration=native_configuration, ingress_native_archive=native_archive,
                 ingress_directed_only=directed_only,
-                ingress_configured_tx_only=configured_tx_only,
+                ingress_formal_focus=formal_focus,
                 jobs=sorted(jobs & set(normal_jobs)))
 
 
@@ -392,7 +395,7 @@ def main():
     output = {key: selection[key] for key in ('capability', 'block_gates', 'memory_tx', 'memory_tx_final', 'jobs',
                                               'ingress_parts', 'ingress_scans', 'ingress_archive',
                                               'ingress_native_configuration', 'ingress_native_archive',
-                                              'ingress_directed_only', 'ingress_configured_tx_only')}
+                                              'ingress_directed_only', 'ingress_formal_focus')}
     output['prepare'] = selection['expected']['prepare']
     output['ingress_partial'] = selection['route'] in INGRESS_DISPATCH
     output['ingress_collection'] = selection['route'] == 'ingress-simulation'

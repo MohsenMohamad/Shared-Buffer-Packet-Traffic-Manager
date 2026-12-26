@@ -25,9 +25,8 @@ on:
       ingress-closure-directed:
         type: boolean
         default: false
-      ingress-configured-tx-only:
-        type: boolean
-        default: false
+      ingress-formal-focus:
+        type: string
       ingress-observation-run:
         type: string
       ingress-native-configuration:
@@ -391,7 +390,7 @@ jobs:
         if: ${{ contains(fromJSON('["ingress-formal-allocate-small-1","ingress-formal-allocate-small-2","ingress-formal-allocate-primary-1","ingress-formal-allocate-primary-2","ingress-formal-credit-small-1","ingress-formal-credit-small-2","ingress-formal-credit-primary-1","ingress-formal-credit-primary-2","ingress-formal-cleanup-small-1","ingress-formal-cleanup-small-2","ingress-formal-cleanup-primary-1","ingress-formal-cleanup-primary-2","ingress-formal-control-small-1","ingress-formal-control-small-2","ingress-formal-control-primary-1","ingress-formal-control-primary-2","ingress-formal-tx-small-1","ingress-formal-tx-small-2","ingress-formal-tx-primary-1","ingress-formal-tx-primary-2","ingress-formal-prefix-small-1","ingress-formal-prefix-small-2","ingress-formal-prefix-primary-1","ingress-formal-prefix-primary-2","ingress-formal-descriptor-small-1","ingress-formal-descriptor-small-2","ingress-formal-descriptor-primary-1","ingress-formal-descriptor-primary-2","ingress-formal-cleanupmark-small-1","ingress-formal-cleanupmark-primary-1","ingress-formal-cleanupmark-small-2","ingress-formal-cleanupmark-primary-2"]'), inputs.gate) }}
         env:
           INGRESS_GATE: ${{ inputs.gate }}
-          INGRESS_CONFIGURED_TX_ONLY: ${{ inputs.ingress-configured-tx-only }}
+          INGRESS_FORMAL_FOCUS: ${{ inputs.ingress-formal-focus }}
         run: |
           IFS=- read -r block suite group profile latency <<< "$INGRESS_GATE"
           if [[ "$group" == cleanupmark ]]; then group=cleanup-mark; fi
@@ -404,9 +403,19 @@ jobs:
               make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$tx_options --formal cover --formal-depth 48" || result=1
             done
           }
-          if [[ "$INGRESS_CONFIGURED_TX_ONLY" == true ]]; then
+          receiving_count() {
+            count_options="--candidate-revision $TM20_CANDIDATE --property-group receiving-physical-count --profile $profile --latency $latency --timeout 300"
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$count_options --formal prove --formal-depth 5" || result=1
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$count_options --formal cover --formal-depth 48" || result=1
+          }
+          if [[ "$INGRESS_FORMAL_FOCUS" == tx-configured ]]; then
             test "$group" = tx
             configured_tx
+            exit "$result"
+          fi
+          if [[ "$INGRESS_FORMAL_FOCUS" == physical-mark ]]; then
+            test "$group" = cleanup-mark
+            receiving_count
             exit "$result"
           fi
           make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --formal prove --formal-depth 12" || result=1
@@ -446,6 +455,7 @@ jobs:
               make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$mark_options --formal prove --formal-depth 6" || result=1
               make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$mark_options --formal cover --formal-depth 48" || result=1
             done
+            receiving_count
           fi
           if [[ "$group" == prefix ]]; then
             assembly_options="--candidate-revision $TM20_CANDIDATE --property-group assembly-position --profile $profile --latency $latency --timeout 600"
@@ -456,7 +466,7 @@ jobs:
 
       - name: Challenge the independent checker with a disposable RTL mutation
         id: campaign-ingress-mutation
-        if: ${{ contains(fromJSON('["ingress-mutation-capture-ready","ingress-mutation-missing-service","ingress-mutation-wrong-write-byte","ingress-mutation-early-disposition","ingress-mutation-lost-zero-cell-completion","ingress-mutation-wrong-write-address","ingress-mutation-cancel-unrelated-write","ingress-mutation-omit-chain-append","ingress-mutation-hold-admission-cursor","ingress-mutation-wrong-reservation-count","ingress-mutation-missing-cleanup-grant","ingress-mutation-wrong-grant-destination","ingress-mutation-rejection-consumes-rank"]'), inputs.gate) }}
+        if: ${{ contains(fromJSON('["ingress-mutation-capture-ready","ingress-mutation-missing-service","ingress-mutation-wrong-write-byte","ingress-mutation-early-disposition","ingress-mutation-lost-zero-cell-completion","ingress-mutation-wrong-write-address","ingress-mutation-cancel-unrelated-write","ingress-mutation-omit-chain-append","ingress-mutation-hold-admission-cursor","ingress-mutation-wrong-reservation-count","ingress-mutation-missing-cleanup-grant","ingress-mutation-wrong-grant-destination","ingress-mutation-rejection-consumes-rank","ingress-mutation-wrong-write-cursor","ingress-mutation-early-publication"]'), inputs.gate) }}
         env:
           INGRESS_GATE: ${{ inputs.gate }}
         run: |
