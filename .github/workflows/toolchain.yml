@@ -38,7 +38,7 @@ on:
         default: partitioned
         options: [partitioned, composed]
       ingress_observation_run:
-        description: Prior simulation run ID to rescan the two split configurations
+        description: Prior simulation run ID, or native baseline and extension run IDs as baseline:extension
         type: string
         required: false
       ingress_split_only:
@@ -75,6 +75,7 @@ jobs:
       ingress_scans: ${{ steps.decision.outputs.ingress_scans }}
       ingress_archive: ${{ steps.decision.outputs.ingress_archive }}
       ingress_native_configuration: ${{ steps.decision.outputs.ingress_native_configuration }}
+      ingress_native_archive: ${{ steps.decision.outputs.ingress_native_archive }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -82,6 +83,16 @@ jobs:
       - name: Classify complete PR diff and explicit requests
         id: decision
         run: python3 tools/ci_policy.py
+      - name: Retain the independent TM20 obligation and coverage ledgers
+        if: ${{ steps.decision.outputs.ingress_partial == 'true' || github.event.pull_request.head.ref == 'dv/multi-egress-ingress-qualification' || (github.event_name == 'workflow_dispatch' && github.ref_name == 'dv/multi-egress-ingress-qualification') }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tm20-qualification-ledger-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            verification/multi-egress-ingress/qualification-ledger.md
+            verification/multi-egress-ingress/qualification-evidence.json
+          retention-days: 14
+          if-no-files-found: error
   prepare:
     needs: policy
     if: ${{ needs.policy.outputs.prepare == 'true' }}
@@ -201,6 +212,7 @@ jobs:
       artifact: ${{ needs.prepare.outputs.artifact }}
       ingress-collection: ${{ needs.policy.outputs.ingress_collection == 'true' }}
       ingress-native-configuration: ${{ needs.policy.outputs.ingress_native_configuration == 'true' }}
+      ingress-native-archive: ${{ needs.policy.outputs.ingress_native_archive }}
   ingress-simulation-parts:
     needs: [policy, prepare]
     if: ${{ needs.policy.outputs.ingress_parts != '' && needs.policy.outputs.ingress_parts != '[]' }}

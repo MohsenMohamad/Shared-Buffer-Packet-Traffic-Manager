@@ -24,6 +24,8 @@ on:
       ingress-native-configuration:
         type: boolean
         default: false
+      ingress-native-archive:
+        type: string
 permissions:
   contents: read
   actions: read
@@ -334,13 +336,33 @@ jobs:
         id: campaign-ingress-native
         if: ${{ contains(fromJSON('["ingress-native-primary-1","ingress-native-primary-2","ingress-native-small-1","ingress-native-small-2"]'), inputs.gate) }}
         env:
+          GH_TOKEN: ${{ github.token }}
           INGRESS_GATE: ${{ inputs.gate }}
           NATIVE_CONFIGURATION_ONLY: ${{ inputs.ingress-native-configuration }}
+          NATIVE_ARCHIVE: ${{ inputs.ingress-native-archive }}
         run: |
           profile_latency=${INGRESS_GATE#ingress-native-}
-          workload=""
-          if [[ "$NATIVE_CONFIGURATION_ONLY" == true ]]; then workload="--workload native_configuration"; fi
-          make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="--candidate-revision $TM20_CANDIDATE --boundary store --profile ${profile_latency%-*} --latency ${profile_latency##*-} --native-coverage $workload"
+          if [[ -z "$NATIVE_ARCHIVE" ]]; then
+            workload=""
+            if [[ "$NATIVE_CONFIGURATION_ONLY" == true ]]; then workload="--workload native_configuration"; fi
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="--candidate-revision $TM20_CANDIDATE --boundary store --profile ${profile_latency%-*} --latency ${profile_latency##*-} --native-coverage $workload"
+            exit
+          fi
+          [[ "$NATIVE_ARCHIVE" =~ ^[1-9][0-9]*:[1-9][0-9]*$ ]]
+          IFS=: read -r baseline extension <<< "$NATIVE_ARCHIVE"
+          test "$baseline" != "$extension"
+          mkdir -p .build/ingress-native-archives
+          for run in "$baseline" "$extension"; do
+            revision=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" --jq \
+              'select(.path == ".github/workflows/toolchain.yml" and .event == "workflow_dispatch" and .status == "completed") | .head_sha')
+            [[ "$revision" =~ ^[0-9a-f]{40}$ ]]
+            gh run download "$run" --name "toolchain-$INGRESS_GATE-$revision" --dir ".build/ingress-native-archives/$run"
+            printf '%s\n' "$revision" > ".build/ingress-native-archives/$run/revision"
+          done
+          python3 tools/ingress_native_coverage.py \
+            --baseline ".build/ingress-native-archives/$baseline" --extension ".build/ingress-native-archives/$extension" \
+            --profile "${profile_latency%-*}" --latency "${profile_latency##*-}" --rtl "$TM20_CANDIDATE" \
+            --output ".build/runs/tm20-native-archive/store-$profile_latency-native-review"
 
       - name: Score supplemental ingress performance workloads
         id: campaign-ingress-supplemental
@@ -487,6 +509,7 @@ jobs:
           path: |
             .build/runs/tm20-*/candidate-identity/manifest.json
             .build/runs/tm20-*/*-native-review/points.json
+            .build/runs/tm20-native-archive/*-native-review/merge-summary.json
             .build/runs/tm20-*/summary.json
           retention-days: 14
           if-no-files-found: error

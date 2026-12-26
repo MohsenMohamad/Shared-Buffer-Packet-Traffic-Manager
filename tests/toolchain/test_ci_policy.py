@@ -241,6 +241,19 @@ class PolicyTests(unittest.TestCase):
             needs['policy']['outputs']['plan'] = damaged
             self.assertFalse(qualification(needs, jobs, selection)[0])
 
+    def test_native_archive_uses_registered_native_gate_selection(self):
+        inputs = {'ci_tier': 'ingress-native', 'ingress_observation_run': '51048635302:51140730204'}
+        selection = plan('workflow_dispatch', {'inputs': inputs}, None, None, ROOT)
+        self.assertEqual(selection['ingress_native_archive'], inputs['ingress_observation_run'])
+        self.assertEqual(len(selection['block_gates']), 4)
+        self.assertTrue(all(gate.startswith('ingress-native-') for gate in selection['block_gates']))
+        self.assertFalse(selection['ingress_scans'])
+        for choice in ('complete', 'ingress-simulation'):
+            with self.assertRaises(ValueError):
+                request('workflow_dispatch', {'inputs': dict(inputs, ci_tier=choice)}, None)
+        with self.assertRaises(ValueError):
+            request('workflow_dispatch', {'inputs': dict(inputs, ingress_native_configuration_only=True)}, None)
+
     def test_impact_from_complete_git_diff(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)

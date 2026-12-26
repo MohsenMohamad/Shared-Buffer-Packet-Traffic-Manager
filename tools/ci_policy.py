@@ -65,9 +65,12 @@ def request(name, event, paths):
         archive_run = inputs.get('ingress_observation_run', '')
         split_only = inputs.get('ingress_split_only') in (True, 'true')
         native_configuration = inputs.get('ingress_native_configuration_only') in (True, 'true')
-        if archive_run and (choice != 'ingress-simulation' or split_only or
-                            not isinstance(archive_run, str) or not re.fullmatch(r'[1-9][0-9]*', archive_run)):
-            raise ValueError('Ingress observation replay requires a numeric run ID and the simulation route')
+        if archive_run:
+            patterns = {'ingress-simulation': r'[1-9][0-9]*',
+                        'ingress-native': r'[1-9][0-9]*:[1-9][0-9]*'}
+            if (choice not in patterns or split_only or native_configuration or not isinstance(archive_run, str)
+                    or not re.fullmatch(patterns[choice], archive_run)):
+                raise ValueError('Ingress archive requires a simulation run or two native run IDs')
         if split_only and choice != 'ingress-simulation':
             raise ValueError('Partition selection requires the ingress simulation route')
         if native_configuration and choice != 'ingress-native':
@@ -168,6 +171,7 @@ def plan(name, event, paths, revisions, root):
     ingress_scans = []
     ingress_parts = []
     ingress_archive = ''
+    native_archive = event['inputs'].get('ingress_observation_run', '') if route == 'ingress-native' else ''
     if route == 'ingress-simulation':
         if not set(INGRESS_SPLIT_GATES) <= set(blocks):
             raise ValueError('The split ingress simulation gates must be registered')
@@ -224,7 +228,7 @@ def plan(name, event, paths, revisions, root):
     return dict(tier=tier, requested_tier=requested, reason=reason, route=route, capability=cap, block_gates=blocks,
                 memory_tx=mode, memory_tx_final=final, expected=expected, matrix=matrix, scopes=scopes,
                 ingress_parts=ingress_parts, ingress_scans=ingress_scans, ingress_archive=ingress_archive,
-                ingress_native_configuration=native_configuration,
+                ingress_native_configuration=native_configuration, ingress_native_archive=native_archive,
                 jobs=sorted(jobs & set(normal_jobs)))
 
 
@@ -359,7 +363,7 @@ def main():
     selection = plan(name, event, paths, revisions, root)
     output = {key: selection[key] for key in ('capability', 'block_gates', 'memory_tx', 'memory_tx_final', 'jobs',
                                               'ingress_parts', 'ingress_scans', 'ingress_archive',
-                                              'ingress_native_configuration')}
+                                              'ingress_native_configuration', 'ingress_native_archive')}
     output['prepare'] = selection['expected']['prepare']
     output['ingress_partial'] = selection['route'] in INGRESS_DISPATCH
     output['ingress_collection'] = selection['route'] == 'ingress-simulation'
