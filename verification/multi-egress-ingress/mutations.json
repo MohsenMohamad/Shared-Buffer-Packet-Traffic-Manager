@@ -88,5 +88,25 @@
     "detector": "NEXT_CURSOR",
     "edge": 6,
     "trigger": "The first active decision services ingress zero and must advance the settled admission cursor to ingress one."
+  },
+  "wrong-reservation-count": {
+    "path": "rtl/multi_egress/tm_ingress_admission.sv",
+    "before": "reserve_cells[lane] |= header[port].cells;",
+    "after": "reserve_cells[lane] |= (header[port].cells == cell_count_t'(3)) ? cell_count_t'(4) : header[port].cells;",
+    "workload": "abort_neighbor",
+    "neighbor": "mutation_reject_only",
+    "detector": "RESERVE_COMMIT",
+    "edge": 6,
+    "trigger": "The first accepted 129-byte header requires exactly three cells even though the first beat has a format error. Only the physical reservation count is inflated."
+  },
+  "missing-cleanup-grant": {
+    "path": "rtl/multi_egress/tm_ingress.sv",
+    "before": "assign cleanup_grant = active ? rotate(cleanup_pending, cleanup_cursor_q) : '0;",
+    "after": "assign cleanup_grant = '0;",
+    "workload": "abort_neighbor",
+    "neighbor": "mutation_reject_only",
+    "detector": "CLEANUP_GRANT",
+    "edge": 7,
+    "trigger": "The first zero-cell marked abort is pending and must receive a cleanup grant. The rejected-only neighbor has no cleanup owner."
   }
 }

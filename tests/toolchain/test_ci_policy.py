@@ -130,7 +130,7 @@ class PolicyTests(unittest.TestCase):
 
     def test_ingress_dispatch_selects_only_registered_group(self):
         all_ingress = set()
-        sizes = dict(zip(INGRESS_DISPATCH, (12, 4, 6, 32, 12)))
+        sizes = dict(zip(INGRESS_DISPATCH, (12, 4, 6, 32, 14)))
         normal = plan('workflow_dispatch', {'inputs': {'ci_tier': 'complete'}}, None, None, ROOT)
         registered = {gate for gate in normal['block_gates'] if gate.startswith('ingress-')} | set(normal['ingress_scans'])
         for group, count in sizes.items():
@@ -253,6 +253,14 @@ class PolicyTests(unittest.TestCase):
                 request('workflow_dispatch', {'inputs': dict(inputs, ci_tier=choice)}, None)
         with self.assertRaises(ValueError):
             request('workflow_dispatch', {'inputs': dict(inputs, ingress_native_configuration_only=True)}, None)
+
+    def test_scoped_directed_ingress_selection_uses_every_configuration(self):
+        event = {'inputs': {'ci_tier': 'ingress-simulation', 'ingress_observation_run': 'directed'}}
+        selection = plan('workflow_dispatch', event, None, None, ROOT)
+        self.assertTrue(selection['ingress_directed_only'])
+        self.assertFalse(selection['ingress_parts'])
+        self.assertFalse(selection['ingress_scans'])
+        self.assertEqual(len(selection['block_gates']), 12)
 
     def test_impact_from_complete_git_diff(self):
         with tempfile.TemporaryDirectory() as temp:

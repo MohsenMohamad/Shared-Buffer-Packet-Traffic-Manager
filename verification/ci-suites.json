@@ -193,6 +193,8 @@
       "ingress-mutation-cancel-unrelated-write",
       "ingress-mutation-omit-chain-append",
       "ingress-mutation-hold-admission-cursor",
+      "ingress-mutation-wrong-reservation-count",
+      "ingress-mutation-missing-cleanup-grant",
       "ingress-formal-cleanupmark-small-1",
       "ingress-formal-cleanupmark-primary-1",
       "ingress-formal-cleanupmark-small-2",

@@ -19,6 +19,12 @@ on:
       ingress-require-coverage:
         type: boolean
         default: false
+      ingress-directed-only:
+        type: boolean
+        default: false
+      ingress-closure-directed:
+        type: boolean
+        default: false
       ingress-observation-run:
         type: string
       ingress-native-configuration:
@@ -291,6 +297,8 @@ jobs:
           INGRESS_PART: ${{ inputs.ingress-part }}
           INGRESS_SCAN: ${{ inputs.ingress-scan }}
           INGRESS_REQUIRE_COVERAGE: ${{ inputs.ingress-require-coverage }}
+          INGRESS_DIRECTED_ONLY: ${{ inputs.ingress-directed-only }}
+          INGRESS_CLOSURE_DIRECTED: ${{ inputs.ingress-closure-directed }}
           OBSERVATION_RUN: ${{ steps.ingress-observations.outputs.run }}
           OBSERVATION_DV: ${{ steps.ingress-observations.outputs.revision }}
           OBSERVATION_WHOLE: ${{ inputs.ingress-observation-run != '' }}
@@ -322,6 +330,8 @@ jobs:
           else
             exec_time=()
           fi
+          if [[ "$INGRESS_DIRECTED_ONLY" == true ]]; then coverage="--workload status_depth_pressure"; fi
+          if [[ "$INGRESS_CLOSURE_DIRECTED" == true ]]; then coverage+=" --closure-directed"; fi
           "${exec_time[@]}" make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="--candidate-revision $TM20_CANDIDATE --boundary $boundary --profile $profile $latency_args $coverage"
 
       - name: Score the four aligned performance sequences
@@ -426,7 +436,7 @@ jobs:
 
       - name: Challenge the independent checker with a disposable RTL mutation
         id: campaign-ingress-mutation
-        if: ${{ contains(fromJSON('["ingress-mutation-capture-ready","ingress-mutation-missing-service","ingress-mutation-wrong-write-byte","ingress-mutation-early-disposition","ingress-mutation-lost-zero-cell-completion","ingress-mutation-wrong-write-address","ingress-mutation-cancel-unrelated-write","ingress-mutation-omit-chain-append","ingress-mutation-hold-admission-cursor"]'), inputs.gate) }}
+        if: ${{ contains(fromJSON('["ingress-mutation-capture-ready","ingress-mutation-missing-service","ingress-mutation-wrong-write-byte","ingress-mutation-early-disposition","ingress-mutation-lost-zero-cell-completion","ingress-mutation-wrong-write-address","ingress-mutation-cancel-unrelated-write","ingress-mutation-omit-chain-append","ingress-mutation-hold-admission-cursor","ingress-mutation-wrong-reservation-count","ingress-mutation-missing-cleanup-grant"]'), inputs.gate) }}
         env:
           INGRESS_GATE: ${{ inputs.gate }}
         run: |

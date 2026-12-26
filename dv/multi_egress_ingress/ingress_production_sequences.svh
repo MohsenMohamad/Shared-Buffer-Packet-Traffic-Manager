@@ -64,6 +64,57 @@
         endtask
     endclass
 
+    class ingress_status_depth_pressure extends ingress_targeted_workload;
+        function new(string name = "ingress_status_depth_pressure");
+            super.new(name);
+        endfunction
+
+        task body();
+            ingress_ecn_plan good = new;
+            int watched_lane, required_depth, peak_depth, highest_insert, highest_pop;
+            bit saw_blocked_head;
+            watched_lane = ports - 1;
+            required_depth = ports == 4 ? 4 : 3;
+            good.tag_seed = 16'h7db5;
+            good.payload_seed = 32'h64a6cc19;
+            begin_targets();
+            sample_edge('0);
+
+            // All final cells become eligible together. The last physical lane
+            // waits behind the other old writes while younger rejects accumulate.
+            for (int beat = 0; beat < 8; beat++) begin
+                for (int lane = 0; lane < ports; lane++)
+                    offers[lane] = wire_word(64, beat, good, lane, 0, lane * CLASS_COUNT);
+                sample_edge('0);
+            end
+            for (int index = 0; index < RX_DISPOSITION_DEPTH; index++) begin
+                edge_t observation;
+                int old_depth;
+                offers = '0;
+                offers[watched_lane] = wire_word(64, 0, good, ports + index, 0);
+                offers[watched_lane].metadata.destination = 8'hff;
+                offers[watched_lane].beat.last = 1;
+                sample_edge('0);
+                observation = observed.pins;
+                old_depth = int'(observation.old.status_depth[watched_lane]);
+                if (old_depth > peak_depth)
+                    peak_depth = old_depth;
+                if (observation.status_insert[watched_lane] && old_depth > highest_insert)
+                    highest_insert = old_depth;
+                if (observation.status_pop[watched_lane] && old_depth > highest_pop)
+                    highest_pop = old_depth;
+                saw_blocked_head |= old_depth >= required_depth && !observation.status_pop[watched_lane];
+            end
+            offers = '0;
+            stop_when_drained(160);
+            if (highest_insert < required_depth || highest_pop < required_depth || !saw_blocked_head)
+                `uvm_fatal("STATUS_DEPTH_PRESSURE", $sformatf("Required depth %0d, peak %0d, insert %0d, pop %0d, hold %0b",
+                            required_depth, peak_depth, highest_insert, highest_pop, saw_blocked_head))
+            `uvm_info("STATUS_DEPTH_PRESSURE", $sformatf("lane=%0d peak=%0d insert=%0d pop=%0d hold=%0b",
+                      watched_lane, peak_depth, highest_insert, highest_pop, saw_blocked_head), UVM_LOW)
+        endtask
+    endclass
+
     class ingress_older_write_younger_frame extends ingress_targeted_workload;
         function new(string name = "ingress_older_write_younger_frame");
             super.new(name);
@@ -203,6 +254,10 @@
             end
             "status_metadata_reuse": begin
                 ingress_status_metadata_reuse seq = new;
+                return seq;
+            end
+            "status_depth_pressure": begin
+                ingress_status_depth_pressure seq = new;
                 return seq;
             end
             "targeted_ecn_directed", "targeted_ecn_random": begin

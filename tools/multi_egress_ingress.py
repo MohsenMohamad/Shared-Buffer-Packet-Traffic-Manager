@@ -35,6 +35,7 @@ DIRECTED_CASES = ('length_sweep', 'abort_neighbor', 'abort_overlap', *REJECTED_D
                   'status_metadata_reuse', 'older_write_younger_abort', 'older_write_younger_neighbor')
 MUTATION_NEIGHBORS = ('mutation_idle_disabled', 'mutation_idle_run', 'mutation_reject_only', 'mutation_cursor_last')
 NATIVE_CONFIGURATION = 'native_configuration'
+CLOSURE_DIRECTED_CASES = ('status_depth_pressure',)
 SUPPLEMENTAL_PERFORMANCE = {
     'primary': ('perf-offset', 'perf-independent', 'perf-rotate', 'perf-stall',
                 'perf-incast-short', 'perf-incast-long', 'perf-queue-shape', 'perf-port-shape',
@@ -262,7 +263,7 @@ def cases(args, registry, boundary, profile):
         for workload in REJECTED_DRAIN_CASES:
             yield workload, 17, 1, False
         return
-    if args.workload in (*DIRECTED_CASES, *MUTATION_NEIGHBORS, NATIVE_CONFIGURATION):
+    if args.workload in (*DIRECTED_CASES, *MUTATION_NEIGHBORS, *CLOSURE_DIRECTED_CASES, NATIVE_CONFIGURATION):
         yield args.workload, 17, 1, False
         return
     if args.workload in TARGETED_CASES:
@@ -297,6 +298,9 @@ def cases(args, registry, boundary, profile):
         yield 'contention', long_run['seed'], long_run['run_edges'], False
         if args.native_coverage:
             yield NATIVE_CONFIGURATION, 17, 1, False
+    if getattr(args, 'closure_directed', False) and not args.workload and not args.seed:
+        for workload in CLOSURE_DIRECTED_CASES:
+            yield workload, 17, 1, False
 
 
 def simulation_partitions(workloads, registry):
@@ -380,6 +384,7 @@ def main(argv=None):
     parser.add_argument('--latency', type=int, choices=(1, 2))
     parser.add_argument('--boundary', choices=registry['boundaries'])
     parser.add_argument('--workload', choices=[*registry['workloads'], *DIRECTED_CASES, *MUTATION_NEIGHBORS,
+                                               *CLOSURE_DIRECTED_CASES,
                                                *TARGETED_CASES, NATIVE_CONFIGURATION,
                                                'closure_hazards', 'rejected_drain_pair'])
     parser.add_argument('--seed', type=int, choices=[*registry['seeds'], long_run['seed']])
@@ -397,6 +402,8 @@ def main(argv=None):
     parser.add_argument('--archive-run')
     parser.add_argument('--archive-whole', action='store_true',
                         help='Review a prior unpartitioned simulation artifact')
+    parser.add_argument('--closure-directed', action='store_true',
+                        help='Include the targeted production coverage witnesses in the checked campaign')
     parser.add_argument('--require-archive-coverage', action='store_true',
                         help='Require same-revision partition evidence and a passing SV comparison')
     parser.add_argument('--mutation', choices=mutations)
@@ -465,7 +472,7 @@ def main(argv=None):
         args.profile = 'primary'
     if (args.smoke or args.directed) and (args.workload or args.seed or (args.smoke and args.directed)):
         parser.error('Select one registered smoke, directed, or individual case')
-    if ((args.workload in (*DIRECTED_CASES, *MUTATION_NEIGHBORS, 'rejected_drain_pair') or
+    if ((args.workload in (*DIRECTED_CASES, *MUTATION_NEIGHBORS, *CLOSURE_DIRECTED_CASES, 'rejected_drain_pair') or
          (args.workload and args.workload.endswith('_directed'))) and args.seed):
         parser.error('Directed witnesses use seed 17')
 

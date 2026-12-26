@@ -244,6 +244,12 @@ package ingress_candidate_test_pkg;
                     counts.statuses != rejected + workload.ports ||
                     (packet_checker != null && packet_checker.reference.delivered_packets != workload.ports))
                     `uvm_fatal("STATUS_METADATA_REUSE", "Raw rejected headers or their legal successors were lost")
+            end else if (cfg.workload_name == "status_depth_pressure") begin
+                int expected = workload.ports + RX_DISPOSITION_DEPTH;
+                if (counts.frames != expected || counts.grants != workload.ports ||
+                    counts.statuses != expected || counts.rejects != RX_DISPOSITION_DEPTH || counts.aborts != 0 ||
+                    (packet_checker != null && packet_checker.reference.delivered_packets != workload.ports))
+                    `uvm_fatal("STATUS_DEPTH_PRESSURE", "The older frames and younger rejects did not drain exactly")
             end else if (cfg.workload_name inside {"older_write_younger_abort", "older_write_younger_neighbor"}) begin
                 int expected_aborts = cfg.workload_name == "older_write_younger_abort" ? workload.ports : 0;
                 int expected_deliveries = 2 * workload.ports - expected_aborts;

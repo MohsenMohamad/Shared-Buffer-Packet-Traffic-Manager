@@ -66,7 +66,7 @@ def request(name, event, paths):
         split_only = inputs.get('ingress_split_only') in (True, 'true')
         native_configuration = inputs.get('ingress_native_configuration_only') in (True, 'true')
         if archive_run:
-            patterns = {'ingress-simulation': r'[1-9][0-9]*',
+            patterns = {'ingress-simulation': r'(?:[1-9][0-9]*|directed)',
                         'ingress-native': r'[1-9][0-9]*:[1-9][0-9]*'}
             if (choice not in patterns or split_only or native_configuration or not isinstance(archive_run, str)
                     or not re.fullmatch(patterns[choice], archive_run)):
@@ -171,13 +171,18 @@ def plan(name, event, paths, revisions, root):
     ingress_scans = []
     ingress_parts = []
     ingress_archive = ''
+    directed_only = False
     native_archive = event['inputs'].get('ingress_observation_run', '') if route == 'ingress-native' else ''
     if route == 'ingress-simulation':
         if not set(INGRESS_SPLIT_GATES) <= set(blocks):
             raise ValueError('The split ingress simulation gates must be registered')
         ingress_scans = list(INGRESS_SPLIT_GATES)
-        ingress_archive = event['inputs'].get('ingress_observation_run', '')
-        if ingress_archive:
+        source = event['inputs'].get('ingress_observation_run', '')
+        directed_only = source == 'directed'
+        if directed_only:
+            ingress_scans = []
+        elif source:
+            ingress_archive = source
             blocks = []
         else:
             blocks = ([] if event['inputs'].get('ingress_split_only') in (True, 'true') else
@@ -229,6 +234,7 @@ def plan(name, event, paths, revisions, root):
                 memory_tx=mode, memory_tx_final=final, expected=expected, matrix=matrix, scopes=scopes,
                 ingress_parts=ingress_parts, ingress_scans=ingress_scans, ingress_archive=ingress_archive,
                 ingress_native_configuration=native_configuration, ingress_native_archive=native_archive,
+                ingress_directed_only=directed_only,
                 jobs=sorted(jobs & set(normal_jobs)))
 
 
@@ -363,7 +369,7 @@ def main():
     selection = plan(name, event, paths, revisions, root)
     output = {key: selection[key] for key in ('capability', 'block_gates', 'memory_tx', 'memory_tx_final', 'jobs',
                                               'ingress_parts', 'ingress_scans', 'ingress_archive',
-                                              'ingress_native_configuration', 'ingress_native_archive')}
+                                              'ingress_native_configuration', 'ingress_native_archive', 'ingress_directed_only')}
     output['prepare'] = selection['expected']['prepare']
     output['ingress_partial'] = selection['route'] in INGRESS_DISPATCH
     output['ingress_collection'] = selection['route'] == 'ingress-simulation'

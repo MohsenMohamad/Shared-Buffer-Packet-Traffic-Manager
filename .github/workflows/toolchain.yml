@@ -38,7 +38,7 @@ on:
         default: partitioned
         options: [partitioned, composed]
       ingress_observation_run:
-        description: Prior simulation run ID, or native baseline and extension run IDs as baseline:extension
+        description: Prior simulation run ID, directed for coverage witnesses, or native baseline:extension run IDs
         type: string
         required: false
       ingress_split_only:
@@ -76,6 +76,7 @@ jobs:
       ingress_archive: ${{ steps.decision.outputs.ingress_archive }}
       ingress_native_configuration: ${{ steps.decision.outputs.ingress_native_configuration }}
       ingress_native_archive: ${{ steps.decision.outputs.ingress_native_archive }}
+      ingress_directed_only: ${{ steps.decision.outputs.ingress_directed_only }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -213,6 +214,8 @@ jobs:
       ingress-collection: ${{ needs.policy.outputs.ingress_collection == 'true' }}
       ingress-native-configuration: ${{ needs.policy.outputs.ingress_native_configuration == 'true' }}
       ingress-native-archive: ${{ needs.policy.outputs.ingress_native_archive }}
+      ingress-directed-only: ${{ needs.policy.outputs.ingress_directed_only == 'true' }}
+      ingress-closure-directed: ${{ needs.policy.outputs.ingress_partial == 'false' }}
   ingress-simulation-parts:
     needs: [policy, prepare]
     if: ${{ needs.policy.outputs.ingress_parts != '' && needs.policy.outputs.ingress_parts != '[]' }}
@@ -226,6 +229,7 @@ jobs:
       gate: ${{ matrix.gate }}
       artifact: ${{ needs.prepare.outputs.artifact }}
       ingress-part: ${{ matrix.part }}
+      ingress-closure-directed: ${{ needs.policy.outputs.ingress_partial == 'false' }}
   ingress-simulation-scans:
     needs: [policy, prepare, ingress-simulation-parts]
     if: ${{ always() && needs.prepare.result == 'success' && needs.policy.outputs.ingress_scans != '' && needs.policy.outputs.ingress_scans != '[]' && (needs.ingress-simulation-parts.result == 'success' || (needs.ingress-simulation-parts.result == 'skipped' && needs.policy.outputs.ingress_archive != '')) }}
@@ -240,6 +244,7 @@ jobs:
       artifact: ${{ needs.prepare.outputs.artifact }}
       ingress-scan: true
       ingress-require-coverage: ${{ needs.policy.outputs.ingress_partial == 'false' }}
+      ingress-closure-directed: ${{ needs.policy.outputs.ingress_partial == 'false' }}
       ingress-observation-run: ${{ needs.policy.outputs.ingress_archive }}
   pool-preparation:
     needs: [policy, prepare]
