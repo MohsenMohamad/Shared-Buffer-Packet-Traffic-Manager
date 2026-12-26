@@ -813,5 +813,432 @@
       "R BASELINE/capture 2,1,1,1",
       "R CAP-STAGE-STATUS/capture/2/1/1/1"
     ]
+  },
+  "native_archive_review": {
+    "run": 52012581186,
+    "configuration": {
+      "store-primary-l1": {
+        "merged_database_artifact": 17937596208,
+        "manifest_artifact": 17936999257,
+        "merged_point_population": 49507,
+        "source_identities": [
+          {
+            "dv_revision": "b4c7b09cd533b571f7c04ef55a19ed01d9262d0c",
+            "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+            "effective_tree": "8266e0fc6581292b1486c3eb8ee390d6010ff08f",
+            "run": "51048635302",
+            "baselines": 131
+          },
+          {
+            "dv_revision": "7f903549a503f482bb0b94ac4798432fbe974b64",
+            "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+            "effective_tree": "52d729b49b41baab239d8d97d3aa5c8d42b72a7c",
+            "run": "51140730204",
+            "baselines": 1
+          }
+        ],
+        "lost_hits": 0,
+        "changed_point_population": 0,
+        "exclusions": 1274,
+        "unresolved": 2971,
+        "module_unresolved": {
+          "tm_ingress": 514,
+          "tm_ingress_admission": 1075,
+          "tm_ingress_lane": 980,
+          "tm_packet_datapath": 242,
+          "tm_packet_datapath_with_store": 160
+        },
+        "local_audit_sha256": "3b0b16624d079c6cbf9603cd3b773e6574d722e777bfcf0fe02b16c60659de96",
+        "raw": {
+          "line": {
+            "hit": 114,
+            "total": 114
+          },
+          "branch": {
+            "hit": 395,
+            "total": 396
+          },
+          "expr": {
+            "hit": 1470,
+            "total": 1589
+          },
+          "toggle_0_to_1": {
+            "hit": 21545,
+            "total": 23584
+          },
+          "toggle_1_to_0": {
+            "hit": 21498,
+            "total": 23584
+          }
+        },
+        "adjusted": {
+          "line": {
+            "hit": 114,
+            "total": 114
+          },
+          "branch": {
+            "hit": 395,
+            "total": 395
+          },
+          "expr": {
+            "hit": 1470,
+            "total": 1588
+          },
+          "toggle_0_to_1": {
+            "hit": 21545,
+            "total": 22948
+          },
+          "toggle_1_to_0": {
+            "hit": 21498,
+            "total": 22948
+          }
+        }
+      },
+      "store-primary-l2": {
+        "merged_database_artifact": 17937051626,
+        "manifest_artifact": 17937395825,
+        "merged_point_population": 49507,
+        "source_identities": [
+          {
+            "dv_revision": "b4c7b09cd533b571f7c04ef55a19ed01d9262d0c",
+            "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+            "effective_tree": "8266e0fc6581292b1486c3eb8ee390d6010ff08f",
+            "run": "51048635302",
+            "baselines": 131
+          },
+          {
+            "dv_revision": "7f903549a503f482bb0b94ac4798432fbe974b64",
+            "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+            "effective_tree": "52d729b49b41baab239d8d97d3aa5c8d42b72a7c",
+            "run": "51140730204",
+            "baselines": 1
+          }
+        ],
+        "lost_hits": 0,
+        "changed_point_population": 0,
+        "exclusions": 1274,
+        "unresolved": 2971,
+        "module_unresolved": {
+          "tm_ingress": 514,
+          "tm_ingress_admission": 1075,
+          "tm_ingress_lane": 980,
+          "tm_packet_datapath": 242,
+          "tm_packet_datapath_with_store": 160
+        },
+        "local_audit_sha256": "a4dec4ffd8794280977db7bd826f008d35af5f2ae07f644f74df9ed3555e446e",
+        "raw": {
+          "line": {
+            "hit": 114,
+            "total": 114
+          },
+          "branch": {
+            "hit": 395,
+            "total": 396
+          },
+          "expr": {
+            "hit": 1470,
+            "total": 1589
+          },
+          "toggle_0_to_1": {
+            "hit": 21545,
+            "total": 23584
+          },
+          "toggle_1_to_0": {
+            "hit": 21498,
+            "total": 23584
+          }
+        },
+        "adjusted": {
+          "line": {
+            "hit": 114,
+            "total": 114
+          },
+          "branch": {
+            "hit": 395,
+            "total": 395
+          },
+          "expr": {
+            "hit": 1470,
+            "total": 1588
+          },
+          "toggle_0_to_1": {
+            "hit": 21545,
+            "total": 22948
+          },
+          "toggle_1_to_0": {
+            "hit": 21498,
+            "total": 22948
+          }
+        }
+      },
+      "store-small-l1": {
+        "merged_database_artifact": 17937157102,
+        "manifest_artifact": 17937267505,
+        "merged_point_population": 23769,
+        "source_identities": [
+          {
+            "dv_revision": "b4c7b09cd533b571f7c04ef55a19ed01d9262d0c",
+            "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+            "effective_tree": "8266e0fc6581292b1486c3eb8ee390d6010ff08f",
+            "run": "51048635302",
+            "baselines": 128
+          },
+          {
+            "dv_revision": "7f903549a503f482bb0b94ac4798432fbe974b64",
+            "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+            "effective_tree": "52d729b49b41baab239d8d97d3aa5c8d42b72a7c",
+            "run": "51140730204",
+            "baselines": 1
+          }
+        ],
+        "lost_hits": 0,
+        "changed_point_population": 0,
+        "exclusions": 234,
+        "unresolved": 946,
+        "module_unresolved": {
+          "tm_ingress": 232,
+          "tm_ingress_admission": 188,
+          "tm_ingress_lane": 320,
+          "tm_packet_datapath": 115,
+          "tm_packet_datapath_with_store": 91
+        },
+        "local_audit_sha256": "a5f44e42ab4173d33c7a5b83d1b17914644ca17f91ad75d8e7839f4a8d883d93",
+        "raw": {
+          "line": {
+            "hit": 76,
+            "total": 76
+          },
+          "branch": {
+            "hit": 243,
+            "total": 244
+          },
+          "expr": {
+            "hit": 710,
+            "total": 783
+          },
+          "toggle_0_to_1": {
+            "hit": 10678,
+            "total": 11213
+          },
+          "toggle_1_to_0": {
+            "hit": 10642,
+            "total": 11213
+          }
+        },
+        "adjusted": {
+          "line": {
+            "hit": 76,
+            "total": 76
+          },
+          "branch": {
+            "hit": 243,
+            "total": 243
+          },
+          "expr": {
+            "hit": 710,
+            "total": 782
+          },
+          "toggle_0_to_1": {
+            "hit": 10678,
+            "total": 11097
+          },
+          "toggle_1_to_0": {
+            "hit": 10642,
+            "total": 11097
+          }
+        }
+      },
+      "store-small-l2": {
+        "merged_database_artifact": 17937616072,
+        "manifest_artifact": 17937157156,
+        "merged_point_population": 23769,
+        "source_identities": [
+          {
+            "dv_revision": "b4c7b09cd533b571f7c04ef55a19ed01d9262d0c",
+            "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+            "effective_tree": "8266e0fc6581292b1486c3eb8ee390d6010ff08f",
+            "run": "51048635302",
+            "baselines": 128
+          },
+          {
+            "dv_revision": "7f903549a503f482bb0b94ac4798432fbe974b64",
+            "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+            "effective_tree": "52d729b49b41baab239d8d97d3aa5c8d42b72a7c",
+            "run": "51140730204",
+            "baselines": 1
+          }
+        ],
+        "lost_hits": 0,
+        "changed_point_population": 0,
+        "exclusions": 234,
+        "unresolved": 946,
+        "module_unresolved": {
+          "tm_ingress": 232,
+          "tm_ingress_admission": 188,
+          "tm_ingress_lane": 320,
+          "tm_packet_datapath": 115,
+          "tm_packet_datapath_with_store": 91
+        },
+        "local_audit_sha256": "df282a5c249a9ff495579455b8474feaea96d93d82400330e3015846b9a68df3",
+        "raw": {
+          "line": {
+            "hit": 76,
+            "total": 76
+          },
+          "branch": {
+            "hit": 243,
+            "total": 244
+          },
+          "expr": {
+            "hit": 710,
+            "total": 783
+          },
+          "toggle_0_to_1": {
+            "hit": 10678,
+            "total": 11213
+          },
+          "toggle_1_to_0": {
+            "hit": 10642,
+            "total": 11213
+          }
+        },
+        "adjusted": {
+          "line": {
+            "hit": 76,
+            "total": 76
+          },
+          "branch": {
+            "hit": 243,
+            "total": 243
+          },
+          "expr": {
+            "hit": 710,
+            "total": 782
+          },
+          "toggle_0_to_1": {
+            "hit": 10678,
+            "total": 11097
+          },
+          "toggle_1_to_0": {
+            "hit": 10642,
+            "total": 11097
+          }
+        }
+      }
+    }
+  },
+  "status_depth_pressure": {
+    "run": 52013030282,
+    "dv_revision": "72bd60385a95ecaa52d5e93bdecb0c3534349019",
+    "configuration": {
+      "standalone-small-l0": {
+        "artifact": 17937960647,
+        "effective_tree": "fc03292042186d15be50a3f15d6c03c43f07317b",
+        "lane": 1,
+        "peak": 4,
+        "insert": 4,
+        "pop": 4,
+        "hold": 1
+      },
+      "store-small-l1": {
+        "artifact": 17937845163,
+        "effective_tree": "fc03292042186d15be50a3f15d6c03c43f07317b",
+        "lane": 1,
+        "peak": 4,
+        "insert": 4,
+        "pop": 4,
+        "hold": 1
+      },
+      "external-ram-primary-l1": {
+        "artifact": 17937686812,
+        "effective_tree": "fc03292042186d15be50a3f15d6c03c43f07317b",
+        "lane": 3,
+        "peak": 6,
+        "insert": 6,
+        "pop": 6,
+        "hold": 1
+      },
+      "external-ram-small-l2": {
+        "artifact": 17937666127,
+        "effective_tree": "fc03292042186d15be50a3f15d6c03c43f07317b",
+        "lane": 1,
+        "peak": 4,
+        "insert": 4,
+        "pop": 4,
+        "hold": 1
+      },
+      "external-ram-small-l1": {
+        "artifact": 17937487772,
+        "effective_tree": "fc03292042186d15be50a3f15d6c03c43f07317b",
+        "lane": 1,
+        "peak": 4,
+        "insert": 4,
+        "pop": 4,
+        "hold": 1
+      },
+      "pools-small-l0": {
+        "artifact": 17937196857,
+        "effective_tree": "fc03292042186d15be50a3f15d6c03c43f07317b",
+        "lane": 1,
+        "peak": 4,
+        "insert": 4,
+        "pop": 4,
+        "hold": 1
+      },
+      "store-primary-l1": {
+        "artifact": 17937129175,
+        "effective_tree": "fc03292042186d15be50a3f15d6c03c43f07317b",
+        "lane": 3,
+        "peak": 6,
+        "insert": 6,
+        "pop": 6,
+        "hold": 1
+      },
+      "pools-primary-l0": {
+        "artifact": 17936864103,
+        "effective_tree": "fc03292042186d15be50a3f15d6c03c43f07317b",
+        "lane": 3,
+        "peak": 6,
+        "insert": 6,
+        "pop": 6,
+        "hold": 1
+      },
+      "store-small-l2": {
+        "artifact": 17936729438,
+        "effective_tree": "fc03292042186d15be50a3f15d6c03c43f07317b",
+        "lane": 1,
+        "peak": 4,
+        "insert": 4,
+        "pop": 4,
+        "hold": 1
+      },
+      "store-primary-l2": {
+        "artifact": 17936699369,
+        "effective_tree": "fc03292042186d15be50a3f15d6c03c43f07317b",
+        "lane": 3,
+        "peak": 6,
+        "insert": 6,
+        "pop": 6,
+        "hold": 1
+      },
+      "standalone-primary-l0": {
+        "artifact": 17936564870,
+        "effective_tree": "fc03292042186d15be50a3f15d6c03c43f07317b",
+        "lane": 3,
+        "peak": 6,
+        "insert": 6,
+        "pop": 6,
+        "hold": 1
+      },
+      "external-ram-primary-l2": {
+        "artifact": 17936564858,
+        "effective_tree": "fc03292042186d15be50a3f15d6c03c43f07317b",
+        "lane": 3,
+        "peak": 6,
+        "insert": 6,
+        "pop": 6,
+        "hold": 1
+      }
+    }
   }
 }

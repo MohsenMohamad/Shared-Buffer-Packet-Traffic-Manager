@@ -24,5 +24,15 @@
     "property": "a_drain_cannot_debit_receiver",
     "expected_step": 16,
     "trigger": "Ingress one accepts the older final write while the next rejected frame drains."
+  },
+  "descriptor-count-bias": {
+    "group": "descriptor-pool-population",
+    "path": "rtl/multi_egress/tm_descriptor_pool.sv",
+    "before": "free_count <= desc_count_t'(free_next);",
+    "after": "free_count <= desc_count_t'(free_next) + desc_count_t'(|reserve_commit);",
+    "property": "a_descriptor_bitmap_population",
+    "expected_step": 3,
+    "trigger": "The first legal active commit consumes an old-free bit while the stored count gains one extra credit.",
+    "neighbor": "A legal release-only edge keeps the count and bitmap in agreement."
   }
 }

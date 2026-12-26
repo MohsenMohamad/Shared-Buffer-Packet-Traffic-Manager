@@ -17,13 +17,20 @@ def in_scope(name):
 
 def exclusion(point, parameters):
     """Apply the contract bound to the reviewed production reduction tree."""
-    if (parameters.get('production_revision') != '93aa7e8262b7733addc23b9d9189385547d41115' or
-            point['f'] != 'rtl/multi_egress/tm_ingress_admission.sv'):
+    if parameters.get('production_revision') != '93aa7e8262b7733addc23b9d9189385547d41115':
         return None
     capacity = {'small': 16, 'primary': 1024}.get(parameters.get('profile'))
     if capacity is None:
         return None
     line, kind, observation = point.get('l'), point['t'], point['o']
+    if point['f'] == 'rtl/multi_egress/tm_ingress_lane.sv' and line == '88' and kind == 'toggle':
+        slot_cells = re.fullmatch(r'owner\[([0-7])\]\.cells\[(\d+)\]:(?:0->1|1->0)', observation)
+        max_frame_cells = 3 if capacity == 16 else 24
+        if slot_cells and int(slot_cells[2]) >= max_frame_cells.bit_length():
+            return (f'Each stored owner cell count comes from a valid grant with at most {max_frame_cells} cells. '
+                    'The slot has no assignment of a set bit at this position.')
+    if point['f'] != 'rtl/multi_egress/tm_ingress_admission.sv':
+        return None
     if line == '52' and kind == 'toggle':
         bit = re.fullmatch(r'(deficit_tree|minimum_tree)\[\d+\]\[(\d+)\]:(?:0->1|1->0)', observation)
         if bit and int(bit[2]) >= capacity.bit_length():
@@ -32,6 +39,30 @@ def exclusion(point, parameters):
                         f'Every subtree sum is bounded by the contractual sum of protected minima ({capacity} cells).')
             return (f'Each subtree sums a subset of nonnegative configured protected minima, whose legal '
                     f'total is at most {capacity} cells.')
+    if line == '189' and kind == 'toggle':
+        arithmetic = re.fullmatch(
+            r'g_classify\[(\d+)\]\.g_earlier\[(\d+)\]\.g_possible\.'
+            r'(used_alpha|threshold_cost)\[(\d+)\]:(?:0->1|1->0)', observation,
+        )
+        if arithmetic:
+            port, earlier, signal, bit_index = arithmetic.groups()
+            ports, max_frame_cells = (2, 3) if capacity == 16 else (4, 24)
+            port, earlier = int(port), int(earlier)
+            if port < ports and earlier < (1 << ports) and not earlier & (1 << port):
+                # Every valid header contributes at most one maximum frame.
+                # Protected credit is a sum of disjoint capped queue demand,
+                # so subtracting it cannot increase the batch cell count.
+                demand_bound = (earlier.bit_count() + 1) * max_frame_cells
+                alpha_product_bound = ((1 << 13) - 1) * demand_bound
+                if signal == 'used_alpha':
+                    bound = alpha_product_bound
+                else:
+                    encoded_held_max = (1 << capacity.bit_length()) - 1
+                    excess_bound = encoded_held_max + demand_bound
+                    bound = (excess_bound << 8) + alpha_product_bound
+                if int(bit_index) >= bound.bit_length():
+                    return (f'This elaborated mask has at most {demand_bound} demanded cells. '
+                            f'With the 13-bit alpha and encoded held-credit widths, {signal} is at most {bound}.')
     if ((line == '91' and kind == 'branch' and observation == 'cond_else') or
             (line == '90' and kind == 'expr' and re.fullmatch(
                 r'\(\(minimum_tree\[[^\n]+\] <= N_CELL\[\d+:0\]\)==0\) => 0', observation))):
@@ -67,9 +98,11 @@ def review(database, artifact, parameters):
         adjusted = {}
         module_excluded, module_unresolved = 0, 0
         for key, count in entries.items():
+            point = coverage_fields(key)
+            reason = exclusion(point, parameters)
+            if reason and count != 0:
+                raise ValueError(f'Checked native hit contradicts an exclusion: {point}')
             if count == 0:
-                point = coverage_fields(key)
-                reason = exclusion(point, parameters)
                 if reason:
                     excluded.append({**point, 'reason': reason})
                     module_excluded += 1

@@ -15,6 +15,7 @@ package ingress_candidate_test_pkg;
 
     class ingress_candidate_scoreboard extends ingress_scoreboard;
         int clean_trace;
+        int censored_trace;
         int older_final_writes_during_drain;
         int older_final_writes_during_younger_abort[PORTS];
 
@@ -23,7 +24,7 @@ package ingress_candidate_test_pkg;
         endfunction
 
         function void start_of_simulation_phase(uvm_phase phase);
-            string clean_path;
+            string clean_path, censored_path;
             super.start_of_simulation_phase(phase);
             if (cfg.expected_alarm != "") begin
                 if (!$value$plusargs("mutation_clean=%s", clean_path))
@@ -31,14 +32,26 @@ package ingress_candidate_test_pkg;
                 clean_trace = $fopen(clean_path, "r");
                 if (clean_trace == 0)
                     `uvm_fatal("MUTATION_CONTROL", "Cannot read clean observations")
+                if ($value$plusargs("mutation_censored_trace=%s", censored_path)) begin
+                    censored_trace = $fopen(censored_path, "r");
+                    if (censored_trace == 0)
+                        `uvm_fatal("MUTATION_CENSOR_CONTROL", "Cannot read the original mutated observations")
+                end
             end
         endfunction
 
         virtual function void write(sampled_edge item);
             string line;
-            edge_t clean, current;
+            edge_t clean, current, censored;
             int write_lane;
             current = item.record;
+            if (censored_trace != 0) begin
+                if ($fgets(line, censored_trace) == 0) begin
+                    if (current.pre_edge != cfg.alarm_edge)
+                        `uvm_fatal("MUTATION_CENSOR_CONTROL", "The original mutated trace ends before the trigger")
+                end else if ($sscanf(line, "%h", censored) != 1 || censored !== current)
+                    `uvm_fatal("MUTATION_CENSOR_CONTROL", "Suppressed assertion changed the sampled mutation trace")
+            end
             if (clean_trace != 0) begin
                 if ($fgets(line, clean_trace) == 0 || $sscanf(line, "%h", clean) != 1 ||
                     {clean.pre_edge, clean.offered, clean.policy, clean.rst_n, clean.run_enable,
@@ -59,6 +72,8 @@ package ingress_candidate_test_pkg;
                 oracle.alarm == cfg.expected_alarm && current.pre_edge == cfg.alarm_edge &&
                 uvm_report_server::get_server().get_severity_count(UVM_FATAL) == 0) begin
                 $fclose(clean_trace);
+                if (censored_trace != 0)
+                    $fclose(censored_trace);
                 if (trace_file != 0)
                     $fclose(trace_file);
                 `uvm_info("TM20_MUTATION_DETECTED",
@@ -250,6 +265,14 @@ package ingress_candidate_test_pkg;
                     counts.statuses != expected || counts.rejects != RX_DISPOSITION_DEPTH || counts.aborts != 0 ||
                     (packet_checker != null && packet_checker.reference.delivered_packets != workload.ports))
                     `uvm_fatal("STATUS_DEPTH_PRESSURE", "The older frames and younger rejects did not drain exactly")
+            end else if (cfg.workload_name == "format_lifetime") begin
+                ingress_format_lifetime sequence_result;
+                if (!$cast(sequence_result, targeted))
+                    `uvm_fatal("FORMAT_LIFETIME", "Missing targeted framing sequence result")
+                if (sequence_result.expected_aborts != 72 || counts.frames != 73 ||
+                    counts.grants != 73 || counts.statuses != 73 || counts.rejects != 0 || counts.aborts != 72 ||
+                    (packet_checker != null && packet_checker.reference.delivered_packets != 1))
+                    `uvm_fatal("FORMAT_LIFETIME", "Framing phases and the good successor did not drain exactly")
             end else if (cfg.workload_name inside {"older_write_younger_abort", "older_write_younger_neighbor"}) begin
                 int expected_aborts = cfg.workload_name == "older_write_younger_abort" ? workload.ports : 0;
                 int expected_deliveries = 2 * workload.ports - expected_aborts;

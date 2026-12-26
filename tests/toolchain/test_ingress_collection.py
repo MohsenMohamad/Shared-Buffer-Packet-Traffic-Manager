@@ -40,6 +40,20 @@ class IngressCollectionTests(unittest.TestCase):
                 self.assertIn(plant['neighbor'], (*DIRECTED_CASES, *MUTATION_NEIGHBORS))
                 self.assertNotEqual(plant['neighbor'], plant['workload'])
 
+    def test_native_arithmetic_exclusion_respects_each_mask_and_signal_bound(self):
+        params = {'production_revision': '93aa7e8262b7733addc23b9d9189385547d41115', 'profile': 'primary'}
+        point = {'f': 'rtl/multi_egress/tm_ingress_admission.sv', 'l': '189', 't': 'toggle'}
+        for direction in ('0->1', '1->0'):
+            def reason(mask, signal, bit):
+                identity = f'g_classify[0].g_earlier[{mask}].g_possible.{signal}[{bit}]:{direction}'
+                return exclusion(dict(point, o=identity), params)
+            self.assertIsNotNone(reason(0, 'used_alpha', 18))
+            self.assertIsNone(reason(0, 'used_alpha', 17))
+            self.assertIsNone(reason(14, 'used_alpha', 19))
+            self.assertIsNotNone(reason(14, 'used_alpha', 20))
+            self.assertIsNone(reason(1, 'used_alpha', 24))
+            self.assertIsNotNone(reason(0, 'threshold_cost', 20))
+            self.assertIsNone(reason(0, 'threshold_cost', 19))
     def test_frozen_simulation_selection_keeps_replay_and_soak_obligations(self):
         registry = json.loads((ROOT / REGISTRY).read_text())
         args = SimpleNamespace(supplemental_performance=False, performance=False, workload=None,

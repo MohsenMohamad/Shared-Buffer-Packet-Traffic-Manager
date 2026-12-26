@@ -18,10 +18,12 @@ PROPERTY_GROUP = {
     'abort-reservation': 27, 'abort-installation': 28, 'assembly-position': 29,
     'protected-minimum-bound': 30,
     'capture-declines-full-exchange': 34,
+    'descriptor-pool-population': 35,
 }
 TOP = 'ingress_production_formal'
 HARNESS = f'formal/multi_egress_ingress/{TOP}.sv'
 POOL_TOP = 'ingress_pool_transition_formal'
+DESCRIPTOR_POOL_TOP = 'ingress_descriptor_population_formal'
 POOL_HARNESS = f'formal/multi_egress_ingress/{POOL_TOP}.sv'
 FORMAL_MUTATIONS = 'verification/multi-egress-ingress/formal-mutations.json'
 
@@ -29,8 +31,9 @@ FORMAL_MUTATIONS = 'verification/multi-egress-ingress/formal-mutations.json'
 def run_formal(run, args, combined, identity, source_set, profiles, latencies):
     declarations = json.loads((combined / source_set).read_text())
     sources = [file for file in declarations['sources'] if file.startswith('rtl/')]
-    top = POOL_TOP if args.property_group == 'pool-credit-transitions' else TOP
-    if top == POOL_TOP:
+    top = {'pool-credit-transitions': POOL_TOP,
+           'descriptor-pool-population': DESCRIPTOR_POOL_TOP}.get(args.property_group, TOP)
+    if top in (POOL_TOP, DESCRIPTOR_POOL_TOP):
         sources += [*declarations['pool'], POOL_HARNESS]
     else:
         sources += [*declarations['composed'], POOL_HARNESS, HARNESS]

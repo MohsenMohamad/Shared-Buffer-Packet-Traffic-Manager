@@ -130,7 +130,7 @@ class PolicyTests(unittest.TestCase):
 
     def test_ingress_dispatch_selects_only_registered_group(self):
         all_ingress = set()
-        sizes = dict(zip(INGRESS_DISPATCH, (12, 4, 6, 32, 14)))
+        sizes = dict(zip(INGRESS_DISPATCH, (12, 4, 6, 32, 15)))
         normal = plan('workflow_dispatch', {'inputs': {'ci_tier': 'complete'}}, None, None, ROOT)
         registered = {gate for gate in normal['block_gates'] if gate.startswith('ingress-')} | set(normal['ingress_scans'])
         for group, count in sizes.items():
@@ -153,7 +153,7 @@ class PolicyTests(unittest.TestCase):
                 if group == 'ingress-formal':
                     self.assertFalse(any(gate.startswith('ingress-formal-mutation-') for gate in gates))
                 if group == 'ingress-mutations':
-                    self.assertEqual(sum(gate.startswith('ingress-formal-mutation-') for gate in gates), 3)
+                    self.assertEqual(sum(gate.startswith('ingress-formal-mutation-') for gate in gates), 4)
         self.assertEqual(all_ingress, registered)
         self.assertEqual(normal['tier'], 3)
         self.assertTrue(normal['expected']['ingress-preparation'])
@@ -261,6 +261,14 @@ class PolicyTests(unittest.TestCase):
         self.assertFalse(selection['ingress_parts'])
         self.assertFalse(selection['ingress_scans'])
         self.assertEqual(len(selection['block_gates']), 12)
+
+    def test_scoped_mutation_replay_preserves_registered_closeout_gates(self):
+        inputs = {'ci_tier': 'ingress-mutations', 'ingress_observation_run': 'closeout'}
+        selection = plan('workflow_dispatch', {'inputs': inputs}, None, None, ROOT)
+        self.assertEqual(set(selection['block_gates']), {
+            'ingress-mutation-wrong-reservation-count', 'ingress-mutation-missing-cleanup-grant',
+            'ingress-formal-mutation-descriptor-count',
+        })
 
     def test_impact_from_complete_git_diff(self):
         with tempfile.TemporaryDirectory() as temp:

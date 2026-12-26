@@ -115,6 +115,77 @@
         endtask
     endclass
 
+    class ingress_format_lifetime extends ingress_targeted_workload;
+        int expected_aborts;
+
+        function new(string name = "ingress_format_lifetime");
+            super.new(name);
+        endfunction
+
+        task send_fault(ingress_ecn_plan plan, int length, int fault_beat, bit [2:0] fault, int pause);
+            int final_beat = (length - 1) / 8;
+            int lane = expected_aborts % ports;
+            bit needs_terminator;
+            for (int beat = 0; beat <= fault_beat; beat++) begin
+                offers[lane] = wire_word(length, beat, plan, expected_aborts, 0, lane * CLASS_COUNT);
+                if (beat == fault_beat) begin
+                    if (fault[0])
+                        offers[lane].beat.keep ^= 8'h02;
+                    if (fault[1])
+                        offers[lane].beat.last = 1;
+                    if (fault[2])
+                        offers[lane].beat.last = 0;
+                    needs_terminator = !offers[lane].beat.last;
+                end
+                sample_edge('0);
+            end
+            offers = '0;
+            if (needs_terminator) begin
+                repeat (pause)
+                    sample_edge('0);
+                offers[lane] = wire_word(length, final_beat, plan, expected_aborts, 0, lane * CLASS_COUNT);
+                sample_edge('0);
+                offers = '0;
+            end
+            // Each epoch releases all ownership with the physical sinks stalled.
+            for (int wait_edge = 0; wait_edge < 4 * ((length + 63) / 64) + 16; wait_edge++) begin
+                sample_edge('0);
+                if (idle_seen) begin
+                    expected_aborts++;
+                    return;
+                end
+            end
+            `uvm_fatal("FORMAT_LIFETIME", "Malformed frame did not release and drain with stalled sinks")
+        endtask
+
+        task body();
+            ingress_ecn_plan plan = new;
+            int nonfinal_beats[6] = '{0, 1, 8, 9, 16, 17};
+            int pauses[3] = '{0, 1, 12};
+            plan.tag_seed = 16'h8b7a;
+            plan.payload_seed = 32'h5783ce04;
+            begin_targets();
+            sample_edge('0);
+            foreach (pauses[index]) begin
+                foreach (nonfinal_beats[phase])
+                    for (int fault = 1; fault <= 3; fault++)
+                        send_fault(plan, max_frame, nonfinal_beats[phase], 3'(fault), pauses[index]);
+                for (int partial = 0; partial < 2; partial++) begin
+                    int length = max_frame - partial;
+                    send_fault(plan, length, (length - 1) / 8, 3'b001, pauses[index]);
+                    send_fault(plan, length, (length - 1) / 8, 3'b100, pauses[index]);
+                    send_fault(plan, length, (length - 1) / 8, 3'b101, pauses[index]);
+                end
+            end
+            for (int beat = 0; beat < 8; beat++) begin
+                offers[0] = wire_word(60, beat, plan, expected_aborts, 0, 0);
+                sample_edge('1);
+            end
+            offers = '0;
+            stop_when_drained(160);
+        endtask
+    endclass
+
     class ingress_older_write_younger_frame extends ingress_targeted_workload;
         function new(string name = "ingress_older_write_younger_frame");
             super.new(name);
@@ -258,6 +329,10 @@
             end
             "status_depth_pressure": begin
                 ingress_status_depth_pressure seq = new;
+                return seq;
+            end
+            "format_lifetime": begin
+                ingress_format_lifetime seq = new;
                 return seq;
             end
             "targeted_ecn_directed", "targeted_ecn_random": begin

@@ -97,7 +97,12 @@
     "neighbor": "mutation_reject_only",
     "detector": "RESERVE_COMMIT",
     "edge": 6,
-    "trigger": "The first accepted 129-byte header requires exactly three cells even though the first beat has a format error. Only the physical reservation count is inflated."
+    "trigger": "The first accepted 129-byte header requires exactly three cells even though the first beat has a format error. Only the physical reservation count is inflated.",
+    "diagnostic_assertion": {
+      "name": "assert_reservation_count",
+      "path": "rtl/multi_egress/tm_reservation_accounting.sv",
+      "before": "else $fatal(1, \"POOL_ASSERT reservation_count\");"
+    }
   },
   "missing-cleanup-grant": {
     "path": "rtl/multi_egress/tm_ingress.sv",
@@ -107,6 +112,11 @@
     "neighbor": "mutation_reject_only",
     "detector": "CLEANUP_GRANT",
     "edge": 7,
-    "trigger": "The first zero-cell marked abort is pending and must receive a cleanup grant. The rejected-only neighbor has no cleanup owner."
+    "trigger": "The first zero-cell marked abort is pending and must receive a cleanup grant. The rejected-only neighbor has no cleanup owner.",
+    "diagnostic_assertion": {
+      "name": "assert_cleanup_work_conserving",
+      "path": "rtl/multi_egress/tm_ingress.sv",
+      "before": "assert_cleanup_work_conserving: assert (cleanup_grant.present == (|cleanup_pending));"
+    }
   }
 }

@@ -38,7 +38,7 @@ on:
         default: partitioned
         options: [partitioned, composed]
       ingress_observation_run:
-        description: Prior simulation run ID, directed for coverage witnesses, or native baseline:extension run IDs
+        description: Simulation run ID or directed, native baseline:extension run IDs, or mutations closeout
         type: string
         required: false
       ingress_split_only:

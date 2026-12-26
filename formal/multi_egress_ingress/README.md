@@ -25,6 +25,7 @@ is used. The profile, latency, proof mode and depth appear in each manifest.
 | allocate | Physical and descriptor free-set population, dense grants of distinct old-free ranks, and old allocated returns. |
 | allocation-offers | Old-free allocation and distinct dense grants, independent of the return-ownership and population proofs. |
 | pool-selection | Physical acceptance and unique offered ranks from the actual old-free bitmap. The separate composed proof connects the advertised count to that bitmap and validates returns. |
+| descriptor-pool-population | On the actual descriptor pool, advertised free count equals bitmap population, and ranks name distinct old-free IDs with no return bypass. The caller must commit at most the old bitmap population and return distinct pre-edge owned IDs. The composed allocate and descriptor partitions own those preconditions. |
 | tx | Actual issue and due routing, physical slot updates, earliest presentation, holds and acceptance-qualified returns. |
 | tx-due-route | Actual RAM issue and fixed-latency due route, including the physical capture destination and sampled payload bus. Slot ownership and accepted retirement remain composed obligations. |
 | control | Capture/stage bounds, no bypass service, empty stage pointer consistency and publication delay. |

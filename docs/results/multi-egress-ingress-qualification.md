@@ -7,8 +7,8 @@
 | Continuous simulation | PASS | 1,200 ordinary cases, 60 cold replays, eight contention soaks and 432 additional directed or extension executions. [Hosted regression](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/51047671218) |
 | Split simulation | PASS | Four partitions and both comparisons completed. Each comparison accepted 131 checked baseline inputs with 13 replays verified separately. [Partitioned run](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/51139571995) |
 | Performance | PASS | Eight aligned PERF-01 tests delivered 9,216 transfers per port in each direction during the scoring window. All 34 supplemental tests passed. [Performance artifacts](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/51047247522) |
-| Functional coverage | OPEN | Raw missing D/R/C across four primary composed pairs are 62/2/53. Other primary and small results and exact worklists are in the ledger. [Coverage evidence](../../verification/multi-egress-ingress/qualification-evidence.json) |
-| Native coverage | OPEN | The checked small union has 1,094 unexplained points per latency. Merged primary re-audit is in progress. [Native archive merge](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52012581186) |
+| Functional coverage | OPEN | Frozen baseline misses D/R/C are 62/2/53 in the four primary composed pairs. A newer directed run reached disposition depth 6 in primary and 4 in small at all boundaries. Exact frozen worklists are in the ledger. [Coverage evidence](../../verification/multi-egress-ingress/qualification-evidence.json) |
+| Native coverage | OPEN | The merged archive and updated arithmetic and owner-field audit leave 2,971 unexplained points per primary latency and 946 per small latency. [Native archive merge](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52012581186) |
 | Detector qualification | OPEN | 185 TM18 detector fixture executions, nine production simulation mutants and three production formal mutants have passing evidence. [Hosted mutations](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/51050590165) |
 | Formal | OPEN | Both profiles and latencies have proofs for capture/status FIFOs, stage pointers, drain isolation, abort reservation/installation, installed cleanup release and deadline, and TX read arbitration/due route. Composed ownership, conservation and physical abort accounting remain open. |
 | Final Tier 3 | PENDING | The normal route uses the four partitions and requires both coverage comparisons. The final full run awaits closure. |
@@ -21,7 +21,7 @@ make doctor
 make multi-egress-ingress-preparation
 make multi-egress-ingress-candidate RUN_ARGS="--candidate-revision $rtl --workload abort_overlap"
 make multi-egress-ingress-candidate RUN_ARGS="--candidate-revision $rtl --workload rejected_drain_pair"
-make multi-egress-ingress-candidate RUN_ARGS="--candidate-revision $rtl --profile primary --boundary store --latency 1 --workload status_depth_pressure"
+make multi-egress-ingress-candidate RUN_ARGS="--candidate-revision $rtl --profile primary --boundary store --latency 1 --workload qualification_witnesses"
 make multi-egress-ingress-candidate RUN_ARGS="--candidate-revision $rtl --profile small --latency 1 --formal prove --property-group capture-declines-full-exchange --formal-depth 3"
 python3 tools/check_light.py
 ```
@@ -30,11 +30,11 @@ Use the locked installation. A separate DV checkout can pass its installation ch
 
 ## Open items
 
-- **DV, functional.** Close framing lifetime, disposition depth and reuse, reset reuse, and the physical-return, append, lookup and publication overlaps. Record applicable D/R/C separately for each configuration and complete production transport-cross acceptance.
+- **DV, functional.** Close framing lifetime, primary disposition depths 7 and 8, small depth 5, full hold/exchange, reset reuse and the physical-return, append, lookup and publication overlaps. Record applicable D/R/C separately for each configuration and complete production transport-cross acceptance.
 - **DV, exclusions.** Three capture identities are inapplicable to this candidate by unbounded proof at both latencies and profiles. The raw denominators and both TM18 alternatives remain in the ledger. Seven structural staging identities have their own live fixture result.
 - **DV, native.** Classify merged points by exact hierarchy and direction, exercise reachable gaps, and justify each remaining exclusion. Small adjusted line, branch and expression results are 76/76, 243/243 and 710/782.
 - **DV, mutations.** Complete the 35-mechanism ledger with an independently detected production fault, a clean control and a legal neighbor for each applicable mechanism.
-- **Formal.** Prove the pool bitmap/count correspondence, symbolic descriptor lifetime, staged suffix and composed TX slot/presentation/retirement. Connect FMT-06's deadline to physically accepted writes through the mark edge and prove ordered, exactly-once reclaim.
+- **Formal.** The small descriptor-pool count lemma passed at both latencies. Discharge its caller preconditions and close symbolic descriptor lifetime, staged suffix and composed TX slot/presentation/retirement. Connect FMT-06's deadline to physically accepted writes through the mark edge and prove ordered, exactly-once reclaim.
 - **Formal, environment.** Discharge caller assumptions at composition and extend affected claims to DRR and shaping. Preserve arbitrary legal stalls and resets and reach the mandatory covers.
 - **Execution.** After closure, request one Tier 3 regression on the final DV commit and verify source identities, job selection and artifacts.
 

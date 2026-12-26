@@ -35,7 +35,7 @@ DIRECTED_CASES = ('length_sweep', 'abort_neighbor', 'abort_overlap', *REJECTED_D
                   'status_metadata_reuse', 'older_write_younger_abort', 'older_write_younger_neighbor')
 MUTATION_NEIGHBORS = ('mutation_idle_disabled', 'mutation_idle_run', 'mutation_reject_only', 'mutation_cursor_last')
 NATIVE_CONFIGURATION = 'native_configuration'
-CLOSURE_DIRECTED_CASES = ('status_depth_pressure',)
+CLOSURE_DIRECTED_CASES = ('status_depth_pressure', 'format_lifetime')
 SUPPLEMENTAL_PERFORMANCE = {
     'primary': ('perf-offset', 'perf-independent', 'perf-rotate', 'perf-stall',
                 'perf-incast-short', 'perf-incast-long', 'perf-queue-shape', 'perf-port-shape',
@@ -94,9 +94,10 @@ def combined_checkout(root, candidate, registry):
             'effective_tree': tree, 'merge_resolution': resolution, 'dirty': False}
 
 
-def build(run, args, root, identity, uvm, profile, latency, boundary, plant=None):
+def build(run, args, root, identity, uvm, profile, latency, boundary, plant=None, diagnostic=False):
     config = f'{boundary}-{profile}-l{latency}'
-    case = Case(run, config + ('-mutant-build' if plant else '-build'))
+    suffix = '-mutant-replay-build' if diagnostic else '-mutant-build' if plant else '-build'
+    case = Case(run, config + suffix)
     declaration = json.loads((root / SOURCE_SET).read_text())
     component = boundary in ('standalone', 'pools')
     ordered = declaration['sources']
@@ -123,11 +124,26 @@ def build(run, args, root, identity, uvm, profile, latency, boundary, plant=None
         original = inputs.read(source).decode()
         if original.count(plant['before']) != 1:
             raise ValueError(f'Mutation anchor is absent or ambiguous: {source}')
-        replacement = case.path / 'mutated-rtl' / Path(source).name
-        replacement.parent.mkdir()
-        replacement.write_text(original.replace(plant['before'], plant['after'], 1))
-        mutation = {**plant, 'replacement': str(replacement), 'sha256': sha(replacement)}
-        effective_sources = [str(replacement) if name == source else name for name in sources]
+        edits = {source: original.replace(plant['before'], plant['after'], 1)}
+        if diagnostic:
+            assertion = plant['diagnostic_assertion']
+            path, anchor, label = (assertion[key] for key in ('path', 'before', 'name'))
+            if path not in sources or not re.fullmatch(r'assert_[a-z_]+', label):
+                raise ValueError('Invalid diagnostic assertion source or label')
+            text = edits[path] if path in edits else inputs.read(path).decode()
+            if text.count(anchor) != 1:
+                raise ValueError(f'Diagnostic assertion anchor is absent or ambiguous: {path}')
+            action = f'else $display("TM20_CENSORED_ASSERTION {label}");'
+            replacement = action if anchor.startswith('else $fatal(') else anchor.removesuffix(';') + ' ' + action
+            edits[path] = text.replace(anchor, replacement, 1)
+        replacements = {}
+        for path, text in edits.items():
+            replacement = case.path / 'mutated-rtl' / Path(path).name
+            replacement.parent.mkdir(exist_ok=True)
+            replacement.write_text(text)
+            replacements[path] = {'path': str(replacement), 'sha256': sha(replacement)}
+        mutation = {**plant, 'diagnostic_replay': diagnostic, 'replacements': replacements}
+        effective_sources = [replacements[name]['path'] if name in replacements else name for name in sources]
     executable = case.path / 'obj' / f'V{TOP}'
     flags = {'external-ram': ['-DTM20_EXTERNAL_RAM'], 'store': [],
              'standalone': ['-DTM20_COMPONENT'],
@@ -168,7 +184,7 @@ def build(run, args, root, identity, uvm, profile, latency, boundary, plant=None
 
 
 def simulate(run, args, executable, name, workload, seed, edges, replay=None, retain_raw=False,
-             mutation=None, clean=None, expect_mutation=True):
+             mutation=None, clean=None, expect_mutation=True, censored_case=None):
     case = Case(run, name, seed=seed)
     samples = {'ingress': case.path / 'observations.hex'}
     command = [str(executable), f'+workload={workload}', f'+active_edges={edges}',
@@ -192,6 +208,8 @@ def simulate(run, args, executable, name, workload, seed, edges, replay=None, re
     if mutation and expect_mutation:
         command.extend([f"+mutation_detector={mutation['detector']}", f"+mutation_edge={mutation['edge']}",
                         f"+mutation_clean={clean['ingress']}"])
+    if censored_case:
+        command.append(f"+mutation_censored_trace={censored_case.data['artifacts']['ingress_trace']}")
     coverage = case.path / 'production-functional.txt'
     if not mutation and not replay:
         command.append(f'+functional_record={coverage}')
@@ -201,6 +219,10 @@ def simulate(run, args, executable, name, workload, seed, edges, replay=None, re
     step = case.execute(command, timeout=args.timeout, cwd=case.path, stem='simulation')
     marker = 'TM20_MUTATION_DETECTED' if mutation and expect_mutation else 'TM20_PRODUCTION_PASS'
     result, reason = completed(step, marker)
+    if result == 'PASS' and censored_case:
+        label = mutation['diagnostic_assertion']['name']
+        if f'TM20_CENSORED_ASSERTION {label}' not in output(step):
+            result, reason = 'FAIL', 'The replay did not activate the logged assertion'
     detector = None
     if result != 'PASS' and result != 'TIMEOUT':
         transcript = output(step)
@@ -243,6 +265,8 @@ def simulate(run, args, executable, name, workload, seed, edges, replay=None, re
         artifacts['functional_observations'] = str(coverage)
     if result == 'PASS' and args.native_coverage and not replay:
         artifacts['native_coverage'] = str(native)
+    if censored_case:
+        artifacts['censored_replay'] = str(censored_case.path / 'manifest.json')
     case.finish(result, reason, parameters={'workload': workload, 'seed': seed, 'active_edges': edges},
                 artifacts=artifacts, mutation=mutation, first_detector=detector)
     return samples if result == 'PASS' and retain_raw else None
@@ -250,6 +274,10 @@ def simulate(run, args, executable, name, workload, seed, edges, replay=None, re
 
 def cases(args, registry, boundary, profile):
     long_run = registry['long_contention']
+    if args.workload == 'qualification_witnesses':
+        for workload in CLOSURE_DIRECTED_CASES:
+            yield workload, 17, 1, False
+        return
     if args.supplemental_performance:
         for workload in SUPPLEMENTAL_PERFORMANCE[profile]:
             yield workload, 17, registry['perf01']['end_edge_exclusive'], False
@@ -342,6 +370,16 @@ def mutation_trial(run, args, root, identity, uvm, plant):
     if mutant:
         simulate(run, args, mutant, f'store-mutation-{args.mutation}', plant['workload'], 17, 1,
                  mutation=plant, clean=control)
+        first_attempt = run.cases[-1]
+        assertion = plant.get('diagnostic_assertion')
+        if (assertion and first_attempt.data.get('first_detector') == assertion['name'] and
+                first_attempt.data['artifacts'].get('ingress_trace')):
+            diagnostic = build(run, args, root, identity, uvm, profile, latency, boundary, plant, diagnostic=True)
+            if diagnostic:
+                simulate(run, args, diagnostic, f'store-mutation-{args.mutation}-diagnostic', plant['workload'], 17, 1,
+                         mutation=plant, clean=control, censored_case=first_attempt)
+                if run.cases[-1].data['result'] == 'PASS':
+                    run.cases.remove(first_attempt)
         simulate(run, args, mutant, f'store-mutation-{args.mutation}-neighbor', plant['neighbor'], 17, 1,
                  mutation=plant, expect_mutation=False)
     else:
@@ -385,7 +423,7 @@ def main(argv=None):
     parser.add_argument('--boundary', choices=registry['boundaries'])
     parser.add_argument('--workload', choices=[*registry['workloads'], *DIRECTED_CASES, *MUTATION_NEIGHBORS,
                                                *CLOSURE_DIRECTED_CASES,
-                                               *TARGETED_CASES, NATIVE_CONFIGURATION,
+                                               *TARGETED_CASES, NATIVE_CONFIGURATION, 'qualification_witnesses',
                                                'closure_hazards', 'rejected_drain_pair'])
     parser.add_argument('--seed', type=int, choices=[*registry['seeds'], long_run['seed']])
     parser.add_argument('--smoke', action='store_true')

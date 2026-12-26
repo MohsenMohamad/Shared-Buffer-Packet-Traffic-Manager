@@ -21,6 +21,8 @@ NATIVE_REVIEW = 'memory-tx-native-review'
 DEDICATED_BRANCH = 'dv/multi-egress-memory-tx-qualification'
 INGRESS_SPLIT_GATES = ('ingress-sim-ram-primary-2', 'ingress-sim-store-primary-1')
 INGRESS_PARTS = ('first', 'second')
+INGRESS_CLOSEOUT_MUTANTS = ('ingress-mutation-wrong-reservation-count', 'ingress-mutation-missing-cleanup-grant',
+                            'ingress-formal-mutation-descriptor-count')
 
 
 def pr_revisions(event, root):
@@ -67,10 +69,11 @@ def request(name, event, paths):
         native_configuration = inputs.get('ingress_native_configuration_only') in (True, 'true')
         if archive_run:
             patterns = {'ingress-simulation': r'(?:[1-9][0-9]*|directed)',
-                        'ingress-native': r'[1-9][0-9]*:[1-9][0-9]*'}
+                        'ingress-native': r'[1-9][0-9]*:[1-9][0-9]*',
+                        'ingress-mutations': r'closeout'}
             if (choice not in patterns or split_only or native_configuration or not isinstance(archive_run, str)
                     or not re.fullmatch(patterns[choice], archive_run)):
-                raise ValueError('Ingress archive requires a simulation run or two native run IDs')
+                raise ValueError('Invalid observation, archive or closeout selection for the ingress route')
         if split_only and choice != 'ingress-simulation':
             raise ValueError('Partition selection requires the ingress simulation route')
         if native_configuration and choice != 'ingress-native':
@@ -166,6 +169,10 @@ def plan(name, event, paths, revisions, root):
     partial = route in INGRESS_DISPATCH
     if partial:
         blocks = ingress_dispatch_gates(registry, route)
+        if route == 'ingress-mutations' and event['inputs'].get('ingress_observation_run') == 'closeout':
+            if not set(INGRESS_CLOSEOUT_MUTANTS) <= set(blocks):
+                raise ValueError('The closeout ingress mutation gates must be registered')
+            blocks = list(INGRESS_CLOSEOUT_MUTANTS)
     native_configuration = (route == 'ingress-native' and
                             event['inputs'].get('ingress_native_configuration_only') in (True, 'true'))
     ingress_scans = []

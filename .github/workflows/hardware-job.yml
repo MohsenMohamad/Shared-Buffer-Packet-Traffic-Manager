@@ -330,7 +330,7 @@ jobs:
           else
             exec_time=()
           fi
-          if [[ "$INGRESS_DIRECTED_ONLY" == true ]]; then coverage="--workload status_depth_pressure"; fi
+          if [[ "$INGRESS_DIRECTED_ONLY" == true ]]; then coverage="--workload qualification_witnesses"; fi
           if [[ "$INGRESS_CLOSURE_DIRECTED" == true ]]; then coverage+=" --closure-directed"; fi
           "${exec_time[@]}" make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="--candidate-revision $TM20_CANDIDATE --boundary $boundary --profile $profile $latency_args $coverage"
 
@@ -412,6 +412,9 @@ jobs:
           fi
           if [[ "$group" == allocate ]]; then
             make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="--candidate-revision $TM20_CANDIDATE --property-group pool-selection --profile $profile --latency $latency --formal prove --formal-depth 4 --timeout 600" || result=1
+            population_options="--candidate-revision $TM20_CANDIDATE --property-group descriptor-pool-population --profile $profile --latency $latency --timeout 600"
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$population_options --formal prove --formal-depth 3" || result=1
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$population_options --formal cover --formal-depth 12" || result=1
           fi
           if [[ "$group" == tx ]]; then
             for tx_group in tx-due-route tx-read-service; do
@@ -444,7 +447,7 @@ jobs:
 
       - name: Challenge independent production ingress properties
         id: campaign-ingress-formal-mutation
-        if: ${{ contains(fromJSON('["ingress-formal-mutation-cursor","ingress-formal-mutation-stage-tail","ingress-formal-mutation-rejected-drain"]'), inputs.gate) }}
+        if: ${{ contains(fromJSON('["ingress-formal-mutation-cursor","ingress-formal-mutation-stage-tail","ingress-formal-mutation-rejected-drain","ingress-formal-mutation-descriptor-count"]'), inputs.gate) }}
         env:
           INGRESS_GATE: ${{ inputs.gate }}
         run: |
@@ -452,6 +455,7 @@ jobs:
             ingress-formal-mutation-cursor) group=cleanup-rotation; mutant=cleanup-cursor; depth=14 ;;
             ingress-formal-mutation-stage-tail) group=stage-pointers; mutant=stage-tail-double-removal; depth=18 ;;
             ingress-formal-mutation-rejected-drain) group=drain-witness; mutant=rejected-drain-debit; depth=22 ;;
+            ingress-formal-mutation-descriptor-count) group=descriptor-pool-population; mutant=descriptor-count-bias; depth=8 ;;
           esac
           make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="--candidate-revision $TM20_CANDIDATE --profile small --latency 1 --formal bmc --property-group $group --formal-mutation $mutant --formal-depth $depth --timeout 180"
 

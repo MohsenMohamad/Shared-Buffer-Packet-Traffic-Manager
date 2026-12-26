@@ -58,6 +58,69 @@ module ingress_pool_delta_check #(
     end
 endmodule
 
+module ingress_descriptor_population_formal #(
+`include "tm_multi_parameters.svh"
+`define TM_MULTI_ANSI_TYPES
+`include "tm_multi_types.svh"
+`undef TM_MULTI_ANSI_TYPES
+)(
+    input logic clk, rst_n, ready,
+    input logic [N_RX-1:0] reserve_commit,
+    input logic [N_TX:0] return_present,
+    input desc_id_t [N_TX:0] return_desc
+);
+    logic [N_RX-1:0] rank_valid;
+    desc_id_t [N_RX-1:0] rank_id;
+    desc_count_t free_count;
+    logic history = 0;
+
+    tm_descriptor_pool #(.PROFILE(PROFILE), .MEM_RD_LATENCY(MEM_RD_LATENCY)) dut (
+        .clk, .rst_n, .ready, .reserve_commit, .return_present, .return_desc, .rank_valid, .rank_id, .free_count
+    );
+
+    wire [N_DESC-1:0] old_free = dut.free_bits;
+    always @(posedge clk) begin : pool_contract
+        logic [N_DESC-1:0] selected, returned;
+        history <= 1;
+        selected = '0;
+        returned = '0;
+        if (!history)
+            assume (!rst_n);
+        if (history && rst_n) begin
+            a_descriptor_bitmap_population: assert (free_count == desc_count_t'($countones(old_free)));
+            for (int rank = 0; rank < N_RX; rank++)
+                if (rank_valid[rank])
+                    selected[rank_id[rank]] = 1;
+            if (ready) begin
+                // The composed caller must discharge these old-ownership
+                // preconditions. They are independent of advertised free_count.
+                assume ($countones(reserve_commit) <= $countones(old_free));
+                for (int lane = 0; lane <= N_TX; lane++) begin
+                    if (return_present[lane]) begin
+                        assume (!old_free[return_desc[lane]] && !returned[return_desc[lane]]);
+                        returned[return_desc[lane]] = 1;
+                    end
+                end
+                a_descriptor_no_return_bypass: assert ((selected & returned) == '0);
+                c_descriptor_multi_grant: cover (&reserve_commit);
+                c_descriptor_concurrent_recycle: cover ((|reserve_commit) && (&return_present));
+                c_descriptor_release_only: cover (!(|reserve_commit) && (|return_present));
+            end
+        end
+    end
+    for (genvar rank = 0; rank < N_RX; rank++) begin : g_rank_contract
+        always @(posedge clk) if (history && rst_n) begin
+            a_descriptor_rank_valid_for_bitmap: assert (rank_valid[rank] == (rank < $countones(old_free)));
+            a_descriptor_rank_old_free: assert (!rank_valid[rank] || old_free[rank_id[rank]]);
+        end
+        for (genvar prior = 0; prior < rank; prior++) begin : g_prior
+            always @(posedge clk) if (history && rst_n)
+                a_descriptor_ranks_unique: assert (!rank_valid[rank] || !rank_valid[prior] ||
+                                                   rank_id[prior] != rank_id[rank]);
+        end
+    end
+endmodule
+
 module ingress_pool_transition_formal #(
 `include "tm_multi_parameters.svh"
 `define TM_MULTI_ANSI_TYPES
