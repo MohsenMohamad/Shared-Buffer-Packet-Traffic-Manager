@@ -3,6 +3,7 @@
     task automatic report_production_acceptance(string path, int frozen_misses);
         ingress_coverage_registry production, structural;
         categories_t inapplicable[string], fixture_only[string];
+        string applicability_proof[string];
         string category[3] = '{"D", "R", "C"};
         int required_totals[3], missing[3], applicable_totals[3], open_bins[3];
         int fd, total_missing, total_open;
@@ -15,13 +16,25 @@
         for (int index = 0; index < 7; index++)
             fixture_only[{CAP, "/", key("structural_stage", index)}] = DIRECTED;
 
-`ifdef TM20_CAPTURE_APPLICABILITY_93AA7E8
+`ifdef TM20_PROVED_APPLICABILITY_93AA7E8
         // ingress.md permits declining full-pop capture exchange. The pinned
         // candidate also holds ready low without an offer. Both claims are
         // proved by capture-declines-full-exchange for both profiles and L=1/2.
         inapplicable["BASELINE/capture 2,1,1,1"] = DIRECTED | RANDOM;
         inapplicable[{CAP, "/", key("capture", 2, 1, 1, 1)}] = DIRECTED | RANDOM | COMBINED;
         inapplicable[{CAP, "/", key("capture", 2, 1, 1, 0)}] = COMBINED;
+        foreach (inapplicable[identity])
+            applicability_proof[identity] = "capture-declines-full-exchange";
+
+        // The contract permits deferral with sufficient deadline margin.
+        // The production cleanup-release induction proves that every grant
+        // completes immediately on the last or zero cell and that every
+        // nonterminal grant looks up a successor, across all four pairs.
+        for (int assigned = 0; assigned < 3; assigned++) begin
+            string identity = {FMT, "/", key("finish", assigned, 1)};
+            inapplicable[identity] = DIRECTED | COMBINED;
+            applicability_proof[identity] = "cleanup-release";
+        end
 `endif
 
         fd = $fopen(path, "w");
@@ -36,8 +49,8 @@
         foreach (inapplicable[identity]) begin
             if (!production.required.exists(identity) || production.required[identity] != inapplicable[identity] ||
                 production.directed.exists(identity) || production.random_hits.exists(identity))
-                $fatal(1, "Capture applicability proof disagrees with frozen registry or observation for %s", identity);
-            $fdisplay(fd, "INAPPLICABLE %s mask=%03b capture-declines-full-exchange", identity, inapplicable[identity]);
+                $fatal(1, "Applicability proof disagrees with frozen registry or observation for %s", identity);
+            $fdisplay(fd, "INAPPLICABLE %s mask=%03b %s", identity, inapplicable[identity], applicability_proof[identity]);
         end
 
         foreach (production.required[identity]) begin

@@ -892,7 +892,8 @@
             "hit": 21498,
             "total": 22948
           }
-        }
+        },
+        "audited_artifact": 17938291032
       },
       "store-primary-l2": {
         "merged_database_artifact": 17937051626,
@@ -969,7 +970,8 @@
             "hit": 21498,
             "total": 22948
           }
-        }
+        },
+        "audited_artifact": 17938365392
       },
       "store-small-l1": {
         "merged_database_artifact": 17937157102,
@@ -1046,7 +1048,8 @@
             "hit": 10642,
             "total": 11097
           }
-        }
+        },
+        "audited_artifact": 17938011548
       },
       "store-small-l2": {
         "merged_database_artifact": 17937616072,
@@ -1123,9 +1126,11 @@
             "hit": 10642,
             "total": 11097
           }
-        }
+        },
+        "audited_artifact": 17937813322
       }
-    }
+    },
+    "audit_run": 52014363222
   },
   "status_depth_pressure": {
     "run": 52013030282,
@@ -1239,6 +1244,93 @@
         "pop": 6,
         "hold": 1
       }
+    }
+  },
+  "format_lifetime": {
+    "run": 52014354890,
+    "dv_revision": "55f00faa0c9b140cfb231bd47bf53edcc4bfe70a",
+    "effective_tree": "4f065fed983d623eea51f0ed99f265b1ec9b47c6",
+    "aborts_per_configuration": 72,
+    "passing_successors_per_configuration": 1,
+    "artifacts": {
+      "external-ram-primary-l1": 17938435459,
+      "external-ram-primary-l2": 17938145782,
+      "external-ram-small-l1": 17938216037,
+      "external-ram-small-l2": 17937332896,
+      "pools-primary-l0": 17937991186,
+      "pools-small-l0": 17937748776,
+      "standalone-primary-l0": 17937248143,
+      "standalone-small-l0": 17936879408,
+      "store-primary-l1": 17937906471,
+      "store-primary-l2": 17938376274,
+      "store-small-l1": 17938325318,
+      "store-small-l2": 17936814371
+    }
+  },
+  "descriptor_pool_lemmas": {
+    "formal-descriptor-pool-population-cover-small-l1": {
+      "dv_revision": "55f00faa0c9b140cfb231bd47bf53edcc4bfe70a",
+      "effective_tree": "4f065fed983d623eea51f0ed99f265b1ec9b47c6",
+      "parameters": {
+        "group": "descriptor-pool-population",
+        "mode": "cover",
+        "depth": 12,
+        "engine": "smtbmc bitwuzla",
+        "top": "ingress_descriptor_population_formal",
+        "profile": "small",
+        "latency": 1,
+        "timeout_seconds": 45
+      },
+      "result": "PASS",
+      "run": "tm20-ba8c23289e07"
+    },
+    "formal-descriptor-pool-population-cover-small-l2": {
+      "dv_revision": "55f00faa0c9b140cfb231bd47bf53edcc4bfe70a",
+      "effective_tree": "4f065fed983d623eea51f0ed99f265b1ec9b47c6",
+      "parameters": {
+        "group": "descriptor-pool-population",
+        "mode": "cover",
+        "depth": 12,
+        "engine": "smtbmc bitwuzla",
+        "top": "ingress_descriptor_population_formal",
+        "profile": "small",
+        "latency": 2,
+        "timeout_seconds": 45
+      },
+      "result": "PASS",
+      "run": "tm20-ba8c23289e07"
+    },
+    "formal-descriptor-pool-population-prove-small-l1": {
+      "dv_revision": "55f00faa0c9b140cfb231bd47bf53edcc4bfe70a",
+      "effective_tree": "4f065fed983d623eea51f0ed99f265b1ec9b47c6",
+      "parameters": {
+        "group": "descriptor-pool-population",
+        "mode": "prove",
+        "depth": 3,
+        "engine": "smtbmc bitwuzla",
+        "top": "ingress_descriptor_population_formal",
+        "profile": "small",
+        "latency": 1,
+        "timeout_seconds": 45
+      },
+      "result": "PASS",
+      "run": "tm20-4447442e59fb"
+    },
+    "formal-descriptor-pool-population-prove-small-l2": {
+      "dv_revision": "55f00faa0c9b140cfb231bd47bf53edcc4bfe70a",
+      "effective_tree": "4f065fed983d623eea51f0ed99f265b1ec9b47c6",
+      "parameters": {
+        "group": "descriptor-pool-population",
+        "mode": "prove",
+        "depth": 3,
+        "engine": "smtbmc bitwuzla",
+        "top": "ingress_descriptor_population_formal",
+        "profile": "small",
+        "latency": 2,
+        "timeout_seconds": 45
+      },
+      "result": "PASS",
+      "run": "tm20-4447442e59fb"
     }
   }
 }

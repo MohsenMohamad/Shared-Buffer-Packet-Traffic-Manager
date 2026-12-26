@@ -99,8 +99,12 @@ class IngressCollectionTests(unittest.TestCase):
                 for case in (name, name + '-replay') if cold else (name,):
                     output = run / case
                     output.mkdir()
+                    argv = ['sim']
+                    if case.endswith('-replay'):
+                        argv += [f'+replay=/{name}/observations.hex', f'+tx_replay=/{name}/transport.hex']
                     (output / 'manifest.json').write_text(json.dumps(dict(
-                        identity, test=case, parameters=dict(workload=workload, seed=seed, active_edges=edges))))
+                        identity, test=case, steps=[dict(result='PASS', returncode=0, argv=argv)],
+                        parameters=dict(workload=workload, seed=seed, active_edges=edges))))
                     for trace in ('observations.hex.gz', 'transport.hex.gz'):
                         (output / trace).write_bytes(b'archived checked trace')
             args = (directory, ROOT, config, identity['dv_revision'], identity['production_revision'], parts, {'mixed'})
@@ -121,6 +125,11 @@ class IngressCollectionTests(unittest.TestCase):
             record = json.loads(replay.read_text())
             replay.write_text(json.dumps(dict(record, result='FAIL')))
             with self.assertRaisesRegex(ValueError, 'Unchecked or mismatched archived case'):
+                archived_observations(*args)
+            wrong_input = [dict(record['steps'][0], argv=['sim', '+replay=/another-case/observations.hex',
+                                                       '+tx_replay=/another-case/transport.hex'])]
+            replay.write_text(json.dumps(dict(record, steps=wrong_input)))
+            with self.assertRaisesRegex(ValueError, 'Archived replay command does not bind the baseline'):
                 archived_observations(*args)
             replay.write_text(json.dumps(record))
             binding.write_text(json.dumps(dict(identity, source_digests={})))

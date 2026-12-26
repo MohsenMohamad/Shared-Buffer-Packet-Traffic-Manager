@@ -11,7 +11,7 @@ from evidence import Case, completed, output, sha
 PREPARATION = Path('dv/ingress_preparation')
 CROSS_TOP = 'ingress_cross_top'
 ACCEPTANCE = Path('dv/multi_egress_ingress/ingress_coverage_acceptance.svh')
-CAPTURE_PROOF_RTL = '93aa7e8262b7733addc23b9d9189385547d41115'
+APPLICABILITY_PROOF_RTL = '93aa7e8262b7733addc23b9d9189385547d41115'
 SOURCES = ('ingress_raw_pkg', 'ingress_e2e_pkg', 'ingress_policy_pkg', 'ingress_oracle_pkg',
            'ingress_coverage_pkg', 'ingress_live_fixture_pkg', CROSS_TOP)
 READER_INPUTS = [*(PREPARATION / (source + '.sv') for source in SOURCES),
@@ -74,14 +74,27 @@ def archived_observations(directory, root, configuration, archive_dv, rtl, parti
             raise ValueError(f'Unexpected archived case set for {configuration}/{part}')
         for name, (parameters, replay) in required[part].items():
             data = json.loads((run_path / name / 'manifest.json').read_text())
+            steps = data.get('steps', [])
             filenames = ['observations.hex.gz']
             if configuration.startswith(('store-', 'external-ram-')):
                 filenames.append('transport.hex.gz')
             if (data['result'] != 'PASS' or data['dirty'] or data['test'] != name or data.get('mutation') or
                     data['parameters'] != parameters or [data[key] for key in keys] != identity or
+                    len(steps) != 1 or steps[0]['result'] != 'PASS' or steps[0]['returncode'] != 0 or
                     any(not (run_path / name / file).is_file() or not (run_path / name / file).stat().st_size
                         for file in filenames)):
                 raise ValueError(f'Unchecked or mismatched archived case {name}')
+            argv = steps[0]['argv']
+            expected_replays = {'+replay=': 'observations.hex'}
+            if len(filenames) > 1:
+                expected_replays['+tx_replay='] = 'transport.hex'
+            for flag, file in expected_replays.items():
+                selected = [arg.removeprefix(flag) for arg in argv if arg.startswith(flag)]
+                if replay:
+                    if len(selected) != 1 or Path(selected[0]).parts[-2:] != (name.removesuffix('-replay'), file):
+                        raise ValueError(f'Archived replay command does not bind the baseline for {name}')
+                elif selected:
+                    raise ValueError(f'Archived baseline used replay inputs for {name}')
             if not replay:
                 traces.append({'observations': str(run_path / name / filenames[0]),
                                'random': parameters['workload'] in random_workloads})
@@ -117,8 +130,8 @@ def compare_checked_traces(run, args, root, configuration, profile, traces):
     production_reader(root, reader)
     sources = ['rtl/include/multi_egress/tm_multi_fixed.sv',
                *(str(PREPARATION / (source + '.sv')) for source in SOURCES[:-1]), str(reader)]
-    applicability = (['-DTM20_CAPTURE_APPLICABILITY_93AA7E8']
-                     if args.candidate_revision == CAPTURE_PROOF_RTL else [])
+    applicability = (['-DTM20_PROVED_APPLICABILITY_93AA7E8']
+                     if args.candidate_revision == APPLICABILITY_PROOF_RTL else [])
     step = build.execute([
         'verilator', '--binary', '--assert', '--top-module', CROSS_TOP, '-GPRODUCTION=1',
         '--Mdir', obj, '-j', str(args.jobs), '-MAKEFLAGS', 'OPT_FAST=-O0',
