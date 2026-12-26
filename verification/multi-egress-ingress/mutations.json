@@ -1,0 +1,172 @@
+{
+  "capture-ready": {
+    "path": "rtl/multi_egress/tm_ingress_lane.sv",
+    "before": "assign ingress_ready = active && capture_count_q < capture_count_t'(CAPTURE_DEPTH);",
+    "after": "assign ingress_ready = active && capture_count_q != '0 && capture_count_q < capture_count_t'(CAPTURE_DEPTH);",
+    "workload": "abort_neighbor",
+    "neighbor": "mutation_idle_disabled",
+    "detector": "READY_MISSING",
+    "edge": 5,
+    "trigger": "First RUN edge with an empty capture FIFO and the first offered beat."
+  },
+  "missing-service": {
+    "path": "rtl/multi_egress/tm_ingress_lane.sv",
+    "before": "service_pop = decision.present;",
+    "after": "service_pop = 1'b0;",
+    "workload": "abort_neighbor",
+    "neighbor": "mutation_idle_run",
+    "detector": "SERVICE",
+    "edge": 6,
+    "trigger": "First old captured header is eligible for service on the edge after capture."
+  },
+  "wrong-write-byte": {
+    "path": "rtl/multi_egress/tm_ingress.sv",
+    "before": "enable: 1'b1, address: write_id, data: staged_payload[write_grant.ingress]",
+    "after": "enable: 1'b1, address: write_id, data: staged_payload[write_grant.ingress] ^ cell_payload_t'(1)",
+    "workload": "abort_neighbor",
+    "neighbor": "mutation_reject_only",
+    "detector": "WRITE_BYTES",
+    "edge": 16,
+    "trigger": "First accepted write belongs to the good 64-byte packet after the zero-cell abort."
+  },
+  "early-disposition": {
+    "path": "rtl/multi_egress/tm_ingress_lane.sv",
+    "before": "assign status_pop = active && status_count_q != '0 && status_ready_q[status_head_q];",
+    "after": "assign status_pop = active && status_count_q != '0;",
+    "workload": "abort_neighbor",
+    "neighbor": "mutation_reject_only",
+    "detector": "STATUS_ORDER",
+    "edge": 7,
+    "trigger": "The grant inserted an unready status on edge 6 and the oldest status is still unready at cleanup."
+  },
+  "lost-zero-cell-completion": {
+    "path": "rtl/multi_egress/tm_ingress.sv",
+    "before": "cleanup_done = cleanup_present && cleanup[cleanup_grant.ingress].remaining <= cell_count_t'(1);",
+    "after": "cleanup_done = cleanup_present && cleanup[cleanup_grant.ingress].remaining == cell_count_t'(1);",
+    "workload": "abort_neighbor",
+    "neighbor": "abort_overlap",
+    "detector": "CLEANUP_ACTION",
+    "edge": 7,
+    "trigger": "First grant of a zero-cell abort emits a phantom action without a reclaim or completion."
+  },
+  "wrong-write-address": {
+    "path": "rtl/multi_egress/tm_ingress.sv",
+    "before": "enable: 1'b1, address: write_id, data: staged_payload[write_grant.ingress]",
+    "after": "enable: 1'b1, address: write_id ^ cell_id_t'(1), data: staged_payload[write_grant.ingress]",
+    "workload": "abort_neighbor",
+    "neighbor": "mutation_reject_only",
+    "detector": "WRITE_ADDRESS",
+    "edge": 16,
+    "trigger": "First physical write uses an address different from the pool allocation."
+  },
+  "cancel-unrelated-write": {
+    "path": "rtl/multi_egress/tm_ingress.sv",
+    "before": "assign write_offer = write_grant.present;",
+    "after": "assign write_offer = 1'b0;",
+    "workload": "abort_neighbor",
+    "neighbor": "mutation_reject_only",
+    "detector": "WRITE_CANCEL",
+    "edge": 16,
+    "trigger": "The eligible successor write is suppressed even though that frame has no coincident abort."
+  },
+  "omit-chain-append": {
+    "path": "rtl/multi_egress/tm_ingress.sv",
+    "before": "enable: 1'b1, predecessor: link_predecessor[write_grant.ingress],",
+    "after": "enable: 1'b0, predecessor: link_predecessor[write_grant.ingress],",
+    "workload": "length_sweep",
+    "neighbor": "abort_neighbor",
+    "detector": "LINK_PRESENCE",
+    "edge": 32,
+    "trigger": "Lane one accepts the first position-one write in the legal length sweep. Its old chain requires a physical successor append on the accepting edge."
+  },
+  "hold-admission-cursor": {
+    "path": "rtl/multi_egress/tm_ingress_admission.sv",
+    "before": "else if (decision[0].present) cursor_q <= decision[0].ingress + rx_id_t'(1);",
+    "after": "else if (decision[0].present) cursor_q <= cursor_q;",
+    "workload": "abort_neighbor",
+    "neighbor": "mutation_cursor_last",
+    "detector": "NEXT_CURSOR",
+    "edge": 6,
+    "trigger": "The first active decision services ingress zero and must advance the settled admission cursor to ingress one."
+  },
+  "wrong-reservation-count": {
+    "path": "rtl/multi_egress/tm_ingress_admission.sv",
+    "before": "reserve_cells[lane] |= header[port].cells;",
+    "after": "reserve_cells[lane] |= (header[port].cells == cell_count_t'(3)) ? cell_count_t'(4) : header[port].cells;",
+    "workload": "abort_neighbor",
+    "neighbor": "mutation_reject_only",
+    "detector": "RESERVE_COMMIT",
+    "edge": 6,
+    "trigger": "The first accepted 129-byte header requires exactly three cells even though the first beat has a format error. Only the physical reservation count is inflated.",
+    "diagnostic_assertion": {
+      "name": "assert_reservation_count",
+      "path": "rtl/multi_egress/tm_reservation_accounting.sv",
+      "before": "else $fatal(1, \"POOL_ASSERT reservation_count\");"
+    }
+  },
+  "missing-cleanup-grant": {
+    "path": "rtl/multi_egress/tm_ingress.sv",
+    "before": "assign cleanup_grant = active ? rotate(cleanup_pending, cleanup_cursor_q) : '0;",
+    "after": "assign cleanup_grant = '0;",
+    "workload": "abort_neighbor",
+    "neighbor": "mutation_reject_only",
+    "detector": "CLEANUP_GRANT",
+    "edge": 7,
+    "trigger": "The first zero-cell marked abort is pending and must receive a cleanup grant. The rejected-only neighbor has no cleanup owner.",
+    "diagnostic_assertion": {
+      "name": "assert_cleanup_work_conserving",
+      "path": "rtl/multi_egress/tm_ingress.sv",
+      "before": "assert_cleanup_work_conserving: assert (cleanup_grant.present == (|cleanup_pending));"
+    }
+  },
+  "wrong-grant-destination": {
+    "path": "rtl/multi_egress/tm_ingress.sv",
+    "before": "local_desc[decision[lane].ingress] = grant_desc[lane];",
+    "after": "local_desc[decision[lane].ingress ^ rx_id_t'(1)] = grant_desc[lane];",
+    "workload": "status_depth_pressure",
+    "neighbor": "mutation_reject_only",
+    "detector": "RESERVE_DESTINATION",
+    "edge": 6,
+    "trigger": "The first simultaneous admissions project two distinct descriptors. Each ID is installed at the opposite physical ingress."
+  },
+  "rejection-consumes-rank": {
+    "path": "rtl/multi_egress/tm_resource_pools.sv",
+    "before": "assign grant_desc[lane] = reserve_commit[lane] ? rank_id[earlier_commits] : '0;",
+    "after": "assign grant_desc[lane] = reserve_commit[lane] ? rank_id[lane] : '0;",
+    "workload": "admission_rank_hole",
+    "neighbor": "mutation_cursor_last",
+    "detector": "RESERVE_COMMIT",
+    "edge": 6,
+    "trigger": "A bad-route decision for ingress zero precedes the good ingress-one decision. Only the successful decision may consume rank zero.",
+    "diagnostic_assertion": {
+      "name": "assert_project_rank",
+      "path": "rtl/multi_egress/tm_ingress.sv",
+      "before": "assert_project_rank: assert (ranks < N_RX && rank_valid[ranks] &&\n                        grant_desc[lane] == rank_id[ranks]);"
+    }
+  },
+  "wrong-write-cursor": {
+    "path": "rtl/multi_egress/tm_ingress.sv",
+    "before": "assign write_grant = active ? rotate(staged_ready, write_cursor_q) : '0;",
+    "after": "assign write_grant = active ? rotate(staged_ready, write_cursor_q + rx_id_t'(1)) : '0;",
+    "workload": "status_depth_pressure",
+    "neighbor": "mutation_cursor_last",
+    "detector": "WRITE_GRANT",
+    "edge": 14,
+    "trigger": "Both old final cells are eligible together. Starting one ingress past the reset write cursor selects the wrong physical writer."
+  },
+  "early-publication": {
+    "path": "rtl/multi_egress/tm_ingress.sv",
+    "before": "if (active && publication_valid_q) begin\n            publication = publication_q;\n            publication.present = 1'b1;\n            publication.metadata.mark_request = policy[publication_q.qid].ecn_enable &&\n                held[publication_q.qid] >= policy[publication_q.qid].ecn_threshold &&\n                (^publication_q.metadata.original_ecn);",
+    "after": "if (active && final_record.present) begin\n            publication = final_record;\n            publication.present = 1'b1;\n            publication.metadata.mark_request = policy[final_record.qid].ecn_enable &&\n                held[final_record.qid] >= policy[final_record.qid].ecn_threshold &&\n                (^final_record.metadata.original_ecn);",
+    "workload": "abort_neighbor",
+    "neighbor": "mutation_reject_only",
+    "detector": "PUBLICATION",
+    "edge": 16,
+    "trigger": "The good successor's final cell accepts at edge 16. The publication attempts to leave on the same edge instead of one edge later.",
+    "diagnostic_assertion": {
+      "name": "assert_publication_timing",
+      "path": "rtl/multi_egress/tm_ingress.sv",
+      "before": "assert_publication_timing: assert (publication.present == expected_publication);"
+    }
+  }
+}

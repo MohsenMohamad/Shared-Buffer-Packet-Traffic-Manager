@@ -84,6 +84,26 @@ composed-scheduler inputs retain their registered routes. Native-only A/B/C
 and historical archive replay keep their original applicability. An ordinary
 main push does not request the historical final review.
 
+Manual `ci_tier` choices `ingress-simulation`, `ingress-native`,
+`ingress-performance`, `ingress-formal` and `ingress-mutations` each select
+one group of registered production ingress gates at the dispatched DV commit.
+The gates use the production commit pinned in the TM20 registry. These runs
+publish `partial-ingress-summary`, use independent run IDs and cannot be combined
+with other qualification routes. The simulation artifacts report checked execution
+and observation collection separately from the functional coverage verdict.
+All complete qualification gates and coverage obligations still apply.
+
+The scoped simulation splits the two primary configurations that reached the
+90-minute limit into alternating seed cohorts. Directed and extension workloads
+are divided in registered order. Exact replays stay with their baselines, and
+both partitions feed one frozen SV coverage comparison per configuration.
+`ingress_split_only` limits the dispatch to those two configurations.
+`ingress_observation_run` instead compares their checked observations from a
+prior unpartitioned run and validates the archived DV, RTL, and case identities.
+`ingress_native_configuration_only` selects the legal configuration workload
+for each registered native configuration. Its coverage report retains the open
+points and verdict of the targeted review.
+
 ### Register a campaign
 
 Register each hardware block, hosted campaign, job and executable matrix
@@ -118,7 +138,8 @@ mandatory scope. To remove or replace an obligation, first land a reviewed
 decision and its exact obligation key under `_execution.migrations` on the
 base. An introducing PR cannot approve its own removal.
 
-The ingress preparation route reports the unbound candidate as `NOT_RUN`.
+Ingress preparation remains a separate fixture gate. The production route
+rejects an unregistered RTL revision as `NOT_RUN` before elaboration.
 Tier 1 uses representative cases when scope is uncertain. A manual affected
 dispatch compares the dispatched commit with the checked-out `origin/main`.
 

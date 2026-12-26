@@ -13,10 +13,14 @@ import uuid
 
 # This independent route must select only projected imports before the
 # repository-wide capability dispatcher imports its ordinary helpers.
-if __name__ == '__main__' and len(sys.argv) > 1 and sys.argv[1] in (
-        'multi-egress-ingress-preparation', 'multi-egress-ingress-candidate'):
+if __name__ == '__main__' and len(sys.argv) > 1 and sys.argv[1] == 'multi-egress-ingress-preparation':
     runner = Path(__file__).resolve().parents[1] / 'dv/ingress_preparation/run_preparation.py'
     os.execv(sys.executable, [sys.executable, str(runner), *sys.argv[1:]])
+
+if __name__ == '__main__' and len(sys.argv) > 1 and sys.argv[1] == 'multi-egress-ingress-candidate':
+    from multi_egress_ingress import main as ingress_candidate
+
+    sys.exit(ingress_candidate(sys.argv[2:]))
 
 from evidence import Case, IGNORED, ROOT, Run, completed, output, utc
 from frontend import read_sources

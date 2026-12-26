@@ -1,0 +1,393 @@
+    class ingress_production_workload extends ingress_workload;
+        function new(string name = "production_traffic");
+            super.new(name);
+        endfunction
+
+        task body();
+            int next_reset;
+            bit pending_source;
+            restart();
+            if (workload_name == "reset_reuse")
+                next_reset = 128 + $urandom_range(383);
+            for (int edge_number = 0; edge_number < active_budget; edge_number++) begin
+                if (workload_name == "reset_reuse" && edge_number == next_reset) begin
+                    restart();
+                    next_reset += 128 + $urandom_range(1919);
+                end
+                cycle(edge_number, 1);
+            end
+            for (int drain_edge = 0; drain_edge < 65536; drain_edge++) begin
+                cycle(drain_edge, 0);
+                pending_source = 0;
+                for (int p = 0; p < ports; p++)
+                    pending_source |= sending[p] != null || offers[p].valid;
+                if (idle_seen && !pending_source) begin
+                    drive(1, 0, 0, '1);
+                    return;
+                end
+            end
+            `uvm_fatal("PRODUCTION_DRAIN", "Continuous ingress traffic did not drain")
+        endtask
+    endclass
+
+    class ingress_status_metadata_reuse extends ingress_targeted_workload;
+        function new(string name = "ingress_status_metadata_reuse");
+            super.new(name);
+        endfunction
+
+        task body();
+            ingress_ecn_plan good = new;
+            good.tag_seed = 16'h4bef;
+            good.payload_seed = 32'hc0d364a5;
+            begin_targets();
+            sample_edge('1);
+
+            // Write both polarities in every physical status slot. Rejected
+            // headers must retain their raw fields in the ordered disposition.
+            for (int pass = 0; pass < 3; pass++) begin
+                for (int slot = 0; slot < RX_DISPOSITION_DEPTH; slot++) begin
+                    for (int lane = 0; lane < ports; lane++) begin
+                        offers[lane].valid = 1;
+                        offers[lane].beat = '{64'd0, 8'hff, 1'b1};
+                        offers[lane].metadata = pass == 1 ? '1 : '0;
+                    end
+                    sample_edge('1);
+                end
+            end
+            for (int beat = 0; beat < 8; beat++) begin
+                for (int lane = 0; lane < ports; lane++)
+                    offers[lane] = wire_word(60, beat, good, lane, 0, lane * CLASS_COUNT);
+                sample_edge('1);
+            end
+            offers = '0;
+            stop_when_drained(96);
+        endtask
+    endclass
+
+    class ingress_status_depth_pressure extends ingress_targeted_workload;
+        function new(string name = "ingress_status_depth_pressure");
+            super.new(name);
+        endfunction
+
+        task body();
+            ingress_ecn_plan good = new;
+            int watched_lane, required_depth, peak_depth, highest_insert, highest_pop;
+            bit saw_blocked_head;
+            watched_lane = ports - 1;
+            required_depth = ports == 4 ? 4 : 3;
+            good.tag_seed = 16'h7db5;
+            good.payload_seed = 32'h64a6cc19;
+            begin_targets();
+            sample_edge('0);
+
+            // All final cells become eligible together. The last physical lane
+            // waits behind the other old writes while younger rejects accumulate.
+            for (int beat = 0; beat < 8; beat++) begin
+                for (int lane = 0; lane < ports; lane++)
+                    offers[lane] = wire_word(64, beat, good, lane, 0, lane * CLASS_COUNT);
+                sample_edge('0);
+            end
+            for (int index = 0; index < RX_DISPOSITION_DEPTH; index++) begin
+                edge_t observation;
+                int old_depth;
+                offers = '0;
+                offers[watched_lane] = wire_word(64, 0, good, ports + index, 0);
+                offers[watched_lane].metadata.destination = 8'hff;
+                offers[watched_lane].beat.last = 1;
+                sample_edge('0);
+                observation = observed.pins;
+                old_depth = int'(observation.old.status_depth[watched_lane]);
+                if (old_depth > peak_depth)
+                    peak_depth = old_depth;
+                if (observation.status_insert[watched_lane] && old_depth > highest_insert)
+                    highest_insert = old_depth;
+                if (observation.status_pop[watched_lane] && old_depth > highest_pop)
+                    highest_pop = old_depth;
+                saw_blocked_head |= old_depth >= required_depth && !observation.status_pop[watched_lane];
+            end
+            offers = '0;
+            stop_when_drained(160);
+            if (highest_insert < required_depth || highest_pop < required_depth || !saw_blocked_head)
+                `uvm_fatal("STATUS_DEPTH_PRESSURE", $sformatf("Required depth %0d, peak %0d, insert %0d, pop %0d, hold %0b",
+                            required_depth, peak_depth, highest_insert, highest_pop, saw_blocked_head))
+            `uvm_info("STATUS_DEPTH_PRESSURE", $sformatf("lane=%0d peak=%0d insert=%0d pop=%0d hold=%0b",
+                      watched_lane, peak_depth, highest_insert, highest_pop, saw_blocked_head), UVM_LOW)
+        endtask
+    endclass
+
+    class ingress_format_lifetime extends ingress_targeted_workload;
+        int expected_aborts;
+
+        function new(string name = "ingress_format_lifetime");
+            super.new(name);
+        endfunction
+
+        task send_fault(ingress_ecn_plan plan, int length, int fault_beat, bit [2:0] fault, int pause);
+            int final_beat = (length - 1) / 8;
+            int lane = expected_aborts % ports;
+            bit needs_terminator;
+            for (int beat = 0; beat <= fault_beat; beat++) begin
+                offers[lane] = wire_word(length, beat, plan, expected_aborts, 0, lane * CLASS_COUNT);
+                if (beat == fault_beat) begin
+                    if (fault[0])
+                        offers[lane].beat.keep ^= 8'h02;
+                    if (fault[1])
+                        offers[lane].beat.last = 1;
+                    if (fault[2])
+                        offers[lane].beat.last = 0;
+                    needs_terminator = !offers[lane].beat.last;
+                end
+                sample_edge('0);
+            end
+            offers = '0;
+            if (needs_terminator) begin
+                repeat (pause)
+                    sample_edge('0);
+                offers[lane] = wire_word(length, final_beat, plan, expected_aborts, 0, lane * CLASS_COUNT);
+                sample_edge('0);
+                offers = '0;
+            end
+            // Each epoch releases all ownership with the physical sinks stalled.
+            for (int wait_edge = 0; wait_edge < 4 * ((length + 63) / 64) + 16; wait_edge++) begin
+                sample_edge('0);
+                if (idle_seen) begin
+                    expected_aborts++;
+                    return;
+                end
+            end
+            `uvm_fatal("FORMAT_LIFETIME", "Malformed frame did not release and drain with stalled sinks")
+        endtask
+
+        task body();
+            ingress_ecn_plan plan = new;
+            int nonfinal_beats[6] = '{0, 1, 8, 9, 16, 17};
+            int pauses[3] = '{0, 1, 12};
+            plan.tag_seed = 16'h8b7a;
+            plan.payload_seed = 32'h5783ce04;
+            begin_targets();
+            sample_edge('0);
+            foreach (pauses[index]) begin
+                foreach (nonfinal_beats[phase])
+                    for (int fault = 1; fault <= 3; fault++)
+                        send_fault(plan, max_frame, nonfinal_beats[phase], 3'(fault), pauses[index]);
+                for (int partial = 0; partial < 2; partial++) begin
+                    int length = max_frame - partial;
+                    send_fault(plan, length, (length - 1) / 8, 3'b001, pauses[index]);
+                    send_fault(plan, length, (length - 1) / 8, 3'b100, pauses[index]);
+                    send_fault(plan, length, (length - 1) / 8, 3'b101, pauses[index]);
+                end
+            end
+            for (int beat = 0; beat < 8; beat++) begin
+                offers[0] = wire_word(60, beat, plan, expected_aborts, 0, 0);
+                sample_edge('1);
+            end
+            offers = '0;
+            stop_when_drained(160);
+        endtask
+    endclass
+
+    class ingress_older_write_younger_frame extends ingress_targeted_workload;
+        function new(string name = "ingress_older_write_younger_frame");
+            super.new(name);
+        endfunction
+
+        task body();
+            ingress_ecn_plan older = new;
+            ingress_ecn_plan younger = new;
+            bit abort_younger = workload_name == "older_write_younger_abort";
+            older.tag_seed = 16'hb4e7;
+            older.payload_seed = 32'h11ca26d2;
+            younger.tag_seed = older.tag_seed;
+            younger.payload_seed = 32'hd280f453;
+            begin_targets();
+            sample_edge('1);
+
+            // All old final cells close together. With the reset write cursor,
+            // lane p writes p edges after lane zero. Capturing the next header
+            // one edge earlier puts its old-head service on that write edge.
+            for (int cycle = 0; cycle < 16 + ports; cycle++) begin
+                for (int lane = 0; lane < ports; lane++) begin
+                    int younger_beat = cycle - 8 - lane;
+                    offers[lane] = '0;
+                    if (cycle < 8)
+                        offers[lane] = wire_word(64, cycle, older, lane, 0, lane * CLASS_COUNT);
+                    else if (younger_beat == 0 && abort_younger) begin
+                        offers[lane] = wire_word(60, 0, younger, lane, 0, lane * CLASS_COUNT);
+                        offers[lane].beat.last = 1;
+                        offers[lane].beat.keep = 8'h01;
+                    end else if (!abort_younger && younger_beat inside {[0:7]})
+                        offers[lane] = wire_word(60, younger_beat, younger, lane, 0, lane * CLASS_COUNT);
+                end
+                sample_edge('1);
+            end
+            offers = '0;
+            stop_when_drained(160);
+        endtask
+    endclass
+
+    class ingress_admission_rank_hole extends ingress_targeted_workload;
+        function new(string name = "ingress_admission_rank_hole");
+            super.new(name);
+        endfunction
+
+        task body();
+            ingress_ecn_plan plan = new;
+            plan.tag_seed = 16'h4c73;
+            plan.payload_seed = 32'hd927a581;
+            begin_targets();
+            sample_edge('1);
+            offers[0] = wire_word(60, 0, plan, 0, 0);
+            offers[0].metadata.destination = 8'hff;
+            offers[0].beat.last = 1;
+            for (int beat = 0; beat < 8; beat++) begin
+                offers[1] = wire_word(60, beat, plan, 1, 0, CLASS_COUNT);
+                sample_edge('1);
+                offers[0] = '0;
+            end
+            offers = '0;
+            stop_when_drained(128);
+        endtask
+    endclass
+
+    class ingress_mutation_neighbor extends ingress_targeted_workload;
+        function new(string name = "ingress_mutation_neighbor");
+            super.new(name);
+        endfunction
+
+        task body();
+            ingress_ecn_plan plan = new;
+            int lane = ports - 1;
+            begin_targets();
+            if (workload_name inside {"mutation_idle_disabled", "mutation_idle_run"}) begin
+                repeat (8)
+                    sample_edge('1, workload_name == "mutation_idle_run");
+                if ((active_seen != 0) != (workload_name == "mutation_idle_run"))
+                    `uvm_fatal("MUTATION_NEIGHBOR", "Idle neighbor missed its required RUN state")
+                sample_edge('1, 0);
+                return;
+            end
+
+            plan.tag_seed = 16'h6270;
+            plan.payload_seed = 32'hc6a18f20;
+            sample_edge('1);
+            if (workload_name == "mutation_reject_only") begin
+                plan.egress = 255;
+                offers[lane] = wire_word(60, 0, plan, 0, 0);
+                offers[lane].beat.last = 1;
+                offers[lane].beat.keep = 8'h01;
+                sample_edge('1);
+            end else begin
+                // Service of the last physical ingress wraps the reset cursor to zero.
+                for (int beat = 0; beat < 8; beat++) begin
+                    offers[lane] = wire_word(60, beat, plan, 0, 0, lane * CLASS_COUNT);
+                    sample_edge('1);
+                end
+            end
+            offers = '0;
+            stop_when_drained(128);
+        endtask
+    endclass
+
+    class ingress_native_configuration extends ingress_targeted_workload;
+        virtual ingress_schedule_if schedule;
+
+        function new(string name = "ingress_native_configuration");
+            super.new(name);
+        endfunction
+
+        task body();
+            ingress_ecn_plan plan = new;
+            int queues = ports * CLASS_COUNT;
+            begin_targets();
+            plan.tag_seed = 16'hc915;
+            plan.payload_seed = 32'h5ab0e7d1;
+            for (int target = 0; target < queues; target++) begin
+                bit phase_b = target[0];
+                int lane = target / CLASS_COUNT;
+                tm_scheduler_pkg::bucket_config_t bucket = '{1'b1,
+                    phase_b ? 20'h80000 : 20'h7ffff, phase_b ? 16'haaaa : 16'h5555};
+                // Each setting starts stopped and idle. Only the target queue
+                // receives a protected minimum, and it receives the only frame.
+                current_policy.dynamic_policy = 1;
+                for (int q = 0; q < queues; q++) begin
+                    current_policy.limit[q] = 11'(capacity - int'(phase_b));
+                    current_policy.minimum[q] = q == target ? 11'(capacity) : '0;
+                    current_policy.alpha[q] = phase_b ? 13'd4096 : 13'd4095;
+                    current_policy.threshold[q] = 11'(capacity - int'(phase_b));
+                    current_policy.ecn_enable[q] = phase_b;
+                    schedule.queues[q] = '{phase_b ? 13'd4096 : 13'd4095, bucket};
+                end
+                for (int p = 0; p < ports; p++)
+                    schedule.ports[p] = '{phase_b ? STRICT_DRR : PURE_DRR, 2'(target % CLASS_COUNT), bucket};
+                sample_edge('1, 0);
+                sample_edge('1);
+                for (int beat = 0; beat < 8; beat++) begin
+                    offers[lane] = wire_word(60, beat, plan, target, 2'b01, target);
+                    sample_edge('1);
+                end
+                offers = '0;
+                stop_when_drained(128);
+            end
+            current_policy = defaults();
+            sample_edge('1, 0);
+        endtask
+    endclass
+
+    function automatic ingress_targeted_workload targeted_ingress(string name);
+        case (name)
+            "native_configuration": begin
+                ingress_native_configuration seq = new;
+                return seq;
+            end
+            "mutation_idle_disabled", "mutation_idle_run", "mutation_reject_only", "mutation_cursor_last": begin
+                ingress_mutation_neighbor seq = new;
+                return seq;
+            end
+            "older_write_younger_abort", "older_write_younger_neighbor": begin
+                ingress_older_write_younger_frame seq = new;
+                return seq;
+            end
+            "status_metadata_reuse": begin
+                ingress_status_metadata_reuse seq = new;
+                return seq;
+            end
+            "status_depth_pressure": begin
+                ingress_status_depth_pressure seq = new;
+                return seq;
+            end
+            "format_lifetime": begin
+                ingress_format_lifetime seq = new;
+                return seq;
+            end
+            "admission_rank_hole": begin
+                ingress_admission_rank_hole seq = new;
+                return seq;
+            end
+            "targeted_ecn_directed", "targeted_ecn_random": begin
+                ingress_ecn_sequence seq = new;
+                return seq;
+            end
+            "targeted_dynamic_directed", "targeted_dynamic_random": begin
+                ingress_dynamic_sequence seq = new;
+                return seq;
+            end
+            "targeted_admission_directed", "targeted_admission_random": begin
+                ingress_admission_sequence seq = new;
+                return seq;
+            end
+            "targeted_prefix_directed", "targeted_prefix_random",
+            "targeted_primary_prefix_directed", "targeted_primary_prefix_random": begin
+                ingress_prefix_sequence seq = new;
+                return seq;
+            end
+            "targeted_reset_directed", "targeted_reset_random": begin
+                ingress_reset_sequence seq = new;
+                return seq;
+            end
+            "targeted_overlap_directed", "targeted_overlap_random": begin
+                ingress_overlap_sequence seq = new;
+                return seq;
+            end
+            default: return null;
+        endcase
+    endfunction

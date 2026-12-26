@@ -126,18 +126,105 @@
       "dv/designer/ingress_",
       "dv/designer/tm_ingress_",
       "docs/spec/ingress.md",
-      "docs/implementation/ingress-"
+      "docs/implementation/ingress-",
+      "dv/multi_egress_ingress/",
+      "tools/multi_egress_ingress.py",
+      "tools/ingress_native_coverage.py",
+      "tools/ingress_formal.py",
+      "tools/ingress_functional_coverage.py"
     ],
-    "gates": [],
+    "gates": [
+      "ingress-sim-standalone-primary-0",
+      "ingress-sim-standalone-small-0",
+      "ingress-sim-pools-primary-0",
+      "ingress-sim-pools-small-0",
+      "ingress-sim-ram-primary-1",
+      "ingress-sim-ram-primary-2",
+      "ingress-sim-ram-small-1",
+      "ingress-sim-ram-small-2",
+      "ingress-sim-store-primary-1",
+      "ingress-sim-store-primary-2",
+      "ingress-sim-store-small-1",
+      "ingress-sim-store-small-2",
+      "ingress-perf-primary-1",
+      "ingress-perf-primary-2",
+      "ingress-native-primary-1",
+      "ingress-native-primary-2",
+      "ingress-native-small-1",
+      "ingress-native-small-2",
+      "ingress-formal-allocate-small-1",
+      "ingress-formal-allocate-small-2",
+      "ingress-formal-allocate-primary-1",
+      "ingress-formal-allocate-primary-2",
+      "ingress-formal-credit-small-1",
+      "ingress-formal-credit-small-2",
+      "ingress-formal-credit-primary-1",
+      "ingress-formal-credit-primary-2",
+      "ingress-formal-cleanup-small-1",
+      "ingress-formal-cleanup-small-2",
+      "ingress-formal-cleanup-primary-1",
+      "ingress-formal-cleanup-primary-2",
+      "ingress-formal-control-small-1",
+      "ingress-formal-control-small-2",
+      "ingress-formal-control-primary-1",
+      "ingress-formal-control-primary-2",
+      "ingress-mutation-capture-ready",
+      "ingress-mutation-missing-service",
+      "ingress-mutation-wrong-write-byte",
+      "ingress-formal-tx-small-1",
+      "ingress-formal-tx-small-2",
+      "ingress-formal-tx-primary-1",
+      "ingress-formal-tx-primary-2",
+      "ingress-formal-prefix-small-1",
+      "ingress-formal-prefix-small-2",
+      "ingress-formal-prefix-primary-1",
+      "ingress-formal-prefix-primary-2",
+      "ingress-formal-descriptor-small-1",
+      "ingress-formal-descriptor-small-2",
+      "ingress-formal-descriptor-primary-1",
+      "ingress-formal-descriptor-primary-2",
+      "ingress-supplemental-small-1",
+      "ingress-supplemental-small-2",
+      "ingress-supplemental-primary-1",
+      "ingress-supplemental-primary-2",
+      "ingress-mutation-early-disposition",
+      "ingress-mutation-lost-zero-cell-completion",
+      "ingress-mutation-wrong-write-address",
+      "ingress-mutation-cancel-unrelated-write",
+      "ingress-mutation-omit-chain-append",
+      "ingress-mutation-hold-admission-cursor",
+      "ingress-mutation-wrong-reservation-count",
+      "ingress-mutation-missing-cleanup-grant",
+      "ingress-mutation-wrong-grant-destination",
+      "ingress-mutation-rejection-consumes-rank",
+      "ingress-mutation-wrong-write-cursor",
+      "ingress-mutation-early-publication",
+      "ingress-formal-cleanupmark-small-1",
+      "ingress-formal-cleanupmark-primary-1",
+      "ingress-formal-cleanupmark-small-2",
+      "ingress-formal-cleanupmark-primary-2",
+      "ingress-formal-mutation-cursor",
+      "ingress-formal-mutation-stage-tail",
+      "ingress-formal-mutation-rejected-drain",
+      "ingress-formal-mutation-descriptor-count"
+    ],
     "jobs": [
       "ingress-preparation"
     ],
-    "smoke": [],
+    "smoke": [
+      "smoke-ingress"
+    ],
     "targets": [
       "multi-egress-ingress-preparation",
       "multi-egress-ingress-candidate"
     ],
-    "class": "hosted"
+    "class": "hosted",
+    "integrates": [
+      "pools",
+      "queues",
+      "scheduler",
+      "memory"
+    ]
   },
   "datapath": {
     "manifests": [],
@@ -302,6 +389,18 @@
           "class": "executor",
           "matrix": {
             "gate": "${{ fromJSON(needs.policy.outputs.block_gates) }}"
+          }
+        },
+        "ingress-simulation-parts": {
+          "class": "executor",
+          "matrix": {
+            "include": "${{ fromJSON(needs.policy.outputs.ingress_parts) }}"
+          }
+        },
+        "ingress-simulation-scans": {
+          "class": "executor",
+          "matrix": {
+            "gate": "${{ fromJSON(needs.policy.outputs.ingress_scans) }}"
           }
         },
         "memory-tx-qualification": {

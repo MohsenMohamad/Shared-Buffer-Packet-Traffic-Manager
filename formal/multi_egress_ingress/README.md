@@ -1,0 +1,54 @@
+# Production ingress formal checks
+
+The runner builds the exact production datapath with real ingress, pools,
+queues, scheduler and Memory/TX. It instantiates the harness without testbench
+sources. The fixed symbolic descriptor covers every identity without limiting
+other allocations, traffic or turnover.
+
+The caller holds an unaccepted full ingress record, applies reset for two
+sampled edges, changes RUN while idle, and stays within published policy
+ranges. The harness permits arbitrary gaps, malformed frames, later resets,
+sink stalls and RAM data. The scheduler uses packet RR without shaping. RAM
+data are irrelevant to the listed control checks. The configured TX groups
+allow the three public scheduling modes, arbitrary legal quanta and per-queue
+and per-port shaping. Configuration can change while idle with RUN disabled.
+No sink-progress premise
+is used. The profile, latency, proof mode and depth appear in each manifest.
+
+| Group | Scope |
+| --- | --- |
+| cleanup | Observed mark, cyclic grants, deadline from the watched frame's accepted write count, ordered reclaim and exact terminal credit, with turnover covers. |
+| cleanup-rotation | Cursor, pending work, strict distance decrease, one-cell grant progress and immediate completion. |
+| prefix | Dense decisions, full header validation, protected/shared arithmetic and exact prefix grants. |
+| descriptor | A fixed symbolic descriptor through physical grant, RX, publication, binding, cleanup and final release. |
+| cleanup-mark | Physical prefix at mark, including a concurrent write, and the original reservation captured at grant. |
+| receiving-physical-count | Counts physically accepted writes while the frame owns the receiving context. Checks that the written prefix plus the unwritten suffix matches the assembly position and that the abort context installs the count including a write on the mark edge. |
+| credit | Old credit availability, merged per-queue and unreserved deltas, conservation and pressure covers. |
+| credit-deltas | Merged reserve, release and physical free-count transitions at the stored count width. Range, ownership and conservation remain in the full credit checks. |
+| pool-credit-transitions | The same transition checker on the production resource-pool instance with arbitrary encoded inputs after initial reset. Caller legality, range and ownership remain composed obligations. |
+| allocate | Physical and descriptor free-set population, dense grants of distinct old-free ranks, and old allocated returns. |
+| allocation-offers | Old-free allocation and distinct dense grants, independent of the return-ownership and population proofs. |
+| pool-selection | Physical acceptance and unique offered ranks from the actual old-free bitmap. The separate composed proof connects the advertised count to that bitmap and validates returns. |
+| descriptor-pool-population | On the actual descriptor pool, advertised free count equals bitmap population, and ranks name distinct old-free IDs with no return bypass. The caller must commit at most the old bitmap population and return distinct pre-edge owned IDs. The composed allocate and descriptor partitions own those preconditions. |
+| tx | Actual issue and due routing, physical slot updates, earliest presentation, holds and acceptance-qualified returns. |
+| tx-due-route | Actual RAM issue and fixed-latency due route, including the physical capture destination and sampled payload bus. Slot ownership and accepted retirement remain composed obligations. |
+| tx-due-configured and tx-read-configured | The due-route and read-service checks with legal scheduler and shaping configuration exposed. Covers require issue under pure DRR and shaped strict DRR. |
+| control | Capture/stage bounds, no bypass service, empty stage pointer consistency and publication delay. |
+
+These groups retain separate BMC, prove and cover outcomes. The prefix checks actual decisions. It does not establish mandatory service
+for absent decisions. The TX group checks transport and presentation against
+the bound packet record.
+
+A pending lane remains RUN-active. On each intervening grant the cursor
+gets strictly closer to that lane, so it is selected within N_RX edges.
+The terminal grant completes immediately. The marked-prefix obligation
+ties that cadence to the number of physical writes at the mark edge.
+A pending abort retains drain or a first-beat boundary until completion.
+That invariant excludes a second mark overwriting a pending reclaim. `cleanup-deadline` and `cleanup-release` start from the installed context. `cleanup-mark` checks that context against physical writes and the original reservation. `cleanup-physical-mark` isolates the count and first physical address using per-ingress write history, including a write on the mark edge.
+
+## Staging repair partitions
+
+`stage-pointers` isolates modulo occupancy. `stage-ring` checks disjoint removal and head preservation. `receive-suffix` reconstructs the receive owner. `drain-isolation` isolates the drain transition and `drain-witness` activates the public reproducer in bounded mode. `status-fifo` and `capture-fifo` check the ordered queues.
+
+`stage-arrivals` checks the local bound of two service-driven cell closures per eight edges and covers consecutive closures. Staging capacity reachability also depends on the write grant cadence and disposal of aborted entries.
+`stage-grant-cadence` verifies arbitration over actual old completed heads with a decreasing cursor distance. Physical acceptance and staged removal remain separate obligations.

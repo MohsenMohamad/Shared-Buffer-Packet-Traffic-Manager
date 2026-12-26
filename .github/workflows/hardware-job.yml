@@ -8,6 +8,32 @@ on:
       artifact:
         required: true
         type: string
+      ingress-collection:
+        type: boolean
+        default: false
+      ingress-part:
+        type: string
+      ingress-scan:
+        type: boolean
+        default: false
+      ingress-require-coverage:
+        type: boolean
+        default: false
+      ingress-directed-only:
+        type: boolean
+        default: false
+      ingress-closure-directed:
+        type: boolean
+        default: false
+      ingress-formal-focus:
+        type: string
+      ingress-observation-run:
+        type: string
+      ingress-native-configuration:
+        type: boolean
+        default: false
+      ingress-native-archive:
+        type: string
 permissions:
   contents: read
   actions: read
@@ -15,14 +41,15 @@ jobs:
   run:
     name: run
     runs-on: ubuntu-24.04
-    timeout-minutes: ${{ inputs.gate == 'scheduler-small' && 180 || startsWith(inputs.gate, 'scheduler-formal-') && 90 || 45 }}
+    timeout-minutes: ${{ inputs.gate == 'scheduler-small' && 180 || startsWith(inputs.gate, 'scheduler-formal-') && 90 || startsWith(inputs.gate, 'ingress-') && 90 || 45 }}
     env:
       CXX: g++-14
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: ${{ !startsWith(inputs.gate, 'scheduler-') }}
         with:
-          fetch-depth: ${{ inputs.gate == 'designer-scheduler' && '0' || '1' }}
+          ref: ${{ (startsWith(inputs.gate, 'ingress-') || inputs.gate == 'smoke-ingress') && (github.event.pull_request.head.sha || github.sha) || '' }}
+          fetch-depth: ${{ (inputs.gate == 'designer-scheduler' || startsWith(inputs.gate, 'ingress-') || inputs.gate == 'smoke-ingress') && '0' || '1' }}
       - name: Acquire complete scheduler history before sparse checkout
         if: ${{ startsWith(inputs.gate, 'scheduler-') }}
         env:
@@ -218,6 +245,247 @@ jobs:
             python3 dv/designer/multi_egress_scheduler_sta.py --profile "$profile" --original \
               --fixture scheduler --fixture scheduler-queue --measure-only
           done
+      - name: Acquire pinned TM20 production inputs
+        if: ${{ startsWith(inputs.gate, 'ingress-') || inputs.gate == 'smoke-ingress' }}
+        run: |
+          candidate=$(jq -er '.production_revision | select(test("^[a-f0-9]{40}$"))' verification/multi-egress-ingress/campaigns.json)
+          git cat-file -e "$candidate^{commit}" 2>/dev/null ||
+            git fetch --no-tags origin "$candidate"
+          git cat-file -e "$candidate:rtl/multi_egress/tm_ingress.sv"
+          printf 'TM20_CANDIDATE=%s\n' "$candidate" >> "$GITHUB_ENV"
+
+      - name: Smoke the composed production ingress binding
+        id: campaign-ingress-smoke
+        if: ${{ inputs.gate == 'smoke-ingress' }}
+        run: |
+          make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="--candidate-revision $TM20_CANDIDATE --profile small --boundary store --latency 1 --workload abort_neighbor"
+
+      - name: Resolve the archived ingress observation identity
+        if: ${{ inputs.ingress-scan }}
+        id: ingress-observations
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INGRESS_GATE: ${{ inputs.gate }}
+          ARCHIVE_RUN: ${{ inputs.ingress-observation-run }}
+        run: |
+          revision=$(git rev-parse HEAD)
+          if [[ -n "$ARCHIVE_RUN" ]]; then
+            [[ "$ARCHIVE_RUN" =~ ^[1-9][0-9]*$ ]]
+            revision=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$ARCHIVE_RUN" --jq \
+              'select(.path == ".github/workflows/toolchain.yml" and .event == "workflow_dispatch" and .status == "completed") | .head_sha')
+            [[ "$revision" =~ ^[0-9a-f]{40}$ ]]
+            pattern="toolchain-$INGRESS_GATE-$revision"
+          else
+            ARCHIVE_RUN="$GITHUB_RUN_ID"
+            pattern="toolchain-$INGRESS_GATE-$revision-{first,second}"
+          fi
+          printf 'run=%s\nrevision=%s\npattern=%s\n' "$ARCHIVE_RUN" "$revision" "$pattern" >> "$GITHUB_OUTPUT"
+
+      - name: Receive checked ingress observations
+        if: ${{ inputs.ingress-scan }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: ${{ steps.ingress-observations.outputs.pattern }}
+          path: .build/ingress-observations
+          github-token: ${{ github.token }}
+          run-id: ${{ steps.ingress-observations.outputs.run }}
+
+      - name: Run production ingress simulation shard
+        id: campaign-ingress-simulation
+        if: ${{ contains(fromJSON('["ingress-sim-standalone-primary-0","ingress-sim-standalone-small-0","ingress-sim-pools-primary-0","ingress-sim-pools-small-0","ingress-sim-ram-primary-1","ingress-sim-ram-primary-2","ingress-sim-ram-small-1","ingress-sim-ram-small-2","ingress-sim-store-primary-1","ingress-sim-store-primary-2","ingress-sim-store-small-1","ingress-sim-store-small-2"]'), inputs.gate) }}
+        env:
+          INGRESS_GATE: ${{ inputs.gate }}
+          INGRESS_COLLECTION: ${{ inputs.ingress-collection }}
+          INGRESS_PART: ${{ inputs.ingress-part }}
+          INGRESS_SCAN: ${{ inputs.ingress-scan }}
+          INGRESS_REQUIRE_COVERAGE: ${{ inputs.ingress-require-coverage }}
+          INGRESS_DIRECTED_ONLY: ${{ inputs.ingress-directed-only }}
+          INGRESS_CLOSURE_DIRECTED: ${{ inputs.ingress-closure-directed }}
+          OBSERVATION_RUN: ${{ steps.ingress-observations.outputs.run }}
+          OBSERVATION_DV: ${{ steps.ingress-observations.outputs.revision }}
+          OBSERVATION_WHOLE: ${{ inputs.ingress-observation-run != '' }}
+        timeout-minutes: ${{ inputs.ingress-part != '' && 80 || 90 }}
+        run: |
+          IFS=- read -r block suite boundary profile latency <<< "$INGRESS_GATE"
+          latency_args=""
+          if [[ "$boundary" == ram ]]; then boundary=external-ram; fi
+          if [[ "$latency" != 0 ]]; then latency_args="--latency $latency"; fi
+          coverage=--functional-comparison
+          if [[ "$INGRESS_COLLECTION" == true || -n "$INGRESS_PART" || "$INGRESS_SCAN" == true ]]; then
+            if [[ -n "$INGRESS_PART" ]]; then
+              coverage="--simulation-part $INGRESS_PART"
+            elif [[ "$INGRESS_SCAN" == true ]]; then
+              coverage="--functional-archive .build/ingress-observations --archive-dv $OBSERVATION_DV --archive-run $OBSERVATION_RUN"
+              if [[ "$OBSERVATION_WHOLE" == true ]]; then coverage+=" --archive-whole"; fi
+              if [[ "$INGRESS_REQUIRE_COVERAGE" == true ]]; then coverage+=" --require-archive-coverage"; fi
+            else
+              coverage=--functional-collection
+            fi
+            mkdir -p .build/runs
+            {
+              nproc
+              free -b
+              df -B1 .
+            } | tee .build/runs/ingress-runner-before.txt
+            trap '{ free -b; df -B1 .; du -sb .build/runs; } | tee .build/runs/ingress-runner-after.txt' EXIT
+            exec_time=(/usr/bin/time -v -o .build/runs/ingress-resources.txt)
+          else
+            exec_time=()
+          fi
+          if [[ "$INGRESS_DIRECTED_ONLY" == true ]]; then coverage="--workload qualification_witnesses"; fi
+          if [[ "$INGRESS_CLOSURE_DIRECTED" == true ]]; then coverage+=" --closure-directed"; fi
+          "${exec_time[@]}" make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="--candidate-revision $TM20_CANDIDATE --boundary $boundary --profile $profile $latency_args $coverage"
+
+      - name: Score the four aligned performance sequences
+        id: campaign-ingress-performance
+        if: ${{ contains(fromJSON('["ingress-perf-primary-1","ingress-perf-primary-2"]'), inputs.gate) }}
+        env:
+          INGRESS_GATE: ${{ inputs.gate }}
+        run: |
+          make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="--candidate-revision $TM20_CANDIDATE --latency ${INGRESS_GATE##*-} --performance"
+
+      - name: Collect and classify production ingress native points
+        id: campaign-ingress-native
+        if: ${{ contains(fromJSON('["ingress-native-primary-1","ingress-native-primary-2","ingress-native-small-1","ingress-native-small-2"]'), inputs.gate) }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INGRESS_GATE: ${{ inputs.gate }}
+          NATIVE_CONFIGURATION_ONLY: ${{ inputs.ingress-native-configuration }}
+          NATIVE_ARCHIVE: ${{ inputs.ingress-native-archive }}
+        run: |
+          profile_latency=${INGRESS_GATE#ingress-native-}
+          if [[ -z "$NATIVE_ARCHIVE" ]]; then
+            workload=""
+            if [[ "$NATIVE_CONFIGURATION_ONLY" == true ]]; then workload="--workload native_configuration"; fi
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="--candidate-revision $TM20_CANDIDATE --boundary store --profile ${profile_latency%-*} --latency ${profile_latency##*-} --native-coverage $workload"
+            exit
+          fi
+          [[ "$NATIVE_ARCHIVE" =~ ^[1-9][0-9]*:[1-9][0-9]*$ ]]
+          IFS=: read -r baseline extension <<< "$NATIVE_ARCHIVE"
+          test "$baseline" != "$extension"
+          mkdir -p .build/ingress-native-archives
+          for run in "$baseline" "$extension"; do
+            revision=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" --jq \
+              'select(.path == ".github/workflows/toolchain.yml" and .event == "workflow_dispatch" and .status == "completed") | .head_sha')
+            [[ "$revision" =~ ^[0-9a-f]{40}$ ]]
+            gh run download "$run" --name "toolchain-$INGRESS_GATE-$revision" --dir ".build/ingress-native-archives/$run"
+            printf '%s\n' "$revision" > ".build/ingress-native-archives/$run/revision"
+          done
+          python3 tools/ingress_native_coverage.py \
+            --baseline ".build/ingress-native-archives/$baseline" --extension ".build/ingress-native-archives/$extension" \
+            --profile "${profile_latency%-*}" --latency "${profile_latency##*-}" --rtl "$TM20_CANDIDATE" \
+            --output ".build/runs/tm20-native-archive/store-$profile_latency-native-review"
+
+      - name: Score supplemental ingress performance workloads
+        id: campaign-ingress-supplemental
+        if: ${{ contains(fromJSON('["ingress-supplemental-small-1","ingress-supplemental-small-2","ingress-supplemental-primary-1","ingress-supplemental-primary-2"]'), inputs.gate) }}
+        env:
+          INGRESS_GATE: ${{ inputs.gate }}
+        run: |
+          profile_latency=${INGRESS_GATE#ingress-supplemental-}
+          make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="--candidate-revision $TM20_CANDIDATE --profile ${profile_latency%-*} --latency ${profile_latency##*-} --supplemental-performance"
+
+      - name: Prove production ingress property group and reach covers
+        id: campaign-ingress-formal
+        if: ${{ contains(fromJSON('["ingress-formal-allocate-small-1","ingress-formal-allocate-small-2","ingress-formal-allocate-primary-1","ingress-formal-allocate-primary-2","ingress-formal-credit-small-1","ingress-formal-credit-small-2","ingress-formal-credit-primary-1","ingress-formal-credit-primary-2","ingress-formal-cleanup-small-1","ingress-formal-cleanup-small-2","ingress-formal-cleanup-primary-1","ingress-formal-cleanup-primary-2","ingress-formal-control-small-1","ingress-formal-control-small-2","ingress-formal-control-primary-1","ingress-formal-control-primary-2","ingress-formal-tx-small-1","ingress-formal-tx-small-2","ingress-formal-tx-primary-1","ingress-formal-tx-primary-2","ingress-formal-prefix-small-1","ingress-formal-prefix-small-2","ingress-formal-prefix-primary-1","ingress-formal-prefix-primary-2","ingress-formal-descriptor-small-1","ingress-formal-descriptor-small-2","ingress-formal-descriptor-primary-1","ingress-formal-descriptor-primary-2","ingress-formal-cleanupmark-small-1","ingress-formal-cleanupmark-primary-1","ingress-formal-cleanupmark-small-2","ingress-formal-cleanupmark-primary-2"]'), inputs.gate) }}
+        env:
+          INGRESS_GATE: ${{ inputs.gate }}
+          INGRESS_FORMAL_FOCUS: ${{ inputs.ingress-formal-focus }}
+        run: |
+          IFS=- read -r block suite group profile latency <<< "$INGRESS_GATE"
+          if [[ "$group" == cleanupmark ]]; then group=cleanup-mark; fi
+          options="--candidate-revision $TM20_CANDIDATE --property-group $group --profile $profile --latency $latency --timeout 600"
+          result=0
+          configured_tx() {
+            for tx_group in tx-due-configured tx-read-configured; do
+              tx_options="--candidate-revision $TM20_CANDIDATE --property-group $tx_group --profile $profile --latency $latency --timeout 300"
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$tx_options --formal prove --formal-depth 5" || result=1
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$tx_options --formal cover --formal-depth 48" || result=1
+            done
+          }
+          receiving_count() {
+            count_options="--candidate-revision $TM20_CANDIDATE --property-group receiving-physical-count --profile $profile --latency $latency --timeout 300"
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$count_options --formal prove --formal-depth 5" || result=1
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$count_options --formal cover --formal-depth 48" || result=1
+          }
+          if [[ "$INGRESS_FORMAL_FOCUS" == tx-configured ]]; then
+            test "$group" = tx
+            configured_tx
+            exit "$result"
+          fi
+          if [[ "$INGRESS_FORMAL_FOCUS" == physical-mark ]]; then
+            test "$group" = cleanup-mark
+            receiving_count
+            exit "$result"
+          fi
+          make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --formal prove --formal-depth 12" || result=1
+          if [[ "$group" != control && "$group" != cleanup-mark ]]; then
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --formal cover --formal-depth 48" || result=1
+          fi
+          if [[ "$group" == control ]]; then
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="--candidate-revision $TM20_CANDIDATE --property-group capture-declines-full-exchange --profile $profile --latency $latency --formal prove --formal-depth 3 --timeout 600" || result=1
+            for staging_group in stage-ring receive-suffix drain-isolation status-fifo capture-fifo; do
+              staging_options="--candidate-revision $TM20_CANDIDATE --property-group $staging_group --profile $profile --latency $latency --timeout 600"
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$staging_options --formal prove --formal-depth 18" || result=1
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$staging_options --formal cover --formal-depth 48" || result=1
+            done
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="--candidate-revision $TM20_CANDIDATE --property-group stage-pointers --profile $profile --latency $latency --formal prove --formal-depth 4 --timeout 600" || result=1
+          fi
+          if [[ "$group" == cleanup ]]; then
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="--candidate-revision $TM20_CANDIDATE --property-group cleanup-deadline --profile $profile --latency $latency --formal prove --formal-depth 12 --timeout 600" || result=1
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="--candidate-revision $TM20_CANDIDATE --property-group cleanup-release --profile $profile --latency $latency --formal prove --formal-depth 8 --timeout 600" || result=1
+          fi
+          if [[ "$group" == allocate ]]; then
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="--candidate-revision $TM20_CANDIDATE --property-group pool-selection --profile $profile --latency $latency --formal prove --formal-depth 4 --timeout 600" || result=1
+            population_options="--candidate-revision $TM20_CANDIDATE --property-group descriptor-pool-population --profile $profile --latency $latency --timeout 600"
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$population_options --formal prove --formal-depth 3" || result=1
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$population_options --formal cover --formal-depth 12" || result=1
+          fi
+          if [[ "$group" == tx ]]; then
+            for tx_group in tx-due-route tx-read-service; do
+              tx_options="--candidate-revision $TM20_CANDIDATE --property-group $tx_group --profile $profile --latency $latency --timeout 600"
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$tx_options --formal prove --formal-depth 5" || result=1
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$tx_options --formal cover --formal-depth 48" || result=1
+            done
+            configured_tx
+          fi
+          if [[ "$group" == cleanup-mark ]]; then
+            for mark_group in abort-reservation abort-installation; do
+              mark_options="--candidate-revision $TM20_CANDIDATE --property-group $mark_group --profile $profile --latency $latency --timeout 600"
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$mark_options --formal prove --formal-depth 6" || result=1
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$mark_options --formal cover --formal-depth 48" || result=1
+            done
+            receiving_count
+          fi
+          if [[ "$group" == prefix ]]; then
+            assembly_options="--candidate-revision $TM20_CANDIDATE --property-group assembly-position --profile $profile --latency $latency --timeout 600"
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$assembly_options --formal prove --formal-depth 4" || result=1
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$assembly_options --formal cover --formal-depth 48" || result=1
+          fi
+          exit "$result"
+
+      - name: Challenge the independent checker with a disposable RTL mutation
+        id: campaign-ingress-mutation
+        if: ${{ contains(fromJSON('["ingress-mutation-capture-ready","ingress-mutation-missing-service","ingress-mutation-wrong-write-byte","ingress-mutation-early-disposition","ingress-mutation-lost-zero-cell-completion","ingress-mutation-wrong-write-address","ingress-mutation-cancel-unrelated-write","ingress-mutation-omit-chain-append","ingress-mutation-hold-admission-cursor","ingress-mutation-wrong-reservation-count","ingress-mutation-missing-cleanup-grant","ingress-mutation-wrong-grant-destination","ingress-mutation-rejection-consumes-rank","ingress-mutation-wrong-write-cursor","ingress-mutation-early-publication"]'), inputs.gate) }}
+        env:
+          INGRESS_GATE: ${{ inputs.gate }}
+        run: |
+          make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="--candidate-revision $TM20_CANDIDATE --mutation ${INGRESS_GATE#ingress-mutation-}"
+
+      - name: Challenge independent production ingress properties
+        id: campaign-ingress-formal-mutation
+        if: ${{ contains(fromJSON('["ingress-formal-mutation-cursor","ingress-formal-mutation-stage-tail","ingress-formal-mutation-rejected-drain","ingress-formal-mutation-descriptor-count"]'), inputs.gate) }}
+        env:
+          INGRESS_GATE: ${{ inputs.gate }}
+        run: |
+          case "$INGRESS_GATE" in
+            ingress-formal-mutation-cursor) group=cleanup-rotation; mutant=cleanup-cursor; depth=14 ;;
+            ingress-formal-mutation-stage-tail) group=stage-pointers; mutant=stage-tail-double-removal; depth=18 ;;
+            ingress-formal-mutation-rejected-drain) group=drain-witness; mutant=rejected-drain-debit; depth=22 ;;
+            ingress-formal-mutation-descriptor-count) group=descriptor-pool-population; mutant=descriptor-count-bias; depth=8 ;;
+          esac
+          make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="--candidate-revision $TM20_CANDIDATE --profile small --latency 1 --formal bmc --property-group $group --formal-mutation $mutant --formal-depth $depth --timeout 180"
+
       - name: Run smoke-core
         id: campaign-smoke-core
         if: ${{ inputs.gate == 'smoke-core' }}
@@ -256,7 +524,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: toolchain-${{ inputs.gate }}-${{ github.sha }}
+          name: toolchain-${{ inputs.gate }}-${{ (inputs.ingress-scan || inputs.ingress-part != '') && (github.event.pull_request.head.sha || github.sha) || github.sha }}${{ inputs.ingress-scan && '-comparison' || (inputs.ingress-part != '' && format('-{0}', inputs.ingress-part)) || '' }}
           overwrite: true
           path: |
             .build/runs/
@@ -265,9 +533,24 @@ jobs:
             !.build/runs/memory-tx-designer-*/*-uvm-build/obj/**
             !.build/runs/scheduler-designer-*/uvm-build/obj/**
             !.build/runs/scheduler-park-*/park-witness-build/obj/**
+            !.build/runs/tm20-*/*/obj/**
+            !.build/runs/tm20-*/*/Vingress_candidate_top
             .build/setup-cache/
             .build/source-acquisition/fetch-*.log
             .build/source-acquisition/identity.txt
           include-hidden-files: true
+          retention-days: 14
+          if-no-files-found: error
+      - name: Publish compact native ingress point evidence
+        if: ${{ always() && startsWith(inputs.gate, 'ingress-native-') }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: native-points-${{ inputs.gate }}-${{ github.sha }}
+          overwrite: true
+          path: |
+            .build/runs/tm20-*/candidate-identity/manifest.json
+            .build/runs/tm20-*/*-native-review/points.json
+            .build/runs/tm20-native-archive/*-native-review/merge-summary.json
+            .build/runs/tm20-*/summary.json
           retention-days: 14
           if-no-files-found: error

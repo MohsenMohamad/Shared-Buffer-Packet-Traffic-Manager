@@ -1,0 +1,38 @@
+{
+  "cleanup-cursor": {
+    "group": "cleanup-rotation",
+    "path": "rtl/multi_egress/tm_ingress.sv",
+    "before": "if (cleanup_grant.present) cleanup_cursor_q <= cleanup_grant.ingress + rx_id_t'(1);",
+    "after": "if (cleanup_grant.present) cleanup_cursor_q <= cleanup_cursor_q;",
+    "property": "a_cleanup_cursor",
+    "trigger": "The first legal cleanup grant whose successor differs from the old cursor."
+  },
+  "stage-tail-double-removal": {
+    "group": "stage-pointers",
+    "path": "rtl/multi_egress/tm_ingress_lane.sv",
+    "before": "stage_tail_q <= stage_tail_q - stage_slot_t'(aborted_unwritten) +",
+    "after": "stage_tail_q <= stage_tail_q - stage_slot_t'(invalidated_closed) +",
+    "property": "a_pointer_distance_equals_closed",
+    "expected_step": 15,
+    "trigger": "The abort and committed own-head write share an edge, leaving unmatched pointer distance on the next state."
+  },
+  "rejected-drain-debit": {
+    "group": "drain-witness",
+    "path": "rtl/multi_egress/tm_ingress_lane.sv",
+    "before": "assign same_receive_write = write_take && receiving_live &&",
+    "after": "assign same_receive_write = write_take && !service_first_q &&",
+    "property": "a_drain_cannot_debit_receiver",
+    "expected_step": 16,
+    "trigger": "Ingress one accepts the older final write while the next rejected frame drains."
+  },
+  "descriptor-count-bias": {
+    "group": "descriptor-pool-population",
+    "path": "rtl/multi_egress/tm_descriptor_pool.sv",
+    "before": "\n            free_count <= desc_count_t'(free_next);",
+    "after": "\n            free_count <= desc_count_t'(free_next) + desc_count_t'(|reserve_commit);",
+    "property": "a_descriptor_bitmap_population",
+    "expected_step": 3,
+    "trigger": "The first legal active commit consumes an old-free bit while the stored count gains one extra credit.",
+    "neighbor": "A legal release-only edge keeps the count and bitmap in agreement."
+  }
+}

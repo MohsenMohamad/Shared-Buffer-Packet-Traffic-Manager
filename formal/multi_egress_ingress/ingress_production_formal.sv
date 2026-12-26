@@ -1,0 +1,500 @@
+module ingress_production_formal #(
+    parameter int CHECK_GROUP = 0,
+`include "tm_multi_parameters.svh"
+`define TM_MULTI_ANSI_TYPES
+`define TM_MULTI_GEOMETRY_ONLY
+`include "tm_multi_types.svh"
+`undef TM_MULTI_GEOMETRY_ONLY
+`include "tm_multi_queue_types.svh"
+    ,
+`include "tm_payload_types.svh"
+`undef TM_MULTI_ANSI_TYPES
+    ,
+`include "tm_ingress_types.svh"
+)(
+    input logic clk, rst_n, run_enable, dynamic_policy,
+    input tm_multi_fixed::ingress_t [N_RX-1:0] ingress,
+    input admission_policy_t [N_Q-1:0] policy,
+    input logic [N_TX-1:0] egress_ready,
+    input cell_payload_t ram_data,
+    input desc_id_t witness,
+    input tm_scheduler_pkg::queue_schedule_t [N_Q-1:0] legal_queue_config,
+    input tm_scheduler_pkg::port_schedule_t [N_TX-1:0] legal_port_config
+);
+    import tm_multi_fixed::*;
+    localparam bit VARIABLE_SCHEDULER = CHECK_GROUP inside {36, 37};
+    localparam int FRAME_CELLS = (MAX_FRAME_BYTES + 63) / 64;
+    logic [N_RX-1:0] ingress_ready, capture_push;
+    logic [N_RX-1:0][7:0] capture_class;
+    disposition_t [N_RX-1:0] disposition;
+    admission_decision_t [N_RX-1:0] decision;
+    queue_publication_t publication;
+    tm_scheduler_pkg::queue_schedule_t [N_Q-1:0] queue_config;
+    tm_scheduler_pkg::port_schedule_t [N_TX-1:0] port_config;
+    egress_t [N_TX-1:0] egress;
+    logic initialized, running, idle;
+    cell_count_t free_cells, unreserved, reserved_free;
+    cell_count_t [N_Q-1:0] held;
+    desc_count_t free_desc;
+    payload_write_t ram_write;
+    payload_read_t ram_read;
+
+    function automatic bit legal_bucket(tm_scheduler_pkg::bucket_config_t bucket);
+        return bucket.rate <= 20'(MAX_RATE) &&
+               (!bucket.enabled || (bucket.rate > 0 && bucket.capacity >= 16'(MAX_FRAME_BYTES)));
+    endfunction
+    if (VARIABLE_SCHEDULER) begin : g_variable_scheduler
+        assign queue_config = legal_queue_config;
+        assign port_config = legal_port_config;
+        for (genvar q = 0; q < N_Q; q++) begin : g_queue
+            always @(posedge clk) if (rst_n)
+                assume (queue_config[q].quantum inside {[13'(MIN_QUANTUM):13'(MAX_QUANTUM)]} &&
+                        legal_bucket(queue_config[q].bucket));
+        end
+        for (genvar p = 0; p < N_TX; p++) begin : g_port
+            always @(posedge clk) if (rst_n)
+                assume (port_config[p].mode inside {PURE_DRR, PACKET_RR, STRICT_DRR} &&
+                        legal_bucket(port_config[p].bucket));
+        end
+    end else begin : g_fixed_scheduler
+        assign queue_config = '{default: '{quantum: 13'd1536, default: '0}};
+        assign port_config = '{default: '{mode: PACKET_RR, default: '0}};
+    end
+
+    tm_packet_datapath #(.PROFILE(PROFILE), .MEM_RD_LATENCY(MEM_RD_LATENCY)) dut (
+        .clk, .rst_n, .run_enable, .dynamic_policy, .ingress, .ingress_ready, .disposition, .policy,
+        .queue_config, .port_config, .egress_ready, .egress, .initialized, .running, .idle,
+        .free_cells, .unreserved, .reserved_free, .free_desc, .held, .capture_push, .capture_class,
+        .decision, .publication, .ram_read, .ram_write, .ram_data
+    );
+
+    logic history = 0;
+    logic [1:0] reset_age = 0;
+    wire active = rst_n && initialized && running;
+    always @(posedge clk) begin : legal_caller
+        int protected_total;
+        history <= 1;
+        if (!rst_n)
+            reset_age <= reset_age == 2 ? 2 : reset_age + 2'd1;
+        else
+            reset_age <= 0;
+        if (!history)
+            assume (!rst_n);
+        else begin
+            assume (witness == $past(witness));
+            if (rst_n && !$past(rst_n))
+                assume (reset_age == 2);
+            if (rst_n && $past(rst_n) && initialized) begin
+                if (!idle) assume ($stable(run_enable));
+                if (!idle || running) assume ($stable({policy, dynamic_policy}));
+                if (VARIABLE_SCHEDULER && (!idle || running))
+                    assume ($stable({queue_config, port_config}));
+            end
+            if (rst_n && $past(rst_n) && running && !run_enable)
+                assume (idle && !(|capture_push));
+        end
+        protected_total = 0;
+        for (int q = 0; q < N_Q; q++) begin
+            assume (int'(policy[q].limit) <= N_CELL && int'(policy[q].minimum) <= N_CELL &&
+                    int'(policy[q].alpha) <= 4096 && int'(policy[q].ecn_threshold) <= N_CELL &&
+                    policy[q].ecn_threshold != '0);
+            protected_total += int'(policy[q].minimum);
+        end
+        assume (protected_total <= N_CELL);
+    end
+
+    for (genvar p = 0; p < N_RX; p++) begin : g_source
+        always @(posedge clk) if (history && rst_n && $past(rst_n && ingress[p].valid && !ingress_ready[p]))
+            assume ($stable(ingress[p]));
+    end
+
+    logic [N_RX-1:0] mark, pending;
+    desc_id_t [N_RX-1:0] abort_desc, staged_desc;
+    cell_count_t [N_RX-1:0] cleanup_remaining;
+    cell_id_t [N_RX-1:0] cleanup_head;
+    cell_count_t [N_RX-1:0] abort_credit;
+    for (genvar p = 0; p < N_RX; p++) begin : g_observe
+        assign mark[p] = dut.rx.g_ingress[p].lane.abort_mark;
+        assign pending[p] = dut.rx.g_ingress[p].lane.cleanup_q.pending;
+        assign abort_desc[p] = dut.rx.g_ingress[p].lane.abort_owner.desc;
+        assign abort_credit[p] = dut.rx.g_ingress[p].lane.abort_owner.cells;
+        assign cleanup_remaining[p] = dut.rx.g_ingress[p].lane.cleanup_q.remaining;
+        assign cleanup_head[p] = dut.rx.g_ingress[p].lane.cleanup_q.head;
+        assign staged_desc[p] =
+            dut.rx.g_ingress[p].lane.owner[dut.rx.g_ingress[p].lane.staged_head.slot].desc;
+    end
+
+    if (CHECK_GROUP inside {0, 4, 8, 11, 17}) begin : g_cleanup
+        logic [N_RX-1:0] expected_pending;
+        rx_id_t cursor, winner, tracked_lane;
+        logic any_work, watched_mark, watched_grant, watched_write, watched_return, tracked;
+        cell_count_t new_reservation, granted_reservation;
+        cell_count_t written, reclaimed, original_credit;
+        logic [7:0] budget;
+        cell_id_t assigned_cells[FRAME_CELLS];
+        cell_count_t assigned_at_mark;
+        logic watched_mark_seen, completed_before;
+        logic done;
+        rx_id_t watched_distance;
+        int remaining_cleanup_rounds, cleanup_edges_needed;
+
+        always_comb begin
+            any_work = 0;
+            winner = '0;
+            for (int offset = 0; offset < N_RX; offset++) begin
+                rx_id_t p;
+                p = cursor + rx_id_t'(offset);
+                if (active && expected_pending[p] && !any_work) begin
+                    any_work = 1;
+                    winner = p;
+                end
+            end
+            watched_mark = 0;
+            watched_grant = 0;
+            new_reservation = '0;
+            for (int j = 0; j < N_RX; j++) begin
+                if (dut.reserve_commit[j] && dut.grant_desc[j] == witness) begin
+                    watched_grant = 1;
+                    new_reservation = dut.reserve_cells[j];
+                end
+            end
+            for (int p = 0; p < N_RX; p++)
+                watched_mark |= mark[p] && abort_desc[p] == witness;
+        end
+        assign watched_write = dut.write_accept && staged_desc[dut.rx.write_grant.ingress] == witness;
+        assign watched_return = any_work && winner == tracked_lane && tracked;
+        assign watched_distance = tracked_lane - cursor;
+        assign remaining_cleanup_rounds = cleanup_remaining[tracked_lane] == 0 ? 0 :
+                                          int'(cleanup_remaining[tracked_lane]) - 1;
+        assign cleanup_edges_needed = N_RX * remaining_cleanup_rounds + int'(watched_distance) + 1;
+        assign assigned_at_mark = (watched_grant ? cell_count_t'(0) : written) + cell_count_t'(watched_write);
+        assign done = dut.cleanup_present && dut.cleanup_done;
+
+        always @(posedge clk or negedge rst_n) begin
+            if (!rst_n) begin
+                expected_pending <= '0;
+                cursor <= '0;
+                tracked <= 0;
+                tracked_lane <= '0;
+                original_credit <= '0;
+                granted_reservation <= '0;
+                written <= '0;
+                reclaimed <= '0;
+                budget <= '0;
+                watched_mark_seen <= 0;
+                completed_before <= 0;
+            end else begin
+                expected_pending <= (expected_pending & ~(N_RX'(done) << winner)) | mark;
+                if (any_work)
+                    cursor <= winner + rx_id_t'(1);
+                if (watched_grant) begin
+                    written <= '0;
+                    granted_reservation <= new_reservation;
+                end
+                if (watched_write)
+                    written <= written + cell_count_t'(1);
+                for (int p = 0; p < N_RX; p++)
+                    if (mark[p] && abort_desc[p] == witness) begin
+                        tracked <= 1;
+                        tracked_lane <= rx_id_t'(p);
+                        original_credit <= abort_credit[p];
+                        reclaimed <= '0;
+                        budget <= assigned_at_mark == '0 ? 8'd4 : 8'(assigned_at_mark) << 2;
+                        watched_mark_seen <= 1;
+                    end
+                if (tracked) begin
+                    if (watched_return && dut.cleanup_has_cell)
+                        reclaimed <= reclaimed + cell_count_t'(1);
+                    if (watched_return && done) begin
+                        tracked <= 0;
+                        completed_before <= 1;
+                    end else
+                        budget <= budget - 8'd1;
+                end
+            end
+        end
+        always @(posedge clk) if (watched_write && int'(written) < FRAME_CELLS)
+            assigned_cells[written] <= dut.write_id;
+
+        always @(posedge clk) if (history && rst_n) begin
+            a_cleanup_pending: assert (pending == expected_pending);
+            a_cleanup_cursor: assert (dut.rx.cleanup_cursor_q == cursor);
+            a_cleanup_rotation: assert (dut.cleanup_present == any_work &&
+                       (!any_work || dut.rx.cleanup_grant.ingress == winner));
+            a_cleanup_immediate: assert (!any_work || (done == (cleanup_remaining[winner] <= cell_count_t'(1))));
+            a_cleanup_physical_count: assert (!any_work || dut.cleanup_has_cell == (cleanup_remaining[winner] != '0));
+            if (CHECK_GROUP == 17)
+                a_no_credit_release_before_done: assert (done || dut.cleanup_released == 0);
+            if (CHECK_GROUP inside {0, 8}) begin
+                a_mark_grant_excludes_old_write: assert (!(watched_grant && watched_write));
+                for (int p = 0; p < N_RX; p++)
+                    if (mark[p] && abort_desc[p] == witness)
+                        assert (abort_credit[p] == (watched_grant ? new_reservation : granted_reservation));
+                if ($past(rst_n && watched_mark))
+                    a_marked_physical_prefix: assert (pending[tracked_lane] &&
+                        cleanup_remaining[tracked_lane] == $past(assigned_at_mark));
+            end
+            if (CHECK_GROUP == 0) begin
+                a_cleanup_mark_ownership: assert (!watched_mark || (!tracked && int'(assigned_at_mark) <= FRAME_CELLS));
+                if (tracked) begin
+                    a_tracked_cleanup_pending: assert (pending[tracked_lane]);
+                    // Wait at most distance+1 for the next grant. Each
+                    // further reclaim needs at most one rotation.
+                    a_cleanup_budget_rank: assert (int'(budget) >= cleanup_edges_needed);
+                    a_frame_deadline: assert (budget != '0 && (budget != 8'd1 || (watched_return && done)));
+                end
+            end
+            if (CHECK_GROUP == 0) begin
+                if (tracked) begin
+                    a_frame_remaining: assert (pending[tracked_lane] && written >= reclaimed &&
+                                                cleanup_remaining[tracked_lane] == written - reclaimed);
+                    a_reclaim_address: assert (!watched_return || !dut.cleanup_has_cell ||
+                                               (int'(reclaimed) < FRAME_CELLS &&
+                                                dut.cleanup_cell == assigned_cells[reclaimed] &&
+                                                dut.cleanup_cell == cleanup_head[tracked_lane]));
+                    a_cleanup_release: assert (!watched_return || (dut.cleanup_desc == witness &&
+                        dut.cleanup_released == (done ? original_credit : cell_count_t'(0))));
+                    a_cleanup_lookup: assert (!watched_return ||
+                        (dut.cleanup_lookup.enable == (written - reclaimed > cell_count_t'(1)) &&
+                         (!dut.cleanup_lookup.enable ||
+                          (dut.cleanup_lookup.address == dut.cleanup_cell &&
+                           dut.cleanup_next == assigned_cells[reclaimed + cell_count_t'(1)]))));
+                end
+                c_zero_cell_done: cover (watched_return && done && written == '0);
+                c_multi_cell_done: cover (watched_return && done && written > cell_count_t'(1));
+                c_prefix_commits_on_mark: cover (watched_write && watched_mark);
+                c_contended: cover (watched_return && $countones(pending) > 1);
+                c_repeated_turnover: cover (completed_before && watched_return && done);
+            end
+        end
+        for (genvar p = 0; p < N_RX; p++) begin : g_progress
+            wire selected = any_work && winner == rx_id_t'(p);
+            wire rx_id_t distance = rx_id_t'(p) - cursor;
+            wire draining = dut.rx.g_ingress[p].lane.drain_q;
+            wire service_first = dut.rx.g_ingress[p].lane.service_first_q;
+            always @(posedge clk) if (history && rst_n) begin
+                a_cleanup_no_run_pause: assert (!pending[p] || active);
+                a_cleanup_holds_receive_boundary: assert (!pending[p] || draining || service_first);
+                a_cleanup_no_replacement_mark: assert (!(pending[p] && mark[p]));
+                if ($past(rst_n && pending[p] && !selected)) begin
+                    a_cleanup_distance_decreases: assert (distance < $past(distance));
+                    a_cleanup_unselected_stable: assert (pending[p] &&
+                                                          cleanup_remaining[p] == $past(cleanup_remaining[p]));
+                end
+                if ($past(rst_n && pending[p] && selected && !done))
+                    a_cleanup_one_cell_progress: assert (pending[p] &&
+                        cleanup_remaining[p] == $past(cleanup_remaining[p]) - cell_count_t'(1));
+            end
+            if (CHECK_GROUP == 17) begin : g_installed_owner_release
+                wire receive_owner_t installed_owner = dut.rx.g_ingress[p].lane.cleanup_q.owner;
+                always @(posedge clk) if (history && rst_n) begin
+                    if (selected) begin
+                        a_cleanup_keeps_installed_identity: assert (dut.cleanup_desc == installed_owner.desc &&
+                                                                     dut.cleanup_qid == installed_owner.qid);
+                        a_terminal_releases_installed_credit: assert (!done || dut.cleanup_released == installed_owner.cells);
+                        a_reclaim_installed_head: assert (!dut.cleanup_has_cell || dut.cleanup_cell == cleanup_head[p]);
+                        a_cleanup_looks_up_nonfinal: assert (dut.cleanup_lookup.enable == (cleanup_remaining[p] > 1) &&
+                            (!dut.cleanup_lookup.enable || dut.cleanup_lookup.address == cleanup_head[p]));
+                    end
+                    if ($past(rst_n && pending[p] && !(selected && done)))
+                        a_installed_owner_stays_live: assert (pending[p] && installed_owner == $past(installed_owner));
+                    if ($past(rst_n && selected && !done))
+                        a_cleanup_follows_old_successor: assert (cleanup_head[p] == $past(dut.cleanup_next));
+                    if ($past(rst_n && selected && done))
+                        a_terminal_clears_context: assert (!pending[p]);
+                end
+            end
+            if (CHECK_GROUP == 11) begin : g_installed_deadline
+                // This partition begins at installation. Cover the full
+                // encoded counter range until the mark-to-count proof holds.
+                localparam int BUDGET_WIDTH = $bits(cell_count_t) + 2;
+                logic previously_pending;
+                logic [BUDGET_WIDTH-1:0] remaining_edges;
+                int edge_budget, rounds_after_next_grant, service_rank;
+
+                always_comb begin
+                    rounds_after_next_grant = cleanup_remaining[p] == 0 ? 0 :
+                                              int'(cleanup_remaining[p]) - 1;
+                    service_rank = N_RX * rounds_after_next_grant + int'(distance) + 1;
+                    edge_budget = int'(remaining_edges);
+                    if (!previously_pending)
+                        edge_budget = 4 * (cleanup_remaining[p] == 0 ? 1 : int'(cleanup_remaining[p]));
+                end
+
+                always @(posedge clk or negedge rst_n) begin
+                    if (!rst_n) begin
+                        previously_pending <= 0;
+                        remaining_edges <= '0;
+                    end else begin
+                        previously_pending <= pending[p];
+                        remaining_edges <= !pending[p] || (selected && done) ? '0 : BUDGET_WIDTH'(edge_budget - 1);
+                    end
+                end
+
+                always @(posedge clk) if (history && rst_n && pending[p]) begin
+                    if (!previously_pending)
+                        a_enqueued_on_mark: assert ($past(mark[p]));
+                    a_installed_count_budget: assert (edge_budget >= service_rank);
+                    a_installed_count_deadline: assert (edge_budget > 0 &&
+                        (edge_budget != 1 || (selected && done)));
+                end
+            end
+        end
+        if (CHECK_GROUP == 0)
+            always @(posedge clk) if (history)
+                c_reset_pending: cover (!rst_n && $past(rst_n && watched_mark_seen && tracked));
+    end
+
+
+    if (CHECK_GROUP == 21) begin : g_credit_deltas
+        ingress_pool_delta_check #(.PROFILE(PROFILE), .MEM_RD_LATENCY(MEM_RD_LATENCY)) check_deltas (
+            .clk, .rst_n, .ready(dut.pooled.pools.ready), .write_accept(dut.write_accept),
+            .reserve_commit(dut.reserve_commit), .reserve_cells(dut.reserve_cells), .reserve_qid(dut.reserve_qid),
+            .tx_present(dut.pooled.tx_present), .tx_qid(dut.pooled.tx_qid), .cleanup_present(dut.cleanup_present),
+            .cleanup_has_cell(dut.cleanup_has_cell), .cleanup_done(dut.cleanup_done), .cleanup_qid(dut.cleanup_qid),
+            .cleanup_released(dut.cleanup_released), .free_cells, .unreserved, .held
+        );
+    end
+
+    if (CHECK_GROUP == 1) begin : g_credit
+        int signed expected_held[N_Q];
+        int signed expected_u;
+        cell_count_t spent[N_Q], released[N_Q];
+        always_comb begin
+            foreach (spent[q]) begin
+                spent[q] = '0;
+                released[q] = '0;
+                for (int j = 0; j < N_RX; j++)
+                    if (dut.reserve_commit[j] && dut.reserve_qid[j] == qid_t'(q))
+                        spent[q] += dut.reserve_cells[j];
+                for (int p = 0; p < N_TX; p++)
+                    if (dut.pooled.tx_present[p] && dut.pooled.tx_qid[p] == qid_t'(q))
+                        released[q] += cell_count_t'(1);
+                if (dut.cleanup_present && dut.cleanup_done && dut.cleanup_qid == qid_t'(q))
+                    released[q] += dut.cleanup_released;
+            end
+        end
+        always @(posedge clk) if (history && rst_n && initialized) begin : conservation
+            int signed held_total, grants;
+            held_total = 0;
+            grants = 0;
+            foreach (held[q]) begin
+                held_total += int'(held[q]);
+                grants += int'(spent[q]);
+            end
+            a_disjoint_credits: assert (int'(free_cells) == int'(unreserved) + int'(reserved_free));
+            a_held_conservation: assert (int'(unreserved) + held_total == N_CELL);
+            a_no_grant_overbook: assert (grants <= int'(unreserved));
+            a_no_zero_reserved_write: assert (!dut.write_accept || reserved_free != '0);
+            if ($past(rst_n && initialized))
+                a_merged_u: assert (int'(unreserved) == expected_u);
+            c_zero_u_write: cover (unreserved == '0 && dut.write_accept);
+            c_grants_and_returns: cover ((|dut.reserve_commit) && (|dut.pooled.tx_present) &&
+                                         dut.cleanup_present);
+        end
+        always @(posedge clk) begin
+            int signed total;
+            total = int'(unreserved);
+            foreach (expected_held[q]) begin
+                expected_held[q] <= int'(held[q]) - int'(released[q]) + int'(spent[q]);
+                total += int'(released[q]) - int'(spent[q]);
+            end
+            expected_u <= total;
+        end
+        for (genvar q = 0; q < N_Q; q++) begin : g_held
+            always @(posedge clk) if (history && rst_n && initialized && $past(rst_n && initialized))
+                a_merged_held: assert (int'(held[q]) == expected_held[q]);
+        end
+    end
+
+    if (CHECK_GROUP inside {2, 19}) begin : g_allocate
+        wire [N_CELL-1:0] cell_free = dut.pooled.pools.cells.free_bits;
+        wire [N_DESC-1:0] desc_free = dut.pooled.pools.descriptors.free_bits;
+        always @(posedge clk) if (history && rst_n && initialized) begin : observe_pool
+            int rank;
+            bit ranks_valid, grants_distinct, cells_owned, descriptors_owned;
+            rank = 0;
+            ranks_valid = 1;
+            grants_distinct = 1;
+            cells_owned = 1;
+            descriptors_owned = 1;
+            a_allocate_old_free: assert (!dut.write_accept || cell_free[dut.write_id]);
+            for (int j = 0; j < N_RX; j++) begin
+                if (dut.reserve_commit[j]) begin
+                    ranks_valid &= decision[j].present && dut.rank_valid[rank] &&
+                        desc_free[dut.grant_desc[j]] && dut.grant_desc[j] == dut.rank_id[rank];
+                    for (int prior = 0; prior < j; prior++)
+                        grants_distinct &= !dut.reserve_commit[prior] ||
+                            dut.grant_desc[prior] != dut.grant_desc[j];
+                    rank++;
+                end
+            end
+            a_dense_old_free_rank: assert (ranks_valid);
+            a_distinct_grant: assert (grants_distinct);
+            if (CHECK_GROUP == 2) begin
+                for (int p = 0; p <= N_TX; p++) begin
+                    if (dut.pooled.pools.cell_present[p])
+                        cells_owned &= !cell_free[dut.pooled.pools.return_cell[p]];
+                    if (dut.pooled.pools.desc_present[p])
+                        descriptors_owned &= !desc_free[dut.pooled.pools.return_desc[p]];
+                end
+                a_physical_population: assert ($countones(cell_free) == int'(free_cells));
+                a_descriptor_population: assert ($countones(desc_free) == int'(free_desc));
+                a_return_old_allocated: assert (cells_owned);
+                a_return_old_owned: assert (descriptors_owned);
+                c_all_returns: cover (&dut.pooled.pools.cell_present);
+                c_descriptor_reuse: cover (dut.reserve_commit[0] && dut.grant_desc[0] == witness &&
+                                           $past(rst_n && !desc_free[witness]));
+            end else begin
+                c_dense_full_grant: cover (rank == N_RX);
+                c_physical_allocation: cover (dut.write_accept);
+            end
+        end
+    end
+
+    if (CHECK_GROUP == 20) begin : g_pool_selection
+        wire [N_CELL-1:0] cell_free = dut.pooled.pools.cells.free_bits;
+        wire [N_DESC-1:0] desc_free = dut.pooled.pools.descriptors.free_bits;
+        always @(posedge clk) if (history && rst_n && initialized) begin : observe_selection
+            bit valid_matches_population, offered_are_free, offered_are_distinct;
+            valid_matches_population = 1;
+            offered_are_free = 1;
+            offered_are_distinct = 1;
+            a_allocate_old_physical_cell: assert (!dut.write_accept || cell_free[dut.write_id]);
+            for (int rank = 0; rank < N_RX; rank++) begin
+                valid_matches_population &= dut.rank_valid[rank] == (rank < $countones(desc_free));
+                if (dut.rank_valid[rank]) begin
+                    offered_are_free &= desc_free[dut.rank_id[rank]];
+                    for (int earlier = 0; earlier < rank; earlier++)
+                        offered_are_distinct &= !dut.rank_valid[earlier] || dut.rank_id[rank] != dut.rank_id[earlier];
+                end
+            end
+            a_rank_from_old_population: assert (valid_matches_population);
+            a_offered_rank_is_old_free: assert (offered_are_free);
+            a_offered_rank_is_distinct: assert (offered_are_distinct);
+            c_full_rank_offer: cover (&dut.rank_valid);
+            c_physical_allocation: cover (dut.write_accept);
+        end
+    end
+
+    if (CHECK_GROUP == 3) begin : g_ingress_control
+        for (genvar p = 0; p < N_RX; p++) begin : g_lane
+            `define TM20_FORMAL_LANE dut.rx.g_ingress[p].lane
+            always @(posedge clk) if (history && rst_n) begin
+                a_capture_capacity: assert (int'(`TM20_FORMAL_LANE.capture_count_q) <= RX_CAPTURE_DEPTH);
+                a_stage_capacity: assert (int'(`TM20_FORMAL_LANE.stage_used) <= RX_STAGING_CELLS);
+                a_old_capture: assert (!`TM20_FORMAL_LANE.service_pop ||
+                                          `TM20_FORMAL_LANE.capture_count_q != 0);
+                a_empty_stage_pointers: assert (`TM20_FORMAL_LANE.closed_q != 0 ||
+                    `TM20_FORMAL_LANE.stage_head_q == `TM20_FORMAL_LANE.stage_tail_q);
+            end
+            `undef TM20_FORMAL_LANE
+        end
+        always @(posedge clk) if (history && rst_n && $past(rst_n))
+            a_publication_delay: assert (publication.present == $past(dut.rx.final_record.present));
+    end
+    `include "ingress_formal_tx.svh"
+    `include "ingress_formal_admission.svh"
+    `include "ingress_formal_staging.svh"
+    `include "ingress_formal_capture.svh"
+endmodule

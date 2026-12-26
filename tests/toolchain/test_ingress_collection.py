@@ -1,0 +1,176 @@
+"""Exercise the frozen simulation selection and scoped collection verdict."""
+import json
+from pathlib import Path
+import sys
+from tempfile import TemporaryDirectory
+from types import SimpleNamespace
+import unittest
+from unittest.mock import patch
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / 'tools'))
+from evidence import Case, Run, sha
+from ingress_functional_coverage import archived_observations, finish_collection, READER_INPUTS
+from ingress_native_coverage import exclusion
+from multi_egress_ingress import (cases, DIRECTED_CASES, MUTATION_NEIGHBORS, MUTATIONS, PROFILES, REGISTRY,
+                                 NATIVE_CONFIGURATION, simulation_partitions)
+
+
+class IngressCollectionTests(unittest.TestCase):
+    def test_native_minimum_tree_excludes_only_contract_unreachable_points(self):
+        registry = json.loads((ROOT / REGISTRY).read_text())
+        params = {'production_revision': registry['production_revision'], 'profile': 'small'}
+        point = {'f': 'rtl/multi_egress/tm_ingress_admission.sv', 'l': '52', 't': 'toggle', 'o': ''}
+        for tree in ('minimum_tree', 'deficit_tree'):
+            self.assertIsNotNone(exclusion(dict(point, o=f'{tree}[1][5]:0->1'), params))
+            self.assertIsNone(exclusion(dict(point, o=f'{tree}[1][4]:0->1'), params))
+        self.assertIsNone(exclusion(dict(point, o='minimum_tree[1][10]:0->1'), dict(params, profile='primary')))
+        self.assertIsNotNone(exclusion(dict(point, o='minimum_tree[1][11]:1->0'), dict(params, profile='primary')))
+        self.assertIsNotNone(exclusion(dict(point, l='91', t='branch', o='cond_else'), params))
+        expression = "((minimum_tree[(32'h8 * 32'sh0)[5:0]+:8] <= N_CELL[7:0])==0) => 0"
+        self.assertIsNotNone(exclusion(dict(point, l='90', t='expr', o=expression), params))
+        self.assertIsNone(exclusion(dict(point, l='90', t='expr', o=expression.replace(')==0', ')==1')), params))
+        self.assertIsNone(exclusion(dict(point, l='91', t='branch', o='cond_else'),
+                                    dict(params, production_revision='0' * 40)))
+
+    def test_each_mutation_has_a_distinct_registered_legal_neighbor(self):
+        plants = json.loads((ROOT / MUTATIONS).read_text())
+        for name, plant in plants.items():
+            with self.subTest(name=name):
+                self.assertIn(plant['neighbor'], (*DIRECTED_CASES, *MUTATION_NEIGHBORS))
+                self.assertNotEqual(plant['neighbor'], plant['workload'])
+
+    def test_native_arithmetic_exclusion_respects_each_mask_and_signal_bound(self):
+        params = {'production_revision': '93aa7e8262b7733addc23b9d9189385547d41115', 'profile': 'primary'}
+        point = {'f': 'rtl/multi_egress/tm_ingress_admission.sv', 'l': '189', 't': 'toggle'}
+        for direction in ('0->1', '1->0'):
+            def reason(mask, signal, bit):
+                identity = f'g_classify[0].g_earlier[{mask}].g_possible.{signal}[{bit}]:{direction}'
+                return exclusion(dict(point, o=identity), params)
+            self.assertIsNotNone(reason(0, 'used_alpha', 18))
+            self.assertIsNone(reason(0, 'used_alpha', 17))
+            self.assertIsNone(reason(14, 'used_alpha', 19))
+            self.assertIsNotNone(reason(14, 'used_alpha', 20))
+            self.assertIsNone(reason(1, 'used_alpha', 24))
+            self.assertIsNotNone(reason(0, 'threshold_cost', 20))
+            self.assertIsNone(reason(0, 'threshold_cost', 19))
+    def test_frozen_simulation_selection_keeps_replay_and_soak_obligations(self):
+        registry = json.loads((ROOT / REGISTRY).read_text())
+        args = SimpleNamespace(supplemental_performance=False, performance=False, workload=None,
+                               seed=None, directed=False, smoke=False, native_coverage=False)
+        totals = [0, 0, 0, 0]
+        for boundary, latencies in registry['boundaries'].items():
+            for _ in latencies:
+                for profile in PROFILES:
+                    rows = list(cases(args, registry, boundary, profile))
+                    partitions = simulation_partitions(rows, registry)
+                    self.assertEqual([len([case for case in cases_ if case[0] in registry['workloads'] and
+                                           case[1] in registry['seeds']]) for cases_ in partitions.values()], [50, 50])
+                    self.assertCountEqual([case for part in partitions.values() for case in part], rows)
+                    self.assertEqual(len(rows), len({(workload, seed) for workload, seed, _, _ in rows}))
+                    frozen = [(workload, seed, replay) for workload, seed, edges, replay in rows
+                              if workload in registry['workloads'] and edges == registry['run_edges']]
+                    self.assertEqual(len(frozen), 100)
+                    self.assertEqual({seed for _, seed, replay in frozen if replay}, {registry['cold_replay_seed']})
+                    totals[0] += 1
+                    totals[1] += len(frozen)
+                    totals[2] += sum(replay for _, _, replay in frozen)
+                    totals[3] += sum(edges == registry['long_contention']['run_edges'] for _, _, edges, _ in rows)
+        self.assertEqual(totals, [12, 1200, 60, 8])
+        args.native_coverage = True
+        rows = list(cases(args, registry, 'store', 'primary'))
+        self.assertEqual(rows[-1], (NATIVE_CONFIGURATION, 17, 1, False))
+
+    def test_archive_requires_every_case_and_matching_reader_identity(self):
+        config = 'store-primary-l1'
+        identity = dict(dv_revision='a' * 40, production_revision='b' * 40, effective_tree='c' * 40,
+                        dirty=False, result='PASS')
+        files = READER_INPUTS
+        parts = {'first': [('mixed', 17, 8192, True)], 'second': [('length_sweep', 17, 1, False)]}
+        with TemporaryDirectory() as temp:
+            directory = Path(temp)
+            for part, ((workload, seed, edges, cold),) in parts.items():
+                run = directory / ('artifact-' + part) / 'runs' / 'tm20-fixture'
+                binding = run / 'candidate-identity' / 'manifest.json'
+                binding.parent.mkdir(parents=True)
+                binding.write_text(json.dumps(dict(identity, source_digests={str(file): sha(ROOT / file)
+                                                                              for file in files})))
+                name = f'{config}-{workload}-{seed}'
+                for case in (name, name + '-replay') if cold else (name,):
+                    output = run / case
+                    output.mkdir()
+                    argv = ['sim']
+                    if case.endswith('-replay'):
+                        argv += [f'+replay=/{name}/observations.hex', f'+tx_replay=/{name}/transport.hex']
+                    (output / 'manifest.json').write_text(json.dumps(dict(
+                        identity, test=case, steps=[dict(result='PASS', returncode=0, argv=argv)],
+                        parameters=dict(workload=workload, seed=seed, active_edges=edges))))
+                    for trace in ('observations.hex.gz', 'transport.hex.gz'):
+                        (output / trace).write_bytes(b'archived checked trace')
+            args = (directory, ROOT, config, identity['dv_revision'], identity['production_revision'], parts, {'mixed'})
+            traces, tree = archived_observations(*args)
+            self.assertEqual([trace['random'] for trace in traces], [True, False])
+            self.assertEqual(tree, identity['effective_tree'])
+            with self.assertRaisesRegex(ValueError, 'Duplicate registered observation case'):
+                archived_observations(*args[:5], dict(parts, second=parts['first']), args[-1])
+            archive = directory / 'artifact-second' / 'runs' / 'tm20-fixture' / 'candidate-identity' / 'manifest.json'
+            hidden = archive.with_suffix('.saved')
+            archive.rename(hidden)
+            try:
+                with self.assertRaisesRegex(ValueError, 'Missing archived observation partitions'):
+                    archived_observations(*args)
+            finally:
+                hidden.rename(archive)
+            replay = next(directory.rglob('*-replay/manifest.json'))
+            record = json.loads(replay.read_text())
+            replay.write_text(json.dumps(dict(record, result='FAIL')))
+            with self.assertRaisesRegex(ValueError, 'Unchecked or mismatched archived case'):
+                archived_observations(*args)
+            wrong_input = [dict(record['steps'][0], argv=['sim', '+replay=/another-case/observations.hex',
+                                                       '+tx_replay=/another-case/transport.hex'])]
+            replay.write_text(json.dumps(dict(record, steps=wrong_input)))
+            with self.assertRaisesRegex(ValueError, 'Archived replay command does not bind the baseline'):
+                archived_observations(*args)
+            replay.write_text(json.dumps(record))
+            binding.write_text(json.dumps(dict(identity, source_digests={})))
+            with self.assertRaisesRegex(ValueError, 'frozen reader identity mismatch'):
+                archived_observations(*args)
+
+    def test_coverage_verdict_is_distinct_from_observation_collection(self):
+        for baseline, replay, input_count in (('PASS', 'PASS', 1), ('FAIL', 'NOT_RUN', 1),
+                                              ('PASS', None, 1), ('PASS', 'PASS', 0)):
+            with self.subTest(baseline=baseline, replay=replay, input_count=input_count), TemporaryDirectory() as temp:
+                with patch('evidence.provenance', return_value={}), patch('failure_capture.capture_failure') as capture:
+                    capture.return_value = 'fixture'
+                    run = Run(temp)
+                    Case(run, 'baseline').finish(baseline)
+                    if replay is not None:
+                        Case(run, 'baseline-replay').finish(replay)
+                    comparison = Case(run, 'comparison')
+                    comparison.finish('FAIL', observations_collected=True, input_count=input_count)
+                    expected = {'baseline', 'baseline-replay', 'comparison'}
+                    code = finish_collection(run, expected, comparison, 1)
+                summary = json.loads((Path(temp) / 'collection-summary.json').read_text())
+                run_summary = json.loads((Path(temp) / summary['run_summary']).read_text())
+                passed = baseline == replay == 'PASS' and input_count == 1
+                self.assertEqual(code, 0 if passed else 1)
+                self.assertEqual(run_summary['result'], 'FAIL')
+                self.assertEqual(summary['execution_result'], 'PASS' if passed else 'INCOMPLETE')
+                self.assertEqual(summary['functional_observations'], 'PASS' if input_count else 'INCOMPLETE')
+                self.assertEqual(summary['functional_coverage'], 'FAIL' if passed else 'INCOMPLETE')
+                self.assertEqual(summary['native_coverage'], 'NOT_RUN')
+                self.assertEqual(summary['production_qualification'], 'NOT_RUN')
+
+    def test_authoritative_collection_rejects_uncovered_or_missing_comparison(self):
+        for result, count, expected_code in (('PASS', 1, 0), ('FAIL', 1, 1), ('PASS', 0, 1), (None, 0, 1)):
+            with self.subTest(result=result, count=count), TemporaryDirectory() as temp:
+                with (patch('evidence.provenance', return_value={}),
+                      patch('failure_capture.capture_failure', return_value='fixture')):
+                    run = Run(temp)
+                    Case(run, 'baseline').finish('PASS')
+                    comparison = None
+                    if result is not None:
+                        comparison = Case(run, 'comparison')
+                        comparison.finish(result, observations_collected=True, input_count=count)
+                    self.assertEqual(finish_collection(run, {'baseline', 'comparison'}, comparison, 1,
+                                                       require_coverage=True), expected_code)

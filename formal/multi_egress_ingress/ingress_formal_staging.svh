@@ -1,0 +1,451 @@
+    if (CHECK_GROUP inside {9, 10, 12, 13, 14, 16, 18, 23}) begin : g_staging_ownership
+        for (genvar p = 0; p < N_RX; p++) begin : g_lane
+            `define TM20_STAGE_LANE dut.rx.g_ingress[p].lane
+            localparam int POINTER_WIDTH = $clog2(RX_STAGING_CELLS);
+            logic write_from_receiving_frame;
+            int invalidated_unwritten, next_closed, next_receive_suffix;
+
+            always_comb begin
+                // Only an admitted frame currently assembling may own an
+                // unwritten suffix. A draining successor has no such owner.
+                write_from_receiving_frame = `TM20_STAGE_LANE.write_take &&
+                    !`TM20_STAGE_LANE.service_first_q && !`TM20_STAGE_LANE.drain_q &&
+                    `TM20_STAGE_LANE.staged_head.slot == `TM20_STAGE_LANE.receiving_slot_q;
+                invalidated_unwritten = 0;
+                if (`TM20_STAGE_LANE.abort_mark && !`TM20_STAGE_LANE.service_first_q)
+                    invalidated_unwritten = int'(`TM20_STAGE_LANE.receiving_closed_q) -
+                        int'(write_from_receiving_frame);
+
+                next_closed = int'(`TM20_STAGE_LANE.closed_q) + int'(`TM20_STAGE_LANE.assembly_close) -
+                    int'(`TM20_STAGE_LANE.write_take) - invalidated_unwritten;
+                next_receive_suffix = int'(`TM20_STAGE_LANE.receiving_closed_q) +
+                    int'(`TM20_STAGE_LANE.assembly_close) - int'(write_from_receiving_frame);
+                if (`TM20_STAGE_LANE.abort_mark ||
+                    (`TM20_STAGE_LANE.assembly_write && `TM20_STAGE_LANE.head.beat.last))
+                    next_receive_suffix = 0;
+            end
+
+            if (CHECK_GROUP == 13) begin : g_pointers
+                always @(posedge clk) if (history && rst_n)
+                    a_pointer_distance_equals_closed: assert (POINTER_WIDTH'(`TM20_STAGE_LANE.stage_tail_q -
+                        `TM20_STAGE_LANE.stage_head_q) == POINTER_WIDTH'(`TM20_STAGE_LANE.closed_q));
+            end else if (CHECK_GROUP == 9) begin : g_ring
+                always @(posedge clk) if (history && rst_n) begin
+                    a_ring_occupancy: assert (POINTER_WIDTH'(`TM20_STAGE_LANE.stage_tail_q -
+                        `TM20_STAGE_LANE.stage_head_q) == POINTER_WIDTH'(`TM20_STAGE_LANE.closed_q));
+                    a_closed_capacity: assert (int'(`TM20_STAGE_LANE.closed_q) <= RX_STAGING_CELLS);
+                    a_disjoint_removals: assert (invalidated_unwritten >= 0 &&
+                        invalidated_unwritten + int'(`TM20_STAGE_LANE.write_take) <=
+                        int'(`TM20_STAGE_LANE.closed_q));
+                    if ($past(rst_n)) begin
+                        a_closed_recurrence: assert (int'(`TM20_STAGE_LANE.closed_q) == $past(next_closed));
+                        if ($past(!`TM20_STAGE_LANE.write_take &&
+                                  int'(`TM20_STAGE_LANE.closed_q) > invalidated_unwritten)) begin
+                            a_preserve_old_head: assert (`TM20_STAGE_LANE.staged_head ==
+                                                        $past(`TM20_STAGE_LANE.staged_head));
+                        end
+                    end
+                    c_commit_on_abort: cover (`TM20_STAGE_LANE.abort_mark && write_from_receiving_frame);
+                    c_write_wrap: cover (`TM20_STAGE_LANE.write_take && `TM20_STAGE_LANE.stage_head_q == '1);
+                end
+            end else if (CHECK_GROUP == 10) begin : g_suffix
+                localparam int STATUS_POINTER_WIDTH = $clog2(RX_DISPOSITION_DEPTH);
+                int receiving_entries;
+                logic receiving_context, contiguous_suffix, live_stage_owners;
+                always_comb begin
+                    receiving_context = !`TM20_STAGE_LANE.service_first_q && !`TM20_STAGE_LANE.drain_q;
+                    receiving_entries = 0;
+                    contiguous_suffix = 1;
+                    live_stage_owners = 1;
+                    for (int offset = 0; offset < RX_STAGING_CELLS; offset++) begin
+                        logic [POINTER_WIDTH-1:0] address;
+                        logic [STATUS_POINTER_WIDTH-1:0] owner_slot, owner_distance;
+                        logic same_owner;
+                        address = `TM20_STAGE_LANE.stage_head_q + POINTER_WIDTH'(offset);
+                        owner_slot = `TM20_STAGE_LANE.stage_metadata[address].slot;
+                        owner_distance = owner_slot - `TM20_STAGE_LANE.status_head_q;
+                        same_owner = receiving_context && owner_slot == `TM20_STAGE_LANE.receiving_slot_q;
+                        if (offset < int'(`TM20_STAGE_LANE.closed_q)) begin
+                            live_stage_owners &= int'(owner_distance) < int'(`TM20_STAGE_LANE.status_count_q) &&
+                                !`TM20_STAGE_LANE.status_ready_q[owner_slot];
+                            receiving_entries += int'(same_owner);
+                            contiguous_suffix &= same_owner == (offset >= int'(`TM20_STAGE_LANE.closed_q) -
+                                int'(`TM20_STAGE_LANE.receiving_closed_q));
+                        end
+                    end
+                end
+                always @(posedge clk) if (history && rst_n) begin
+                    a_suffix_ring_occupancy: assert (POINTER_WIDTH'(`TM20_STAGE_LANE.stage_tail_q -
+                        `TM20_STAGE_LANE.stage_head_q) == POINTER_WIDTH'(`TM20_STAGE_LANE.closed_q));
+                    a_suffix_ring_capacity: assert (int'(`TM20_STAGE_LANE.closed_q) <= RX_STAGING_CELLS);
+                    a_status_ring_capacity: assert (int'(`TM20_STAGE_LANE.status_count_q) <= RX_DISPOSITION_DEPTH);
+                    a_status_ring_occupancy: assert (STATUS_POINTER_WIDTH'(`TM20_STAGE_LANE.status_tail_q -
+                        `TM20_STAGE_LANE.status_head_q) == STATUS_POINTER_WIDTH'(`TM20_STAGE_LANE.status_count_q));
+                    a_stage_owner_status_live: assert (live_stage_owners);
+                    a_suffix_within_closed: assert (`TM20_STAGE_LANE.receiving_closed_q <= `TM20_STAGE_LANE.closed_q);
+                    a_count_live_receive_owner: assert (int'(`TM20_STAGE_LANE.receiving_closed_q) == receiving_entries);
+                    a_receive_owner_suffix_is_contiguous: assert (contiguous_suffix);
+                    a_drain_has_no_suffix: assert (!`TM20_STAGE_LANE.drain_q ||
+                        `TM20_STAGE_LANE.receiving_closed_q == 0);
+                    a_drain_is_discard_only: assert (!`TM20_STAGE_LANE.drain_q ||
+                        (!`TM20_STAGE_LANE.assembly_write && !`TM20_STAGE_LANE.abort_mark));
+                    if ($past(rst_n)) begin
+                        a_suffix_recurrence: assert (int'(`TM20_STAGE_LANE.receiving_closed_q) ==
+                                                     $past(next_receive_suffix));
+                    end
+                    c_drain_with_old_write: cover (`TM20_STAGE_LANE.drain_q && `TM20_STAGE_LANE.write_take);
+                end
+            end else if (CHECK_GROUP inside {12, 16}) begin : g_drain_isolation
+                // Prove the drain transition independently of the reachable
+                // membership of the receiving suffix in the staging ring.
+                always @(posedge clk) if (history && rst_n) begin
+                    if (`TM20_STAGE_LANE.drain_q) begin
+                        a_drain_cannot_debit_receiver: assert (!`TM20_STAGE_LANE.same_receive_write);
+                        a_drain_cannot_assemble: assert (!`TM20_STAGE_LANE.assembly_write &&
+                                                         !`TM20_STAGE_LANE.abort_mark);
+                    end
+                    if ($past(rst_n && `TM20_STAGE_LANE.drain_q))
+                        a_drain_preserves_suffix: assert (`TM20_STAGE_LANE.receiving_closed_q ==
+                                                          $past(`TM20_STAGE_LANE.receiving_closed_q));
+                end
+                if (CHECK_GROUP != 16 || p == 1) begin : g_final_drain_cover
+                    always @(posedge clk) if (history && rst_n)
+                        c_drain_with_old_final: cover (`TM20_STAGE_LANE.drain_q && `TM20_STAGE_LANE.write_take &&
+                                                      `TM20_STAGE_LANE.staged_head.final_cell);
+                end
+            end else if (CHECK_GROUP == 18) begin : g_physical_mark
+                // Count accepted physical writes for the current unfinished
+                // chain, including a write on the same edge as its mark.
+                staged_cell_t write_owner;
+                status_slot_t prefix_slot, updated_slot;
+                cell_count_t prefix_writes, updated_writes;
+                cell_id_t prefix_first, updated_first;
+                logic write_commit, installs_prefix;
+
+                assign write_owner = `TM20_STAGE_LANE.staged_head;
+                assign write_commit = `TM20_STAGE_LANE.write_take && ram_write.enable;
+                assign installs_prefix = `TM20_STAGE_LANE.abort_mark && updated_writes != 0 &&
+                                         `TM20_STAGE_LANE.abort_slot == updated_slot;
+
+                always_comb begin
+                    updated_slot = prefix_slot;
+                    updated_writes = prefix_writes;
+                    updated_first = prefix_first;
+                    if (write_commit) begin
+                        updated_slot = write_owner.slot;
+                        updated_writes = write_owner.final_cell ? '0 : prefix_writes + cell_count_t'(1);
+                        if (prefix_writes == 0)
+                            updated_first = ram_write.address;
+                    end
+                end
+
+                always @(posedge clk or negedge rst_n) begin
+                    if (!rst_n) begin
+                        prefix_slot <= '0;
+                        prefix_writes <= '0;
+                        prefix_first <= '0;
+                    end else begin
+                        prefix_slot <= updated_slot;
+                        prefix_writes <= installs_prefix ? '0 : updated_writes;
+                        prefix_first <= updated_first;
+                    end
+                end
+
+                always @(posedge clk) if (history && rst_n) begin
+                    a_physical_write_on_take: assert (!`TM20_STAGE_LANE.write_take || ram_write.enable);
+                    a_single_open_prefix: assert (!write_commit || prefix_writes == 0 || prefix_slot == write_owner.slot);
+                    a_write_after_prefix: assert (!write_commit || write_owner.position == prefix_writes);
+                    a_prefix_size_within_frame: assert (int'(prefix_writes) < FRAME_CELLS);
+                    a_prefix_present_after_write: assert (`TM20_STAGE_LANE.chain_q.present == (prefix_writes != 0));
+                    if (prefix_writes != 0) begin
+                        a_prefix_keeps_identity: assert (`TM20_STAGE_LANE.chain_q.slot == prefix_slot);
+                        a_prefix_keeps_physical_head: assert (`TM20_STAGE_LANE.chain_q.head == prefix_first);
+                        a_prefix_matches_physical_count: assert (`TM20_STAGE_LANE.chain_q.assigned == prefix_writes);
+                    end
+                    if ($past(rst_n && `TM20_STAGE_LANE.abort_mark)) begin
+                        a_mark_installs_physical_count: assert (pending[p] && cleanup_remaining[p] ==
+                            ($past(installs_prefix) ? $past(updated_writes) : cell_count_t'(0)));
+                        a_mark_installs_physical_head: assert (!$past(installs_prefix) ||
+                                                               cleanup_head[p] == $past(updated_first));
+                    end
+                    c_mark_includes_this_write: cover (installs_prefix && write_commit && !write_owner.final_cell);
+                    c_mark_with_no_writes: cover (`TM20_STAGE_LANE.abort_mark && !installs_prefix);
+                end
+            end else if (CHECK_GROUP == 23) begin : g_stage_arrivals
+                logic [6:0] previous_closures;
+                wire closes_cell = `TM20_STAGE_LANE.assembly_close;
+
+                always @(posedge clk or negedge rst_n) begin
+                    if (!rst_n)
+                        previous_closures <= '0;
+                    else
+                        previous_closures <= {previous_closures[5:0], closes_cell};
+                end
+
+                // A full cell and its short final successor can close in a
+                // burst. The next word sequence still comes from actual service.
+                always @(posedge clk) if (history && rst_n) begin
+                    a_two_closures_per_eight_edges: assert ($countones({previous_closures, closes_cell}) <= 2);
+                    c_adjacent_closures: cover (previous_closures[0] && closes_cell);
+                end
+            end else begin : g_status_fifo
+                localparam int STATUS_POINTER_WIDTH = $clog2(RX_DISPOSITION_DEPTH);
+                logic old_head_ready;
+                int next_status_count;
+                assign old_head_ready = `TM20_STAGE_LANE.status_count_q != 0 &&
+                    `TM20_STAGE_LANE.status_ready_q[`TM20_STAGE_LANE.status_head_q];
+                assign next_status_count = int'(`TM20_STAGE_LANE.status_count_q) +
+                    int'(`TM20_STAGE_LANE.status_insert) - int'(`TM20_STAGE_LANE.status_pop);
+                always @(posedge clk) if (history && rst_n) begin
+                    a_status_capacity: assert (int'(`TM20_STAGE_LANE.status_count_q) <= RX_DISPOSITION_DEPTH);
+                    a_status_pointer_distance: assert (STATUS_POINTER_WIDTH'(`TM20_STAGE_LANE.status_tail_q -
+                        `TM20_STAGE_LANE.status_head_q) == STATUS_POINTER_WIDTH'(`TM20_STAGE_LANE.status_count_q));
+                    a_status_pops_only_old_ready_head: assert (`TM20_STAGE_LANE.status_pop == (active && old_head_ready));
+                    a_status_insert_has_space: assert (!`TM20_STAGE_LANE.status_insert ||
+                        int'(`TM20_STAGE_LANE.status_count_q) < RX_DISPOSITION_DEPTH || `TM20_STAGE_LANE.status_pop);
+                    if ($past(rst_n)) begin
+                        a_status_count_transition: assert (int'(`TM20_STAGE_LANE.status_count_q) ==
+                                                           $past(next_status_count));
+                        a_status_head_transition: assert (`TM20_STAGE_LANE.status_head_q ==
+                            $past(`TM20_STAGE_LANE.status_head_q + STATUS_POINTER_WIDTH'(`TM20_STAGE_LANE.status_pop)));
+                        a_status_tail_transition: assert (`TM20_STAGE_LANE.status_tail_q ==
+                            $past(`TM20_STAGE_LANE.status_tail_q + STATUS_POINTER_WIDTH'(`TM20_STAGE_LANE.status_insert)));
+                    end
+                    c_status_wrap: cover (`TM20_STAGE_LANE.status_insert && `TM20_STAGE_LANE.status_tail_q == '1);
+                end
+            end
+            `undef TM20_STAGE_LANE
+        end
+    end
+
+    if (CHECK_GROUP == 38) begin : g_receiving_physical_count
+        for (genvar p = 0; p < N_RX; p++) begin : g_lane
+            `define TM20_RECEIVE_LANE dut.rx.g_ingress[p].lane
+            cell_count_t accepted_writes;
+            wire receiving = !`TM20_RECEIVE_LANE.service_first_q && !`TM20_RECEIVE_LANE.drain_q;
+            wire wrote = ram_write.enable && dut.rx.write_grant.ingress == rx_id_t'(p);
+            wire wrote_receiving = wrote && receiving &&
+                `TM20_RECEIVE_LANE.staged_head.slot == `TM20_RECEIVE_LANE.receiving_slot_q;
+            wire current_chain = `TM20_RECEIVE_LANE.chain_q.present &&
+                `TM20_RECEIVE_LANE.chain_q.slot == `TM20_RECEIVE_LANE.receiving_slot_q;
+            wire closed_frame = `TM20_RECEIVE_LANE.assembly_write && `TM20_RECEIVE_LANE.head.beat.last;
+            wire cell_count_t on_mark = receiving ? accepted_writes + cell_count_t'(wrote_receiving) : '0;
+
+            always @(posedge clk or negedge rst_n) begin
+                if (!rst_n)
+                    accepted_writes <= '0;
+                else if (mark[p] || closed_frame)
+                    accepted_writes <= '0;
+                else if (wrote_receiving)
+                    accepted_writes <= accepted_writes + cell_count_t'(1);
+            end
+            always @(posedge clk) if (history && rst_n) begin
+                a_write_reaches_physical_ram: assert (wrote == `TM20_RECEIVE_LANE.write_take);
+                if (receiving) begin
+                    a_receive_physical_prefix_plus_suffix: assert (
+                        int'(accepted_writes) + int'(`TM20_RECEIVE_LANE.receiving_closed_q) ==
+                        int'(`TM20_RECEIVE_LANE.position_q));
+                    a_receiving_chain_tracks_physical_writes: assert (
+                        current_chain == (accepted_writes != 0) &&
+                        (!current_chain || `TM20_RECEIVE_LANE.chain_q.assigned == accepted_writes));
+                end else
+                    a_new_receive_has_no_accepted_writes: assert (accepted_writes == 0);
+                if ($past(rst_n && mark[p]))
+                    a_mark_installs_physical_receiving_count: assert (
+                        pending[p] && cleanup_remaining[p] == $past(on_mark));
+                c_mark_after_accept: cover (mark[p] && wrote_receiving && accepted_writes != 0);
+                c_empty_mark_with_other_write: cover (mark[p] && !receiving && wrote);
+            end
+            `undef TM20_RECEIVE_LANE
+        end
+    end
+
+    if (CHECK_GROUP == 29) begin : g_assembly_position
+        for (genvar p = 0; p < N_RX; p++) begin : g_lane
+            `define TM20_ASSEMBLY_LANE dut.rx.g_ingress[p].lane
+            localparam int BEATS_PER_CELL = CELL_W / DATA_W;
+            localparam int WORD_WIDTH = $clog2(BEATS_PER_CELL);
+            localparam int POINTER_WIDTH = $clog2(RX_STAGING_CELLS);
+            logic [WORD_WIDTH-1:0] word_no;
+            cell_count_t cell_no;
+            wire accepted = `TM20_ASSEMBLY_LANE.assembly_write;
+            wire last = `TM20_ASSEMBLY_LANE.head.beat.last;
+            wire closes = accepted && (last || word_no == WORD_WIDTH'(BEATS_PER_CELL-1));
+            wire [POINTER_WIDTH-1:0] stage_address = `TM20_ASSEMBLY_LANE.stage_tail_q;
+
+            always @(posedge clk or negedge rst_n) begin
+                if (!rst_n) begin
+                    word_no <= '0;
+                    cell_no <= '0;
+                end else if (mark[p] || (accepted && last)) begin
+                    word_no <= '0;
+                    cell_no <= '0;
+                end else if (accepted) begin
+                    word_no <= closes ? '0 : word_no + 1'b1;
+                    if (closes)
+                        cell_no <= cell_no + cell_count_t'(1);
+                end
+            end
+
+            always @(posedge clk) if (history && rst_n) begin
+                a_position_registers_track_accepted_words: assert (`TM20_ASSEMBLY_LANE.word_q == word_no &&
+                    `TM20_ASSEMBLY_LANE.position_q == cell_no);
+                a_fresh_or_draining_context_has_no_partial_cell: assert (
+                    !(`TM20_ASSEMBLY_LANE.service_first_q || `TM20_ASSEMBLY_LANE.drain_q) ||
+                    (word_no == 0 && cell_no == 0));
+                a_word_from_accepted_assembly: assert (`TM20_ASSEMBLY_LANE.assembly_word == word_no);
+                a_cell_from_accepted_assembly: assert (`TM20_ASSEMBLY_LANE.assembly_position == cell_no);
+                a_assembly_closes_on_frame_or_cell_boundary: assert (`TM20_ASSEMBLY_LANE.assembly_close == closes);
+                if ($past(rst_n && closes)) begin
+                    a_closed_stage_records_position: assert (
+                        `TM20_ASSEMBLY_LANE.stage_metadata[$past(stage_address)].position == $past(cell_no));
+                    a_closed_stage_records_last: assert (
+                        `TM20_ASSEMBLY_LANE.stage_metadata[$past(stage_address)].final_cell == $past(last));
+                end
+                c_partial_final_cell_after_full_cell: cover (closes && last &&
+                    word_no < WORD_WIDTH'(BEATS_PER_CELL-1) && cell_no != 0);
+            end
+            `undef TM20_ASSEMBLY_LANE
+        end
+    end
+
+    if (CHECK_GROUP == 28) begin : g_abort_installation
+        for (genvar p = 0; p < N_RX; p++) begin : g_lane
+            `define TM20_MARK_LANE dut.rx.g_ingress[p].lane
+            wire wrote = ram_write.enable && dut.rx.write_grant.ingress == rx_id_t'(p);
+            wire staged_cell_t written = `TM20_MARK_LANE.staged_head;
+            wire status_slot_t live_slot = wrote ? written.slot : `TM20_MARK_LANE.chain_q.slot;
+            wire new_prefix = wrote && !written.final_cell;
+            wire live_prefix = wrote ? new_prefix : `TM20_MARK_LANE.chain_q.present;
+            wire moved = mark[p] && live_prefix && live_slot == `TM20_MARK_LANE.abort_slot;
+            wire cell_id_t first_address = wrote && written.position == 0 ?
+                ram_write.address : `TM20_MARK_LANE.chain_q.head;
+            wire cell_count_t length = wrote ? written.position + cell_count_t'(1) :
+                `TM20_MARK_LANE.chain_q.assigned;
+
+            always @(posedge clk) if (history && rst_n) begin
+                a_physical_write_matches_lane: assert (wrote == `TM20_MARK_LANE.write_take);
+                if ($past(rst_n && mark[p])) begin
+                    a_mark_installs_selected_prefix: assert (pending[p] &&
+                        cleanup_remaining[p] == ($past(moved) ? $past(length) : cell_count_t'(0)));
+                    a_mark_keeps_prefix_first_address: assert (!$past(moved) ||
+                        cleanup_head[p] == $past(first_address));
+                    a_mark_preserves_other_prefix: assert (`TM20_MARK_LANE.chain_q.present ==
+                        $past(live_prefix && !moved));
+                end
+                c_move_same_edge_write: cover (moved && wrote);
+                c_zero_prefix_preserves_other: cover (mark[p] && live_prefix && !moved);
+            end
+            `undef TM20_MARK_LANE
+        end
+    end
+
+    if (CHECK_GROUP == 27) begin : g_abort_reservation
+        for (genvar p = 0; p < N_RX; p++) begin : g_lane
+            `define TM20_ABORT_LANE dut.rx.g_ingress[p].lane
+            logic granted, receiving;
+            receive_owner_t grant_record, reservation, expected_abort_owner;
+            wire accepted_last = `TM20_ABORT_LANE.assembly_write && `TM20_ABORT_LANE.head.beat.last;
+            wire status_slot_t receive_slot = `TM20_ABORT_LANE.receiving_slot_q;
+
+            always_comb begin
+                granted = 0;
+                grant_record = '0;
+                for (int rank = 0; rank < N_RX; rank++) begin
+                    if (dut.reserve_commit[rank] && decision[rank].ingress == rx_id_t'(p)) begin
+                        granted = 1;
+                        grant_record |= receive_owner_t'{desc: dut.grant_desc[rank], qid: dut.reserve_qid[rank],
+                                                         cells: dut.reserve_cells[rank]};
+                    end
+                end
+            end
+            assign expected_abort_owner = granted ? grant_record : reservation;
+
+            always @(posedge clk or negedge rst_n) begin
+                if (!rst_n) begin
+                    receiving <= 0;
+                    reservation <= '0;
+                end else begin
+                    if (mark[p] || accepted_last)
+                        receiving <= 0;
+                    else if (granted)
+                        receiving <= 1;
+                    if (granted)
+                        reservation <= grant_record;
+                end
+            end
+
+            always @(posedge clk) if (history && rst_n) begin
+                a_receive_reservation_live: assert (receiving == `TM20_ABORT_LANE.receiving_live);
+                a_receive_keeps_original_reservation: assert (!receiving ||
+                    `TM20_ABORT_LANE.owner[receive_slot] == reservation);
+                a_mark_has_original_reservation: assert (!mark[p] || ((receiving ^ granted) &&
+                    `TM20_ABORT_LANE.abort_owner == expected_abort_owner));
+                if ($past(rst_n && mark[p]))
+                    a_mark_installs_original_reservation: assert (pending[p] &&
+                        `TM20_ABORT_LANE.cleanup_q.owner == $past(expected_abort_owner));
+                c_grant_and_mark: cover (granted && mark[p]);
+                c_mark_after_prior_reservation: cover (receiving && mark[p]);
+            end
+            `undef TM20_ABORT_LANE
+        end
+    end
+
+    if (CHECK_GROUP == 24) begin : g_stage_grant_cadence
+        logic [N_RX-1:0] completed_heads;
+        wire offered = dut.rx.write_grant.present;
+        wire rx_id_t cursor = dut.rx.write_cursor_q;
+        wire rx_id_t grant_lane = dut.rx.write_grant.ingress;
+        wire rx_id_t grant_rank = grant_lane - cursor;
+
+        always @(posedge clk) if (history && rst_n) begin
+            a_offer_exactly_when_work_exists: assert (offered == (active && (|completed_heads)));
+            a_offer_selects_completed_head: assert (!offered || completed_heads[grant_lane]);
+            if ($past(rst_n))
+                a_offer_advances_cursor_once: assert (cursor == ($past(offered) ?
+                    $past(grant_lane) + rx_id_t'(1) : $past(cursor)));
+            c_competing_heads: cover (offered && $countones(completed_heads) > 1);
+        end
+
+        for (genvar p = 0; p < N_RX; p++) begin : g_lane
+            assign completed_heads[p] = dut.rx.g_ingress[p].lane.closed_q != 0;
+            wire rx_id_t wait_rank = rx_id_t'(p) - cursor;
+            wire selected = offered && grant_lane == rx_id_t'(p);
+            always @(posedge clk) if (history && rst_n) begin
+                a_no_earlier_head_skipped: assert (!offered || !completed_heads[p] || grant_rank <= wait_rank);
+                if (active && $past(rst_n && active && completed_heads[p] && !selected))
+                    a_waiting_rank_decreases: assert (wait_rank < $past(wait_rank));
+            end
+        end
+    end
+
+    // Bounded activation of the public three-frame witness. The unrestricted
+    // drain-isolation group does not use this stimulus constraint.
+    if (CHECK_GROUP == 16) begin : g_rejected_drain_witness
+        localparam admission_policy_t WITNESS_POLICY = '{limit: 16, minimum: '0, alpha: '0,
+                                                         ecn_threshold: 16, ecn_enable: 0};
+        localparam ingress_metadata_t GOOD_HEADER = '{16'd60, 8'd0, 8'd0, 16'd9, 2'b01};
+        localparam ingress_metadata_t REJECTED_HEADER = '{16'd60, 8'd255, 8'd0, 16'd9, 2'b01};
+        logic [4:0] cycle = 0;
+        always @(posedge clk) begin
+            if (cycle != '1)
+                cycle <= cycle + 5'd1;
+            assume (rst_n == (cycle >= 3));
+            assume (run_enable == (cycle >= 4));
+            assume (!dynamic_policy && (&egress_ready));
+            for (int q = 0; q < N_Q; q++)
+                assume (policy[q] == WITNESS_POLICY);
+            for (int p = 0; p < N_RX; p++) begin
+                if (p < 2 && cycle inside {[5:12]}) begin
+                    assume (ingress[p].valid && ingress[p].metadata == GOOD_HEADER);
+                    assume (ingress[p].beat.last == (cycle == 12));
+                    assume (ingress[p].beat.keep == (cycle == 12 ? 8'h0f : 8'hff));
+                end else if (p == 1 && cycle inside {[13:15]}) begin
+                    assume (ingress[p].valid && ingress[p].metadata == REJECTED_HEADER);
+                    assume (ingress[p].beat.last == (cycle == 15) && ingress[p].beat.keep == 8'hff);
+                end else begin
+                    assume (!ingress[p].valid);
+                end
+            end
+        end
+    end

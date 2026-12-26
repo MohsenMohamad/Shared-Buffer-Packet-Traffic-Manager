@@ -1,0 +1,222 @@
+"""Report the exact native point population from successful ingress simulations."""
+
+import argparse
+from collections import Counter, defaultdict
+import json
+from pathlib import Path
+import re
+from types import SimpleNamespace
+
+from memory_tx_native import coverage_fields, coverage_totals
+
+
+def in_scope(name):
+    path = Path(name)
+    return 'rtl' in path.parts and path.stem.startswith(('tm_ingress', 'tm_packet_datapath'))
+
+
+def exclusion(point, parameters):
+    """Apply the contract bound to the reviewed production reduction tree."""
+    if parameters.get('production_revision') != '93aa7e8262b7733addc23b9d9189385547d41115':
+        return None
+    capacity = {'small': 16, 'primary': 1024}.get(parameters.get('profile'))
+    if capacity is None:
+        return None
+    line, kind, observation = point.get('l'), point['t'], point['o']
+    if point['f'] == 'rtl/multi_egress/tm_ingress_lane.sv' and line == '88' and kind == 'toggle':
+        slot_cells = re.fullmatch(r'owner\[([0-7])\]\.cells\[(\d+)\]:(?:0->1|1->0)', observation)
+        max_frame_cells = 3 if capacity == 16 else 24
+        if slot_cells and int(slot_cells[2]) >= max_frame_cells.bit_length():
+            return (f'Each stored owner cell count comes from a valid grant with at most {max_frame_cells} cells. '
+                    'The slot has no assignment of a set bit at this position.')
+    if point['f'] != 'rtl/multi_egress/tm_ingress_admission.sv':
+        return None
+    if line == '52' and kind == 'toggle':
+        bit = re.fullmatch(r'(deficit_tree|minimum_tree)\[\d+\]\[(\d+)\]:(?:0->1|1->0)', observation)
+        if bit and int(bit[2]) >= capacity.bit_length():
+            if bit[1] == 'deficit_tree':
+                return ('Each deficit is bounded by its sampled protected minimum and fixed mode stores zero. '
+                        f'Every subtree sum is bounded by the contractual sum of protected minima ({capacity} cells).')
+            return (f'Each subtree sums a subset of nonnegative configured protected minima, whose legal '
+                    f'total is at most {capacity} cells.')
+    if line == '189' and kind == 'toggle':
+        arithmetic = re.fullmatch(
+            r'g_classify\[(\d+)\]\.g_earlier\[(\d+)\]\.g_possible\.'
+            r'(used_alpha|threshold_cost)\[(\d+)\]:(?:0->1|1->0)', observation,
+        )
+        if arithmetic:
+            port, earlier, signal, bit_index = arithmetic.groups()
+            ports, max_frame_cells = (2, 3) if capacity == 16 else (4, 24)
+            port, earlier = int(port), int(earlier)
+            if port < ports and earlier < (1 << ports) and not earlier & (1 << port):
+                # Every valid header contributes at most one maximum frame.
+                # Protected credit is a sum of disjoint capped queue demand,
+                # so subtracting it cannot increase the batch cell count.
+                demand_bound = (earlier.bit_count() + 1) * max_frame_cells
+                alpha_product_bound = ((1 << 13) - 1) * demand_bound
+                if signal == 'used_alpha':
+                    bound = alpha_product_bound
+                else:
+                    encoded_held_max = (1 << capacity.bit_length()) - 1
+                    excess_bound = encoded_held_max + demand_bound
+                    bound = (excess_bound << 8) + alpha_product_bound
+                if int(bit_index) >= bound.bit_length():
+                    return (f'This elaborated mask has at most {demand_bound} demanded cells. '
+                            f'With the 13-bit alpha and encoded held-credit widths, {signal} is at most {bound}.')
+    if ((line == '91' and kind == 'branch' and observation == 'cond_else') or
+            (line == '90' and kind == 'expr' and re.fullmatch(
+                r'\(\(minimum_tree\[[^\n]+\] <= N_CELL\[\d+:0\]\)==0\) => 0', observation))):
+        return f'The root sums all configured protected minima. The legal total is at most {capacity} cells.'
+    return None
+
+
+def read_database(database):
+    points = {}
+    with database.open() as stream:
+        for line in stream:
+            if not line.startswith("C '"):
+                continue
+            key, count = line[3:].rsplit("' ", 1)
+            if key in points or int(count) < 0:
+                raise ValueError(f'Invalid or duplicate coverage point in {database}')
+            points[key] = int(count)
+    return points
+
+
+def review(database, artifact, parameters):
+    points = defaultdict(dict)
+    for key, count in read_database(database).items():
+        metadata = coverage_fields(key)
+        if in_scope(metadata.get('f', '')) and metadata.get('t') in ('line', 'branch', 'expr', 'toggle'):
+            points[Path(metadata['f']).stem][key] = count
+    if not points:
+        raise ValueError('No native coverage points in the production ingress scope')
+    unresolved = []
+    excluded = []
+    summary = {}
+    for module, entries in sorted(points.items()):
+        adjusted = {}
+        module_excluded, module_unresolved = 0, 0
+        for key, count in entries.items():
+            point = coverage_fields(key)
+            reason = exclusion(point, parameters)
+            if reason and count != 0:
+                raise ValueError(f'Checked native hit contradicts an exclusion: {point}')
+            if count == 0:
+                if reason:
+                    excluded.append({**point, 'reason': reason})
+                    module_excluded += 1
+                    continue
+                unresolved.append(point)
+                module_unresolved += 1
+            adjusted[key] = count
+        summary[module] = {'raw': coverage_totals(entries), 'adjusted': coverage_totals(adjusted),
+                           'exclusions': module_excluded, 'unresolved': module_unresolved}
+    families = Counter()
+    for point in unresolved:
+        label, direction = point['o'], None
+        if point['t'] == 'toggle':
+            label, direction = label.rsplit(':', 1)
+            label = re.sub(r'\[\d+\]', '[]', label)
+        families[(Path(point['f']).stem, point['h'], point['t'], label, direction)] += 1
+    ranked = [dict(module=module, hierarchy=hierarchy, kind=kind, signal=label,
+                   direction=direction, unresolved=count)
+              for (module, hierarchy, kind, label, direction), count in families.most_common()]
+    artifact.write_text(json.dumps({'parameters': parameters, 'module_totals': summary,
+                                    'excluded_points': excluded,
+                                    'ranked_unresolved_families': ranked,
+                                    'unresolved_points': unresolved}, indent=2) + '\n')
+    return len(unresolved)
+
+
+def read_archive(directory, parameters, extension):
+    from multi_egress_ingress import cases, NATIVE_CONFIGURATION, REGISTRY
+
+    config = f"store-{parameters['profile']}-l{parameters['latency']}"
+    binding_path, = directory.rglob('candidate-identity/manifest.json')
+    run = binding_path.parent.parent
+    binding = json.loads(binding_path.read_text())
+    summary = json.loads((run / 'summary.json').read_text())
+    native = run / f'{config}-native-review'
+    archive_review = json.loads((native / 'points.json').read_text())
+    revision = (directory / 'revision').read_text().strip()
+    identity = ('dv_revision', 'production_revision', 'effective_tree')
+    if (binding['result'] != 'PASS' or binding['dirty'] or binding['dv_revision'] != revision or
+            binding['production_revision'] != parameters['production_revision'] or
+            not re.fullmatch(r'[0-9a-f]{40}', binding['effective_tree']) or archive_review['parameters'] != parameters):
+        raise ValueError(f'Native source identity mismatch in {directory.name}')
+    registry = json.loads((Path(__file__).resolve().parents[1] / REGISTRY).read_text())
+    args = SimpleNamespace(workload=NATIVE_CONFIGURATION if extension else None, seed=None, directed=False,
+                           smoke=False, performance=False, supplemental_performance=False, native_coverage=False)
+    expected = {}
+    for workload, seed, edges, replay in cases(args, registry, 'store', parameters['profile']):
+        name = f'{config}-{workload}-{seed}'
+        expected[name] = dict(workload=workload, seed=seed, active_edges=edges)
+        if replay:
+            expected[f'{name}-replay'] = expected[name]
+    administrative = {'candidate-identity', f'{config}-build', f'{config}-native-review'}
+    seen = set()
+    baselines = set()
+    for row in summary['cases']:
+        name, result = row['test'], row['result']
+        if name in seen or Path(name).name != name:
+            raise ValueError(f'Duplicate or invalid archived case {name}')
+        seen.add(name)
+        if name == f'{config}-native-review':
+            if result not in ('PASS', 'FAIL'):
+                raise ValueError(f'Native review did not complete in {directory.name}')
+            continue
+        manifest = json.loads((run / name / 'manifest.json').read_text())
+        if result != 'PASS' or manifest['result'] != 'PASS' or manifest['test'] != name or manifest['dirty']:
+            raise ValueError(f'Unchecked native archive case {name}')
+        if name == 'candidate-identity':
+            continue
+        if any(manifest[key] != binding[key] for key in identity) or manifest.get('mutation'):
+            raise ValueError(f'Native archive case has mismatched source or a mutation: {name}')
+        if name in administrative:
+            continue
+        if name not in expected or manifest.get('parameters') != expected[name]:
+            raise ValueError(f'Native archive case differs from the registered stimulus: {name}')
+        if not name.endswith('-replay'):
+            if not manifest['artifacts'].get('native_coverage'):
+                raise ValueError(f'Native archive case lacks a matching checked database: {name}')
+            baselines.add(name)
+    if seen != administrative | expected.keys() or not baselines:
+        raise ValueError(f'Incomplete native archive case population in {directory.name}')
+    points = read_database(native / 'combined.dat')
+    return {**{key: binding[key] for key in identity}, 'run': directory.name, 'baselines': len(baselines)}, points
+
+
+def merge_archives(baseline, extension, output, parameters):
+    left, original = read_archive(baseline, parameters, extension=False)
+    right, additional = read_archive(extension, parameters, extension=True)
+    if left['run'] == right['run'] or original.keys() != additional.keys() or not original:
+        raise ValueError('Native archives have duplicate runs or different point populations')
+    output.mkdir(parents=True)
+    database = output / 'combined.dat'
+    with database.open('w') as stream:
+        stream.write('# SystemC::Coverage-3\n')
+        for key, count in original.items():
+            stream.write(f"C '{key}' {count + additional[key]}\n")
+    missing = review(database, output / 'points.json', parameters)
+    (output / 'merge-summary.json').write_text(json.dumps({
+        'sources': [left, right], 'parameters': parameters, 'point_population': len(original),
+        'changed_point_population': 0, 'lost_hits': 0,
+        'new_hits': sum(count == 0 and additional[key] > 0 for key, count in original.items()),
+        'unexplained_points': missing, 'native_coverage': 'FAIL' if missing else 'PASS',
+    }, indent=2) + '\n')
+    print(f'Native archive merged for {parameters["profile"]}/L={parameters["latency"]}: {missing} unexplained points')
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description='Merge two checked native ingress archives')
+    parser.add_argument('--baseline', type=Path, required=True)
+    parser.add_argument('--extension', type=Path, required=True)
+    parser.add_argument('--profile', choices=('small', 'primary'), required=True)
+    parser.add_argument('--latency', type=int, choices=(1, 2), required=True)
+    parser.add_argument('--rtl', required=True)
+    parser.add_argument('--output', type=Path, required=True)
+    args = parser.parse_args()
+    merge_archives(args.baseline, args.extension, args.output, {
+        'profile': args.profile, 'latency': args.latency, 'boundary': 'store', 'production_revision': args.rtl,
+    })
