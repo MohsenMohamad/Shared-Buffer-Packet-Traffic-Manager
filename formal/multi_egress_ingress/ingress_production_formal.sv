@@ -17,9 +17,12 @@ module ingress_production_formal #(
     input admission_policy_t [N_Q-1:0] policy,
     input logic [N_TX-1:0] egress_ready,
     input cell_payload_t ram_data,
-    input desc_id_t witness
+    input desc_id_t witness,
+    input tm_scheduler_pkg::queue_schedule_t [N_Q-1:0] legal_queue_config,
+    input tm_scheduler_pkg::port_schedule_t [N_TX-1:0] legal_port_config
 );
     import tm_multi_fixed::*;
+    localparam bit VARIABLE_SCHEDULER = CHECK_GROUP inside {36, 37};
     localparam int FRAME_CELLS = (MAX_FRAME_BYTES + 63) / 64;
     logic [N_RX-1:0] ingress_ready, capture_push;
     logic [N_RX-1:0][7:0] capture_class;
@@ -36,11 +39,26 @@ module ingress_production_formal #(
     payload_write_t ram_write;
     payload_read_t ram_read;
 
-    for (genvar q = 0; q < N_Q; q++) begin : g_queue_config
-        assign queue_config[q] = '{quantum: 13'd1536, default: '0};
-    end
-    for (genvar p = 0; p < N_TX; p++) begin : g_port_config
-        assign port_config[p] = '{mode: PACKET_RR, default: '0};
+    function automatic bit legal_bucket(tm_scheduler_pkg::bucket_config_t bucket);
+        return bucket.rate <= 20'(MAX_RATE) &&
+               (!bucket.enabled || (bucket.rate > 0 && bucket.capacity >= 16'(MAX_FRAME_BYTES)));
+    endfunction
+    if (VARIABLE_SCHEDULER) begin : g_variable_scheduler
+        assign queue_config = legal_queue_config;
+        assign port_config = legal_port_config;
+        for (genvar q = 0; q < N_Q; q++) begin : g_queue
+            always @(posedge clk) if (rst_n)
+                assume (queue_config[q].quantum inside {[13'(MIN_QUANTUM):13'(MAX_QUANTUM)]} &&
+                        legal_bucket(queue_config[q].bucket));
+        end
+        for (genvar p = 0; p < N_TX; p++) begin : g_port
+            always @(posedge clk) if (rst_n)
+                assume (port_config[p].mode inside {PURE_DRR, PACKET_RR, STRICT_DRR} &&
+                        legal_bucket(port_config[p].bucket));
+        end
+    end else begin : g_fixed_scheduler
+        assign queue_config = '{default: '{quantum: 13'd1536, default: '0}};
+        assign port_config = '{default: '{mode: PACKET_RR, default: '0}};
     end
 
     tm_packet_datapath #(.PROFILE(PROFILE), .MEM_RD_LATENCY(MEM_RD_LATENCY)) dut (
@@ -69,6 +87,8 @@ module ingress_production_formal #(
             if (rst_n && $past(rst_n) && initialized) begin
                 if (!idle) assume ($stable(run_enable));
                 if (!idle || running) assume ($stable({policy, dynamic_policy}));
+                if (VARIABLE_SCHEDULER && (!idle || running))
+                    assume ($stable({queue_config, port_config}));
             end
             if (rst_n && $past(rst_n) && running && !run_enable)
                 assume (idle && !(|capture_push));

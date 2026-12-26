@@ -225,6 +225,30 @@
         endtask
     endclass
 
+    class ingress_admission_rank_hole extends ingress_targeted_workload;
+        function new(string name = "ingress_admission_rank_hole");
+            super.new(name);
+        endfunction
+
+        task body();
+            ingress_ecn_plan plan = new;
+            plan.tag_seed = 16'h4c73;
+            plan.payload_seed = 32'hd927a581;
+            begin_targets();
+            sample_edge('1);
+            offers[0] = wire_word(60, 0, plan, 0, 0);
+            offers[0].metadata.destination = 8'hff;
+            offers[0].beat.last = 1;
+            for (int beat = 0; beat < 8; beat++) begin
+                offers[1] = wire_word(60, beat, plan, 1, 0, CLASS_COUNT);
+                sample_edge('1);
+                offers[0] = '0;
+            end
+            offers = '0;
+            stop_when_drained(128);
+        endtask
+    endclass
+
     class ingress_mutation_neighbor extends ingress_targeted_workload;
         function new(string name = "ingress_mutation_neighbor");
             super.new(name);
@@ -333,6 +357,10 @@
             end
             "format_lifetime": begin
                 ingress_format_lifetime seq = new;
+                return seq;
+            end
+            "admission_rank_hole": begin
+                ingress_admission_rank_hole seq = new;
                 return seq;
             end
             "targeted_ecn_directed", "targeted_ecn_random": begin

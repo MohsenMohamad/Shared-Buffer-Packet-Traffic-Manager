@@ -28,8 +28,8 @@
   "descriptor-count-bias": {
     "group": "descriptor-pool-population",
     "path": "rtl/multi_egress/tm_descriptor_pool.sv",
-    "before": "free_count <= desc_count_t'(free_next);",
-    "after": "free_count <= desc_count_t'(free_next) + desc_count_t'(|reserve_commit);",
+    "before": "\n            free_count <= desc_count_t'(free_next);",
+    "after": "\n            free_count <= desc_count_t'(free_next) + desc_count_t'(|reserve_commit);",
     "property": "a_descriptor_bitmap_population",
     "expected_step": 3,
     "trigger": "The first legal active commit consumes an old-free bit while the stored count gains one extra credit.",

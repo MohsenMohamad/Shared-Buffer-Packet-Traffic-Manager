@@ -1,4 +1,4 @@
-    if (CHECK_GROUP == 26) begin : g_tx_read_service
+    if (CHECK_GROUP inside {26, 37}) begin : g_tx_read_service
         import tm_memory_tx_pkg::*;
         wire tx_issue_t issued = dut.pooled.system.issue;
         wire [N_TX-1:0] eligible = dut.pooled.system.controller.eligible;
@@ -50,7 +50,7 @@
         end
     end
 
-    if (CHECK_GROUP inside {5, 25}) begin : g_composed_tx
+    if (CHECK_GROUP inside {5, 25, 36}) begin : g_composed_tx
         import tm_memory_tx_pkg::*;
         typedef struct packed {
             bit valid;
@@ -89,7 +89,7 @@
             end
         end
 
-        if (CHECK_GROUP == 25) begin : g_due_destination
+        if (CHECK_GROUP inside {25, 36}) begin : g_due_destination
             for (genvar p = 0; p < N_TX; p++) begin : g_lane
                 for (genvar s = 0; s < DATA_SLOTS; s++) begin : g_slot
                     always @(posedge clk) if (history && rst_n)
@@ -97,6 +97,14 @@
                             dut.pooled.system.controller.g_tx[p].slots.g_slot[s].capture_here ==
                             (due.valid && due.port == tx_id_t'(p) && due.slot == data_slot_t'(s)));
                 end
+            end
+        end
+
+        if (CHECK_GROUP == 36) begin : g_check_configured_traffic
+            always @(posedge clk) if (history && rst_n && issue.enable) begin
+                c_issue_with_pure_drr: cover (port_config[issue.egress].mode == PURE_DRR);
+                c_issue_with_strict_shaping: cover (port_config[issue.egress].mode == STRICT_DRR &&
+                                                    port_config[issue.egress].bucket.enabled);
             end
         end
 

@@ -237,6 +237,11 @@ package ingress_candidate_test_pkg;
                     counts.rejects != int'(cfg.workload_name == "mutation_reject_only") ||
                     (packet_checker != null && packet_checker.reference.delivered_packets != int'(!quiet_neighbor)))
                     `uvm_fatal("MUTATION_NEIGHBOR", "Legal neighbor did not produce its required outcomes")
+            end else if (cfg.workload_name == "admission_rank_hole") begin
+                if (counts.frames != 2 || counts.statuses != 2 || counts.grants != 1 ||
+                    counts.rejects != 1 || counts.aborts != 0 ||
+                    (packet_checker != null && packet_checker.reference.delivered_packets != 1))
+                    `uvm_fatal("ADMISSION_RANK_HOLE", "The leading rejection and trailing grant did not drain exactly")
             end else if (cfg.workload_name == "native_configuration") begin
                 int expected_frames = workload.ports * CLASS_COUNT;
                 if (counts.frames != expected_frames || counts.grants != expected_frames ||

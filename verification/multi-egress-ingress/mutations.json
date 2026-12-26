@@ -118,5 +118,30 @@
       "path": "rtl/multi_egress/tm_ingress.sv",
       "before": "assert_cleanup_work_conserving: assert (cleanup_grant.present == (|cleanup_pending));"
     }
+  },
+  "wrong-grant-destination": {
+    "path": "rtl/multi_egress/tm_ingress.sv",
+    "before": "local_desc[decision[lane].ingress] = grant_desc[lane];",
+    "after": "local_desc[decision[lane].ingress ^ rx_id_t'(1)] = grant_desc[lane];",
+    "workload": "status_depth_pressure",
+    "neighbor": "mutation_reject_only",
+    "detector": "RESERVE_DESTINATION",
+    "edge": 6,
+    "trigger": "The first simultaneous admissions project two distinct descriptors. Each ID is installed at the opposite physical ingress."
+  },
+  "rejection-consumes-rank": {
+    "path": "rtl/multi_egress/tm_resource_pools.sv",
+    "before": "assign grant_desc[lane] = reserve_commit[lane] ? rank_id[earlier_commits] : '0;",
+    "after": "assign grant_desc[lane] = reserve_commit[lane] ? rank_id[lane] : '0;",
+    "workload": "admission_rank_hole",
+    "neighbor": "mutation_cursor_last",
+    "detector": "RESERVE_COMMIT",
+    "edge": 6,
+    "trigger": "A bad-route decision for ingress zero precedes the good ingress-one decision. Only the successful decision may consume rank zero.",
+    "diagnostic_assertion": {
+      "name": "assert_project_rank",
+      "path": "rtl/multi_egress/tm_ingress.sv",
+      "before": "assert_project_rank: assert (ranks < N_RX && rank_valid[ranks] &&\n                        grant_desc[lane] == rank_id[ranks]);"
+    }
   }
 }

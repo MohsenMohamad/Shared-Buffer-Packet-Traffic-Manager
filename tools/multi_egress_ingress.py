@@ -33,7 +33,8 @@ TARGETED_CASES = tuple(f'targeted_{family}_{category}' for family in TARGETED_FA
 REJECTED_DRAIN_CASES = ('rejected_drain_neighbor', 'rejected_drain_overlap')
 DIRECTED_CASES = ('length_sweep', 'abort_neighbor', 'abort_overlap', *REJECTED_DRAIN_CASES,
                   'status_metadata_reuse', 'older_write_younger_abort', 'older_write_younger_neighbor')
-MUTATION_NEIGHBORS = ('mutation_idle_disabled', 'mutation_idle_run', 'mutation_reject_only', 'mutation_cursor_last')
+MUTATION_NEIGHBORS = ('mutation_idle_disabled', 'mutation_idle_run', 'mutation_reject_only', 'mutation_cursor_last',
+                      'admission_rank_hole')
 NATIVE_CONFIGURATION = 'native_configuration'
 CLOSURE_DIRECTED_CASES = ('status_depth_pressure', 'format_lifetime')
 SUPPLEMENTAL_PERFORMANCE = {
@@ -119,7 +120,8 @@ def build(run, args, root, identity, uvm, profile, latency, boundary, plant=None
     mutation = {}
     if plant:
         source = plant['path']
-        if source not in sources or not source.startswith('rtl/multi_egress/tm_ingress'):
+        if source not in sources or not (source.startswith('rtl/multi_egress/tm_ingress') or
+                                         source == 'rtl/multi_egress/tm_resource_pools.sv'):
             raise ValueError(f'Mutation source outside the registered ingress build: {source}')
         original = inputs.read(source).decode()
         if original.count(plant['before']) != 1:

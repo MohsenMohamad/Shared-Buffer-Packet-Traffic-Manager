@@ -19,6 +19,8 @@ PROPERTY_GROUP = {
     'protected-minimum-bound': 30,
     'capture-declines-full-exchange': 34,
     'descriptor-pool-population': 35,
+    'tx-due-configured': 36,
+    'tx-read-configured': 37,
 }
 TOP = 'ingress_production_formal'
 HARNESS = f'formal/multi_egress_ingress/{TOP}.sv'

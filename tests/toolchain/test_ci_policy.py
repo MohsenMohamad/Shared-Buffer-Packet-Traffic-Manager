@@ -130,7 +130,7 @@ class PolicyTests(unittest.TestCase):
 
     def test_ingress_dispatch_selects_only_registered_group(self):
         all_ingress = set()
-        sizes = dict(zip(INGRESS_DISPATCH, (12, 4, 6, 32, 15)))
+        sizes = dict(zip(INGRESS_DISPATCH, (12, 4, 6, 32, 17)))
         normal = plan('workflow_dispatch', {'inputs': {'ci_tier': 'complete'}}, None, None, ROOT)
         registered = {gate for gate in normal['block_gates'] if gate.startswith('ingress-')} | set(normal['ingress_scans'])
         for group, count in sizes.items():
@@ -269,6 +269,14 @@ class PolicyTests(unittest.TestCase):
             'ingress-mutation-wrong-reservation-count', 'ingress-mutation-missing-cleanup-grant',
             'ingress-formal-mutation-descriptor-count',
         })
+
+    def test_configured_tx_scope_uses_only_the_four_registered_tx_shards(self):
+        inputs = {'ci_tier': 'ingress-formal', 'ingress_observation_run': 'tx-configured'}
+        selection = plan('workflow_dispatch', {'inputs': inputs}, None, None, ROOT)
+        self.assertEqual(set(selection['block_gates']), {
+            f'ingress-formal-tx-{profile}-{latency}' for profile in ('primary', 'small') for latency in (1, 2)
+        })
+        self.assertTrue(selection['ingress_configured_tx_only'])
 
     def test_impact_from_complete_git_diff(self):
         with tempfile.TemporaryDirectory() as temp:

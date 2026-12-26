@@ -9,7 +9,10 @@ The caller holds an unaccepted full ingress record, applies reset for two
 sampled edges, changes RUN while idle, and stays within published policy
 ranges. The harness permits arbitrary gaps, malformed frames, later resets,
 sink stalls and RAM data. The scheduler uses packet RR without shaping. RAM
-data are irrelevant to the listed control checks. No sink-progress premise
+data are irrelevant to the listed control checks. The configured TX groups
+allow the three public scheduling modes, arbitrary legal quanta and per-queue
+and per-port shaping. Configuration can change while idle with RUN disabled.
+No sink-progress premise
 is used. The profile, latency, proof mode and depth appear in each manifest.
 
 | Group | Scope |
@@ -28,6 +31,7 @@ is used. The profile, latency, proof mode and depth appear in each manifest.
 | descriptor-pool-population | On the actual descriptor pool, advertised free count equals bitmap population, and ranks name distinct old-free IDs with no return bypass. The caller must commit at most the old bitmap population and return distinct pre-edge owned IDs. The composed allocate and descriptor partitions own those preconditions. |
 | tx | Actual issue and due routing, physical slot updates, earliest presentation, holds and acceptance-qualified returns. |
 | tx-due-route | Actual RAM issue and fixed-latency due route, including the physical capture destination and sampled payload bus. Slot ownership and accepted retirement remain composed obligations. |
+| tx-due-configured and tx-read-configured | The due-route and read-service checks with legal scheduler and shaping configuration exposed. Covers require issue under pure DRR and shaped strict DRR. |
 | control | Capture/stage bounds, no bypass service, empty stage pointer consistency and publication delay. |
 
 These groups retain separate BMC, prove and cover outcomes. The prefix checks actual decisions. It does not establish mandatory service
