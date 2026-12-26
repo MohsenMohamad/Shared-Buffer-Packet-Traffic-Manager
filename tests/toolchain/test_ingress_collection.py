@@ -10,7 +10,7 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'tools'))
 from evidence import Case, Run, sha
-from ingress_functional_coverage import archived_observations, finish_collection, PREPARATION, SOURCES
+from ingress_functional_coverage import archived_observations, finish_collection, READER_INPUTS
 from ingress_native_coverage import exclusion
 from multi_egress_ingress import (cases, DIRECTED_CASES, MUTATION_NEIGHBORS, MUTATIONS, PROFILES, REGISTRY,
                                  NATIVE_CONFIGURATION, simulation_partitions)
@@ -71,7 +71,7 @@ class IngressCollectionTests(unittest.TestCase):
         config = 'store-primary-l1'
         identity = dict(dv_revision='a' * 40, production_revision='b' * 40, effective_tree='c' * 40,
                         dirty=False, result='PASS')
-        files = [PREPARATION / (source + '.sv') for source in SOURCES] + [PREPARATION / 'coverage_stream.py']
+        files = READER_INPUTS
         parts = {'first': [('mixed', 17, 8192, True)], 'second': [('length_sweep', 17, 1, False)]}
         with TemporaryDirectory() as temp:
             directory = Path(temp)
@@ -93,6 +93,16 @@ class IngressCollectionTests(unittest.TestCase):
             traces, tree = archived_observations(*args)
             self.assertEqual([trace['random'] for trace in traces], [True, False])
             self.assertEqual(tree, identity['effective_tree'])
+            with self.assertRaisesRegex(ValueError, 'Duplicate registered observation case'):
+                archived_observations(*args[:5], dict(parts, second=parts['first']), args[-1])
+            archive = directory / 'artifact-second' / 'runs' / 'tm20-fixture' / 'candidate-identity' / 'manifest.json'
+            hidden = archive.with_suffix('.saved')
+            archive.rename(hidden)
+            try:
+                with self.assertRaisesRegex(ValueError, 'Missing archived observation partitions'):
+                    archived_observations(*args)
+            finally:
+                hidden.rename(archive)
             replay = next(directory.rglob('*-replay/manifest.json'))
             record = json.loads(replay.read_text())
             replay.write_text(json.dumps(dict(record, result='FAIL')))
@@ -103,7 +113,7 @@ class IngressCollectionTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'frozen reader identity mismatch'):
                 archived_observations(*args)
 
-    def test_coverage_remains_inconclusive_and_failed_or_missing_cases_fail_execution(self):
+    def test_coverage_verdict_is_distinct_from_observation_collection(self):
         for baseline, replay, input_count in (('PASS', 'PASS', 1), ('FAIL', 'NOT_RUN', 1),
                                               ('PASS', None, 1), ('PASS', 'PASS', 0)):
             with self.subTest(baseline=baseline, replay=replay, input_count=input_count), TemporaryDirectory() as temp:
@@ -114,16 +124,30 @@ class IngressCollectionTests(unittest.TestCase):
                     if replay is not None:
                         Case(run, 'baseline-replay').finish(replay)
                     comparison = Case(run, 'comparison')
-                    comparison.finish('INCONCLUSIVE', observations_collected=True, input_count=input_count)
+                    comparison.finish('FAIL', observations_collected=True, input_count=input_count)
                     expected = {'baseline', 'baseline-replay', 'comparison'}
                     code = finish_collection(run, expected, comparison, 1)
                 summary = json.loads((Path(temp) / 'collection-summary.json').read_text())
                 run_summary = json.loads((Path(temp) / summary['run_summary']).read_text())
                 passed = baseline == replay == 'PASS' and input_count == 1
                 self.assertEqual(code, 0 if passed else 1)
-                self.assertEqual(run_summary['result'], 'INCONCLUSIVE' if baseline == 'PASS' else 'FAIL')
+                self.assertEqual(run_summary['result'], 'FAIL')
                 self.assertEqual(summary['execution_result'], 'PASS' if passed else 'INCOMPLETE')
                 self.assertEqual(summary['functional_observations'], 'PASS' if input_count else 'INCOMPLETE')
-                self.assertEqual(summary['functional_coverage'], 'INCONCLUSIVE')
+                self.assertEqual(summary['functional_coverage'], 'FAIL' if passed else 'INCOMPLETE')
                 self.assertEqual(summary['native_coverage'], 'NOT_RUN')
                 self.assertEqual(summary['production_qualification'], 'NOT_RUN')
+
+    def test_authoritative_collection_rejects_uncovered_or_missing_comparison(self):
+        for result, count, expected_code in (('PASS', 1, 0), ('FAIL', 1, 1), ('PASS', 0, 1), (None, 0, 1)):
+            with self.subTest(result=result, count=count), TemporaryDirectory() as temp:
+                with (patch('evidence.provenance', return_value={}),
+                      patch('failure_capture.capture_failure', return_value='fixture')):
+                    run = Run(temp)
+                    Case(run, 'baseline').finish('PASS')
+                    comparison = None
+                    if result is not None:
+                        comparison = Case(run, 'comparison')
+                        comparison.finish(result, observations_collected=True, input_count=count)
+                    self.assertEqual(finish_collection(run, {'baseline', 'comparison'}, comparison, 1,
+                                                       require_coverage=True), expected_code)

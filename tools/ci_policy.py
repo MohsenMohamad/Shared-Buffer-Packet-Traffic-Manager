@@ -178,7 +178,11 @@ def plan(name, event, paths, revisions, root):
         else:
             blocks = ([] if event['inputs'].get('ingress_split_only') in (True, 'true') else
                       [gate for gate in blocks if gate not in INGRESS_SPLIT_GATES])
-            ingress_parts = [dict(gate=gate, part=part) for gate in ingress_scans for part in INGRESS_PARTS]
+    elif ordinary and tier == 3:
+        ingress_scans = [gate for gate in INGRESS_SPLIT_GATES if gate in blocks]
+        blocks = [gate for gate in blocks if gate not in ingress_scans]
+    if not ingress_archive:
+        ingress_parts = [dict(gate=gate, part=part) for gate in ingress_scans for part in INGRESS_PARTS]
     if ('scheduler' in selected and tier >= 2
             and event.get('inputs', {}).get('scheduler_safety') == 'composed'):
         blocks.extend(registry['scheduler'].get('composed', []))

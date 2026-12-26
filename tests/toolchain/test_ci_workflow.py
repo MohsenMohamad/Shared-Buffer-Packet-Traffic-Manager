@@ -118,6 +118,9 @@ class WorkflowTests(unittest.TestCase):
         self.assertIn('coverage=--functional-collection', simulation)
         self.assertIn('coverage="--simulation-part $INGRESS_PART"', simulation)
         self.assertIn('coverage="--functional-archive ', simulation)
+        self.assertIn('--require-archive-coverage', simulation)
+        self.assertIn("ingress-require-coverage: ${{ needs.policy.outputs.ingress_partial == 'false' }}",
+                      self.jobs['ingress-simulation-scans'])
         self.assertEqual(simulation.count('make multi-egress-ingress-candidate'), 1)
 
     def test_scoped_dispatch_publishes_a_distinct_check_context(self):

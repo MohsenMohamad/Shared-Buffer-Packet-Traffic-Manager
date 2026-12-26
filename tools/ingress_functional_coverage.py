@@ -2,6 +2,7 @@
 
 import json
 from pathlib import Path
+import re
 import shutil
 import sys
 
@@ -9,8 +10,13 @@ from evidence import Case, completed, output, sha
 
 PREPARATION = Path('dv/ingress_preparation')
 CROSS_TOP = 'ingress_cross_top'
+ACCEPTANCE = Path('dv/multi_egress_ingress/ingress_coverage_acceptance.svh')
+CAPTURE_PROOF_RTL = '93aa7e8262b7733addc23b9d9189385547d41115'
 SOURCES = ('ingress_raw_pkg', 'ingress_e2e_pkg', 'ingress_policy_pkg', 'ingress_oracle_pkg',
            'ingress_coverage_pkg', 'ingress_live_fixture_pkg', CROSS_TOP)
+READER_INPUTS = [*(PREPARATION / (source + '.sv') for source in SOURCES),
+                 *(PREPARATION / source for source in ('coverage_stream.py', 'ingress_cross_samples.svh',
+                                                        'ingress_structural_coverage.svh'))]
 
 
 def functional_comparison(run, args, root, configuration, profile, random_workloads):
@@ -27,19 +33,21 @@ def functional_comparison(run, args, root, configuration, profile, random_worklo
 
 def archived_observations(directory, root, configuration, archive_dv, rtl, partitions, random_workloads):
     """Validate every checked baseline and replay before admitting archived traces."""
-    sources = [PREPARATION / (name + '.sv') for name in SOURCES]
-    sources.append(PREPARATION / 'coverage_stream.py')
-    digests = {str(source): sha(root / source) for source in sources}
+    digests = {str(source): sha(root / source) for source in READER_INPUTS}
     keys = ('dv_revision', 'production_revision', 'effective_tree')
     required = {}
+    case_names = set()
     for part, workloads in partitions.items():
         names = {}
         for workload, seed, edges, replay in workloads:
             name = f'{configuration}-{workload}-{seed}'
             parameters = {'workload': workload, 'seed': seed, 'active_edges': edges}
-            names[name] = (parameters, False)
-            if replay:
-                names[f'{name}-replay'] = (parameters, True)
+            entries = [(name, False), (f'{name}-replay', True)] if replay else [(name, False)]
+            for entry, is_replay in entries:
+                if entry in case_names:
+                    raise ValueError(f'Duplicate registered observation case {entry}')
+                names[entry] = (parameters, is_replay)
+                case_names.add(entry)
         required[part] = names
     traces = []
     seen = set()
@@ -82,6 +90,20 @@ def archived_observations(directory, root, configuration, archive_dv, rtl, parti
     return traces, effective_tree
 
 
+def production_reader(root, destination):
+    """Wire the production-only gate to the unchanged frozen sampler."""
+    source = (root / PREPARATION / f'{CROSS_TOP}.sv').read_text()
+    hook = '    initial begin : run_coverage\n'
+    result = '        if (PRODUCTION)\n            $display("TM20_FROZEN_CROSS_COMPARISON missing=%0d", misses);'
+    if source.count(hook) != 1 or source.count(result) != 1:
+        raise ValueError('Frozen coverage reader integration points changed')
+    source = source.replace(hook, f'    `include "{ACCEPTANCE.name}"\n\n{hook}')
+    source = source.replace(result, f'        if (PRODUCTION) begin\n{result.splitlines()[1]}\n'
+                                    '            report_production_acceptance({report_path, ".acceptance"}, misses);\n'
+                                    '        end')
+    destination.write_text(source)
+
+
 def compare_checked_traces(run, args, root, configuration, profile, traces):
     if not ({info['random'] for info in traces} == {False, True}):
         Case(run, configuration + '-functional-comparison').finish(
@@ -91,12 +113,16 @@ def compare_checked_traces(run, args, root, configuration, profile, traces):
     build = Case(run, configuration + '-functional-build')
     obj = build.path / 'obj'
     binary = build.path / f'V{CROSS_TOP}'
+    reader = build.path / f'{CROSS_TOP}.sv'
+    production_reader(root, reader)
     sources = ['rtl/include/multi_egress/tm_multi_fixed.sv',
-               *(str(PREPARATION / (source + '.sv')) for source in SOURCES)]
+               *(str(PREPARATION / (source + '.sv')) for source in SOURCES[:-1]), str(reader)]
+    applicability = (['-DTM20_CAPTURE_APPLICABILITY_93AA7E8']
+                     if args.candidate_revision == CAPTURE_PROOF_RTL else [])
     step = build.execute([
         'verilator', '--binary', '--assert', '--top-module', CROSS_TOP, '-GPRODUCTION=1',
         '--Mdir', obj, '-j', str(args.jobs), '-MAKEFLAGS', 'OPT_FAST=-O0',
-        f'-I{PREPARATION}', *sources,
+        f'-I{PREPARATION}', f'-I{ACCEPTANCE.parent}', *applicability, *sources,
     ], timeout=args.build_timeout, cwd=root, stem='compile')
     compiled = obj / binary.name
     if step['result'] != 'PASS' or not compiled.is_file():
@@ -105,7 +131,8 @@ def compare_checked_traces(run, args, root, configuration, profile, traces):
         return
     compiled.replace(binary)
     shutil.rmtree(obj)
-    build.finish('PASS', source_order=sources)
+    build.finish('PASS', source_order=sources, frozen_reader_sha256=sha(root / PREPARATION / f'{CROSS_TOP}.sv'),
+                 production_reader_sha256=sha(reader), acceptance_sha256=sha(root / ACCEPTANCE))
 
     case = Case(run, configuration + '-functional-comparison')
     listing = case.path / 'checked-production-inputs.json'
@@ -115,37 +142,44 @@ def compare_checked_traces(run, args, root, configuration, profile, traces):
                         cwd=root, stem='compare-frozen')
     result, reason = completed(step, 'TM20_FROZEN_CROSS_COMPARISON')
     report = case.path / 'component-coverage.jsonl'
-    outputs = {'inputs': str(listing), 'comparison': str(report)}
-    if result == 'PASS' and (not report.is_file() or not report.stat().st_size):
-        result, reason = 'TOOL_ERROR', 'Missing the frozen SV coverage report'
-    collected = result == 'PASS'
+    acceptance = report.with_suffix('.jsonl.acceptance')
+    outputs = {'inputs': str(listing), 'comparison': str(report), 'acceptance': str(acceptance)}
+    collected = False
     if result == 'PASS':
-        for line in output(step).splitlines():
+        transcript = output(step)
+        verdicts = re.findall(r'^TM20_PRODUCTION_COVERAGE (PASS|HOLD)$', transcript, re.M)
+        if len(verdicts) != 1 or any(not path.is_file() or not path.stat().st_size for path in (report, acceptance)):
+            result, reason = 'TOOL_ERROR', 'Missing unique SV coverage verdict or report'
+        else:
+            collected = True
+            if verdicts == ['HOLD']:
+                result, reason = 'FAIL', 'Live SV coverage comparison found uncovered applicable identities'
+        for line in transcript.splitlines():
             if line.startswith('TM18_COMPONENT_HIT_COUNTS'):
                 print(line, flush=True)
-        result, reason = 'INCONCLUSIVE', 'Production mandatory-bin and reachable-denominator review remains open'
     case.finish(result, reason, artifacts=outputs, observations_collected=collected, input_count=len(traces))
     return case if collected else None
 
 
-def finish_collection(run, expected_cases, comparison, expected_inputs):
+def finish_collection(run, expected_cases, comparison, expected_inputs, require_coverage=False):
     observed = {case.data['test'] for case in run.cases}
     input_count = comparison.data['input_count'] if comparison is not None else 0
     collected = (comparison is not None and comparison.data.get('observations_collected')
-                 and comparison.data['result'] == 'INCONCLUSIVE' and input_count == expected_inputs)
+                 and comparison.data['result'] in ('PASS', 'FAIL') and input_count == expected_inputs)
     execution_ok = (collected and observed == expected_cases
                     and len(run.cases) == len(expected_cases)
                     and all(case.data.get('result') == 'PASS' for case in run.cases if case is not comparison))
-    if not execution_ok and all(case.data.get('result') in ('PASS', 'INCONCLUSIVE') for case in run.cases):
+    if not execution_ok and all(case.data.get('result') == 'PASS' for case in run.cases if case is not comparison):
         Case(run, 'collection-validation').finish('NOT_RUN', 'Incomplete registered simulation or observation set')
     run.finish()
     collection = dict(schema_version=1, execution_result='PASS' if execution_ok else 'INCOMPLETE',
-                      functional_observations='PASS' if collected else 'INCOMPLETE', functional_coverage='INCONCLUSIVE',
+                      functional_observations='PASS' if collected else 'INCOMPLETE',
+                      functional_coverage=comparison.data['result'] if execution_ok else 'INCOMPLETE',
                       functional_inputs={'completed': input_count, 'required': expected_inputs},
                       native_coverage='NOT_RUN', production_qualification='NOT_RUN',
                       missing_cases=sorted(expected_cases - observed), unexpected_cases=sorted(observed - expected_cases),
                       run_summary='summary.json')
     result_path = run.path / 'collection-summary.json'
     result_path.write_text(json.dumps(collection, indent=2) + '\n')
-    print(f'Partial simulation execution {collection["execution_result"]}: {result_path}', flush=True)
-    return 0 if execution_ok else 1
+    print(f'Simulation evidence {collection["execution_result"]}: {result_path}', flush=True)
+    return 0 if execution_ok and (not require_coverage or collection['functional_coverage'] == 'PASS') else 1

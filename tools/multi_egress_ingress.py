@@ -397,6 +397,8 @@ def main(argv=None):
     parser.add_argument('--archive-run')
     parser.add_argument('--archive-whole', action='store_true',
                         help='Review a prior unpartitioned simulation artifact')
+    parser.add_argument('--require-archive-coverage', action='store_true',
+                        help='Require same-revision partition evidence and a passing SV comparison')
     parser.add_argument('--mutation', choices=mutations)
     parser.add_argument('--formal', choices=('bmc', 'prove', 'cover'))
     parser.add_argument('--formal-mutation', choices=formal_mutations)
@@ -423,7 +425,9 @@ def main(argv=None):
         if not (re.fullmatch(r'[0-9a-f]{40}', args.archive_dv or '') and
                 re.fullmatch(r'[1-9][0-9]*', args.archive_run or '')):
             parser.error('Archived observations require the immutable DV revision and source run ID')
-    elif args.archive_dv or args.archive_run or args.archive_whole:
+        if args.require_archive_coverage and args.archive_whole:
+            parser.error('Required coverage must use both registered partitions')
+    elif args.archive_dv or args.archive_run or args.archive_whole or args.require_archive_coverage:
         parser.error('Archive provenance is only valid when reviewing archived observations')
     if args.seed == long_run['seed'] and (args.workload != 'contention' or
             (args.boundary is not None and args.boundary not in long_run['boundaries'])):
@@ -512,6 +516,8 @@ def main(argv=None):
                             *(case for case in TARGETED_CASES if case.endswith('_random'))]
         if args.functional_archive:
             source = Case(run, 'archived-observations')
+            if args.require_archive_coverage and args.archive_dv != identity['dv_revision']:
+                raise ValueError('Required coverage must use observations from this DV revision')
             tree, _ = combined_tree(root, args.candidate_revision, args.archive_dv)
             traces, archived_tree = archived_observations(
                 args.functional_archive, root, name, args.archive_dv, args.candidate_revision,
@@ -547,7 +553,7 @@ def main(argv=None):
         if root.is_dir():
             git(ROOT, 'worktree', 'remove', str(root))
     if args.functional_collection or args.functional_archive:
-        return finish_collection(run, expected_cases, comparison, len(baselines))
+        return finish_collection(run, expected_cases, comparison, len(baselines), args.require_archive_coverage)
     if args.simulation_part and (not workloads or {case.data['test'] for case in run.cases} != expected_cases
                                 or len(run.cases) != len(expected_cases)):
         Case(run, 'partition-validation').finish('NOT_RUN', 'Incomplete registered simulation partition')

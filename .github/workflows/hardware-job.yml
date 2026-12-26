@@ -16,6 +16,9 @@ on:
       ingress-scan:
         type: boolean
         default: false
+      ingress-require-coverage:
+        type: boolean
+        default: false
       ingress-observation-run:
         type: string
       ingress-native-configuration:
@@ -255,7 +258,7 @@ jobs:
           INGRESS_GATE: ${{ inputs.gate }}
           ARCHIVE_RUN: ${{ inputs.ingress-observation-run }}
         run: |
-          revision="$GITHUB_SHA"
+          revision=$(git rev-parse HEAD)
           if [[ -n "$ARCHIVE_RUN" ]]; then
             [[ "$ARCHIVE_RUN" =~ ^[1-9][0-9]*$ ]]
             revision=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$ARCHIVE_RUN" --jq \
@@ -285,6 +288,7 @@ jobs:
           INGRESS_COLLECTION: ${{ inputs.ingress-collection }}
           INGRESS_PART: ${{ inputs.ingress-part }}
           INGRESS_SCAN: ${{ inputs.ingress-scan }}
+          INGRESS_REQUIRE_COVERAGE: ${{ inputs.ingress-require-coverage }}
           OBSERVATION_RUN: ${{ steps.ingress-observations.outputs.run }}
           OBSERVATION_DV: ${{ steps.ingress-observations.outputs.revision }}
           OBSERVATION_WHOLE: ${{ inputs.ingress-observation-run != '' }}
@@ -301,6 +305,7 @@ jobs:
             elif [[ "$INGRESS_SCAN" == true ]]; then
               coverage="--functional-archive .build/ingress-observations --archive-dv $OBSERVATION_DV --archive-run $OBSERVATION_RUN"
               if [[ "$OBSERVATION_WHOLE" == true ]]; then coverage+=" --archive-whole"; fi
+              if [[ "$INGRESS_REQUIRE_COVERAGE" == true ]]; then coverage+=" --require-archive-coverage"; fi
             else
               coverage=--functional-collection
             fi
@@ -456,7 +461,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: toolchain-${{ inputs.gate }}-${{ github.sha }}${{ inputs.ingress-scan && '-comparison' || (inputs.ingress-part != '' && format('-{0}', inputs.ingress-part)) || '' }}
+          name: toolchain-${{ inputs.gate }}-${{ (inputs.ingress-scan || inputs.ingress-part != '') && (github.event.pull_request.head.sha || github.sha) || github.sha }}${{ inputs.ingress-scan && '-comparison' || (inputs.ingress-part != '' && format('-{0}', inputs.ingress-part)) || '' }}
           overwrite: true
           path: |
             .build/runs/

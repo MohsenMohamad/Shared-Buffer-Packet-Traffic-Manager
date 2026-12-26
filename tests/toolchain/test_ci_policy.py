@@ -132,7 +132,7 @@ class PolicyTests(unittest.TestCase):
         all_ingress = set()
         sizes = dict(zip(INGRESS_DISPATCH, (12, 4, 6, 32, 12)))
         normal = plan('workflow_dispatch', {'inputs': {'ci_tier': 'complete'}}, None, None, ROOT)
-        registered = {gate for gate in normal['block_gates'] if gate.startswith('ingress-')}
+        registered = {gate for gate in normal['block_gates'] if gate.startswith('ingress-')} | set(normal['ingress_scans'])
         for group, count in sizes.items():
             with self.subTest(group=group):
                 event = {'inputs': {'ci_tier': group, 'scheduler_safety': 'partitioned',
@@ -158,8 +158,25 @@ class PolicyTests(unittest.TestCase):
         self.assertEqual(normal['tier'], 3)
         self.assertTrue(normal['expected']['ingress-preparation'])
         self.assertTrue(normal['expected']['capability'])
-        self.assertFalse(normal['expected']['ingress-simulation-parts'])
-        self.assertFalse(normal['expected']['ingress-simulation-scans'])
+        self.assertTrue(normal['expected']['ingress-simulation-parts'])
+        self.assertTrue(normal['expected']['ingress-simulation-scans'])
+
+    def test_tier_three_requires_all_ingress_partitions_and_comparisons(self):
+        selection = plan('workflow_dispatch', {'inputs': {'ci_tier': 'complete'}}, None, None, ROOT)
+        self.assertEqual(set(selection['ingress_scans']), set(INGRESS_SPLIT_GATES))
+        self.assertFalse(set(selection['block_gates']) & set(INGRESS_SPLIT_GATES))
+        needs, jobs = self.results(selection)
+        self.assertTrue(qualification(needs, jobs)[0])
+        for gate in INGRESS_SPLIT_GATES:
+            for suffix in ('first', 'second', 'comparison'):
+                name = f'block-gate-{gate}-{suffix}'
+                with self.subTest(name=name):
+                    self.assertIn(name, selection['matrix'])
+                    row = next(job for job in jobs if job['name'].removesuffix(' / run') == name)
+                    self.assertFalse(qualification(needs, [job for job in jobs if job != row])[0])
+                    self.assertFalse(qualification(needs, jobs + [row])[0])
+                    failed = [dict(job, conclusion='failure') if job == row else job for job in jobs]
+                    self.assertFalse(qualification(needs, failed)[0])
 
     def test_ingress_archive_requires_only_exact_comparison_jobs(self):
         event = {'inputs': {'ci_tier': 'ingress-simulation', 'ingress_observation_run': '51047671218'}}
