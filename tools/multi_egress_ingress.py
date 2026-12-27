@@ -490,6 +490,8 @@ def main(argv=None):
                         help='Add the checked reset during malformed-frame drain observations')
     parser.add_argument('--archive-format-turnover', nargs=3, metavar=('DIRECTORY', 'DV_REVISION', 'RUN_ID'),
                         help='Add the checked abort drain and staged-prefix turnover observations')
+    parser.add_argument('--archive-status-double', nargs=3, metavar=('DIRECTORY', 'DV_REVISION', 'RUN_ID'),
+                        help='Add the checked primary full-ring double completion')
     parser.add_argument('--closure-directed', action='store_true',
                         help='Include the targeted production coverage witnesses in the checked campaign')
     parser.add_argument('--require-archive-coverage', action='store_true',
@@ -534,12 +536,16 @@ def main(argv=None):
             parser.error('Framing reset evidence requires the registered preceding archives')
         if args.archive_format_turnover and not args.archive_format_reset:
             parser.error('Framing turnover evidence requires the framing reset archive')
+        if args.archive_status_double and (args.profile != 'primary' or not args.archive_format_turnover
+                                           or not args.archive_composition):
+            parser.error('Primary double-completion evidence requires the preceding framing and composition archives')
         used_archives = {args.archive_run}
         used_directories = {args.functional_archive}
         for prefix, archive, workloads in (('extension', args.archive_extension, CLOSURE_DIRECTED_CASES),
                                            ('composition', args.archive_composition, COMPOSITION_DIRECTED_CASES),
                                            ('format_reset', args.archive_format_reset, ('format_reset',)),
-                                           ('turnover', args.archive_format_turnover, ('format_turnover',))):
+                                           ('turnover', args.archive_format_turnover, ('format_turnover',)),
+                                           ('status_double', args.archive_status_double, ('status_double_completion',))):
             if not archive:
                 continue
             directory, extension_dv, extension_run = archive
@@ -553,7 +559,8 @@ def main(argv=None):
             extra_archives.append((prefix, directory, extension_dv, extension_run,
                                    [(workload, 17, 1, False) for workload in workloads]))
     elif any((args.archive_dv, args.archive_run, args.archive_whole, args.require_archive_coverage,
-              args.archive_extension, args.archive_composition, args.archive_format_reset, args.archive_format_turnover)):
+              args.archive_extension, args.archive_composition, args.archive_format_reset, args.archive_format_turnover,
+              args.archive_status_double)):
         parser.error('Archive provenance is only valid when reviewing archived observations')
     if args.seed == long_run['seed'] and (args.workload != 'contention' or
             (args.boundary is not None and args.boundary not in long_run['boundaries'])):

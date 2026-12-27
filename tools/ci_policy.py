@@ -92,7 +92,7 @@ def request(name, event, paths):
         split_only = inputs.get('ingress_split_only') in (True, 'true')
         native_configuration = inputs.get('ingress_native_configuration_only') in (True, 'true')
         if archive_run:
-            patterns = {'ingress-simulation': r'(?:[1-9][0-9]*(?::[1-9][0-9]*){0,5}|directed|composition|format-reset|format-turnover|component-composition|status-double-completion)',
+            patterns = {'ingress-simulation': r'(?:[1-9][0-9]*(?::[1-9][0-9]*){0,6}|directed|composition|format-reset|format-turnover|component-composition|status-double-completion)',
                         'ingress-native': r'[1-9][0-9]*:[1-9][0-9]*',
                         'ingress-formal': r'(?:tx-configured|tx-witness|physical-mark|write-choice|tx-output-safety|stage-position-range)',
                         'ingress-mutations': r'(?:closeout|grants|write|receive|lifetime|tx-due|reset-ecn|shutdown|arithmetic|tx-output|abort-owners|queue-singleton|full-capture|tx-held-final|cleanup-deadline|descriptor-reuse)'}
@@ -244,6 +244,8 @@ def plan(name, event, paths, revisions, root):
             if source.count(':') == 5:
                 ingress_scans = [gate for gate in ingress_scans
                                  if gate.startswith(('ingress-sim-pools-', 'ingress-sim-standalone-'))]
+            if source.count(':') == 6:
+                ingress_scans = [gate for gate in ingress_scans if '-primary-' in gate]
             blocks = []
         else:
             blocks = ([] if event['inputs'].get('ingress_split_only') in (True, 'true') else

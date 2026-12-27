@@ -239,6 +239,12 @@ class PolicyTests(unittest.TestCase):
                             for gate in component['ingress_scans']))
         self.assertFalse(component['ingress_parts'])
         self.assertFalse(component['block_gates'])
+        event['inputs']['ingress_observation_run'] += ':52108932155'
+        primary = plan('workflow_dispatch', event, None, None, ROOT)
+        self.assertEqual(len(primary['ingress_scans']), 6)
+        self.assertTrue(all('-primary-' in gate for gate in primary['ingress_scans']))
+        self.assertFalse(primary['ingress_parts'])
+        self.assertFalse(primary['block_gates'])
 
     def test_ingress_dispatch_rejects_empty_unknown_and_incompatible_requests(self):
         for choice in ('', None, 'ingress-all', 'ingress-simulation,ingress-native'):
