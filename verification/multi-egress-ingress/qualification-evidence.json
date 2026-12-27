@@ -1473,6 +1473,80 @@
       "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
       "effective_tree": "edded5d15b37f9a1a68571215f0cb17991131528",
       "detector_record": "SHUTDOWN_ACCOUNTING edge=16"
+    },
+    "ignore-protected-minimum": {
+      "run": 52102636815,
+      "artifact": 17973224760,
+      "dv_revision": "dda09f93332528a91c93c337a3adf73c618d7b0b",
+      "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+      "effective_tree": "0cb746fd122cc88037b2d2ab46ca2fbe2c68e3b7",
+      "detector_record": "ADMISSION_RESULT edge=6"
+    },
+    "round-alpha-up": {
+      "run": 52102636815,
+      "artifact": 17973318289,
+      "dv_revision": "dda09f93332528a91c93c337a3adf73c618d7b0b",
+      "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+      "effective_tree": "0cb746fd122cc88037b2d2ab46ca2fbe2c68e3b7",
+      "detector_record": "ADMISSION_RESULT edge=17"
+    },
+    "wrong-reused-status-tag": {
+      "run": 52103479712,
+      "artifact": 17974540106,
+      "dv_revision": "e67806b36a5c6024cc28265c0976ecdc857b1834",
+      "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+      "effective_tree": "2038de01b9a178c8b6c561cbfb9ebc3087cba7e5",
+      "detector_record": "STATUS_ORDER edge=8"
+    },
+    "invalidate-older-final-on-younger-abort": {
+      "run": 52103479712,
+      "artifact": 17974330412,
+      "dv_revision": "e67806b36a5c6024cc28265c0976ecdc857b1834",
+      "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+      "effective_tree": "2038de01b9a178c8b6c561cbfb9ebc3087cba7e5",
+      "detector_record": "WRITE_PRESENCE edge=14",
+      "censored_assertion": "assert_exact_write"
+    },
+    "drop-mark-edge-write-from-cleanup": {
+      "run": 52103479712,
+      "artifact": 17974291254,
+      "dv_revision": "e67806b36a5c6024cc28265c0976ecdc857b1834",
+      "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+      "effective_tree": "2038de01b9a178c8b6c561cbfb9ebc3087cba7e5",
+      "detector_record": "ABORT_MARK edge=14"
+    },
+    "admission-reuses-cleanup-credit": {
+      "run": 52103479712,
+      "artifact": 17973484770,
+      "dv_revision": "e67806b36a5c6024cc28265c0976ecdc857b1834",
+      "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+      "effective_tree": "2038de01b9a178c8b6c561cbfb9ebc3087cba7e5",
+      "detector_record": "ADMISSION_RESULT edge=7"
+    },
+    "ready-gated-presentation": {
+      "run": 52102640668,
+      "artifact": 17973910801,
+      "dv_revision": "dda09f93332528a91c93c337a3adf73c618d7b0b",
+      "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+      "effective_tree": "0cb746fd122cc88037b2d2ab46ca2fbe2c68e3b7",
+      "detector_record": "a_tx_offer_when_head_available step 19",
+      "neighbor_latency": 2,
+      "neighbor_covers": [
+        "20 at ingress_production_formal: g_tx_output_boundary.g_lane[1].g_presentation.c_present_buffered_head_while_stalled",
+        "20 at ingress_production_formal: g_tx_output_boundary.g_lane[0].g_presentation.c_present_buffered_head_while_stalled"
+      ]
+    },
+    "singleton-pop-bypasses-old-head": {
+      "run": 52103484312,
+      "artifact": 17974041155,
+      "dv_revision": "e67806b36a5c6024cc28265c0976ecdc857b1834",
+      "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+      "effective_tree": "2038de01b9a178c8b6c561cbfb9ebc3087cba7e5",
+      "detector_record": "a_pop_old_singleton step 16",
+      "neighbor_latency": 2,
+      "neighbor_covers": [
+        "16 at ingress_production_formal: g_queue_singleton.c_old_singleton_exchange"
+      ]
     }
   },
   "configured_tx_formal": {
@@ -1692,7 +1766,106 @@
         "point_population": 49507,
         "hosted_result": "FAIL",
         "changed_point_population": 0,
-        "lost_hits": 0
+        "lost_hits": 0,
+        "ranked_artifact_path": "runs/tm20-native-archive/store-primary-1-native-review/points.json",
+        "top_unresolved_families": [
+          {
+            "module": "tm_ingress_admission",
+            "hierarchy": "ingress_candidate_top.dut.datapath.rx.admission",
+            "kind": "toggle",
+            "signal": "g_classify[].g_earlier[].g_possible.threshold_cost[]",
+            "direction": "0->1",
+            "unresolved": 48
+          },
+          {
+            "module": "tm_ingress_admission",
+            "hierarchy": "ingress_candidate_top.dut.datapath.rx.admission",
+            "kind": "toggle",
+            "signal": "g_classify[].g_earlier[].g_possible.threshold_cost[]",
+            "direction": "1->0",
+            "unresolved": 48
+          },
+          {
+            "module": "tm_ingress_admission",
+            "hierarchy": "ingress_candidate_top.dut.datapath.rx.admission",
+            "kind": "toggle",
+            "signal": "g_classify[].g_earlier[].g_possible.after_reserve[]",
+            "direction": "0->1",
+            "unresolved": 32
+          },
+          {
+            "module": "tm_ingress_admission",
+            "hierarchy": "ingress_candidate_top.dut.datapath.rx.admission",
+            "kind": "toggle",
+            "signal": "g_classify[].g_earlier[].g_possible.after_reserve[]",
+            "direction": "1->0",
+            "unresolved": 32
+          },
+          {
+            "module": "tm_ingress_admission",
+            "hierarchy": "ingress_candidate_top.dut.datapath.rx.admission",
+            "kind": "toggle",
+            "signal": "g_classify[].g_earlier[].g_possible.excess[]",
+            "direction": "0->1",
+            "unresolved": 32
+          },
+          {
+            "module": "tm_ingress_admission",
+            "hierarchy": "ingress_candidate_top.dut.datapath.rx.admission",
+            "kind": "toggle",
+            "signal": "g_classify[].g_earlier[].g_possible.excess[]",
+            "direction": "1->0",
+            "unresolved": 32
+          },
+          {
+            "module": "tm_ingress_admission",
+            "hierarchy": "ingress_candidate_top.dut.datapath.rx.admission",
+            "kind": "toggle",
+            "signal": "g_classify[].g_earlier[].g_possible.used_alpha[]",
+            "direction": "0->1",
+            "unresolved": 32
+          },
+          {
+            "module": "tm_ingress_admission",
+            "hierarchy": "ingress_candidate_top.dut.datapath.rx.admission",
+            "kind": "toggle",
+            "signal": "g_classify[].g_earlier[].g_possible.used_alpha[]",
+            "direction": "1->0",
+            "unresolved": 32
+          },
+          {
+            "module": "tm_ingress",
+            "hierarchy": "ingress_candidate_top.dut.datapath.rx",
+            "kind": "toggle",
+            "signal": "reserve_cells[][]",
+            "direction": "0->1",
+            "unresolved": 24
+          },
+          {
+            "module": "tm_ingress",
+            "hierarchy": "ingress_candidate_top.dut.datapath.rx",
+            "kind": "toggle",
+            "signal": "reserve_cells[][]",
+            "direction": "1->0",
+            "unresolved": 24
+          },
+          {
+            "module": "tm_ingress",
+            "hierarchy": "ingress_candidate_top.dut.datapath.rx",
+            "kind": "toggle",
+            "signal": "decision[].requested[]",
+            "direction": "0->1",
+            "unresolved": 24
+          },
+          {
+            "module": "tm_ingress",
+            "hierarchy": "ingress_candidate_top.dut.datapath.rx",
+            "kind": "toggle",
+            "signal": "decision[].requested[]",
+            "direction": "1->0",
+            "unresolved": 24
+          }
+        ]
       },
       {
         "profile": "primary",
@@ -1732,7 +1905,106 @@
         "point_population": 49507,
         "hosted_result": "FAIL",
         "changed_point_population": 0,
-        "lost_hits": 0
+        "lost_hits": 0,
+        "ranked_artifact_path": "runs/tm20-native-archive/store-primary-2-native-review/points.json",
+        "top_unresolved_families": [
+          {
+            "module": "tm_ingress_admission",
+            "hierarchy": "ingress_candidate_top.dut.datapath.rx.admission",
+            "kind": "toggle",
+            "signal": "g_classify[].g_earlier[].g_possible.threshold_cost[]",
+            "direction": "0->1",
+            "unresolved": 48
+          },
+          {
+            "module": "tm_ingress_admission",
+            "hierarchy": "ingress_candidate_top.dut.datapath.rx.admission",
+            "kind": "toggle",
+            "signal": "g_classify[].g_earlier[].g_possible.threshold_cost[]",
+            "direction": "1->0",
+            "unresolved": 48
+          },
+          {
+            "module": "tm_ingress_admission",
+            "hierarchy": "ingress_candidate_top.dut.datapath.rx.admission",
+            "kind": "toggle",
+            "signal": "g_classify[].g_earlier[].g_possible.after_reserve[]",
+            "direction": "0->1",
+            "unresolved": 32
+          },
+          {
+            "module": "tm_ingress_admission",
+            "hierarchy": "ingress_candidate_top.dut.datapath.rx.admission",
+            "kind": "toggle",
+            "signal": "g_classify[].g_earlier[].g_possible.after_reserve[]",
+            "direction": "1->0",
+            "unresolved": 32
+          },
+          {
+            "module": "tm_ingress_admission",
+            "hierarchy": "ingress_candidate_top.dut.datapath.rx.admission",
+            "kind": "toggle",
+            "signal": "g_classify[].g_earlier[].g_possible.excess[]",
+            "direction": "0->1",
+            "unresolved": 32
+          },
+          {
+            "module": "tm_ingress_admission",
+            "hierarchy": "ingress_candidate_top.dut.datapath.rx.admission",
+            "kind": "toggle",
+            "signal": "g_classify[].g_earlier[].g_possible.excess[]",
+            "direction": "1->0",
+            "unresolved": 32
+          },
+          {
+            "module": "tm_ingress_admission",
+            "hierarchy": "ingress_candidate_top.dut.datapath.rx.admission",
+            "kind": "toggle",
+            "signal": "g_classify[].g_earlier[].g_possible.used_alpha[]",
+            "direction": "0->1",
+            "unresolved": 32
+          },
+          {
+            "module": "tm_ingress_admission",
+            "hierarchy": "ingress_candidate_top.dut.datapath.rx.admission",
+            "kind": "toggle",
+            "signal": "g_classify[].g_earlier[].g_possible.used_alpha[]",
+            "direction": "1->0",
+            "unresolved": 32
+          },
+          {
+            "module": "tm_ingress",
+            "hierarchy": "ingress_candidate_top.dut.datapath.rx",
+            "kind": "toggle",
+            "signal": "reserve_cells[][]",
+            "direction": "0->1",
+            "unresolved": 24
+          },
+          {
+            "module": "tm_ingress",
+            "hierarchy": "ingress_candidate_top.dut.datapath.rx",
+            "kind": "toggle",
+            "signal": "reserve_cells[][]",
+            "direction": "1->0",
+            "unresolved": 24
+          },
+          {
+            "module": "tm_ingress",
+            "hierarchy": "ingress_candidate_top.dut.datapath.rx",
+            "kind": "toggle",
+            "signal": "decision[].requested[]",
+            "direction": "0->1",
+            "unresolved": 24
+          },
+          {
+            "module": "tm_ingress",
+            "hierarchy": "ingress_candidate_top.dut.datapath.rx",
+            "kind": "toggle",
+            "signal": "decision[].requested[]",
+            "direction": "1->0",
+            "unresolved": 24
+          }
+        ]
       },
       {
         "profile": "small",
@@ -1772,7 +2044,106 @@
         "point_population": 23769,
         "hosted_result": "FAIL",
         "changed_point_population": 0,
-        "lost_hits": 0
+        "lost_hits": 0,
+        "ranked_artifact_path": "runs/tm20-native-archive/store-small-1-native-review/points.json",
+        "top_unresolved_families": [
+          {
+            "module": "tm_ingress",
+            "hierarchy": "ingress_candidate_top.dut.datapath.rx",
+            "kind": "toggle",
+            "signal": "final_write[].metadata.length[]",
+            "direction": "0->1",
+            "unresolved": 16
+          },
+          {
+            "module": "tm_ingress",
+            "hierarchy": "ingress_candidate_top.dut.datapath.rx",
+            "kind": "toggle",
+            "signal": "final_write[].metadata.length[]",
+            "direction": "1->0",
+            "unresolved": 16
+          },
+          {
+            "module": "tm_packet_datapath",
+            "hierarchy": "ingress_candidate_top.dut.datapath",
+            "kind": "toggle",
+            "signal": "egress[].length[]",
+            "direction": "0->1",
+            "unresolved": 16
+          },
+          {
+            "module": "tm_packet_datapath",
+            "hierarchy": "ingress_candidate_top.dut.datapath",
+            "kind": "toggle",
+            "signal": "egress[].length[]",
+            "direction": "1->0",
+            "unresolved": 16
+          },
+          {
+            "module": "tm_packet_datapath_with_store",
+            "hierarchy": "ingress_candidate_top.dut",
+            "kind": "toggle",
+            "signal": "egress[].length[]",
+            "direction": "0->1",
+            "unresolved": 16
+          },
+          {
+            "module": "tm_packet_datapath_with_store",
+            "hierarchy": "ingress_candidate_top.dut",
+            "kind": "toggle",
+            "signal": "egress[].length[]",
+            "direction": "1->0",
+            "unresolved": 16
+          },
+          {
+            "module": "tm_ingress_lane",
+            "hierarchy": "ingress_candidate_top.dut.datapath.rx.g_ingress[0].lane",
+            "kind": "toggle",
+            "signal": "stage_metadata[].position[]",
+            "direction": "0->1",
+            "unresolved": 12
+          },
+          {
+            "module": "tm_ingress_lane",
+            "hierarchy": "ingress_candidate_top.dut.datapath.rx.g_ingress[1].lane",
+            "kind": "toggle",
+            "signal": "stage_metadata[].position[]",
+            "direction": "0->1",
+            "unresolved": 12
+          },
+          {
+            "module": "tm_ingress_lane",
+            "hierarchy": "ingress_candidate_top.dut.datapath.rx.g_ingress[0].lane",
+            "kind": "toggle",
+            "signal": "stage_metadata[].position[]",
+            "direction": "1->0",
+            "unresolved": 12
+          },
+          {
+            "module": "tm_ingress_lane",
+            "hierarchy": "ingress_candidate_top.dut.datapath.rx.g_ingress[1].lane",
+            "kind": "toggle",
+            "signal": "stage_metadata[].position[]",
+            "direction": "1->0",
+            "unresolved": 12
+          },
+          {
+            "module": "tm_ingress",
+            "hierarchy": "ingress_candidate_top.dut.datapath.rx",
+            "kind": "toggle",
+            "signal": "publication.metadata.length[]",
+            "direction": "0->1",
+            "unresolved": 8
+          },
+          {
+            "module": "tm_ingress",
+            "hierarchy": "ingress_candidate_top.dut.datapath.rx",
+            "kind": "toggle",
+            "signal": "publication.metadata.length[]",
+            "direction": "1->0",
+            "unresolved": 8
+          }
+        ]
       },
       {
         "profile": "small",
@@ -1812,7 +2183,106 @@
         "point_population": 23769,
         "hosted_result": "FAIL",
         "changed_point_population": 0,
-        "lost_hits": 0
+        "lost_hits": 0,
+        "ranked_artifact_path": "runs/tm20-native-archive/store-small-2-native-review/points.json",
+        "top_unresolved_families": [
+          {
+            "module": "tm_ingress",
+            "hierarchy": "ingress_candidate_top.dut.datapath.rx",
+            "kind": "toggle",
+            "signal": "final_write[].metadata.length[]",
+            "direction": "0->1",
+            "unresolved": 16
+          },
+          {
+            "module": "tm_ingress",
+            "hierarchy": "ingress_candidate_top.dut.datapath.rx",
+            "kind": "toggle",
+            "signal": "final_write[].metadata.length[]",
+            "direction": "1->0",
+            "unresolved": 16
+          },
+          {
+            "module": "tm_packet_datapath",
+            "hierarchy": "ingress_candidate_top.dut.datapath",
+            "kind": "toggle",
+            "signal": "egress[].length[]",
+            "direction": "0->1",
+            "unresolved": 16
+          },
+          {
+            "module": "tm_packet_datapath",
+            "hierarchy": "ingress_candidate_top.dut.datapath",
+            "kind": "toggle",
+            "signal": "egress[].length[]",
+            "direction": "1->0",
+            "unresolved": 16
+          },
+          {
+            "module": "tm_packet_datapath_with_store",
+            "hierarchy": "ingress_candidate_top.dut",
+            "kind": "toggle",
+            "signal": "egress[].length[]",
+            "direction": "0->1",
+            "unresolved": 16
+          },
+          {
+            "module": "tm_packet_datapath_with_store",
+            "hierarchy": "ingress_candidate_top.dut",
+            "kind": "toggle",
+            "signal": "egress[].length[]",
+            "direction": "1->0",
+            "unresolved": 16
+          },
+          {
+            "module": "tm_ingress_lane",
+            "hierarchy": "ingress_candidate_top.dut.datapath.rx.g_ingress[0].lane",
+            "kind": "toggle",
+            "signal": "stage_metadata[].position[]",
+            "direction": "0->1",
+            "unresolved": 12
+          },
+          {
+            "module": "tm_ingress_lane",
+            "hierarchy": "ingress_candidate_top.dut.datapath.rx.g_ingress[1].lane",
+            "kind": "toggle",
+            "signal": "stage_metadata[].position[]",
+            "direction": "0->1",
+            "unresolved": 12
+          },
+          {
+            "module": "tm_ingress_lane",
+            "hierarchy": "ingress_candidate_top.dut.datapath.rx.g_ingress[0].lane",
+            "kind": "toggle",
+            "signal": "stage_metadata[].position[]",
+            "direction": "1->0",
+            "unresolved": 12
+          },
+          {
+            "module": "tm_ingress_lane",
+            "hierarchy": "ingress_candidate_top.dut.datapath.rx.g_ingress[1].lane",
+            "kind": "toggle",
+            "signal": "stage_metadata[].position[]",
+            "direction": "1->0",
+            "unresolved": 12
+          },
+          {
+            "module": "tm_ingress",
+            "hierarchy": "ingress_candidate_top.dut.datapath.rx",
+            "kind": "toggle",
+            "signal": "publication.metadata.length[]",
+            "direction": "0->1",
+            "unresolved": 8
+          },
+          {
+            "module": "tm_ingress",
+            "hierarchy": "ingress_candidate_top.dut.datapath.rx",
+            "kind": "toggle",
+            "signal": "publication.metadata.length[]",
+            "direction": "1->0",
+            "unresolved": 8
+          }
+        ]
       }
     ],
     "hosted_merge_run": 52061831164
@@ -4992,5 +5462,650 @@
     ],
     "unterminated_reset_epochs_per_configuration": 12,
     "delayed_terminator_after_completion": 1
+  },
+  "functional_closeout_archive": {
+    "run": 52102860423,
+    "baseline_run": 51047671218,
+    "extension_run": 52063249850,
+    "configurations": {
+      "store-primary-l1": {
+        "dv_revision": "321d0f0b44be7ed38c73a8488a38e48341f22c81",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "a99850d49e9f394279f3cd428e37ed50713014ff",
+        "artifact": 17974175925,
+        "inputs": 138,
+        "execution": "PASS",
+        "coverage": "HOLD",
+        "measurements": {
+          "D": {
+            "raw_required": 296,
+            "raw_missing": 28,
+            "applicable_required": 277,
+            "applicable_missing": 9
+          },
+          "R": {
+            "raw_required": 350,
+            "raw_missing": 2,
+            "applicable_required": 348,
+            "applicable_missing": 0
+          },
+          "C": {
+            "raw_required": 1017,
+            "raw_missing": 17,
+            "applicable_required": 1006,
+            "applicable_missing": 6
+          }
+        },
+        "open_identities": {
+          "D": [
+            "BASELINE/status_completion 8,2,0,0",
+            "FMT-LIFETIME/drain_order/3/2/1",
+            "FMT-LIFETIME/drain_order/3/2/2",
+            "FMT-LIFETIME/drain_order/4/2/1",
+            "FMT-LIFETIME/drain_order/4/2/2",
+            "FMT-LIFETIME/material/0/1/1/2",
+            "FMT-LIFETIME/material/1/1/1/2",
+            "FMT-LIFETIME/material/2/1/0/2",
+            "FMT-LIFETIME/material/2/1/1/2"
+          ],
+          "R": [],
+          "C": [
+            "FMT-LIFETIME/drain_order/3/2/1",
+            "FMT-LIFETIME/drain_order/3/2/2",
+            "FMT-LIFETIME/material/0/1/1/0",
+            "FMT-LIFETIME/material/0/1/1/2",
+            "FMT-LIFETIME/material/1/1/1/0",
+            "FMT-LIFETIME/material/2/1/1/0"
+          ]
+        }
+      },
+      "store-small-l2": {
+        "dv_revision": "321d0f0b44be7ed38c73a8488a38e48341f22c81",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "a99850d49e9f394279f3cd428e37ed50713014ff",
+        "artifact": 17974101043,
+        "inputs": 135,
+        "execution": "PASS",
+        "coverage": "HOLD",
+        "measurements": {
+          "D": {
+            "raw_required": 249,
+            "raw_missing": 21,
+            "applicable_required": 232,
+            "applicable_missing": 4
+          },
+          "R": {
+            "raw_required": 223,
+            "raw_missing": 2,
+            "applicable_required": 221,
+            "applicable_missing": 0
+          },
+          "C": {
+            "raw_required": 674,
+            "raw_missing": 11,
+            "applicable_required": 665,
+            "applicable_missing": 2
+          }
+        },
+        "open_identities": {
+          "D": [
+            "CAP-STAGE-STATUS/status_full_exchange",
+            "CAP-STAGE-STATUS/status_full_hold",
+            "FMT-LIFETIME/material/0/1/1/2",
+            "FMT-LIFETIME/material/1/1/1/2"
+          ],
+          "R": [],
+          "C": [
+            "FMT-LIFETIME/drain_order/2/0/3",
+            "FMT-LIFETIME/material/0/1/1/2"
+          ]
+        }
+      },
+      "external-ram-primary-l1": {
+        "dv_revision": "321d0f0b44be7ed38c73a8488a38e48341f22c81",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "a99850d49e9f394279f3cd428e37ed50713014ff",
+        "artifact": 17974041035,
+        "inputs": 138,
+        "execution": "PASS",
+        "coverage": "HOLD",
+        "measurements": {
+          "D": {
+            "raw_required": 296,
+            "raw_missing": 28,
+            "applicable_required": 277,
+            "applicable_missing": 9
+          },
+          "R": {
+            "raw_required": 350,
+            "raw_missing": 2,
+            "applicable_required": 348,
+            "applicable_missing": 0
+          },
+          "C": {
+            "raw_required": 1017,
+            "raw_missing": 17,
+            "applicable_required": 1006,
+            "applicable_missing": 6
+          }
+        },
+        "open_identities": {
+          "D": [
+            "BASELINE/status_completion 8,2,0,0",
+            "FMT-LIFETIME/drain_order/3/2/1",
+            "FMT-LIFETIME/drain_order/3/2/2",
+            "FMT-LIFETIME/drain_order/4/2/1",
+            "FMT-LIFETIME/drain_order/4/2/2",
+            "FMT-LIFETIME/material/0/1/1/2",
+            "FMT-LIFETIME/material/1/1/1/2",
+            "FMT-LIFETIME/material/2/1/0/2",
+            "FMT-LIFETIME/material/2/1/1/2"
+          ],
+          "R": [],
+          "C": [
+            "FMT-LIFETIME/drain_order/3/2/1",
+            "FMT-LIFETIME/drain_order/3/2/2",
+            "FMT-LIFETIME/material/0/1/1/0",
+            "FMT-LIFETIME/material/0/1/1/2",
+            "FMT-LIFETIME/material/1/1/1/0",
+            "FMT-LIFETIME/material/2/1/1/0"
+          ]
+        }
+      },
+      "pools-small-l0": {
+        "dv_revision": "321d0f0b44be7ed38c73a8488a38e48341f22c81",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "a99850d49e9f394279f3cd428e37ed50713014ff",
+        "artifact": 17973936922,
+        "inputs": 132,
+        "execution": "PASS",
+        "coverage": "HOLD",
+        "measurements": {
+          "D": {
+            "raw_required": 249,
+            "raw_missing": 23,
+            "applicable_required": 232,
+            "applicable_missing": 6
+          },
+          "R": {
+            "raw_required": 223,
+            "raw_missing": 2,
+            "applicable_required": 221,
+            "applicable_missing": 0
+          },
+          "C": {
+            "raw_required": 674,
+            "raw_missing": 12,
+            "applicable_required": 665,
+            "applicable_missing": 3
+          }
+        },
+        "open_identities": {
+          "D": [
+            "CAP-STAGE-STATUS/status_full_exchange",
+            "CAP-STAGE-STATUS/status_full_hold",
+            "FMT-LIFETIME/material/0/1/1/2",
+            "FMT-LIFETIME/material/1/1/1/2",
+            "WRITE-PUBLISH-RETURN/append_with_distinct_tx_and_abort_lookup",
+            "WRITE-PUBLISH-RETURN/publication_with_old_singleton_pop"
+          ],
+          "R": [],
+          "C": [
+            "FMT-LIFETIME/drain_order/2/0/3",
+            "WRITE-PUBLISH-RETURN/append_with_distinct_tx_and_abort_lookup",
+            "WRITE-PUBLISH-RETURN/publication_with_old_singleton_pop"
+          ]
+        }
+      },
+      "external-ram-small-l2": {
+        "dv_revision": "321d0f0b44be7ed38c73a8488a38e48341f22c81",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "a99850d49e9f394279f3cd428e37ed50713014ff",
+        "artifact": 17973638245,
+        "inputs": 135,
+        "execution": "PASS",
+        "coverage": "HOLD",
+        "measurements": {
+          "D": {
+            "raw_required": 249,
+            "raw_missing": 21,
+            "applicable_required": 232,
+            "applicable_missing": 4
+          },
+          "R": {
+            "raw_required": 223,
+            "raw_missing": 2,
+            "applicable_required": 221,
+            "applicable_missing": 0
+          },
+          "C": {
+            "raw_required": 674,
+            "raw_missing": 11,
+            "applicable_required": 665,
+            "applicable_missing": 2
+          }
+        },
+        "open_identities": {
+          "D": [
+            "CAP-STAGE-STATUS/status_full_exchange",
+            "CAP-STAGE-STATUS/status_full_hold",
+            "FMT-LIFETIME/material/0/1/1/2",
+            "FMT-LIFETIME/material/1/1/1/2"
+          ],
+          "R": [],
+          "C": [
+            "FMT-LIFETIME/drain_order/2/0/3",
+            "FMT-LIFETIME/material/0/1/1/2"
+          ]
+        }
+      },
+      "standalone-primary-l0": {
+        "dv_revision": "321d0f0b44be7ed38c73a8488a38e48341f22c81",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "a99850d49e9f394279f3cd428e37ed50713014ff",
+        "artifact": 17973523994,
+        "inputs": 135,
+        "execution": "PASS",
+        "coverage": "HOLD",
+        "measurements": {
+          "D": {
+            "raw_required": 296,
+            "raw_missing": 30,
+            "applicable_required": 277,
+            "applicable_missing": 11
+          },
+          "R": {
+            "raw_required": 350,
+            "raw_missing": 2,
+            "applicable_required": 348,
+            "applicable_missing": 0
+          },
+          "C": {
+            "raw_required": 1017,
+            "raw_missing": 19,
+            "applicable_required": 1006,
+            "applicable_missing": 8
+          }
+        },
+        "open_identities": {
+          "D": [
+            "BASELINE/status_completion 8,2,0,0",
+            "FMT-LIFETIME/drain_order/3/2/1",
+            "FMT-LIFETIME/drain_order/3/2/2",
+            "FMT-LIFETIME/drain_order/4/2/1",
+            "FMT-LIFETIME/drain_order/4/2/2",
+            "FMT-LIFETIME/material/0/1/1/2",
+            "FMT-LIFETIME/material/1/1/1/2",
+            "FMT-LIFETIME/material/2/1/0/2",
+            "FMT-LIFETIME/material/2/1/1/2",
+            "WRITE-PUBLISH-RETURN/append_with_distinct_tx_and_abort_lookup",
+            "WRITE-PUBLISH-RETURN/publication_with_old_singleton_pop"
+          ],
+          "R": [],
+          "C": [
+            "FMT-LIFETIME/drain_order/3/2/1",
+            "FMT-LIFETIME/drain_order/3/2/2",
+            "FMT-LIFETIME/material/0/1/1/0",
+            "FMT-LIFETIME/material/0/1/1/2",
+            "FMT-LIFETIME/material/1/1/1/0",
+            "FMT-LIFETIME/material/2/1/1/0",
+            "WRITE-PUBLISH-RETURN/append_with_distinct_tx_and_abort_lookup",
+            "WRITE-PUBLISH-RETURN/publication_with_old_singleton_pop"
+          ]
+        }
+      },
+      "external-ram-primary-l2": {
+        "dv_revision": "321d0f0b44be7ed38c73a8488a38e48341f22c81",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "a99850d49e9f394279f3cd428e37ed50713014ff",
+        "artifact": 17973498147,
+        "inputs": 138,
+        "execution": "PASS",
+        "coverage": "HOLD",
+        "measurements": {
+          "D": {
+            "raw_required": 296,
+            "raw_missing": 28,
+            "applicable_required": 277,
+            "applicable_missing": 9
+          },
+          "R": {
+            "raw_required": 350,
+            "raw_missing": 2,
+            "applicable_required": 348,
+            "applicable_missing": 0
+          },
+          "C": {
+            "raw_required": 1017,
+            "raw_missing": 17,
+            "applicable_required": 1006,
+            "applicable_missing": 6
+          }
+        },
+        "open_identities": {
+          "D": [
+            "BASELINE/status_completion 8,2,0,0",
+            "FMT-LIFETIME/drain_order/3/2/1",
+            "FMT-LIFETIME/drain_order/3/2/2",
+            "FMT-LIFETIME/drain_order/4/2/1",
+            "FMT-LIFETIME/drain_order/4/2/2",
+            "FMT-LIFETIME/material/0/1/1/2",
+            "FMT-LIFETIME/material/1/1/1/2",
+            "FMT-LIFETIME/material/2/1/0/2",
+            "FMT-LIFETIME/material/2/1/1/2"
+          ],
+          "R": [],
+          "C": [
+            "FMT-LIFETIME/drain_order/3/2/1",
+            "FMT-LIFETIME/drain_order/3/2/2",
+            "FMT-LIFETIME/material/0/1/1/0",
+            "FMT-LIFETIME/material/0/1/1/2",
+            "FMT-LIFETIME/material/1/1/1/0",
+            "FMT-LIFETIME/material/2/1/1/0"
+          ]
+        }
+      },
+      "external-ram-small-l1": {
+        "dv_revision": "321d0f0b44be7ed38c73a8488a38e48341f22c81",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "a99850d49e9f394279f3cd428e37ed50713014ff",
+        "artifact": 17973392411,
+        "inputs": 135,
+        "execution": "PASS",
+        "coverage": "HOLD",
+        "measurements": {
+          "D": {
+            "raw_required": 249,
+            "raw_missing": 21,
+            "applicable_required": 232,
+            "applicable_missing": 4
+          },
+          "R": {
+            "raw_required": 223,
+            "raw_missing": 2,
+            "applicable_required": 221,
+            "applicable_missing": 0
+          },
+          "C": {
+            "raw_required": 674,
+            "raw_missing": 10,
+            "applicable_required": 665,
+            "applicable_missing": 1
+          }
+        },
+        "open_identities": {
+          "D": [
+            "CAP-STAGE-STATUS/status_full_exchange",
+            "CAP-STAGE-STATUS/status_full_hold",
+            "FMT-LIFETIME/material/0/1/1/2",
+            "FMT-LIFETIME/material/1/1/1/2"
+          ],
+          "R": [],
+          "C": [
+            "FMT-LIFETIME/drain_order/2/0/3"
+          ]
+        }
+      },
+      "store-small-l1": {
+        "dv_revision": "321d0f0b44be7ed38c73a8488a38e48341f22c81",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "a99850d49e9f394279f3cd428e37ed50713014ff",
+        "artifact": 17973269964,
+        "inputs": 135,
+        "execution": "PASS",
+        "coverage": "HOLD",
+        "measurements": {
+          "D": {
+            "raw_required": 249,
+            "raw_missing": 21,
+            "applicable_required": 232,
+            "applicable_missing": 4
+          },
+          "R": {
+            "raw_required": 223,
+            "raw_missing": 2,
+            "applicable_required": 221,
+            "applicable_missing": 0
+          },
+          "C": {
+            "raw_required": 674,
+            "raw_missing": 10,
+            "applicable_required": 665,
+            "applicable_missing": 1
+          }
+        },
+        "open_identities": {
+          "D": [
+            "CAP-STAGE-STATUS/status_full_exchange",
+            "CAP-STAGE-STATUS/status_full_hold",
+            "FMT-LIFETIME/material/0/1/1/2",
+            "FMT-LIFETIME/material/1/1/1/2"
+          ],
+          "R": [],
+          "C": [
+            "FMT-LIFETIME/drain_order/2/0/3"
+          ]
+        }
+      },
+      "store-primary-l2": {
+        "dv_revision": "321d0f0b44be7ed38c73a8488a38e48341f22c81",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "a99850d49e9f394279f3cd428e37ed50713014ff",
+        "artifact": 17973168889,
+        "inputs": 138,
+        "execution": "PASS",
+        "coverage": "HOLD",
+        "measurements": {
+          "D": {
+            "raw_required": 296,
+            "raw_missing": 28,
+            "applicable_required": 277,
+            "applicable_missing": 9
+          },
+          "R": {
+            "raw_required": 350,
+            "raw_missing": 2,
+            "applicable_required": 348,
+            "applicable_missing": 0
+          },
+          "C": {
+            "raw_required": 1017,
+            "raw_missing": 17,
+            "applicable_required": 1006,
+            "applicable_missing": 6
+          }
+        },
+        "open_identities": {
+          "D": [
+            "BASELINE/status_completion 8,2,0,0",
+            "FMT-LIFETIME/drain_order/3/2/1",
+            "FMT-LIFETIME/drain_order/3/2/2",
+            "FMT-LIFETIME/drain_order/4/2/1",
+            "FMT-LIFETIME/drain_order/4/2/2",
+            "FMT-LIFETIME/material/0/1/1/2",
+            "FMT-LIFETIME/material/1/1/1/2",
+            "FMT-LIFETIME/material/2/1/0/2",
+            "FMT-LIFETIME/material/2/1/1/2"
+          ],
+          "R": [],
+          "C": [
+            "FMT-LIFETIME/drain_order/3/2/1",
+            "FMT-LIFETIME/drain_order/3/2/2",
+            "FMT-LIFETIME/material/0/1/1/0",
+            "FMT-LIFETIME/material/0/1/1/2",
+            "FMT-LIFETIME/material/1/1/1/0",
+            "FMT-LIFETIME/material/2/1/1/0"
+          ]
+        }
+      },
+      "pools-primary-l0": {
+        "dv_revision": "321d0f0b44be7ed38c73a8488a38e48341f22c81",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "a99850d49e9f394279f3cd428e37ed50713014ff",
+        "artifact": 17972954711,
+        "inputs": 135,
+        "execution": "PASS",
+        "coverage": "HOLD",
+        "measurements": {
+          "D": {
+            "raw_required": 296,
+            "raw_missing": 30,
+            "applicable_required": 277,
+            "applicable_missing": 11
+          },
+          "R": {
+            "raw_required": 350,
+            "raw_missing": 2,
+            "applicable_required": 348,
+            "applicable_missing": 0
+          },
+          "C": {
+            "raw_required": 1017,
+            "raw_missing": 19,
+            "applicable_required": 1006,
+            "applicable_missing": 8
+          }
+        },
+        "open_identities": {
+          "D": [
+            "BASELINE/status_completion 8,2,0,0",
+            "FMT-LIFETIME/drain_order/3/2/1",
+            "FMT-LIFETIME/drain_order/3/2/2",
+            "FMT-LIFETIME/drain_order/4/2/1",
+            "FMT-LIFETIME/drain_order/4/2/2",
+            "FMT-LIFETIME/material/0/1/1/2",
+            "FMT-LIFETIME/material/1/1/1/2",
+            "FMT-LIFETIME/material/2/1/0/2",
+            "FMT-LIFETIME/material/2/1/1/2",
+            "WRITE-PUBLISH-RETURN/append_with_distinct_tx_and_abort_lookup",
+            "WRITE-PUBLISH-RETURN/publication_with_old_singleton_pop"
+          ],
+          "R": [],
+          "C": [
+            "FMT-LIFETIME/drain_order/3/2/1",
+            "FMT-LIFETIME/drain_order/3/2/2",
+            "FMT-LIFETIME/material/0/1/1/0",
+            "FMT-LIFETIME/material/0/1/1/2",
+            "FMT-LIFETIME/material/1/1/1/0",
+            "FMT-LIFETIME/material/2/1/1/0",
+            "WRITE-PUBLISH-RETURN/append_with_distinct_tx_and_abort_lookup",
+            "WRITE-PUBLISH-RETURN/publication_with_old_singleton_pop"
+          ]
+        }
+      },
+      "standalone-small-l0": {
+        "dv_revision": "321d0f0b44be7ed38c73a8488a38e48341f22c81",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "a99850d49e9f394279f3cd428e37ed50713014ff",
+        "artifact": 17972809953,
+        "inputs": 132,
+        "execution": "PASS",
+        "coverage": "HOLD",
+        "measurements": {
+          "D": {
+            "raw_required": 249,
+            "raw_missing": 23,
+            "applicable_required": 232,
+            "applicable_missing": 6
+          },
+          "R": {
+            "raw_required": 223,
+            "raw_missing": 2,
+            "applicable_required": 221,
+            "applicable_missing": 0
+          },
+          "C": {
+            "raw_required": 674,
+            "raw_missing": 12,
+            "applicable_required": 665,
+            "applicable_missing": 3
+          }
+        },
+        "open_identities": {
+          "D": [
+            "CAP-STAGE-STATUS/status_full_exchange",
+            "CAP-STAGE-STATUS/status_full_hold",
+            "FMT-LIFETIME/material/0/1/1/2",
+            "FMT-LIFETIME/material/1/1/1/2",
+            "WRITE-PUBLISH-RETURN/append_with_distinct_tx_and_abort_lookup",
+            "WRITE-PUBLISH-RETURN/publication_with_old_singleton_pop"
+          ],
+          "R": [],
+          "C": [
+            "FMT-LIFETIME/drain_order/2/0/3",
+            "WRITE-PUBLISH-RETURN/append_with_distinct_tx_and_abort_lookup",
+            "WRITE-PUBLISH-RETURN/publication_with_old_singleton_pop"
+          ]
+        }
+      }
+    },
+    "composition_run": 52063952350,
+    "format_reset_run": 52065513363
+  },
+  "tx_output_formal": {
+    "run": 52102864075,
+    "configuration": {
+      "primary-l1": {
+        "dv_revision": "321d0f0b44be7ed38c73a8488a38e48341f22c81",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "a99850d49e9f394279f3cd428e37ed50713014ff",
+        "artifact": 17973717696,
+        "checks": [
+          "formal-tx-return-acceptance-prove-primary-l1",
+          "formal-tx-output-presentation-prove-primary-l1"
+        ],
+        "depth": 3,
+        "engine": "smtbmc bitwuzla",
+        "result": "PASS"
+      },
+      "primary-l2": {
+        "dv_revision": "321d0f0b44be7ed38c73a8488a38e48341f22c81",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "a99850d49e9f394279f3cd428e37ed50713014ff",
+        "artifact": 17974315039,
+        "checks": [
+          "formal-tx-return-acceptance-prove-primary-l2",
+          "formal-tx-output-presentation-prove-primary-l2"
+        ],
+        "depth": 3,
+        "engine": "smtbmc bitwuzla",
+        "result": "PASS"
+      },
+      "small-l1": {
+        "dv_revision": "321d0f0b44be7ed38c73a8488a38e48341f22c81",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "a99850d49e9f394279f3cd428e37ed50713014ff",
+        "artifact": 17972504926,
+        "checks": [
+          "formal-tx-return-acceptance-prove-small-l1",
+          "formal-tx-output-presentation-prove-small-l1"
+        ],
+        "depth": 3,
+        "engine": "smtbmc bitwuzla",
+        "result": "PASS"
+      },
+      "small-l2": {
+        "dv_revision": "321d0f0b44be7ed38c73a8488a38e48341f22c81",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "a99850d49e9f394279f3cd428e37ed50713014ff",
+        "artifact": 17973691464,
+        "checks": [
+          "formal-tx-return-acceptance-prove-small-l2",
+          "formal-tx-output-presentation-prove-small-l2"
+        ],
+        "depth": 3,
+        "engine": "smtbmc bitwuzla",
+        "result": "PASS"
+      }
+    },
+    "held_final_mutation_diagnostic": {
+      "run": 52102640668,
+      "artifact": 17973144644,
+      "mutant": "TIMEOUT",
+      "clean_bmc_depth": 32,
+      "clean_bmc": "PASS",
+      "neighbor_bmc": "PASS",
+      "neighbor_cover": "TIMEOUT"
+    }
   }
 }
