@@ -467,3 +467,11 @@ paired replay retained the condition as a logged censor and matched the
 captured prefix. The oracle then reported `RANK_FREE` at edge 7. Both the
 clean activation and the different queue-credit outcome passed.
 [Scoped trial](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52138740743)
+
+## TM20 credit pressure offered traffic on the RUN command edge
+
+The native credit-pressure source required acceptance of its first beat on
+edge 4, before registered RUN made capture ready. The corrected sequence
+commits RUN on an idle edge before placing the first offer. The native audit
+rejected the initial run because it contained no successful witness database.
+[First credit-pressure trial](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52142229417)

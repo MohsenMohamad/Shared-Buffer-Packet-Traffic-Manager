@@ -946,6 +946,7 @@
             plan.tag_seed = 16'h2ef3;
             plan.payload_seed = 32'h7a620ca5;
             begin_targets();
+            sample_edge();
             foreach (queues[i]) begin
                 int qid = queues[i];
                 int remaining = capacity;
