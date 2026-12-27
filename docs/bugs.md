@@ -401,3 +401,14 @@ The last pair, external RAM primary/L=2, used DV
 `61551858e5ed64fc81b044d7e8e1c4f079715285` and effective tree
 `d317fe53d4a430dafd5e4f81287a65d3b0927a36`. General receiving ownership
 proof remains open. [Qualification evidence](results/multi-egress-ingress-qualification.md)
+
+## TM20 fixed scheduler settings failed formal elaboration
+
+The receiving-physical-count proof stopped at elaboration in all four
+profile and latency pairs. Slang interpreted nested assignment patterns
+for the packed scheduler configuration arrays as scalar assignments.
+The independent harness now assigns each queue and port struct by index.
+Local elaboration passed for the physical-count, fixed control and
+configurable TX groups. The hosted failure remains available with its
+source identity and diagnostics.
+[Physical-count run](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52015655593)

@@ -57,8 +57,12 @@ module ingress_production_formal #(
                         legal_bucket(port_config[p].bucket));
         end
     end else begin : g_fixed_scheduler
-        assign queue_config = '{default: '{quantum: 13'd1536, default: '0}};
-        assign port_config = '{default: '{mode: PACKET_RR, default: '0}};
+        for (genvar q = 0; q < N_Q; q++) begin : g_queue
+            assign queue_config[q] = '{quantum: 13'd1536, default: '0};
+        end
+        for (genvar p = 0; p < N_TX; p++) begin : g_port
+            assign port_config[p] = '{mode: PACKET_RR, default: '0};
+        end
     end
 
     tm_packet_datapath #(.PROFILE(PROFILE), .MEM_RD_LATENCY(MEM_RD_LATENCY)) dut (
