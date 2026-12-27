@@ -98,7 +98,7 @@ def request(name, event, paths):
         native_configuration = inputs.get('ingress_native_configuration_only') in (True, 'true')
         if archive_run:
             patterns = {'ingress-simulation': r'(?:[1-9][0-9]*(?::[1-9][0-9]*){0,6}|directed|composition|format-reset|format-turnover|component-composition|status-double-completion)',
-                        'ingress-native': r'(?:[1-9][0-9]*(?::[1-9][0-9]*){1,2}|credit-pressure)',
+                        'ingress-native': r'(?:[1-9][0-9]*(?::[1-9][0-9]*){1,3}|credit-pressure(?:-primary)?)',
                         'ingress-formal': r'(?:tx-configured|tx-witness|physical-mark|physical-head|physical-prefix-witness|write-choice|tx-output-safety|stage-position-range|receive-suffix|small-status-pressure|tx-frame-ownership|tx-slot-lifetime|publication-shape)',
                         'ingress-mutations': r'(?:closeout|grants|write|receive|lifetime|tx-due|reset-ecn|shutdown|arithmetic|tx-output|abort-owners|queue-singleton|full-capture|tx-held-final|cleanup-deadline|descriptor-reuse|descriptor-release|full-stage-discard)'}
             if (choice not in patterns or split_only or native_configuration or not isinstance(archive_run, str)
@@ -225,6 +225,8 @@ def plan(name, event, paths, revisions, root):
     ingress_archive = ''
     directed_only = False
     native_archive = event['inputs'].get('ingress_observation_run', '') if route == 'ingress-native' else ''
+    if native_archive == 'credit-pressure-primary':
+        blocks = [gate for gate in blocks if '-primary-' in gate]
     if route == 'ingress-simulation':
         if not set(INGRESS_SPLIT_GATES) <= set(blocks):
             raise ValueError('The split ingress simulation gates must be registered')

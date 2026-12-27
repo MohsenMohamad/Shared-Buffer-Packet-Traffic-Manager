@@ -466,9 +466,9 @@ jobs:
           INGRESS_CLOSURE_DIRECTED: ${{ inputs.ingress-closure-directed }}
         run: |
           profile_latency=${INGRESS_GATE#ingress-native-}
-          if [[ -z "$NATIVE_ARCHIVE" || "$NATIVE_ARCHIVE" == credit-pressure ]]; then
+          if [[ -z "$NATIVE_ARCHIVE" || "$NATIVE_ARCHIVE" =~ ^credit-pressure(-primary)?$ ]]; then
             workload=""
-            if [[ "$NATIVE_ARCHIVE" == credit-pressure ]]; then
+            if [[ "$NATIVE_ARCHIVE" =~ ^credit-pressure(-primary)?$ ]]; then
               workload="--workload native_credit_pressure --timeout 300"
             elif [[ "$NATIVE_CONFIGURATION_ONLY" == true ]]; then
               workload="--workload native_configuration"
@@ -478,8 +478,11 @@ jobs:
             make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="--candidate-revision $TM20_CANDIDATE --boundary store --profile ${profile_latency%-*} --latency ${profile_latency##*-} --native-coverage $workload"
             exit
           fi
-          [[ "$NATIVE_ARCHIVE" =~ ^[1-9][0-9]*:[1-9][0-9]*(:[1-9][0-9]*)?$ ]]
-          IFS=: read -r baseline extension pressure <<< "$NATIVE_ARCHIVE"
+          [[ "$NATIVE_ARCHIVE" =~ ^[1-9][0-9]*:[1-9][0-9]*(:[1-9][0-9]*){0,2}$ ]]
+          IFS=: read -r baseline extension pressure primary_pressure <<< "$NATIVE_ARCHIVE"
+          if [[ -n "$primary_pressure" && "$profile_latency" == primary-* ]]; then
+            pressure="$primary_pressure"
+          fi
           archives=("$baseline" "$extension")
           optional_pressure=()
           if [[ -n "$pressure" ]]; then

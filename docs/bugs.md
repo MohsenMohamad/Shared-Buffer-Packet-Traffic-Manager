@@ -475,3 +475,9 @@ edge 4, before registered RUN made capture ready. The corrected sequence
 commits RUN on an idle edge before placing the first offer. The native audit
 rejected the initial run because it contained no successful witness database.
 [First credit-pressure trial](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52142229417)
+
+The small-profile rerun passed. Primary reached the first full queue and
+drained it, then its second queue repeated the RUN-edge offer at edge
+16,391. The source now sends an idle RUN edge at the start of each queue
+epoch. Only the changed primary cases need another trace.
+[Follow-up trial](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52143018499)

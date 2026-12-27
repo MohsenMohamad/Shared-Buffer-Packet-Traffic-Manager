@@ -946,11 +946,11 @@
             plan.tag_seed = 16'h2ef3;
             plan.payload_seed = 32'h7a620ca5;
             begin_targets();
-            sample_edge();
             foreach (queues[i]) begin
                 int qid = queues[i];
                 int remaining = capacity;
                 int cells_per_frame = max_frame / 64;
+                sample_edge();
                 while (remaining != 0) begin
                     int cells = remaining >= cells_per_frame ? cells_per_frame : remaining;
                     send_tail(qid % ports, 0, 64 * cells, plan, frame_index++, 0, qid);
