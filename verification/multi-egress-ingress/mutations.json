@@ -346,6 +346,21 @@
     "edge": 7,
     "trigger": "The zero-cell abort releases its full reservation on edge 7 while another request targets the same queue. Its one-cell static limit is still exhausted in the old sample. The neighbor requests a different queue. Both legal stimuli use early TLAST to keep discard matched."
   },
+  "admission-reuses-cleanup-descriptor": {
+    "path": "rtl/multi_egress/tm_descriptor_pool.sv",
+    "before": "assign rank_bits[0] = free_bits;",
+    "after": "assign rank_bits[0] = free_bits |\n        (return_present[N_TX] && (|reserve_commit) ? (N_DESC'(1) << return_desc[N_TX]) : '0);",
+    "workload": "returned_credit_neighbor",
+    "neighbor": "returned_credit_overlap",
+    "detector": "RANK_FREE",
+    "edge": 7,
+    "trigger": "The older zero-cell abort still owns the first descriptor on edge 7. A simultaneous different-queue grant must consume the next old-free descriptor. The illegal bitmap bypass instead offers the returning descriptor. The legal same-queue neighbor rejects before committing any rank.",
+    "diagnostic_assertion": {
+      "name": "assert_descriptor_rank_old_free",
+      "path": "rtl/multi_egress/tm_descriptor_pool.sv",
+      "before": "else $fatal(1, \"POOL_ASSERT descriptor_rank_old_free\");"
+    }
+  },
   "accept-while-capture-full-and-blocked": {
     "path": "rtl/multi_egress/tm_ingress_lane.sv",
     "before": "assign ingress_ready = active && capture_count_q < capture_count_t'(CAPTURE_DEPTH);",

@@ -126,6 +126,7 @@ def build(run, args, root, identity, uvm, profile, latency, boundary, plant=None
         source = plant['path']
         if source not in sources or not (source.startswith('rtl/multi_egress/tm_ingress') or
                                          source in ('rtl/multi_egress/tm_resource_pools.sv',
+                                                    'rtl/multi_egress/tm_descriptor_pool.sv',
                                                     'rtl/multi_egress/tm_packet_datapath.sv')):
             raise ValueError(f'Mutation source outside the registered ingress build: {source}')
         original = inputs.read(source).decode()
