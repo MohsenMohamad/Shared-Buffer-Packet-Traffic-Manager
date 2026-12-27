@@ -305,7 +305,8 @@ def cases(args, registry, boundary, profile):
             yield workload, 17, 1, False
         return
     if args.workload in (*DIRECTED_CASES, *MUTATION_NEIGHBORS, *CLOSURE_DIRECTED_CASES,
-                         *COMPOSITION_DIRECTED_CASES, 'format_reset', 'format_turnover', NATIVE_CONFIGURATION):
+                         *COMPOSITION_DIRECTED_CASES, 'format_reset', 'format_turnover', 'status_double_completion',
+                         NATIVE_CONFIGURATION):
         yield args.workload, 17, 1, False
         return
     if args.workload in TARGETED_CASES:
@@ -343,6 +344,8 @@ def cases(args, registry, boundary, profile):
     if getattr(args, 'closure_directed', False) and not args.workload and not args.seed:
         for workload in (*CLOSURE_DIRECTED_CASES, 'format_reset', 'format_turnover'):
             yield workload, 17, 1, False
+        if profile == 'primary':
+            yield 'status_double_completion', 17, 1, False
         for workload in COMPOSITION_DIRECTED_CASES:
             yield workload, 17, 1, False
 
@@ -461,7 +464,7 @@ def main(argv=None):
                                                *CLOSURE_DIRECTED_CASES,
                                                *TARGETED_CASES, *COMPOSITION_DIRECTED_CASES, NATIVE_CONFIGURATION,
                                                'qualification_witnesses', 'composition_witnesses', 'format_reset',
-                                               'format_turnover',
+                                               'format_turnover', 'status_double_completion',
                                                'closure_hazards', 'rejected_drain_pair'])
     parser.add_argument('--seed', type=int, choices=[*registry['seeds'], long_run['seed']])
     parser.add_argument('--smoke', action='store_true')
@@ -506,6 +509,8 @@ def main(argv=None):
         parser.error('The native configuration sweep uses a composed boundary and the registered seed')
     if args.latency is not None and args.boundary in ('standalone', 'pools'):
         parser.error('The component boundary has no read latency')
+    if args.workload == 'status_double_completion' and args.profile != 'primary':
+        parser.error('The full-ring double-completion witness requires the primary profile')
     partial = (args.functional_collection, args.simulation_part, args.functional_archive)
     extra_archives = []
     if any(partial) and (sum(bool(value) for value in partial) != 1 or not args.profile or not args.boundary or
@@ -589,7 +594,7 @@ def main(argv=None):
         parser.error('Select one registered smoke, directed, or individual case')
     if ((args.workload in (*DIRECTED_CASES, *MUTATION_NEIGHBORS, *CLOSURE_DIRECTED_CASES,
                           *COMPOSITION_DIRECTED_CASES, 'rejected_drain_pair', 'composition_witnesses', 'format_reset',
-                          'format_turnover') or
+                          'format_turnover', 'status_double_completion') or
          (args.workload and args.workload.endswith('_directed'))) and args.seed):
         parser.error('Directed witnesses use seed 17')
 

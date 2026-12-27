@@ -91,7 +91,7 @@ def request(name, event, paths):
         split_only = inputs.get('ingress_split_only') in (True, 'true')
         native_configuration = inputs.get('ingress_native_configuration_only') in (True, 'true')
         if archive_run:
-            patterns = {'ingress-simulation': r'(?:[1-9][0-9]*(?::[1-9][0-9]*){0,5}|directed|composition|format-reset|format-turnover|component-composition)',
+            patterns = {'ingress-simulation': r'(?:[1-9][0-9]*(?::[1-9][0-9]*){0,5}|directed|composition|format-reset|format-turnover|component-composition|status-double-completion)',
                         'ingress-native': r'[1-9][0-9]*:[1-9][0-9]*',
                         'ingress-formal': r'(?:tx-configured|tx-witness|physical-mark|write-choice|tx-output-safety|stage-position-range)',
                         'ingress-mutations': r'(?:closeout|grants|write|receive|lifetime|tx-due|reset-ecn|shutdown|arithmetic|tx-output|abort-owners|queue-singleton|full-capture|tx-held-final|cleanup-deadline)'}
@@ -223,13 +223,16 @@ def plan(name, event, paths, revisions, root):
             raise ValueError('The split ingress simulation gates must be registered')
         ingress_scans = list(INGRESS_SPLIT_GATES)
         source = event['inputs'].get('ingress_observation_run', '')
-        directed_only = source in ('directed', 'composition', 'format-reset', 'format-turnover', 'component-composition')
+        directed_only = source in ('directed', 'composition', 'format-reset', 'format-turnover',
+                                   'component-composition', 'status-double-completion')
         if directed_only:
             ingress_scans = []
             if source == 'composition':
                 blocks = [gate for gate in blocks if gate.startswith(('ingress-sim-store-', 'ingress-sim-ram-'))]
             if source == 'component-composition':
                 blocks = [gate for gate in blocks if gate.startswith(('ingress-sim-pools-', 'ingress-sim-standalone-'))]
+            if source == 'status-double-completion':
+                blocks = [gate for gate in blocks if '-primary-' in gate]
         elif source:
             ingress_archive = source
             if ':' in source:

@@ -73,9 +73,10 @@
             ingress_ecn_plan good = new;
             int watched_lane, required_depth, required_hold_depth, peak_depth, highest_insert, highest_pop;
             int first_length, sent;
-            bit saw_blocked_head, full_hold, full_exchange;
+            bit saw_blocked_head, full_hold, full_exchange, saw_double_completion;
             bit [RX_DISPOSITION_DEPTH:0] insert_at, pop_at;
-            bit full_case = workload_name == "status_full_pressure";
+            bit double_case = workload_name == "status_double_completion";
+            bit full_case = workload_name == "status_full_pressure" || double_case;
             watched_lane = ports - 1;
             required_depth = full_case ? (ports == 4 ? RX_DISPOSITION_DEPTH : 5) : (ports == 4 ? 4 : 3);
             required_hold_depth = full_case && ports == 2 ? 4 : required_depth;
@@ -98,7 +99,10 @@
                 offers = '0;
                 if (sent < RX_DISPOSITION_DEPTH) begin
                     offers[watched_lane] = wire_word(64, 0, good, ports + sent, 0);
-                    offers[watched_lane].metadata.destination = 8'hff;
+                    // The seventh younger insertion fills the ring. Its early
+                    // terminator marks an empty abort one edge before publication.
+                    if (!(double_case && sent == RX_DISPOSITION_DEPTH - 2))
+                        offers[watched_lane].metadata.destination = 8'hff;
                     offers[watched_lane].beat.last = 1;
                 end
                 drive(1, 1, 0, '0);
@@ -118,6 +122,8 @@
                     pop_at[old_depth] |= observation.status_pop[watched_lane];
                 end
                 if (old_depth == RX_DISPOSITION_DEPTH) begin
+                    saw_double_completion |= $countones(observation.status_ready_write[watched_lane]) == 2 &&
+                        !observation.status_insert[watched_lane] && !observation.status_pop[watched_lane];
                     full_hold |= !observation.status_insert[watched_lane] && !observation.status_pop[watched_lane] &&
                         observation.old.capture_depth[watched_lane] != 0 && !observation.pop[watched_lane] &&
                         !observation.old.assembling[watched_lane] && !observation.old.draining[watched_lane] &&
@@ -132,9 +138,11 @@
             if (highest_insert < required_depth || highest_pop < required_depth || !saw_blocked_head)
                 `uvm_fatal("STATUS_DEPTH_PRESSURE", $sformatf("Required insert/pop depth %0d and hold depth %0d, peak %0d, insert %0d, pop %0d, hold %0b",
                             required_depth, required_hold_depth, peak_depth, highest_insert, highest_pop, saw_blocked_head))
-            if (full_case && ports == 4 && !(full_hold && full_exchange && insert_at[7] && pop_at[7] &&
+            if (full_case && !double_case && ports == 4 && !(full_hold && full_exchange && insert_at[7] && pop_at[7] &&
                                             insert_at[8] && pop_at[8]))
                 `uvm_fatal("STATUS_FULL_PRESSURE", "The full-ring hold or exchange and the depth-7 neighbors were missed")
+            if (double_case && !saw_double_completion)
+                `uvm_fatal("STATUS_DOUBLE_COMPLETION", "An older publication and younger cleanup must complete on the full-ring hold edge")
             `uvm_info("STATUS_DEPTH_PRESSURE",
                       $sformatf("lane=%0d peak=%0d insert=%0d pop=%0d hold=%0b full_hold=%0b full_exchange=%0b insert_mask=%h pop_mask=%h",
                                 watched_lane, peak_depth, highest_insert, highest_pop, saw_blocked_head,
@@ -940,7 +948,7 @@
                 ingress_status_metadata_reuse seq = new;
                 return seq;
             end
-            "status_depth_pressure", "status_full_pressure": begin
+            "status_depth_pressure", "status_full_pressure", "status_double_completion": begin
                 ingress_status_depth_pressure seq = new;
                 return seq;
             end

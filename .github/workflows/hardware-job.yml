@@ -424,6 +424,9 @@ jobs:
           if [[ "$INGRESS_DIRECTED_ONLY" == true && "$DIRECTED_FOCUS" == format-turnover ]]; then
             coverage="--workload format_turnover"
           fi
+          if [[ "$INGRESS_DIRECTED_ONLY" == true && "$DIRECTED_FOCUS" == status-double-completion ]]; then
+            coverage="--workload status_double_completion"
+          fi
           if [[ "$INGRESS_CLOSURE_DIRECTED" == true ]]; then coverage+=" --closure-directed"; fi
           "${exec_time[@]}" make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="--candidate-revision $TM20_CANDIDATE --boundary $boundary --profile $profile $latency_args $coverage"
 

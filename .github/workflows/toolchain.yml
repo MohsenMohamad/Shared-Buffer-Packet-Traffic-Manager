@@ -38,7 +38,7 @@ on:
         default: partitioned
         options: [partitioned, composed]
       ingress_observation_run:
-        description: Simulation run ID, baseline:directed[:composition[:format-reset[:turnover[:component-composition]]]], directed, composition, format-reset, format-turnover or component-composition, native baseline:extension, formal tx-configured, tx-witness, physical-mark, write-choice, tx-output-safety or stage-position-range, mutations closeout, grants, write, receive, lifetime, tx-due, reset-ecn, shutdown, arithmetic, tx-output, abort-owners, queue-singleton, full-capture, tx-held-final or cleanup-deadline
+        description: Prior run IDs in order or a registered focused workload. See the TM20 qualification ledger and tools/ci_policy.py for the simulation, native, formal and mutation routes.
         type: string
         required: false
       ingress_split_only:

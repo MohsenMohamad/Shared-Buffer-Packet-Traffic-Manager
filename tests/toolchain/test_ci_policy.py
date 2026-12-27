@@ -315,6 +315,13 @@ class PolicyTests(unittest.TestCase):
             f'ingress-sim-{boundary}-{profile}-0'
             for boundary in ('standalone', 'pools') for profile in ('primary', 'small')
         })
+        event['inputs']['ingress_observation_run'] = 'status-double-completion'
+        selection = plan('workflow_dispatch', event, None, None, ROOT)
+        self.assertEqual(set(selection['block_gates']), {
+            'ingress-sim-standalone-primary-0', 'ingress-sim-pools-primary-0',
+            'ingress-sim-store-primary-1', 'ingress-sim-store-primary-2',
+            'ingress-sim-ram-primary-1', 'ingress-sim-ram-primary-2',
+        })
 
     def test_scoped_mutation_replay_preserves_registered_closeout_gates(self):
         inputs = {'ci_tier': 'ingress-mutations', 'ingress_observation_run': 'closeout'}
