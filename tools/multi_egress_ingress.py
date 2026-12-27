@@ -460,6 +460,8 @@ def main(argv=None):
                         help='Add the registered checked directed witnesses from a second archive')
     parser.add_argument('--archive-composition', nargs=3, metavar=('DIRECTORY', 'DV_REVISION', 'RUN_ID'),
                         help='Add the checked physical composition witnesses from a third archive')
+    parser.add_argument('--archive-format-reset', nargs=3, metavar=('DIRECTORY', 'DV_REVISION', 'RUN_ID'),
+                        help='Add the checked reset during malformed-frame drain observations')
     parser.add_argument('--closure-directed', action='store_true',
                         help='Include the targeted production coverage witnesses in the checked campaign')
     parser.add_argument('--require-archive-coverage', action='store_true',
@@ -495,10 +497,14 @@ def main(argv=None):
             parser.error('Required coverage must use both registered partitions')
         if args.archive_composition and (not args.archive_extension or args.boundary not in ('external-ram', 'store')):
             parser.error('Composition evidence requires the directed archive and a composed boundary')
+        if args.archive_format_reset and (not args.archive_extension or
+                (args.boundary in ('external-ram', 'store') and not args.archive_composition)):
+            parser.error('Framing reset evidence requires the registered preceding archives')
         used_archives = {args.archive_run}
         used_directories = {args.functional_archive}
         for prefix, archive, workloads in (('extension', args.archive_extension, CLOSURE_DIRECTED_CASES),
-                                           ('composition', args.archive_composition, COMPOSITION_DIRECTED_CASES)):
+                                           ('composition', args.archive_composition, COMPOSITION_DIRECTED_CASES),
+                                           ('format_reset', args.archive_format_reset, ('format_reset',))):
             if not archive:
                 continue
             directory, extension_dv, extension_run = archive
@@ -512,7 +518,7 @@ def main(argv=None):
             extra_archives.append((prefix, directory, extension_dv, extension_run,
                                    [(workload, 17, 1, False) for workload in workloads]))
     elif any((args.archive_dv, args.archive_run, args.archive_whole, args.require_archive_coverage,
-              args.archive_extension, args.archive_composition)):
+              args.archive_extension, args.archive_composition, args.archive_format_reset)):
         parser.error('Archive provenance is only valid when reviewing archived observations')
     if args.seed == long_run['seed'] and (args.workload != 'contention' or
             (args.boundary is not None and args.boundary not in long_run['boundaries'])):

@@ -222,6 +222,11 @@ class PolicyTests(unittest.TestCase):
                             for gate in composition['ingress_scans']))
         self.assertFalse(composition['ingress_parts'])
         self.assertFalse(composition['block_gates'])
+        event['inputs']['ingress_observation_run'] += ':52065513363'
+        reset = plan('workflow_dispatch', event, None, None, ROOT)
+        self.assertEqual(len(reset['ingress_scans']), 12)
+        self.assertFalse(reset['ingress_parts'])
+        self.assertFalse(reset['block_gates'])
 
     def test_ingress_dispatch_rejects_empty_unknown_and_incompatible_requests(self):
         for choice in ('', None, 'ingress-all', 'ingress-simulation,ingress-native'):
@@ -321,6 +326,11 @@ class PolicyTests(unittest.TestCase):
         selection = plan('workflow_dispatch', {'inputs': inputs}, None, None, ROOT)
         self.assertEqual(set(selection['block_gates']), {'ingress-formal-tx-primary-1', 'ingress-formal-tx-primary-2'})
         self.assertEqual(selection['ingress_formal_focus'], 'tx-witness')
+        inputs['ingress_observation_run'] = 'tx-output-safety'
+        selection = plan('workflow_dispatch', {'inputs': inputs}, None, None, ROOT)
+        self.assertEqual(set(selection['block_gates']), {
+            f'ingress-formal-tx-{profile}-{latency}' for profile in ('primary', 'small') for latency in (1, 2)
+        })
 
     def test_impact_from_complete_git_diff(self):
         with tempfile.TemporaryDirectory() as temp:

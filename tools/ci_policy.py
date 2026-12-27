@@ -38,7 +38,7 @@ INGRESS_MUTATION_SELECTIONS = {
     'reset-ecn': ('ingress-mutation-staged-word-survives-reset', 'ingress-mutation-ecn-uses-post-reservation-credit'),
 }
 INGRESS_FORMAL_FOCUS = {'tx-configured': 'tx', 'tx-witness': 'tx', 'physical-mark': 'cleanupmark',
-                       'write-choice': 'control'}
+                       'write-choice': 'control', 'tx-output-safety': 'tx'}
 
 
 def pr_revisions(event, root):
@@ -84,9 +84,9 @@ def request(name, event, paths):
         split_only = inputs.get('ingress_split_only') in (True, 'true')
         native_configuration = inputs.get('ingress_native_configuration_only') in (True, 'true')
         if archive_run:
-            patterns = {'ingress-simulation': r'(?:[1-9][0-9]*(?::[1-9][0-9]*){0,2}|directed|composition|format-reset)',
+            patterns = {'ingress-simulation': r'(?:[1-9][0-9]*(?::[1-9][0-9]*){0,3}|directed|composition|format-reset)',
                         'ingress-native': r'[1-9][0-9]*:[1-9][0-9]*',
-                        'ingress-formal': r'(?:tx-configured|tx-witness|physical-mark|write-choice)',
+                        'ingress-formal': r'(?:tx-configured|tx-witness|physical-mark|write-choice|tx-output-safety)',
                         'ingress-mutations': r'(?:closeout|grants|write|receive|lifetime|tx-due|reset-ecn|shutdown|arithmetic|tx-output)'}
             if (choice not in patterns or split_only or native_configuration or not isinstance(archive_run, str)
                     or not re.fullmatch(patterns[choice], archive_run)):
