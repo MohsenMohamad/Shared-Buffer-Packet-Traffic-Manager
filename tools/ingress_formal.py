@@ -36,12 +36,14 @@ PROPERTY_GROUP = {
     'tx-frame-ownership': 49,
     'physical-prefix-witness': 50,
     'tx-slot-lifetime': 51,
+    'full-stage-discard-witness': 52,
 }
 TOP = 'ingress_production_formal'
 HARNESS = f'formal/multi_egress_ingress/{TOP}.sv'
 POOL_TOP = 'ingress_pool_transition_formal'
 DESCRIPTOR_POOL_TOP = 'ingress_descriptor_population_formal'
 POOL_HARNESS = f'formal/multi_egress_ingress/{POOL_TOP}.sv'
+LANE_TOP = 'ingress_lane_capacity_formal'
 FORMAL_MUTATIONS = 'verification/multi-egress-ingress/formal-mutations.json'
 
 
@@ -49,9 +51,12 @@ def run_formal(run, args, combined, identity, source_set, profiles, latencies):
     declarations = json.loads((combined / source_set).read_text())
     sources = [file for file in declarations['sources'] if file.startswith('rtl/')]
     top = {'pool-credit-transitions': POOL_TOP,
-           'descriptor-pool-population': DESCRIPTOR_POOL_TOP}.get(args.property_group, TOP)
+           'descriptor-pool-population': DESCRIPTOR_POOL_TOP,
+           'full-stage-discard-witness': LANE_TOP}.get(args.property_group, TOP)
     if top in (POOL_TOP, DESCRIPTOR_POOL_TOP):
         sources += [*declarations['pool'], POOL_HARNESS]
+    elif top == LANE_TOP:
+        sources += ['rtl/multi_egress/tm_ingress_lane.sv', f'formal/multi_egress_ingress/{LANE_TOP}.sv']
     else:
         sources += [*declarations['composed'], POOL_HARNESS, HARNESS]
     headers = [file for file in declarations['headers'] if file.startswith('rtl/')]

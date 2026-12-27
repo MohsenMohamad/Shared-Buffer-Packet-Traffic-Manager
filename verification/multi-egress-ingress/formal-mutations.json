@@ -29,6 +29,17 @@
     "neighbor_latency": 2,
     "neighbor": "The same zero-cell abort at L2 returns the physical descriptor once and clears within the deadline."
   },
+  "full-stage-blocks-discard": {
+    "group": "full-stage-discard-witness",
+    "path": "rtl/multi_egress/tm_ingress_lane.sv",
+    "before": "service_pop = bad_format || word_q != '0 || candidate.stage_room;",
+    "after": "service_pop = (bad_format || word_q != '0 || candidate.stage_room) &&\n                    (!bad_format || candidate.stage_room);",
+    "property": "a_full_stage_still_discards_malformed_beat",
+    "expected_step": 36,
+    "trigger": "At the frozen sealed-capacity component boundary, 32 valid beats close four unwritten cells. The next captured beat terminates a declared 272-byte frame early. On step 36 the old malformed head must be discarded without a stage slot.",
+    "neighbor_latency": 2,
+    "neighbor": "The same full actual stage receives a well-formed next beat at the second latency. It requires a new cell and therefore remains held. This is a sealed component witness, not a composed arbitration claim."
+  },
   "stage-tail-double-removal": {
     "group": "stage-pointers",
     "path": "rtl/multi_egress/tm_ingress_lane.sv",
