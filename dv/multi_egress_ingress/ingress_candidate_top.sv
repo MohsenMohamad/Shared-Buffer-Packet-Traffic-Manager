@@ -118,8 +118,10 @@ module ingress_candidate_top #(
         for (int q = 0; q < N_Q; q++)
             schedule.queues[q] = '{
                 quantum: 13'(MAX_FRAME_BYTES),
-                bucket: '{workload inside {"perf-queue-shape", "perf-dual-shape"},
-                          q % CLASS_COUNT == 0 ? 20'h18000 : 20'h34000, 16'(MAX_FRAME_BYTES)}
+                bucket: '{(workload inside {"perf-queue-shape", "perf-dual-shape"}) ||
+                          (workload == "three_link_overlap" && N_TX == 2 && q == 0),
+                          workload == "three_link_overlap" ? 20'h20000 :
+                          (q % CLASS_COUNT == 0 ? 20'h18000 : 20'h34000), 16'(MAX_FRAME_BYTES)}
             };
 
         uvm_config_db #(virtual ingress_schedule_if)::set(null, "*", "schedule", schedule);

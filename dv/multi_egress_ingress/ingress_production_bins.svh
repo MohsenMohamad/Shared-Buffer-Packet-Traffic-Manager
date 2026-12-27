@@ -3,6 +3,7 @@
         virtual ingress_transport_if transport;
         bit found[string];
         bit descriptor_seen[DESCS];
+        int queued[QUEUES];
         int ports;
 
         function new(string name, uvm_component parent);
@@ -18,6 +19,8 @@
             int rank, returns;
             bit rejected;
             e = item.record;
+            if (e.reset_assertion)
+                queued = '{default:0};
             if (!e.rst_n || !e.old.initialized || !e.old.running)
                 return;
             for (int p = 0; p <= ports; p++) begin
@@ -78,18 +81,33 @@
         function void sample_composition(edge_t e, transport_edge_t tx, packet_edge_t packet_batch, int returns);
             for (int p = 0; p < ports; p++) begin
                 int occupied;
+                dispatch_t old_head;
+                old_head = packet_batch.dispatch[p];
                 for (int s = 0; s < DATA_SLOTS; s++)
                     occupied += int'(tx.old_slots[p][s] != tm_memory_tx_pkg::FREE);
                 if ((|tx.reserved[p]) || (|tx.captured[p]) || (|tx.retired[p]))
                     record($sformatf("tx_slots/%0d/%0b/%0b/%0b/%0b", occupied, (|tx.reserved[p]),
                                      (|tx.captured[p]), (|tx.retired[p]), e.cleanup.present));
                 if (e.queue_append.present && p == int'(e.queue_append.qid) / CLASS_COUNT)
-                    record($sformatf("publication_pop/%0b/%0b/%0d", packet_batch.dispatch[p].present,
+                    record($sformatf("publication_pop/%0b/%0b/%0d", old_head.present,
                                      e.queue_append.mark, returns));
+                if (old_head.present) begin
+                    if (e.queue_append.present && e.queue_append.qid == old_head.qid &&
+                        e.queue_append.descriptor != old_head.descriptor && queued[old_head.qid] == 1)
+                        record("WRITE-PUBLISH-RETURN/publication_with_old_singleton_pop");
+                    queued[old_head.qid]--;
+                end
             end
+            if (e.queue_append.present)
+                queued[e.queue_append.qid]++;
             if (e.link_append.present || tx.link.present || e.cleanup_lookup.present)
                 record($sformatf("link_ports/%0b/%0b/%0b", e.link_append.present,
                                  tx.link.present, e.cleanup_lookup.present));
+            if (e.link_append.present && tx.link.present && e.cleanup_lookup.present &&
+                e.link_append.predecessor != tx.link.address &&
+                e.link_append.predecessor != e.cleanup_lookup.address &&
+                tx.link.address != e.cleanup_lookup.address)
+                record("WRITE-PUBLISH-RETURN/append_with_distinct_tx_and_abort_lookup");
         endfunction
 
         function void report(string path);

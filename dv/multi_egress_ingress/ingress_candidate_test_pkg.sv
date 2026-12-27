@@ -198,6 +198,11 @@ package ingress_candidate_test_pkg;
                 workload = witness;
             end else if (targeted != null) begin
                 targeted.observed = cfg.signals;
+                if (cfg.workload_name inside {"publication_singleton", "three_link_overlap"}) begin
+                    if (component_boundary || observed_bins == null)
+                        `uvm_fatal("COMPOSITION_OVERLAP", "The sequence requires production coverage and TX")
+                    targeted.physical_sink = observed_bins.packets;
+                end
                 if (cfg.workload_name == "native_configuration") begin
                     ingress_native_configuration configuration;
                     if (component_boundary || !$cast(configuration, targeted) ||
@@ -268,6 +273,13 @@ package ingress_candidate_test_pkg;
                     counts.statuses != rejected + workload.ports ||
                     (packet_checker != null && packet_checker.reference.delivered_packets != workload.ports))
                     `uvm_fatal("STATUS_METADATA_REUSE", "Raw rejected headers or their legal successors were lost")
+            end else if (cfg.workload_name inside {"publication_singleton", "three_link_overlap"}) begin
+                string required_hit = cfg.workload_name == "publication_singleton" ?
+                    "WRITE-PUBLISH-RETURN/publication_with_old_singleton_pop" :
+                    "WRITE-PUBLISH-RETURN/append_with_distinct_tx_and_abort_lookup";
+                if (!observed_bins.found.exists(required_hit))
+                    `uvm_fatal("COMPOSITION_OVERLAP", $sformatf("The checked production trace missed %s", required_hit))
+                `uvm_info("COMPOSITION_OVERLAP", required_hit, UVM_LOW)
             end else if (cfg.workload_name inside {"status_depth_pressure", "status_full_pressure"}) begin
                 int expected = workload.ports + RX_DISPOSITION_DEPTH;
                 if (counts.frames != expected || counts.grants != workload.ports ||

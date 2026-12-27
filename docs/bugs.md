@@ -412,3 +412,14 @@ Local elaboration passed for the physical-count, fixed control and
 configurable TX groups. The hosted failure remains available with its
 source identity and diagnostics.
 [Physical-count run](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52015655593)
+
+## TM20 overlap coverage lacked queue and link identities
+
+The production coverage observer recorded whether a publication and
+pop shared an egress. It did not distinguish a pop from the same queue
+or require the old queue to contain exactly one descriptor. The link
+cross likewise counted port enables without comparing the three
+addresses. The new witnesses check same-queue singleton replacement and
+simultaneous append, TX lookup and abort lookup with distinct addresses.
+The independent packet, transport and ingress scoreboards still check
+ordering, link data and delivery. See the [coverage registry](../dv/ingress_preparation/coverage-registry.md).

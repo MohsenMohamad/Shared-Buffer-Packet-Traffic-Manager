@@ -79,7 +79,7 @@ def request(name, event, paths):
         split_only = inputs.get('ingress_split_only') in (True, 'true')
         native_configuration = inputs.get('ingress_native_configuration_only') in (True, 'true')
         if archive_run:
-            patterns = {'ingress-simulation': r'(?:[1-9][0-9]*(?::[1-9][0-9]*)?|directed)',
+            patterns = {'ingress-simulation': r'(?:[1-9][0-9]*(?::[1-9][0-9]*)?|directed|composition)',
                         'ingress-native': r'[1-9][0-9]*:[1-9][0-9]*',
                         'ingress-formal': r'(?:tx-configured|tx-witness|physical-mark)',
                         'ingress-mutations': r'(?:closeout|grants|write|receive|lifetime|tx-due)'}
@@ -211,9 +211,11 @@ def plan(name, event, paths, revisions, root):
             raise ValueError('The split ingress simulation gates must be registered')
         ingress_scans = list(INGRESS_SPLIT_GATES)
         source = event['inputs'].get('ingress_observation_run', '')
-        directed_only = source == 'directed'
+        directed_only = source in ('directed', 'composition')
         if directed_only:
             ingress_scans = []
+            if source == 'composition':
+                blocks = [gate for gate in blocks if gate.startswith(('ingress-sim-store-', 'ingress-sim-ram-'))]
         elif source:
             ingress_archive = source
             if ':' in source:

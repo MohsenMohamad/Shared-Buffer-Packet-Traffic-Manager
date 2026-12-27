@@ -36,6 +36,7 @@ DIRECTED_CASES = ('length_sweep', 'abort_neighbor', 'abort_overlap', *REJECTED_D
 MUTATION_NEIGHBORS = ('mutation_idle_disabled', 'mutation_idle_run', 'mutation_reject_only', 'mutation_cursor_last',
                       'admission_rank_hole', 'admission_precedence', 'multicell_release')
 NATIVE_CONFIGURATION = 'native_configuration'
+COMPOSITION_DIRECTED_CASES = ('publication_singleton', 'three_link_overlap')
 CLOSURE_DIRECTED_CASES = ('status_depth_pressure', 'format_lifetime', 'status_full_pressure', 'reset_staging_reuse')
 SUPPLEMENTAL_PERFORMANCE = {
     'primary': ('perf-offset', 'perf-independent', 'perf-rotate', 'perf-stall',
@@ -281,8 +282,9 @@ def simulate(run, args, executable, name, workload, seed, edges, replay=None, re
 
 def cases(args, registry, boundary, profile):
     long_run = registry['long_contention']
-    if args.workload == 'qualification_witnesses':
-        for workload in CLOSURE_DIRECTED_CASES:
+    if args.workload in ('qualification_witnesses', 'composition_witnesses'):
+        witnesses = CLOSURE_DIRECTED_CASES if args.workload == 'qualification_witnesses' else COMPOSITION_DIRECTED_CASES
+        for workload in witnesses:
             yield workload, 17, 1, False
         return
     if args.supplemental_performance:
@@ -298,7 +300,8 @@ def cases(args, registry, boundary, profile):
         for workload in REJECTED_DRAIN_CASES:
             yield workload, 17, 1, False
         return
-    if args.workload in (*DIRECTED_CASES, *MUTATION_NEIGHBORS, *CLOSURE_DIRECTED_CASES, NATIVE_CONFIGURATION):
+    if args.workload in (*DIRECTED_CASES, *MUTATION_NEIGHBORS, *CLOSURE_DIRECTED_CASES,
+                         *COMPOSITION_DIRECTED_CASES, NATIVE_CONFIGURATION):
         yield args.workload, 17, 1, False
         return
     if args.workload in TARGETED_CASES:
@@ -430,7 +433,8 @@ def main(argv=None):
     parser.add_argument('--boundary', choices=registry['boundaries'])
     parser.add_argument('--workload', choices=[*registry['workloads'], *DIRECTED_CASES, *MUTATION_NEIGHBORS,
                                                *CLOSURE_DIRECTED_CASES,
-                                               *TARGETED_CASES, NATIVE_CONFIGURATION, 'qualification_witnesses',
+                                               *TARGETED_CASES, *COMPOSITION_DIRECTED_CASES, NATIVE_CONFIGURATION,
+                                               'qualification_witnesses', 'composition_witnesses',
                                                'closure_hazards', 'rejected_drain_pair'])
     parser.add_argument('--seed', type=int, choices=[*registry['seeds'], long_run['seed']])
     parser.add_argument('--smoke', action='store_true')
@@ -527,9 +531,14 @@ def main(argv=None):
         args.profile = 'primary'
     if (args.smoke or args.directed) and (args.workload or args.seed or (args.smoke and args.directed)):
         parser.error('Select one registered smoke, directed, or individual case')
-    if ((args.workload in (*DIRECTED_CASES, *MUTATION_NEIGHBORS, *CLOSURE_DIRECTED_CASES, 'rejected_drain_pair') or
+    if ((args.workload in (*DIRECTED_CASES, *MUTATION_NEIGHBORS, *CLOSURE_DIRECTED_CASES,
+                          *COMPOSITION_DIRECTED_CASES, 'rejected_drain_pair', 'composition_witnesses') or
          (args.workload and args.workload.endswith('_directed'))) and args.seed):
         parser.error('Directed witnesses use seed 17')
+
+    if args.workload in (*COMPOSITION_DIRECTED_CASES, 'composition_witnesses'):
+        if args.boundary not in ('external-ram', 'store'):
+            parser.error('Composition witnesses require external-ram or store')
 
     if args.workload and 'primary_prefix' in args.workload:
         if args.profile not in (None, 'primary'):

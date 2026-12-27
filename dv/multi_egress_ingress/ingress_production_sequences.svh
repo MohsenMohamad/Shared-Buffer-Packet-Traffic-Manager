@@ -252,6 +252,68 @@
         endtask
     endclass
 
+    class ingress_composition_overlaps extends ingress_targeted_workload;
+        function new(string name = "ingress_composition_overlaps");
+            super.new(name);
+        endfunction
+
+        task lookup_epoch(ingress_ecn_plan plan, int phase_offset);
+            int tx_start;
+            begin_targets();
+            sample_edge('1);
+            if (ports == 2) begin
+                // The first binding consumes the full queue-zero bucket.
+                // The next 65-byte binding must wait for 33 refill edges.
+                send_tail(0, 0, max_frame, plan, 1, 0, 0);
+                wait_old_owner(0, plan.tag_seed ^ 16'd1, 0);
+                sample_edge('1);
+                if (!physical_sink.pins.dispatch[0].present || physical_sink.pins.dispatch[0].qid != 0)
+                    `uvm_fatal("LOOKUP_SETUP", "The warm-up frame did not debit the shaped queue")
+                send_tail(1, 0, 65, plan, 2, 0, 0);
+                repeat (phase_offset - 9)
+                    sample_edge('1);
+            end else
+                tx_start = phase_offset - 7;
+
+            // RX0 commits two words before its early TLAST. RX1 appends
+            // a different chain while the old abort head is being reclaimed.
+            for (int tick = 0; tick <= 24; tick++) begin
+                offers = '0;
+                if (tick < 16)
+                    offers[0] = wire_word(192, tick, plan, 3, 0, 1);
+                if (tick == 17) begin
+                    offers[0] = wire_word(192, 16, plan, 3, 0, 1);
+                    offers[0].beat.last = 1;
+                end
+                if (tick inside {[9:17]})
+                    offers[1] = wire_word(65, tick - 9, plan, 4, 0, CLASS_COUNT);
+                if (ports == 4 && tick >= tx_start && tick < tx_start + 9)
+                    offers[2] = wire_word(65, tick - tx_start, plan, 2, 0, 0);
+                sample_edge('1);
+            end
+            stop_when_drained(128);
+        endtask
+
+        task body();
+            ingress_ecn_plan plan = new;
+            plan.tag_seed = 16'h29d3;
+            plan.payload_seed = 32'h68b3d92f;
+            if (workload_name == "publication_singleton") begin
+                begin_targets();
+                sample_edge('1);
+                for (int beat = 0; beat < 8; beat++) begin
+                    offers[0] = wire_word(60, beat, plan, 0, 0, 1);
+                    offers[1] = wire_word(60, beat, plan, 1, 0, 1);
+                    sample_edge('1);
+                end
+                offers = '0;
+                stop_when_drained(96);
+            end else
+                for (int phase_offset = 11; phase_offset <= 18; phase_offset++)
+                    lookup_epoch(plan, phase_offset);
+        endtask
+    endclass
+
     class ingress_reset_staging_reuse extends ingress_targeted_workload;
         function new(string name = "ingress_reset_staging_reuse");
             super.new(name);
@@ -503,6 +565,10 @@
             end
             "reset_staging_reuse": begin
                 ingress_reset_staging_reuse seq = new;
+                return seq;
+            end
+            "publication_singleton", "three_link_overlap": begin
+                ingress_composition_overlaps seq = new;
                 return seq;
             end
             "multicell_release": begin
