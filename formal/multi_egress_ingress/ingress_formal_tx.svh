@@ -96,6 +96,29 @@
         end
     end
 
+    // These boundary properties leave ownership of the buffered chain and
+    // its oldest slot to the separate composed transport proof.
+    if (CHECK_GROUP inside {42, 43}) begin : g_tx_output_boundary
+        for (genvar p = 0; p < N_TX; p++) begin : g_lane
+            wire accepted = egress[p].valid && egress_ready[p];
+            if (CHECK_GROUP == 42) begin : g_return
+                always @(posedge clk) if (history && rst_n) begin
+                    a_physical_return_requires_accept: assert (
+                        !(dut.pooled.tx_present[p] || dut.pooled.tx_final[p]) || accepted);
+                    c_stalled_last_beat: cover (egress[p].valid && !egress_ready[p] && egress[p].beat.last);
+                    c_accepted_last_beat: cover (accepted && egress[p].beat.last);
+                end
+            end else begin : g_presentation
+                wire head_available = active && dut.pooled.system.active_owner[p].present &&
+                    dut.pooled.system.controller.g_tx[p].slots.head_buffered;
+                always @(posedge clk) if (history && rst_n) begin
+                    a_tx_offer_when_head_available: assert (egress[p].valid == head_available);
+                    c_present_buffered_head_while_stalled: cover (head_available && !egress_ready[p]);
+                end
+            end
+        end
+    end
+
     if (CHECK_GROUP inside {5, 25, 36, 39, 40}) begin : g_composed_tx
         import tm_memory_tx_pkg::*;
         typedef struct packed {

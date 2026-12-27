@@ -439,3 +439,13 @@ build stopped before compilation because its source allowlist did not
 include the composed datapath file that drives idle. That exact
 registered source is now allowed for the disposable copy.
 [Initial scoped run](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52064958558)
+
+## TM20 arithmetic stimuli reached service before the intended detector
+
+The protected-minimum and alpha-rounding faults changed the discard bit
+on the first decision edge. The frozen scoreboard samples service before
+checking the decision and therefore reported `SERVICE`. Both controls
+and adjacent-boundary neighbors passed. The revised activating headers
+terminate early, so both outcomes must discard while the arithmetic
+decision still differs. The original results carry no qualification
+credit. [Arithmetic trial](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52065796037)

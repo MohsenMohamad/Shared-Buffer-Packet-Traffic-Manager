@@ -26,6 +26,8 @@ PROPERTY_GROUP = {
     'tx-configured-witness': 39,
     'tx-due-slot-detector': 40,
     'write-offer-choice': 41,
+    'tx-return-acceptance': 42,
+    'tx-output-presentation': 43,
 }
 TOP = 'ingress_production_formal'
 HARNESS = f'formal/multi_egress_ingress/{TOP}.sv'

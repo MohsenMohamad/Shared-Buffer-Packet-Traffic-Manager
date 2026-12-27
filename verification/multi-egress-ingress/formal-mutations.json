@@ -45,5 +45,27 @@
     "trigger": "A legal packet issues a physical read at step 17 and the L1 due response selects the wrong slot at step 18.",
     "neighbor_latency": 2,
     "neighbor": "A legal L2 read uses the unmodified two-edge route with the same configured TX detector."
+  },
+  "return-held-final": {
+    "group": "tx-return-acceptance",
+    "path": "rtl/multi_egress/tm_memory_tx.sv",
+    "before": "    tm_tx_returns #(.N_TX(N_TX), .cell_id_t(cell_id_t), .qid_t(qid_t), .desc_id_t(desc_id_t)) returns (\n        .accepted_cell_final(cell_final), .accept, .cell_address(retiring_address),",
+    "after": "    logic [N_TX-1:0] false_return;\n    for (genvar p = 0; p < N_TX; p++) begin : g_false_return\n        assign false_return[p] = MEM_RD_LATENCY == 1 && egress[p].valid &&\n                                 egress[p].beat.last && !egress_ready[p];\n    end\n\n    tm_tx_returns #(.N_TX(N_TX), .cell_id_t(cell_id_t), .qid_t(qid_t), .desc_id_t(desc_id_t)) returns (\n        .accepted_cell_final(cell_final | false_return), .accept, .cell_address(retiring_address),",
+    "property": "a_physical_return_requires_accept",
+    "expected_step": 26,
+    "trigger": "After the earliest small/L1 response and seven accepted beats, the minimum-size packet presents a held final beat on step 26. The mutated pool return asserts without acceptance.",
+    "neighbor_latency": 2,
+    "neighbor": "The same held and accepted final cases at L2 keep physical returns acceptance-qualified."
+  },
+  "ready-gated-presentation": {
+    "group": "tx-output-presentation",
+    "path": "rtl/multi_egress/tm_memory_tx.sv",
+    "before": ".clk, .rst_n, .eligible(beat_eligible), .ready(egress_ready[lane]),",
+    "after": ".clk, .rst_n, .eligible(beat_eligible && (MEM_RD_LATENCY != 1 || egress_ready[lane])), .ready(egress_ready[lane]),",
+    "property": "a_tx_offer_when_head_available",
+    "expected_step": 19,
+    "trigger": "The first L1 response at step 18 fills the head for step 19. A stalled sink must still see that earliest valid offer.",
+    "neighbor_latency": 2,
+    "neighbor": "At L2 the buffered head remains visible to a stalled sink on the first eligible edge."
   }
 }

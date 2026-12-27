@@ -337,15 +337,24 @@
                 send_tail(0, 0, 60, plan, 1, 0, 1);
                 wait_old_owner(1, plan.tag_seed ^ 16'd1, 0);
             end
-            for (int beat = 0; beat < (length + 7) / 8; beat++) begin
-                offers[0] = wire_word(length, beat, plan, 2, 0, 0);
-                sample_edge();
-                if (beat == 1 && (!observed.pins.decision[0].present || observed.pins.decision[0].qid != 0 ||
-                    observed.pins.old.pool.unreserved != (alpha_case ? 15 : 16) ||
-                    observed.pins.reserve[0].present != (!alpha_case || neighbor)))
-                    `uvm_fatal("ADMISSION_ARITHMETIC", "The legal request missed its frozen arithmetic boundary")
+            offers[0] = wire_word(length, 0, plan, 2, 0, 0);
+            if (!neighbor)
+                offers[0].beat.last = 1;
+            sample_edge();
+            offers[0] = neighbor ? wire_word(length, 1, plan, 2, 0, 0) : ingress_t'('0);
+            sample_edge();
+            if (!observed.pins.decision[0].present || observed.pins.decision[0].qid != 0 ||
+                observed.pins.old.pool.unreserved != (alpha_case ? 15 : 16) ||
+                observed.pins.reserve[0].present != (!alpha_case || neighbor) ||
+                observed.pins.discard[0] != !neighbor)
+                `uvm_fatal("ADMISSION_ARITHMETIC", "The source missed its frozen arithmetic boundary")
+            if (neighbor)
+                send_tail(0, 2, length, plan, 2, 0, 0);
+            else if (!alpha_case) begin
+                repeat (8)
+                    sample_edge();
+                send_tail(0, 0, 60, plan, 3, 0, 1);
             end
-            offers = '0;
             stop_when_drained(96);
         endtask
     endclass

@@ -1465,6 +1465,14 @@
       "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
       "effective_tree": "7e202d81f54075ca52b4152b194c2c97ed1436d2",
       "detector_record": "PUBLICATION edge=15"
+    },
+    "idle-with-live-pool-ownership": {
+      "run": 52065520506,
+      "artifact": 17957668616,
+      "dv_revision": "a0cc341e238d1593a92a012e4a52e684a74f71e5",
+      "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+      "effective_tree": "edded5d15b37f9a1a68571215f0cb17991131528",
+      "detector_record": "SHUTDOWN_ACCOUNTING edge=16"
     }
   },
   "configured_tx_formal": {
@@ -4247,5 +4255,742 @@
       "D",
       "C"
     ]
+  },
+  "functional_with_physical_composition": {
+    "run": 52064766449,
+    "baseline_run": 51047671218,
+    "extension_run": 52063249850,
+    "configurations": {
+      "store-primary-l1": {
+        "dv_revision": "8f0031eb5c0612cdb9b750e21f76f49ea63e3e5b",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "609aeccb5137e22826585b2ccce7c0daf03b817d",
+        "artifact": 17958506891,
+        "inputs": 137,
+        "execution": "PASS",
+        "coverage": "HOLD",
+        "measurements": {
+          "D": {
+            "raw_required": 296,
+            "raw_missing": 32,
+            "applicable_required": 284,
+            "applicable_missing": 20
+          },
+          "R": {
+            "raw_required": 350,
+            "raw_missing": 2,
+            "applicable_required": 348,
+            "applicable_missing": 0
+          },
+          "C": {
+            "raw_required": 1017,
+            "raw_missing": 26,
+            "applicable_required": 1012,
+            "applicable_missing": 21
+          }
+        },
+        "open_identities": {
+          "D": [
+            "BASELINE/cleanup 0,0,1,1",
+            "BASELINE/status_completion 8,2,0,0",
+            "FMT-LIFETIME/drain_order/0/0/3",
+            "FMT-LIFETIME/drain_order/1/2/3",
+            "FMT-LIFETIME/drain_order/3/2/1",
+            "FMT-LIFETIME/drain_order/3/2/2",
+            "FMT-LIFETIME/drain_order/3/2/3",
+            "FMT-LIFETIME/drain_order/4/2/1",
+            "FMT-LIFETIME/drain_order/4/2/2",
+            "FMT-LIFETIME/drain_order/4/2/3",
+            "FMT-LIFETIME/material/0/1/0/1",
+            "FMT-LIFETIME/material/0/1/1/1",
+            "FMT-LIFETIME/material/0/1/1/2",
+            "FMT-LIFETIME/material/1/1/0/1",
+            "FMT-LIFETIME/material/1/1/1/1",
+            "FMT-LIFETIME/material/1/1/1/2",
+            "FMT-LIFETIME/material/2/1/0/1",
+            "FMT-LIFETIME/material/2/1/0/2",
+            "FMT-LIFETIME/material/2/1/1/1",
+            "FMT-LIFETIME/material/2/1/1/2"
+          ],
+          "R": [],
+          "C": [
+            "FMT-LIFETIME/drain_order/0/0/3",
+            "FMT-LIFETIME/drain_order/1/1/3",
+            "FMT-LIFETIME/drain_order/1/2/3",
+            "FMT-LIFETIME/drain_order/3/0/3",
+            "FMT-LIFETIME/drain_order/3/1/3",
+            "FMT-LIFETIME/drain_order/3/2/1",
+            "FMT-LIFETIME/drain_order/3/2/2",
+            "FMT-LIFETIME/drain_order/3/2/3",
+            "FMT-LIFETIME/drain_order/4/0/3",
+            "FMT-LIFETIME/drain_order/4/1/3",
+            "FMT-LIFETIME/drain_order/4/2/3",
+            "FMT-LIFETIME/material/0/1/0/1",
+            "FMT-LIFETIME/material/0/1/1/0",
+            "FMT-LIFETIME/material/0/1/1/1",
+            "FMT-LIFETIME/material/0/1/1/2",
+            "FMT-LIFETIME/material/1/1/0/1",
+            "FMT-LIFETIME/material/1/1/1/0",
+            "FMT-LIFETIME/material/1/1/1/1",
+            "FMT-LIFETIME/material/2/1/0/1",
+            "FMT-LIFETIME/material/2/1/1/0",
+            "FMT-LIFETIME/material/2/1/1/1"
+          ]
+        }
+      },
+      "external-ram-primary-l2": {
+        "dv_revision": "8f0031eb5c0612cdb9b750e21f76f49ea63e3e5b",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "609aeccb5137e22826585b2ccce7c0daf03b817d",
+        "artifact": 17958432263,
+        "inputs": 137,
+        "execution": "PASS",
+        "coverage": "HOLD",
+        "measurements": {
+          "D": {
+            "raw_required": 296,
+            "raw_missing": 32,
+            "applicable_required": 284,
+            "applicable_missing": 20
+          },
+          "R": {
+            "raw_required": 350,
+            "raw_missing": 2,
+            "applicable_required": 348,
+            "applicable_missing": 0
+          },
+          "C": {
+            "raw_required": 1017,
+            "raw_missing": 26,
+            "applicable_required": 1012,
+            "applicable_missing": 21
+          }
+        },
+        "open_identities": {
+          "D": [
+            "BASELINE/cleanup 0,0,1,1",
+            "BASELINE/status_completion 8,2,0,0",
+            "FMT-LIFETIME/drain_order/0/0/3",
+            "FMT-LIFETIME/drain_order/1/2/3",
+            "FMT-LIFETIME/drain_order/3/2/1",
+            "FMT-LIFETIME/drain_order/3/2/2",
+            "FMT-LIFETIME/drain_order/3/2/3",
+            "FMT-LIFETIME/drain_order/4/2/1",
+            "FMT-LIFETIME/drain_order/4/2/2",
+            "FMT-LIFETIME/drain_order/4/2/3",
+            "FMT-LIFETIME/material/0/1/0/1",
+            "FMT-LIFETIME/material/0/1/1/1",
+            "FMT-LIFETIME/material/0/1/1/2",
+            "FMT-LIFETIME/material/1/1/0/1",
+            "FMT-LIFETIME/material/1/1/1/1",
+            "FMT-LIFETIME/material/1/1/1/2",
+            "FMT-LIFETIME/material/2/1/0/1",
+            "FMT-LIFETIME/material/2/1/0/2",
+            "FMT-LIFETIME/material/2/1/1/1",
+            "FMT-LIFETIME/material/2/1/1/2"
+          ],
+          "R": [],
+          "C": [
+            "FMT-LIFETIME/drain_order/0/0/3",
+            "FMT-LIFETIME/drain_order/1/1/3",
+            "FMT-LIFETIME/drain_order/1/2/3",
+            "FMT-LIFETIME/drain_order/3/0/3",
+            "FMT-LIFETIME/drain_order/3/1/3",
+            "FMT-LIFETIME/drain_order/3/2/1",
+            "FMT-LIFETIME/drain_order/3/2/2",
+            "FMT-LIFETIME/drain_order/3/2/3",
+            "FMT-LIFETIME/drain_order/4/0/3",
+            "FMT-LIFETIME/drain_order/4/1/3",
+            "FMT-LIFETIME/drain_order/4/2/3",
+            "FMT-LIFETIME/material/0/1/0/1",
+            "FMT-LIFETIME/material/0/1/1/0",
+            "FMT-LIFETIME/material/0/1/1/1",
+            "FMT-LIFETIME/material/0/1/1/2",
+            "FMT-LIFETIME/material/1/1/0/1",
+            "FMT-LIFETIME/material/1/1/1/0",
+            "FMT-LIFETIME/material/1/1/1/1",
+            "FMT-LIFETIME/material/2/1/0/1",
+            "FMT-LIFETIME/material/2/1/1/0",
+            "FMT-LIFETIME/material/2/1/1/1"
+          ]
+        }
+      },
+      "store-small-l2": {
+        "dv_revision": "8f0031eb5c0612cdb9b750e21f76f49ea63e3e5b",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "609aeccb5137e22826585b2ccce7c0daf03b817d",
+        "artifact": 17958336126,
+        "inputs": 134,
+        "execution": "PASS",
+        "coverage": "HOLD",
+        "measurements": {
+          "D": {
+            "raw_required": 249,
+            "raw_missing": 25,
+            "applicable_required": 237,
+            "applicable_missing": 13
+          },
+          "R": {
+            "raw_required": 223,
+            "raw_missing": 2,
+            "applicable_required": 221,
+            "applicable_missing": 0
+          },
+          "C": {
+            "raw_required": 674,
+            "raw_missing": 19,
+            "applicable_required": 669,
+            "applicable_missing": 14
+          }
+        },
+        "open_identities": {
+          "D": [
+            "BASELINE/cleanup 0,0,1,1",
+            "CAP-STAGE-STATUS/status_full_exchange",
+            "CAP-STAGE-STATUS/status_full_hold",
+            "FMT-LIFETIME/drain_order/0/0/3",
+            "FMT-LIFETIME/drain_order/1/2/3",
+            "FMT-LIFETIME/drain_order/3/2/3",
+            "FMT-LIFETIME/drain_order/4/2/3",
+            "FMT-LIFETIME/material/0/1/0/1",
+            "FMT-LIFETIME/material/0/1/1/1",
+            "FMT-LIFETIME/material/0/1/1/2",
+            "FMT-LIFETIME/material/1/1/0/1",
+            "FMT-LIFETIME/material/1/1/1/1",
+            "FMT-LIFETIME/material/1/1/1/2"
+          ],
+          "R": [],
+          "C": [
+            "FMT-LIFETIME/drain_order/1/1/3",
+            "FMT-LIFETIME/drain_order/1/2/3",
+            "FMT-LIFETIME/drain_order/2/0/3",
+            "FMT-LIFETIME/drain_order/3/0/3",
+            "FMT-LIFETIME/drain_order/3/1/3",
+            "FMT-LIFETIME/drain_order/3/2/3",
+            "FMT-LIFETIME/drain_order/4/0/3",
+            "FMT-LIFETIME/drain_order/4/1/3",
+            "FMT-LIFETIME/drain_order/4/2/3",
+            "FMT-LIFETIME/material/0/1/0/1",
+            "FMT-LIFETIME/material/0/1/1/1",
+            "FMT-LIFETIME/material/0/1/1/2",
+            "FMT-LIFETIME/material/1/1/0/1",
+            "FMT-LIFETIME/material/1/1/1/1"
+          ]
+        }
+      },
+      "external-ram-primary-l1": {
+        "dv_revision": "8f0031eb5c0612cdb9b750e21f76f49ea63e3e5b",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "609aeccb5137e22826585b2ccce7c0daf03b817d",
+        "artifact": 17958122981,
+        "inputs": 137,
+        "execution": "PASS",
+        "coverage": "HOLD",
+        "measurements": {
+          "D": {
+            "raw_required": 296,
+            "raw_missing": 32,
+            "applicable_required": 284,
+            "applicable_missing": 20
+          },
+          "R": {
+            "raw_required": 350,
+            "raw_missing": 2,
+            "applicable_required": 348,
+            "applicable_missing": 0
+          },
+          "C": {
+            "raw_required": 1017,
+            "raw_missing": 26,
+            "applicable_required": 1012,
+            "applicable_missing": 21
+          }
+        },
+        "open_identities": {
+          "D": [
+            "BASELINE/cleanup 0,0,1,1",
+            "BASELINE/status_completion 8,2,0,0",
+            "FMT-LIFETIME/drain_order/0/0/3",
+            "FMT-LIFETIME/drain_order/1/2/3",
+            "FMT-LIFETIME/drain_order/3/2/1",
+            "FMT-LIFETIME/drain_order/3/2/2",
+            "FMT-LIFETIME/drain_order/3/2/3",
+            "FMT-LIFETIME/drain_order/4/2/1",
+            "FMT-LIFETIME/drain_order/4/2/2",
+            "FMT-LIFETIME/drain_order/4/2/3",
+            "FMT-LIFETIME/material/0/1/0/1",
+            "FMT-LIFETIME/material/0/1/1/1",
+            "FMT-LIFETIME/material/0/1/1/2",
+            "FMT-LIFETIME/material/1/1/0/1",
+            "FMT-LIFETIME/material/1/1/1/1",
+            "FMT-LIFETIME/material/1/1/1/2",
+            "FMT-LIFETIME/material/2/1/0/1",
+            "FMT-LIFETIME/material/2/1/0/2",
+            "FMT-LIFETIME/material/2/1/1/1",
+            "FMT-LIFETIME/material/2/1/1/2"
+          ],
+          "R": [],
+          "C": [
+            "FMT-LIFETIME/drain_order/0/0/3",
+            "FMT-LIFETIME/drain_order/1/1/3",
+            "FMT-LIFETIME/drain_order/1/2/3",
+            "FMT-LIFETIME/drain_order/3/0/3",
+            "FMT-LIFETIME/drain_order/3/1/3",
+            "FMT-LIFETIME/drain_order/3/2/1",
+            "FMT-LIFETIME/drain_order/3/2/2",
+            "FMT-LIFETIME/drain_order/3/2/3",
+            "FMT-LIFETIME/drain_order/4/0/3",
+            "FMT-LIFETIME/drain_order/4/1/3",
+            "FMT-LIFETIME/drain_order/4/2/3",
+            "FMT-LIFETIME/material/0/1/0/1",
+            "FMT-LIFETIME/material/0/1/1/0",
+            "FMT-LIFETIME/material/0/1/1/1",
+            "FMT-LIFETIME/material/0/1/1/2",
+            "FMT-LIFETIME/material/1/1/0/1",
+            "FMT-LIFETIME/material/1/1/1/0",
+            "FMT-LIFETIME/material/1/1/1/1",
+            "FMT-LIFETIME/material/2/1/0/1",
+            "FMT-LIFETIME/material/2/1/1/0",
+            "FMT-LIFETIME/material/2/1/1/1"
+          ]
+        }
+      },
+      "store-primary-l2": {
+        "dv_revision": "8f0031eb5c0612cdb9b750e21f76f49ea63e3e5b",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "609aeccb5137e22826585b2ccce7c0daf03b817d",
+        "artifact": 17957973964,
+        "inputs": 137,
+        "execution": "PASS",
+        "coverage": "HOLD",
+        "measurements": {
+          "D": {
+            "raw_required": 296,
+            "raw_missing": 32,
+            "applicable_required": 284,
+            "applicable_missing": 20
+          },
+          "R": {
+            "raw_required": 350,
+            "raw_missing": 2,
+            "applicable_required": 348,
+            "applicable_missing": 0
+          },
+          "C": {
+            "raw_required": 1017,
+            "raw_missing": 26,
+            "applicable_required": 1012,
+            "applicable_missing": 21
+          }
+        },
+        "open_identities": {
+          "D": [
+            "BASELINE/cleanup 0,0,1,1",
+            "BASELINE/status_completion 8,2,0,0",
+            "FMT-LIFETIME/drain_order/0/0/3",
+            "FMT-LIFETIME/drain_order/1/2/3",
+            "FMT-LIFETIME/drain_order/3/2/1",
+            "FMT-LIFETIME/drain_order/3/2/2",
+            "FMT-LIFETIME/drain_order/3/2/3",
+            "FMT-LIFETIME/drain_order/4/2/1",
+            "FMT-LIFETIME/drain_order/4/2/2",
+            "FMT-LIFETIME/drain_order/4/2/3",
+            "FMT-LIFETIME/material/0/1/0/1",
+            "FMT-LIFETIME/material/0/1/1/1",
+            "FMT-LIFETIME/material/0/1/1/2",
+            "FMT-LIFETIME/material/1/1/0/1",
+            "FMT-LIFETIME/material/1/1/1/1",
+            "FMT-LIFETIME/material/1/1/1/2",
+            "FMT-LIFETIME/material/2/1/0/1",
+            "FMT-LIFETIME/material/2/1/0/2",
+            "FMT-LIFETIME/material/2/1/1/1",
+            "FMT-LIFETIME/material/2/1/1/2"
+          ],
+          "R": [],
+          "C": [
+            "FMT-LIFETIME/drain_order/0/0/3",
+            "FMT-LIFETIME/drain_order/1/1/3",
+            "FMT-LIFETIME/drain_order/1/2/3",
+            "FMT-LIFETIME/drain_order/3/0/3",
+            "FMT-LIFETIME/drain_order/3/1/3",
+            "FMT-LIFETIME/drain_order/3/2/1",
+            "FMT-LIFETIME/drain_order/3/2/2",
+            "FMT-LIFETIME/drain_order/3/2/3",
+            "FMT-LIFETIME/drain_order/4/0/3",
+            "FMT-LIFETIME/drain_order/4/1/3",
+            "FMT-LIFETIME/drain_order/4/2/3",
+            "FMT-LIFETIME/material/0/1/0/1",
+            "FMT-LIFETIME/material/0/1/1/0",
+            "FMT-LIFETIME/material/0/1/1/1",
+            "FMT-LIFETIME/material/0/1/1/2",
+            "FMT-LIFETIME/material/1/1/0/1",
+            "FMT-LIFETIME/material/1/1/1/0",
+            "FMT-LIFETIME/material/1/1/1/1",
+            "FMT-LIFETIME/material/2/1/0/1",
+            "FMT-LIFETIME/material/2/1/1/0",
+            "FMT-LIFETIME/material/2/1/1/1"
+          ]
+        }
+      },
+      "external-ram-small-l1": {
+        "dv_revision": "8f0031eb5c0612cdb9b750e21f76f49ea63e3e5b",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "609aeccb5137e22826585b2ccce7c0daf03b817d",
+        "artifact": 17957599814,
+        "inputs": 134,
+        "execution": "PASS",
+        "coverage": "HOLD",
+        "measurements": {
+          "D": {
+            "raw_required": 249,
+            "raw_missing": 25,
+            "applicable_required": 237,
+            "applicable_missing": 13
+          },
+          "R": {
+            "raw_required": 223,
+            "raw_missing": 2,
+            "applicable_required": 221,
+            "applicable_missing": 0
+          },
+          "C": {
+            "raw_required": 674,
+            "raw_missing": 18,
+            "applicable_required": 669,
+            "applicable_missing": 13
+          }
+        },
+        "open_identities": {
+          "D": [
+            "BASELINE/cleanup 0,0,1,1",
+            "CAP-STAGE-STATUS/status_full_exchange",
+            "CAP-STAGE-STATUS/status_full_hold",
+            "FMT-LIFETIME/drain_order/0/0/3",
+            "FMT-LIFETIME/drain_order/1/2/3",
+            "FMT-LIFETIME/drain_order/3/2/3",
+            "FMT-LIFETIME/drain_order/4/2/3",
+            "FMT-LIFETIME/material/0/1/0/1",
+            "FMT-LIFETIME/material/0/1/1/1",
+            "FMT-LIFETIME/material/0/1/1/2",
+            "FMT-LIFETIME/material/1/1/0/1",
+            "FMT-LIFETIME/material/1/1/1/1",
+            "FMT-LIFETIME/material/1/1/1/2"
+          ],
+          "R": [],
+          "C": [
+            "FMT-LIFETIME/drain_order/1/1/3",
+            "FMT-LIFETIME/drain_order/1/2/3",
+            "FMT-LIFETIME/drain_order/2/0/3",
+            "FMT-LIFETIME/drain_order/3/0/3",
+            "FMT-LIFETIME/drain_order/3/1/3",
+            "FMT-LIFETIME/drain_order/3/2/3",
+            "FMT-LIFETIME/drain_order/4/0/3",
+            "FMT-LIFETIME/drain_order/4/1/3",
+            "FMT-LIFETIME/drain_order/4/2/3",
+            "FMT-LIFETIME/material/0/1/0/1",
+            "FMT-LIFETIME/material/0/1/1/1",
+            "FMT-LIFETIME/material/1/1/0/1",
+            "FMT-LIFETIME/material/1/1/1/1"
+          ]
+        }
+      },
+      "store-small-l1": {
+        "dv_revision": "8f0031eb5c0612cdb9b750e21f76f49ea63e3e5b",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "609aeccb5137e22826585b2ccce7c0daf03b817d",
+        "artifact": 17957404391,
+        "inputs": 134,
+        "execution": "PASS",
+        "coverage": "HOLD",
+        "measurements": {
+          "D": {
+            "raw_required": 249,
+            "raw_missing": 25,
+            "applicable_required": 237,
+            "applicable_missing": 13
+          },
+          "R": {
+            "raw_required": 223,
+            "raw_missing": 2,
+            "applicable_required": 221,
+            "applicable_missing": 0
+          },
+          "C": {
+            "raw_required": 674,
+            "raw_missing": 18,
+            "applicable_required": 669,
+            "applicable_missing": 13
+          }
+        },
+        "open_identities": {
+          "D": [
+            "BASELINE/cleanup 0,0,1,1",
+            "CAP-STAGE-STATUS/status_full_exchange",
+            "CAP-STAGE-STATUS/status_full_hold",
+            "FMT-LIFETIME/drain_order/0/0/3",
+            "FMT-LIFETIME/drain_order/1/2/3",
+            "FMT-LIFETIME/drain_order/3/2/3",
+            "FMT-LIFETIME/drain_order/4/2/3",
+            "FMT-LIFETIME/material/0/1/0/1",
+            "FMT-LIFETIME/material/0/1/1/1",
+            "FMT-LIFETIME/material/0/1/1/2",
+            "FMT-LIFETIME/material/1/1/0/1",
+            "FMT-LIFETIME/material/1/1/1/1",
+            "FMT-LIFETIME/material/1/1/1/2"
+          ],
+          "R": [],
+          "C": [
+            "FMT-LIFETIME/drain_order/1/1/3",
+            "FMT-LIFETIME/drain_order/1/2/3",
+            "FMT-LIFETIME/drain_order/2/0/3",
+            "FMT-LIFETIME/drain_order/3/0/3",
+            "FMT-LIFETIME/drain_order/3/1/3",
+            "FMT-LIFETIME/drain_order/3/2/3",
+            "FMT-LIFETIME/drain_order/4/0/3",
+            "FMT-LIFETIME/drain_order/4/1/3",
+            "FMT-LIFETIME/drain_order/4/2/3",
+            "FMT-LIFETIME/material/0/1/0/1",
+            "FMT-LIFETIME/material/0/1/1/1",
+            "FMT-LIFETIME/material/1/1/0/1",
+            "FMT-LIFETIME/material/1/1/1/1"
+          ]
+        }
+      },
+      "external-ram-small-l2": {
+        "dv_revision": "8f0031eb5c0612cdb9b750e21f76f49ea63e3e5b",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "609aeccb5137e22826585b2ccce7c0daf03b817d",
+        "artifact": 17956894883,
+        "inputs": 134,
+        "execution": "PASS",
+        "coverage": "HOLD",
+        "measurements": {
+          "D": {
+            "raw_required": 249,
+            "raw_missing": 25,
+            "applicable_required": 237,
+            "applicable_missing": 13
+          },
+          "R": {
+            "raw_required": 223,
+            "raw_missing": 2,
+            "applicable_required": 221,
+            "applicable_missing": 0
+          },
+          "C": {
+            "raw_required": 674,
+            "raw_missing": 19,
+            "applicable_required": 669,
+            "applicable_missing": 14
+          }
+        },
+        "open_identities": {
+          "D": [
+            "BASELINE/cleanup 0,0,1,1",
+            "CAP-STAGE-STATUS/status_full_exchange",
+            "CAP-STAGE-STATUS/status_full_hold",
+            "FMT-LIFETIME/drain_order/0/0/3",
+            "FMT-LIFETIME/drain_order/1/2/3",
+            "FMT-LIFETIME/drain_order/3/2/3",
+            "FMT-LIFETIME/drain_order/4/2/3",
+            "FMT-LIFETIME/material/0/1/0/1",
+            "FMT-LIFETIME/material/0/1/1/1",
+            "FMT-LIFETIME/material/0/1/1/2",
+            "FMT-LIFETIME/material/1/1/0/1",
+            "FMT-LIFETIME/material/1/1/1/1",
+            "FMT-LIFETIME/material/1/1/1/2"
+          ],
+          "R": [],
+          "C": [
+            "FMT-LIFETIME/drain_order/1/1/3",
+            "FMT-LIFETIME/drain_order/1/2/3",
+            "FMT-LIFETIME/drain_order/2/0/3",
+            "FMT-LIFETIME/drain_order/3/0/3",
+            "FMT-LIFETIME/drain_order/3/1/3",
+            "FMT-LIFETIME/drain_order/3/2/3",
+            "FMT-LIFETIME/drain_order/4/0/3",
+            "FMT-LIFETIME/drain_order/4/1/3",
+            "FMT-LIFETIME/drain_order/4/2/3",
+            "FMT-LIFETIME/material/0/1/0/1",
+            "FMT-LIFETIME/material/0/1/1/1",
+            "FMT-LIFETIME/material/0/1/1/2",
+            "FMT-LIFETIME/material/1/1/0/1",
+            "FMT-LIFETIME/material/1/1/1/1"
+          ]
+        }
+      }
+    },
+    "composition_run": 52063952350
+  },
+  "format_reset_drain": {
+    "run": 52065513363,
+    "configurations": {
+      "external-ram-primary-l1": {
+        "dv_revision": "a0cc341e238d1593a92a012e4a52e684a74f71e5",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "edded5d15b37f9a1a68571215f0cb17991131528",
+        "artifact": 17958296644,
+        "result": "PASS"
+      },
+      "store-small-l2": {
+        "dv_revision": "a0cc341e238d1593a92a012e4a52e684a74f71e5",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "edded5d15b37f9a1a68571215f0cb17991131528",
+        "artifact": 17958192040,
+        "result": "PASS"
+      },
+      "external-ram-small-l2": {
+        "dv_revision": "a0cc341e238d1593a92a012e4a52e684a74f71e5",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "edded5d15b37f9a1a68571215f0cb17991131528",
+        "artifact": 17958127101,
+        "result": "PASS"
+      },
+      "store-primary-l1": {
+        "dv_revision": "a0cc341e238d1593a92a012e4a52e684a74f71e5",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "edded5d15b37f9a1a68571215f0cb17991131528",
+        "artifact": 17958127095,
+        "result": "PASS"
+      },
+      "standalone-primary-l0": {
+        "dv_revision": "a0cc341e238d1593a92a012e4a52e684a74f71e5",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "edded5d15b37f9a1a68571215f0cb17991131528",
+        "artifact": 17958113072,
+        "result": "PASS"
+      },
+      "store-primary-l2": {
+        "dv_revision": "a0cc341e238d1593a92a012e4a52e684a74f71e5",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "edded5d15b37f9a1a68571215f0cb17991131528",
+        "artifact": 17957994619,
+        "result": "PASS"
+      },
+      "external-ram-small-l1": {
+        "dv_revision": "a0cc341e238d1593a92a012e4a52e684a74f71e5",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "edded5d15b37f9a1a68571215f0cb17991131528",
+        "artifact": 17957889914,
+        "result": "PASS"
+      },
+      "pools-small-l0": {
+        "dv_revision": "a0cc341e238d1593a92a012e4a52e684a74f71e5",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "edded5d15b37f9a1a68571215f0cb17991131528",
+        "artifact": 17957853759,
+        "result": "PASS"
+      },
+      "standalone-small-l0": {
+        "dv_revision": "a0cc341e238d1593a92a012e4a52e684a74f71e5",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "edded5d15b37f9a1a68571215f0cb17991131528",
+        "artifact": 17957823037,
+        "result": "PASS"
+      },
+      "store-small-l1": {
+        "dv_revision": "a0cc341e238d1593a92a012e4a52e684a74f71e5",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "edded5d15b37f9a1a68571215f0cb17991131528",
+        "artifact": 17957608666,
+        "result": "PASS"
+      },
+      "external-ram-primary-l2": {
+        "dv_revision": "a0cc341e238d1593a92a012e4a52e684a74f71e5",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "edded5d15b37f9a1a68571215f0cb17991131528",
+        "artifact": 17957533977,
+        "result": "PASS"
+      },
+      "pools-primary-l0": {
+        "dv_revision": "a0cc341e238d1593a92a012e4a52e684a74f71e5",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "edded5d15b37f9a1a68571215f0cb17991131528",
+        "artifact": 17957249886,
+        "result": "PASS"
+      }
+    },
+    "marks": [
+      {
+        "length": 192,
+        "fault_beat": 0,
+        "assigned": 0,
+        "edge": 6
+      },
+      {
+        "length": 192,
+        "fault_beat": 1,
+        "assigned": 0,
+        "edge": 14
+      },
+      {
+        "length": 192,
+        "fault_beat": 8,
+        "assigned": 1,
+        "edge": 30
+      },
+      {
+        "length": 192,
+        "fault_beat": 9,
+        "assigned": 1,
+        "edge": 46
+      },
+      {
+        "length": 192,
+        "fault_beat": 16,
+        "assigned": 2,
+        "edge": 70
+      },
+      {
+        "length": 192,
+        "fault_beat": 17,
+        "assigned": 2,
+        "edge": 94
+      },
+      {
+        "length": 64,
+        "fault_beat": 7,
+        "assigned": 0,
+        "edge": 108
+      },
+      {
+        "length": 128,
+        "fault_beat": 15,
+        "assigned": 1,
+        "edge": 130
+      },
+      {
+        "length": 192,
+        "fault_beat": 23,
+        "assigned": 2,
+        "edge": 160
+      },
+      {
+        "length": 60,
+        "fault_beat": 7,
+        "assigned": 0,
+        "edge": 174
+      },
+      {
+        "length": 65,
+        "fault_beat": 8,
+        "assigned": 1,
+        "edge": 190
+      },
+      {
+        "length": 129,
+        "fault_beat": 16,
+        "assigned": 2,
+        "edge": 214
+      },
+      {
+        "length": 65,
+        "fault_beat": 8,
+        "assigned": 1,
+        "edge": 230
+      }
+    ],
+    "unterminated_reset_epochs_per_configuration": 12,
+    "delayed_terminator_after_completion": 1
   }
 }
