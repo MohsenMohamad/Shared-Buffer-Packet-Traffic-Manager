@@ -5,7 +5,7 @@
             a_candidate_offers_every_grant: assert (dut.rx.write_grant.present == dut.rx.write_offer);
     end
 
-    if (CHECK_GROUP inside {9, 10, 12, 13, 14, 16, 18, 23}) begin : g_staging_ownership
+    if (CHECK_GROUP inside {9, 10, 12, 13, 14, 16, 18, 23, 38}) begin : g_staging_ownership
         for (genvar p = 0; p < N_RX; p++) begin : g_lane
             `define TM20_STAGE_LANE dut.rx.g_ingress[p].lane
             localparam int POINTER_WIDTH = $clog2(RX_STAGING_CELLS);
@@ -55,7 +55,7 @@
                     c_commit_on_abort: cover (`TM20_STAGE_LANE.abort_mark && write_from_receiving_frame);
                     c_write_wrap: cover (`TM20_STAGE_LANE.write_take && `TM20_STAGE_LANE.stage_head_q == '1);
                 end
-            end else if (CHECK_GROUP == 10) begin : g_suffix
+            end else if (CHECK_GROUP inside {10, 38}) begin : g_suffix
                 localparam int STATUS_POINTER_WIDTH = $clog2(RX_DISPOSITION_DEPTH);
                 int receiving_entries;
                 logic receiving_context, contiguous_suffix, live_stage_owners;
@@ -149,8 +149,22 @@
                         a_suffix_recurrence: assert (int'(`TM20_STAGE_LANE.receiving_closed_q) ==
                                                      $past(next_receive_suffix));
                     end
-                    c_drain_with_old_write: cover (`TM20_STAGE_LANE.drain_q && `TM20_STAGE_LANE.write_take);
-                    c_abort_writes_own_staged_head: cover (`TM20_STAGE_LANE.abort_mark && write_from_receiving_frame);
+                    if (CHECK_GROUP == 10) begin
+                        c_drain_with_old_write: cover (`TM20_STAGE_LANE.drain_q && `TM20_STAGE_LANE.write_take);
+                        c_abort_writes_own_staged_head: cover (`TM20_STAGE_LANE.abort_mark && write_from_receiving_frame);
+                    end
+                end
+                if (CHECK_GROUP == 38) begin : g_position
+                    for (genvar entry = 0; entry < RX_STAGING_CELLS; entry++) begin : g_entry
+                        wire [POINTER_WIDTH-1:0] offset = POINTER_WIDTH'(entry) - `TM20_STAGE_LANE.stage_head_q;
+                        int following;
+                        assign following = int'(`TM20_STAGE_LANE.closed_q) - int'(offset);
+                        always @(posedge clk) if (history && rst_n && following > 0 &&
+                                                 following <= int'(`TM20_STAGE_LANE.receiving_closed_q))
+                            a_receiving_entry_position_tracks_accepted_prefix: assert (
+                                int'(`TM20_STAGE_LANE.stage_metadata[entry].position) + following ==
+                                int'(`TM20_STAGE_LANE.position_q));
+                    end
                 end
             end else if (CHECK_GROUP inside {12, 16}) begin : g_drain_isolation
                 // Prove the drain transition independently of the reachable
@@ -298,6 +312,11 @@
             end
             always @(posedge clk) if (history && rst_n) begin
                 a_write_reaches_physical_ram: assert (wrote == `TM20_RECEIVE_LANE.write_take);
+                a_other_open_chain_has_staged_successor: assert (!`TM20_RECEIVE_LANE.chain_q.present ||
+                    (receiving && current_chain) || (`TM20_RECEIVE_LANE.closed_q != 0 &&
+                    `TM20_RECEIVE_LANE.staged_head.slot == `TM20_RECEIVE_LANE.chain_q.slot));
+                a_open_receiving_chain_has_no_older_staged_entries: assert (!receiving || !current_chain ||
+                    `TM20_RECEIVE_LANE.closed_q == `TM20_RECEIVE_LANE.receiving_closed_q);
                 if (receiving) begin
                     a_receive_physical_prefix_plus_suffix: assert (
                         int'(accepted_writes) + int'(`TM20_RECEIVE_LANE.receiving_closed_q) ==
@@ -317,7 +336,7 @@
         end
     end
 
-    if (CHECK_GROUP == 46) begin : g_stage_position_range
+    if (CHECK_GROUP inside {38, 46}) begin : g_stage_position_range
         for (genvar p = 0; p < N_RX; p++) begin : g_lane
             `define TM20_RANGE_LANE dut.rx.g_ingress[p].lane
             localparam int STAGE_INDEX_WIDTH = $clog2(RX_STAGING_CELLS);
@@ -343,7 +362,8 @@
                 if ($past(rst_n && closes))
                     a_stored_stage_position_within_profile: assert (
                         int'(`TM20_RANGE_LANE.stage_metadata[$past(destination)].position) < FRAME_CELLS);
-                c_maximum_staged_position: cover (closes && position == FRAME_CELLS - 1);
+                if (CHECK_GROUP == 46)
+                    c_maximum_staged_position: cover (closes && position == FRAME_CELLS - 1);
             end
             `undef TM20_RANGE_LANE
         end
