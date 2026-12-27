@@ -148,6 +148,32 @@ class IngressCollectionTests(unittest.TestCase):
             self.assertIsNone(exclusion({'f': 'rtl/multi_egress/tm_ingress_lane.sv', 'l': '83',
                                          't': 'toggle', 'o': f'chain_q.head[5]:{direction}'}, params))
 
+    def test_native_fixed_fields_leave_live_ecn_results_and_allowance_in_scope(self):
+        params = {'production_revision': '93aa7e8262b7733addc23b9d9189385547d41115', 'profile': 'primary'}
+        for direction in ('0->1', '1->0'):
+            def reason(module, line, signal):
+                return exclusion({'f': f'rtl/multi_egress/{module}.sv', 'l': str(line), 't': 'toggle',
+                                  'o': f'{signal}:{direction}'}, params)
+
+            self.assertIsNotNone(reason('tm_ingress', 56, 'decision[0].result[1]'))
+            self.assertIsNone(reason('tm_ingress', 56, 'decision[0].result[0]'))
+            self.assertIsNotNone(reason('tm_ingress', 76, 'publication_q.metadata.mark_request'))
+            self.assertIsNone(reason('tm_ingress', 43, 'publication.metadata.mark_request'))
+            self.assertIsNotNone(reason('tm_packet_datapath', 24, 'egress[2].destination[0]'))
+            self.assertEqual(reason('tm_packet_datapath', 24, 'egress[3].destination[0]') is None,
+                             direction == '0->1')
+            self.assertIsNone(reason('tm_packet_datapath', 24, 'egress[3].traffic_class[0]'))
+            self.assertIsNotNone(reason('tm_ingress_admission', 181, 'g_classify[0].allowance[23]'))
+            self.assertIsNone(reason('tm_ingress_admission', 181, 'g_classify[0].allowance[22]'))
+
+    def test_native_staging_expression_exclusion_matches_only_impossible_outcomes(self):
+        params = {'production_revision': '93aa7e8262b7733addc23b9d9189385547d41115', 'profile': 'primary'}
+        point = {'f': 'rtl/multi_egress/tm_ingress_lane.sv', 't': 'expr'}
+        self.assertIsNotNone(exclusion(dict(point, l='369', o='(abort_mark==1 && assembly_write==1) => 0'), params))
+        self.assertIsNone(exclusion(dict(point, l='369', o='(abort_mark==1 && assembly_write==0) => 1'), params))
+        self.assertIsNotNone(exclusion(dict(point, l='371', o="(cleanup_done==1 && (cleanup_q[10:0] <= 11'h1)==0) => 0"), params))
+        self.assertIsNone(exclusion(dict(point, l='371', o="(cleanup_done==1 && (cleanup_q[10:0] <= 11'h1)==1) => 1"), params))
+
     def test_frozen_simulation_selection_keeps_replay_and_soak_obligations(self):
         registry = json.loads((ROOT / REGISTRY).read_text())
         args = SimpleNamespace(supplemental_performance=False, performance=False, workload=None,

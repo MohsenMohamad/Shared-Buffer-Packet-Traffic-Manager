@@ -71,6 +71,39 @@ MATERIALIZED_COUNT_FIELDS = {
         '83': ('chain_q.assigned', 'chain_after_write.assigned'),
     },
 }
+DECISION_RESULT_FIELDS = {
+    'rtl/multi_egress/tm_ingress.sv': {'56': 'decision[].result', '67': 'local_decision[].result'},
+    'rtl/multi_egress/tm_ingress_admission.sv': {'17': 'decision[].result', '270': 'physical_decision[].result'},
+    'rtl/multi_egress/tm_ingress_lane.sv': {'20': 'decision.result'},
+    'rtl/multi_egress/tm_packet_datapath.sv': {'31': 'decision[].result'},
+    'rtl/multi_egress/tm_packet_datapath_with_store.sv': {'30': 'decision[].result'},
+}
+PRE_ECN_FIELDS = {
+    ('rtl/multi_egress/tm_ingress.sv', '74'): ('final_write[].metadata.mark_request',),
+    ('rtl/multi_egress/tm_ingress.sv', '76'): ('final_record.metadata.mark_request', 'publication_q.metadata.mark_request'),
+    ('rtl/multi_egress/tm_ingress_lane.sv', '29'): ('final_write.metadata.mark_request',),
+}
+EGRESS_PORT_FIELDS = {
+    ('rtl/multi_egress/tm_packet_datapath.sv', '24'),
+    ('rtl/multi_egress/tm_packet_datapath_with_store.sv', '23'),
+}
+STAGING_ASSERTION_PATHS = {
+    '361': (r"\(write_take==1 && \(closed_q != 3'h0\)==0\) => 0",
+            'A write take selects an old completed stage head, which requires a nonzero closed count.'),
+    '362': (r"\(same_receive_write==1 && \(receiving_closed_q != 3'h0\)==0\) => 0",
+            'The proved receive-suffix membership puts the head in a nonempty receive suffix when it is written.'),
+    '363': (r'\(abort_mark==1 && \(aborted_unwritten <= closed_after_write\)==0\) => 0',
+            'The proved receive suffix lies within the closed ring. An accepted write removes either its head '
+            'or an older cell, leaving enough closed entries for the abort invalidation.'),
+    '369': (r'\(abort_mark==1 && assembly_write==1\) => 0',
+            'Every marked format error sets service_discard, which disables assembly_write on that edge.'),
+    '370': (r'\(abort_mark==1 && cleanup_q\[(?:23|47)\]==1\) => 0',
+            'The proved cleanup boundary holds new headers and discards old drain beats while cleanup is pending.'),
+    '376': (r'\(status_insert==1 && \(status_count_q < STATUS_DEPTH\[3:0\]\)==0 && status_pop==0\) => 0',
+            'The proved status FIFO only inserts at full occupancy when the old status also pops.'),
+    '378': (r'\(publish_done==1 && cleanup_done==1 && \(publish_slot == cleanup_q\[(?:22:20|46:44)\]\)==1\) => 0',
+            'The proved live status generations distinguish pending publication from the cleanup owner.'),
+}
 
 
 def in_scope(name):
@@ -135,6 +168,30 @@ def exclusion(point, parameters):
         return None
     ports, max_frame_cells = (2, 3) if capacity == 16 else (4, 24)
     line, kind, observation = point.get('l'), point['t'], point['o']
+    if kind == 'expr' and point['f'] == 'rtl/multi_egress/tm_ingress_lane.sv':
+        rule = STAGING_ASSERTION_PATHS.get(line)
+        if rule and re.fullmatch(rule[0], observation):
+            return rule[1]
+        if line == '371' and re.fullmatch(
+                r"\(cleanup_done==1 && (?:cleanup_take==0|cleanup_q\[(?:23|47)\]==0|"
+                r"\(cleanup_q\[(?:4:0|10:0)\] <= (?:5|11)'h1\)==0)\) => 0", observation):
+            return 'The local completion input comes from a grant to a pending context with at most one cell left.'
+    if kind == 'toggle':
+        if (point['f'], line) in EGRESS_PORT_FIELDS:
+            entry = re.fullmatch(r'egress\[(\d+)\]\.destination\[(\d+)\]:(0->1|1->0)', observation)
+            if entry:
+                lane, bit = int(entry[1]), int(entry[2])
+                if lane < ports and (not lane & (1 << bit) or entry[3] == '1->0'):
+                    return (f'The serializer destination is the elaborated egress lane {lane} on every edge. '
+                            'Native initialization may raise a constant-one bit once, and it never falls.')
+        raw_signal, _, direction = observation.rpartition(':')
+        if direction in ('0->1', '1->0'):
+            signal = re.sub(r'\[\d+\]', '[]', raw_signal)
+            if signal in PRE_ECN_FIELDS.get((point['f'], line), ()):
+                return 'The final record leaves the mark at its zero default until the separate publication ECN sample.'
+            result = DECISION_RESULT_FIELDS.get(point['f'], {}).get(line)
+            if result and signal == result + '[]' and raw_signal.endswith('[1]'):
+                return 'RX_GRANT and RX_REJECT use encodings 0 and 1. The decision copies leave bit 1 at zero.'
     mirrors = DEMAND_MIRRORS.get(point['f'], {}).get(line, ())
     committed_lengths = COMMITTED_LENGTH_FIELDS.get(point['f'], {}).get(line, ())
     unpopulated_source = UNPOPULATED_SOURCE_FIELDS.get((point['f'], line))
@@ -171,6 +228,11 @@ def exclusion(point, parameters):
         reason = admission_toggle_exclusion(line, observation, ports, max_frame_cells)
         if reason:
             return reason
+        if line == '181':
+            entry = re.fullmatch(r'g_classify\[(\d+)\]\.allowance\[(\d+)\]:(?:0->1|1->0)', observation)
+            bound = capacity * 4096
+            if entry and int(entry[1]) < ports and int(entry[2]) >= bound.bit_length():
+                return f'The configured alpha is at most 4096 and old shared credit is at most {capacity}, so allowance is at most {bound}.'
     if line == '52' and kind == 'toggle':
         bit = re.fullmatch(r'(deficit_tree|minimum_tree)\[\d+\]\[(\d+)\]:(?:0->1|1->0)', observation)
         if bit and int(bit[2]) >= capacity.bit_length():
