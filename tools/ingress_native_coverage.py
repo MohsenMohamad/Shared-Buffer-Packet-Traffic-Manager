@@ -44,6 +44,26 @@ STAGE_POSITION_FIELDS = {
     '82': 'staged_head.position',
     '101': 'assembly_position',
 }
+COMMITTED_LENGTH_FIELDS = {
+    'rtl/multi_egress/tm_ingress.sv': {
+        '43': ('publication.metadata.length',),
+        '74': ('final_write[].metadata.length',),
+        '76': ('final_record.metadata.length', 'publication_q.metadata.length'),
+    },
+    'rtl/multi_egress/tm_ingress_lane.sv': {'29': ('final_write.metadata.length',)},
+    'rtl/multi_egress/tm_packet_datapath.sv': {
+        '24': ('egress[].length',),
+        '32': ('publication.metadata.length',),
+    },
+    'rtl/multi_egress/tm_packet_datapath_with_store.sv': {
+        '23': ('egress[].length',),
+        '31': ('publication.metadata.length',),
+    },
+}
+UNPOPULATED_SOURCE_FIELDS = {
+    ('rtl/multi_egress/tm_ingress.sv', '74'): 'final_write[].metadata.source',
+    ('rtl/multi_egress/tm_ingress_lane.sv', '29'): 'final_write.metadata.source',
+}
 
 
 def in_scope(name):
@@ -109,9 +129,11 @@ def exclusion(point, parameters):
     ports, max_frame_cells = (2, 3) if capacity == 16 else (4, 24)
     line, kind, observation = point.get('l'), point['t'], point['o']
     mirrors = DEMAND_MIRRORS.get(point['f'], {}).get(line, ())
+    committed_lengths = COMMITTED_LENGTH_FIELDS.get(point['f'], {}).get(line, ())
+    unpopulated_source = UNPOPULATED_SOURCE_FIELDS.get((point['f'], line))
     stage_position = (STAGE_POSITION_FIELDS.get(line) if point['f'] == 'rtl/multi_egress/tm_ingress_lane.sv'
                       else None)
-    if kind == 'toggle' and (mirrors or stage_position):
+    if kind == 'toggle' and (mirrors or stage_position or committed_lengths or unpopulated_source):
         entry = re.fullmatch(r'(.+)\[(\d+)\]:(?:0->1|1->0)', observation)
         if entry:
             bit = int(entry[2])
@@ -124,6 +146,13 @@ def exclusion(point, parameters):
                         f'positions to 0..{max_frame_cells - 1}. Assembly copies the receive position or zero. '
                         'The staged-head array mux copies entries written only on closure. '
                         'The native model initializes unwritten entries to zero.')
+            if signal in committed_lengths and bit >= (max_frame_cells * 64).bit_length():
+                return (f'Admission validates frame length before installing an owner. A completed frame carries '
+                        f'that original length, at most {max_frame_cells * 64} bytes, through the final record, '
+                        'publication and TX. Invalid header lengths remain visible on rejection and status paths.')
+            if signal == unpopulated_source:
+                return ('The lane final-write record leaves source at its assigned zero default. '
+                        'The separate final record installs the physical ingress when it selects that lane.')
     if point['f'] != 'rtl/multi_egress/tm_ingress_admission.sv':
         return None
     if kind == 'toggle':

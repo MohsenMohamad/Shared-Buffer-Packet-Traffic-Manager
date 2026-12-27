@@ -115,6 +115,21 @@ class IngressCollectionTests(unittest.TestCase):
             self.assertIsNone(exclusion(dict(point, l='73', o=f'stage_metadata[3].slot[4]:{direction}'), params))
             self.assertIsNone(exclusion(dict(point, l='168', o=f'position_q[4]:{direction}'), params))
 
+    def test_native_committed_length_exclusions_keep_raw_lengths_and_real_source_bits(self):
+        params = {'production_revision': '93aa7e8262b7733addc23b9d9189385547d41115', 'profile': 'primary'}
+        for direction in ('0->1', '1->0'):
+            def reason(module, line, signal, profile='primary'):
+                point = {'f': f'rtl/multi_egress/{module}.sv', 'l': str(line), 't': 'toggle',
+                         'o': f'{signal}:{direction}'}
+                return exclusion(point, dict(params, profile=profile))
+            self.assertIsNotNone(reason('tm_ingress_lane', 29, 'final_write.metadata.length[11]'))
+            self.assertIsNone(reason('tm_ingress_lane', 29, 'final_write.metadata.length[10]'))
+            self.assertIsNotNone(reason('tm_packet_datapath', 24, 'egress[0].length[8]', 'small'))
+            self.assertIsNone(reason('tm_packet_datapath', 24, 'egress[0].length[7]', 'small'))
+            self.assertIsNone(reason('tm_ingress_lane', 87, 'status_metadata[3].length[15]'))
+            self.assertIsNotNone(reason('tm_ingress', 74, 'final_write[0].metadata.source[1]'))
+            self.assertIsNone(reason('tm_ingress', 76, 'final_record.metadata.source[1]'))
+
     def test_frozen_simulation_selection_keeps_replay_and_soak_obligations(self):
         registry = json.loads((ROOT / REGISTRY).read_text())
         args = SimpleNamespace(supplemental_performance=False, performance=False, workload=None,
