@@ -305,8 +305,9 @@ class PolicyTests(unittest.TestCase):
                 request('workflow_dispatch', {'inputs': dict(inputs, ci_tier=choice)}, None)
         with self.assertRaises(ValueError):
             request('workflow_dispatch', {'inputs': dict(inputs, ingress_native_configuration_only=True)}, None)
-        for selection_input in ('credit-pressure', '51048635302:51140730204:52141227741',
-                                '51048635302:51140730204:52141227741:52143018499'):
+        for selection_input in ('credit-pressure', 'directed-witnesses', '51048635302:51140730204:52141227741',
+                                '51048635302:51140730204:52141227741:52143018499',
+                                '51048635302:51140730204:52141227741:52143018499:52143822248'):
             focused = plan('workflow_dispatch', {'inputs': dict(inputs, ingress_observation_run=selection_input)},
                            None, None, ROOT)
             self.assertEqual(focused['block_gates'], selection['block_gates'])

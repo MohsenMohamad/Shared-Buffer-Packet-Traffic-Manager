@@ -388,12 +388,14 @@ def read_archive(directory, parameters, workload):
     return {**{key: binding[key] for key in identity}, 'run': directory.name, 'baselines': len(baselines)}, points
 
 
-def merge_archives(baseline, extension, output, parameters, pressure=None):
-    from multi_egress_ingress import NATIVE_CONFIGURATION, NATIVE_CREDIT_PRESSURE
+def merge_archives(baseline, extension, output, parameters, pressure=None, witnesses=None):
+    from multi_egress_ingress import NATIVE_CONFIGURATION, NATIVE_CREDIT_PRESSURE, NATIVE_DIRECTED
 
     inputs = [(baseline, None), (extension, NATIVE_CONFIGURATION)]
     if pressure:
         inputs.append((pressure, NATIVE_CREDIT_PRESSURE))
+    if witnesses:
+        inputs.append((witnesses, NATIVE_DIRECTED))
     sources, observations = zip(*(read_archive(directory, parameters, workload) for directory, workload in inputs))
     original = observations[0]
     if (len({row['run'] for row in sources}) != len(sources) or not original or
@@ -421,6 +423,7 @@ if __name__ == '__main__':
     parser.add_argument('--baseline', type=Path, required=True)
     parser.add_argument('--extension', type=Path, required=True)
     parser.add_argument('--pressure', type=Path)
+    parser.add_argument('--witnesses', type=Path)
     parser.add_argument('--profile', choices=('small', 'primary'), required=True)
     parser.add_argument('--latency', type=int, choices=(1, 2), required=True)
     parser.add_argument('--rtl', required=True)
@@ -428,4 +431,4 @@ if __name__ == '__main__':
     args = parser.parse_args()
     merge_archives(args.baseline, args.extension, args.output, {
         'profile': args.profile, 'latency': args.latency, 'boundary': 'store', 'production_revision': args.rtl,
-    }, pressure=args.pressure)
+    }, pressure=args.pressure, witnesses=args.witnesses)

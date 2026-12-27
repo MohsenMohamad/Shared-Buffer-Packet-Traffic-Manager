@@ -99,7 +99,7 @@ def request(name, event, paths):
         native_configuration = inputs.get('ingress_native_configuration_only') in (True, 'true')
         if archive_run:
             patterns = {'ingress-simulation': r'(?:[1-9][0-9]*(?::[1-9][0-9]*){0,6}|small-structural-[1-9][0-9]*(?::[1-9][0-9]*){5}|directed|composition|format-reset|format-turnover|component-composition|status-double-completion)',
-                        'ingress-native': r'(?:[1-9][0-9]*(?::[1-9][0-9]*){1,3}|credit-pressure(?:-primary)?)',
+                        'ingress-native': r'(?:[1-9][0-9]*(?::[1-9][0-9]*){1,4}|credit-pressure(?:-primary)?|directed-witnesses)',
                         'ingress-formal': r'(?:tx-configured|tx-witness|physical-mark|physical-head|physical-prefix-witness|write-choice|tx-output-safety|stage-position-range|receive-suffix|small-status-pressure|tx-frame-ownership|tx-slot-lifetime|publication-shape|prefix-fixed|prefix-dynamic)',
                         'ingress-mutations': r'(?:closeout|grants|write|receive|lifetime|tx-due|reset-ecn|shutdown|arithmetic|tx-output|abort-owners|queue-singleton|full-capture|tx-held-final|cleanup-deadline|descriptor-reuse|descriptor-release|full-stage-discard)'}
             if (choice not in patterns or split_only or native_configuration or not isinstance(archive_run, str)

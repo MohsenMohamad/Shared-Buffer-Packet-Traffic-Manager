@@ -466,10 +466,12 @@ jobs:
           INGRESS_CLOSURE_DIRECTED: ${{ inputs.ingress-closure-directed }}
         run: |
           profile_latency=${INGRESS_GATE#ingress-native-}
-          if [[ -z "$NATIVE_ARCHIVE" || "$NATIVE_ARCHIVE" =~ ^credit-pressure(-primary)?$ ]]; then
+          if [[ -z "$NATIVE_ARCHIVE" || "$NATIVE_ARCHIVE" =~ ^credit-pressure(-primary)?$ || "$NATIVE_ARCHIVE" == directed-witnesses ]]; then
             workload=""
             if [[ "$NATIVE_ARCHIVE" =~ ^credit-pressure(-primary)?$ ]]; then
               workload="--workload native_credit_pressure --timeout 300"
+            elif [[ "$NATIVE_ARCHIVE" == directed-witnesses ]]; then
+              workload="--workload native_directed_witnesses"
             elif [[ "$NATIVE_CONFIGURATION_ONLY" == true ]]; then
               workload="--workload native_configuration"
             elif [[ "$INGRESS_CLOSURE_DIRECTED" == true ]]; then
@@ -478,16 +480,20 @@ jobs:
             make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="--candidate-revision $TM20_CANDIDATE --boundary store --profile ${profile_latency%-*} --latency ${profile_latency##*-} --native-coverage $workload"
             exit
           fi
-          [[ "$NATIVE_ARCHIVE" =~ ^[1-9][0-9]*:[1-9][0-9]*(:[1-9][0-9]*){0,2}$ ]]
-          IFS=: read -r baseline extension pressure primary_pressure <<< "$NATIVE_ARCHIVE"
+          [[ "$NATIVE_ARCHIVE" =~ ^[1-9][0-9]*:[1-9][0-9]*(:[1-9][0-9]*){0,3}$ ]]
+          IFS=: read -r baseline extension pressure primary_pressure witnesses <<< "$NATIVE_ARCHIVE"
           if [[ -n "$primary_pressure" && "$profile_latency" == primary-* ]]; then
             pressure="$primary_pressure"
           fi
           archives=("$baseline" "$extension")
-          optional_pressure=()
+          extra_archives=()
           if [[ -n "$pressure" ]]; then
             archives+=("$pressure")
-            optional_pressure=(--pressure ".build/ingress-native-archives/$pressure")
+            extra_archives+=(--pressure ".build/ingress-native-archives/$pressure")
+          fi
+          if [[ -n "$witnesses" ]]; then
+            archives+=("$witnesses")
+            extra_archives+=(--witnesses ".build/ingress-native-archives/$witnesses")
           fi
           mkdir -p .build/ingress-native-archives
           for run in "${archives[@]}"; do
@@ -499,7 +505,7 @@ jobs:
           done
           python3 tools/ingress_native_coverage.py \
             --baseline ".build/ingress-native-archives/$baseline" --extension ".build/ingress-native-archives/$extension" \
-            "${optional_pressure[@]}" \
+            "${extra_archives[@]}" \
             --profile "${profile_latency%-*}" --latency "${profile_latency##*-}" --rtl "$TM20_CANDIDATE" \
             --output ".build/runs/tm20-native-archive/store-$profile_latency-native-review"
 
