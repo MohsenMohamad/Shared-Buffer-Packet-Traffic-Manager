@@ -9947,6 +9947,40 @@
           "step 22 at ingress_production_formal: g_receiving_physical_count.g_lane[0].c_mark_after_accept",
           "step 22 at ingress_production_formal: g_receiving_physical_count.g_lane[1].c_mark_after_accept"
         ]
+      },
+      "primary-l1": {
+        "dv_revision": "b0b8e8bb903369d6122a7fb9b39b4fc530792efb",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "cb915b28d2ead317cb77536f364f7d5c5b8227cc",
+        "artifact": 17988651135,
+        "result": "PASS",
+        "covers": [
+          "step 14 at ingress_production_formal: g_receiving_physical_count.g_lane[2].c_empty_mark_with_other_write",
+          "step 14 at ingress_production_formal: g_receiving_physical_count.g_lane[1].c_empty_mark_with_other_write",
+          "step 14 at ingress_production_formal: g_receiving_physical_count.g_lane[0].c_empty_mark_with_other_write",
+          "step 14 at ingress_production_formal: g_receiving_physical_count.g_lane[3].c_empty_mark_with_other_write"
+        ],
+        "cover_result": "TIMEOUT",
+        "cover_depth": 48,
+        "timeout_seconds": 300,
+        "last_cover_step": 17
+      },
+      "primary-l2": {
+        "dv_revision": "b0b8e8bb903369d6122a7fb9b39b4fc530792efb",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "cb915b28d2ead317cb77536f364f7d5c5b8227cc",
+        "artifact": 17988219202,
+        "result": "PASS",
+        "covers": [
+          "step 14 at ingress_production_formal: g_receiving_physical_count.g_lane[2].c_empty_mark_with_other_write",
+          "step 14 at ingress_production_formal: g_receiving_physical_count.g_lane[3].c_empty_mark_with_other_write",
+          "step 14 at ingress_production_formal: g_receiving_physical_count.g_lane[1].c_empty_mark_with_other_write",
+          "step 14 at ingress_production_formal: g_receiving_physical_count.g_lane[0].c_empty_mark_with_other_write"
+        ],
+        "cover_result": "TIMEOUT",
+        "cover_depth": 48,
+        "timeout_seconds": 300,
+        "last_cover_step": 17
       }
     }
   },
@@ -11605,5 +11639,73 @@
       }
     ],
     "workflow_diagnostic": "All four native artifacts were produced. The separate repository unit job rejected an obsolete length-point expectation, corrected at 180331713286c1cd587508cfce2143ecdb603430 with 120 light checks passing."
+  },
+  "physical_reclaim_head_and_bounds": {
+    "run": 52140497482,
+    "prove_depth": 5,
+    "engine": "smtbmc bitwuzla",
+    "configuration": {
+      "primary-l1": {
+        "dv_revision": "e0c5cac7d0e6c3ad03cec394243e76e45eacedb2",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "e393d9a1462a0a55011c95529a74ce743fe6d07d",
+        "artifact": 17988303743,
+        "result": "PASS"
+      },
+      "primary-l2": {
+        "dv_revision": "e0c5cac7d0e6c3ad03cec394243e76e45eacedb2",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "e393d9a1462a0a55011c95529a74ce743fe6d07d",
+        "artifact": 17988352098,
+        "result": "PASS"
+      },
+      "small-l1": {
+        "dv_revision": "e0c5cac7d0e6c3ad03cec394243e76e45eacedb2",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "e393d9a1462a0a55011c95529a74ce743fe6d07d",
+        "artifact": 17988935584,
+        "result": "PASS"
+      },
+      "small-l2": {
+        "dv_revision": "e0c5cac7d0e6c3ad03cec394243e76e45eacedb2",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "e393d9a1462a0a55011c95529a74ce743fe6d07d",
+        "artifact": 17987849195,
+        "result": "PASS"
+      }
+    }
+  },
+  "small_full_disposition_reachability": {
+    "run": 52140205922,
+    "engine": "smtbmc bitwuzla",
+    "cover_depth": 40,
+    "timeout_seconds": 180,
+    "qualification": "OPEN",
+    "configuration": {
+      "small-l1": {
+        "dv_revision": "7761ab8f7ae2abe046ab832a42259559bcbe03ab",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "b65c7e18bf8a90b348709e12a1f64a9dd7786c3f",
+        "artifact": 17989016015,
+        "covers": [
+          "step 19 at ingress_production_formal: g_small_status_pressure.g_lane[1].c_depth_five_insertion"
+        ],
+        "case": "formal-small-status-pressure-cover-small-l1",
+        "last_searched_step": 26,
+        "result": "TIMEOUT"
+      },
+      "small-l2": {
+        "dv_revision": "7761ab8f7ae2abe046ab832a42259559bcbe03ab",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "b65c7e18bf8a90b348709e12a1f64a9dd7786c3f",
+        "artifact": 17988612662,
+        "covers": [
+          "step 19 at ingress_production_formal: g_small_status_pressure.g_lane[1].c_depth_five_insertion"
+        ],
+        "case": "formal-small-status-pressure-cover-small-l2",
+        "last_searched_step": 25,
+        "result": "TIMEOUT"
+      }
+    }
   }
 }

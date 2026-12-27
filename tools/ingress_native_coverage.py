@@ -64,6 +64,13 @@ UNPOPULATED_SOURCE_FIELDS = {
     ('rtl/multi_egress/tm_ingress.sv', '74'): 'final_write[].metadata.source',
     ('rtl/multi_egress/tm_ingress_lane.sv', '29'): 'final_write.metadata.source',
 }
+MATERIALIZED_COUNT_FIELDS = {
+    'rtl/multi_egress/tm_ingress.sv': {'73': ('cleanup[].remaining',)},
+    'rtl/multi_egress/tm_ingress_lane.sv': {
+        '33': ('cleanup_q.remaining',),
+        '83': ('chain_q.assigned', 'chain_after_write.assigned'),
+    },
+}
 
 
 def in_scope(name):
@@ -131,9 +138,10 @@ def exclusion(point, parameters):
     mirrors = DEMAND_MIRRORS.get(point['f'], {}).get(line, ())
     committed_lengths = COMMITTED_LENGTH_FIELDS.get(point['f'], {}).get(line, ())
     unpopulated_source = UNPOPULATED_SOURCE_FIELDS.get((point['f'], line))
+    materialized_counts = MATERIALIZED_COUNT_FIELDS.get(point['f'], {}).get(line, ())
     stage_position = (STAGE_POSITION_FIELDS.get(line) if point['f'] == 'rtl/multi_egress/tm_ingress_lane.sv'
                       else None)
-    if kind == 'toggle' and (mirrors or stage_position or committed_lengths or unpopulated_source):
+    if kind == 'toggle' and (mirrors or stage_position or committed_lengths or unpopulated_source or materialized_counts):
         entry = re.fullmatch(r'(.+)\[(\d+)\]:(?:0->1|1->0)', observation)
         if entry:
             bit = int(entry[2])
@@ -153,6 +161,10 @@ def exclusion(point, parameters):
             if signal == unpopulated_source:
                 return ('The lane final-write record leaves source at its assigned zero default. '
                         'The separate final record installs the physical ingress when it selects that lane.')
+            if signal in materialized_counts and bit >= max_frame_cells.bit_length():
+                return (f'Unbounded receiving-physical-count proof 52140497482 bounds stored and offered '
+                        f'chain counts and installed cleanup counts to 0..{max_frame_cells}. '
+                        'The ingress-level cleanup array mirrors the lane outputs.')
     if point['f'] != 'rtl/multi_egress/tm_ingress_admission.sv':
         return None
     if kind == 'toggle':

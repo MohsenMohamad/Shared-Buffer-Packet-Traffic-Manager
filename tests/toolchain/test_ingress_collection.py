@@ -95,7 +95,7 @@ class IngressCollectionTests(unittest.TestCase):
             self.assertIsNone(reason(67, 'decision[0].requested[5]'))
             self.assertIsNotNone(reason(73, 'cleanup[1].owner.cells[2]', 'small'))
             self.assertIsNone(reason(73, 'cleanup[1].owner.cells[1]', 'small'))
-            self.assertIsNone(reason(73, 'cleanup[1].remaining[10]'))
+            self.assertIsNone(reason(73, 'cleanup[1].remaining[4]'))
             self.assertIsNotNone(reason(76, 'publication_q.metadata.cells[5]'))
             self.assertIsNone(reason(76, 'publication_q.metadata.length[10]'))
 
@@ -129,6 +129,24 @@ class IngressCollectionTests(unittest.TestCase):
             self.assertIsNone(reason('tm_ingress_lane', 87, 'status_metadata[3].length[15]'))
             self.assertIsNotNone(reason('tm_ingress', 74, 'final_write[0].metadata.source[1]'))
             self.assertIsNone(reason('tm_ingress', 76, 'final_record.metadata.source[1]'))
+
+    def test_native_materialized_count_bound_preserves_reachable_bits(self):
+        params = {'production_revision': '93aa7e8262b7733addc23b9d9189385547d41115', 'profile': 'small'}
+        for direction in ('0->1', '1->0'):
+            for module, line, signal in (('tm_ingress', 73, 'cleanup[1].remaining'),
+                                         ('tm_ingress_lane', 33, 'cleanup_q.remaining'),
+                                         ('tm_ingress_lane', 83, 'chain_q.assigned'),
+                                         ('tm_ingress_lane', 83, 'chain_after_write.assigned')):
+                def reason(bit, profile):
+                    point = {'f': f'rtl/multi_egress/{module}.sv', 'l': str(line), 't': 'toggle',
+                             'o': f'{signal}[{bit}]:{direction}'}
+                    return exclusion(point, dict(params, profile=profile))
+                self.assertIsNone(reason(1, 'small'))
+                self.assertIsNotNone(reason(2, 'small'))
+                self.assertIsNone(reason(4, 'primary'))
+                self.assertIsNotNone(reason(5, 'primary'))
+            self.assertIsNone(exclusion({'f': 'rtl/multi_egress/tm_ingress_lane.sv', 'l': '83',
+                                         't': 'toggle', 'o': f'chain_q.head[5]:{direction}'}, params))
 
     def test_frozen_simulation_selection_keeps_replay_and_soak_obligations(self):
         registry = json.loads((ROOT / REGISTRY).read_text())
