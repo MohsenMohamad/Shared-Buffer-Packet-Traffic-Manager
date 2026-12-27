@@ -589,6 +589,11 @@ jobs:
             receiving_count
             exit "$result"
           fi
+          if [[ "$INGRESS_FORMAL_FOCUS" == physical-head ]]; then
+            test "$group" = cleanup-mark
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group receiving-physical-count --formal prove --formal-depth 5 --timeout 180"
+            exit
+          fi
           if [[ "$INGRESS_FORMAL_FOCUS" == write-choice ]]; then
             test "$group" = control
             write_offer_choice

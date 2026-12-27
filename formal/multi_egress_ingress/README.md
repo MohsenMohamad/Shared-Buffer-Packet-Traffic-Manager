@@ -50,7 +50,7 @@ ties that cadence to the number of physical writes at the mark edge.
 A pending abort retains drain or a first-beat boundary until completion.
 That invariant excludes a second mark overwriting a pending reclaim. `cleanup-deadline` and `cleanup-release` start from the installed context. `cleanup-mark` checks that context against physical writes and the original reservation. `cleanup-physical-mark` isolates the count and first physical address using per-ingress write history, including a write on the mark edge.
 
-`receiving-physical-count` ties the installed cleanup count to physically accepted writes through the mark edge. It proves the receive suffix and position bounds together with the write counter. An older open chain must retain its next staged cell, and a chain owned by the active receiver has no older entries ahead of it.
+`receiving-physical-count` ties the installed cleanup count and initial reclaim address to physically accepted writes through the mark edge. It proves the receive suffix, position and materialized count bounds together with the write counter. An older open chain must retain its next staged cell, and a chain owned by the active receiver has no older entries ahead of it.
 
 ## Staging repair partitions
 

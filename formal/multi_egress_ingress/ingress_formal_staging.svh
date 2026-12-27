@@ -159,11 +159,14 @@
                         wire [POINTER_WIDTH-1:0] offset = POINTER_WIDTH'(entry) - `TM20_STAGE_LANE.stage_head_q;
                         int following;
                         assign following = int'(`TM20_STAGE_LANE.closed_q) - int'(offset);
-                        always @(posedge clk) if (history && rst_n && following > 0 &&
-                                                 following <= int'(`TM20_STAGE_LANE.receiving_closed_q))
-                            a_receiving_entry_position_tracks_accepted_prefix: assert (
-                                int'(`TM20_STAGE_LANE.stage_metadata[entry].position) + following ==
-                                int'(`TM20_STAGE_LANE.position_q));
+                        always @(posedge clk) if (history && rst_n && following > 0) begin
+                            a_live_stage_position_within_profile: assert (
+                                int'(`TM20_STAGE_LANE.stage_metadata[entry].position) < FRAME_CELLS);
+                            if (following <= int'(`TM20_STAGE_LANE.receiving_closed_q))
+                                a_receiving_entry_position_tracks_accepted_prefix: assert (
+                                    int'(`TM20_STAGE_LANE.stage_metadata[entry].position) + following ==
+                                    int'(`TM20_STAGE_LANE.position_q));
+                        end
                     end
                 end
             end else if (CHECK_GROUP inside {12, 16}) begin : g_drain_isolation
@@ -293,6 +296,7 @@
         for (genvar p = 0; p < N_RX; p++) begin : g_lane
             `define TM20_RECEIVE_LANE dut.rx.g_ingress[p].lane
             cell_count_t accepted_writes;
+            cell_id_t first_accepted_address;
             wire receiving = !`TM20_RECEIVE_LANE.service_first_q && !`TM20_RECEIVE_LANE.drain_q;
             wire wrote = ram_write.enable && dut.rx.write_grant.ingress == rx_id_t'(p);
             wire wrote_receiving = wrote && receiving &&
@@ -301,6 +305,7 @@
                 `TM20_RECEIVE_LANE.chain_q.slot == `TM20_RECEIVE_LANE.receiving_slot_q;
             wire closed_frame = `TM20_RECEIVE_LANE.assembly_write && `TM20_RECEIVE_LANE.head.beat.last;
             wire cell_count_t on_mark = receiving ? accepted_writes + cell_count_t'(wrote_receiving) : '0;
+            wire cell_id_t head_on_mark = accepted_writes != 0 ? first_accepted_address : ram_write.address;
 
             always @(posedge clk or negedge rst_n) begin
                 if (!rst_n)
@@ -310,8 +315,14 @@
                 else if (wrote_receiving)
                     accepted_writes <= accepted_writes + cell_count_t'(1);
             end
+            always @(posedge clk) if (wrote_receiving && accepted_writes == 0)
+                first_accepted_address <= ram_write.address;
             always @(posedge clk) if (history && rst_n) begin
                 a_write_reaches_physical_ram: assert (wrote == `TM20_RECEIVE_LANE.write_take);
+                a_materialized_chain_count_within_profile: assert (
+                    int'(`TM20_RECEIVE_LANE.chain_q.assigned) <= FRAME_CELLS &&
+                    int'(`TM20_RECEIVE_LANE.chain_after_write.assigned) <= FRAME_CELLS);
+                a_cleanup_counter_within_profile: assert (int'(cleanup_remaining[p]) <= FRAME_CELLS);
                 a_other_open_chain_has_staged_successor: assert (!`TM20_RECEIVE_LANE.chain_q.present ||
                     (receiving && current_chain) || (`TM20_RECEIVE_LANE.closed_q != 0 &&
                     `TM20_RECEIVE_LANE.staged_head.slot == `TM20_RECEIVE_LANE.chain_q.slot));
@@ -324,11 +335,16 @@
                     a_receiving_chain_tracks_physical_writes: assert (
                         current_chain == (accepted_writes != 0) &&
                         (!current_chain || `TM20_RECEIVE_LANE.chain_q.assigned == accepted_writes));
+                    a_receiving_chain_head_is_first_write: assert (!current_chain ||
+                        `TM20_RECEIVE_LANE.chain_q.head == first_accepted_address);
                 end else
                     a_new_receive_has_no_accepted_writes: assert (accepted_writes == 0);
-                if ($past(rst_n && mark[p]))
+                if ($past(rst_n && mark[p])) begin
                     a_mark_installs_physical_receiving_count: assert (
                         pending[p] && cleanup_remaining[p] == $past(on_mark));
+                    a_mark_installs_first_physical_address: assert ($past(on_mark) == 0 ||
+                        cleanup_head[p] == $past(head_on_mark));
+                end
                 c_mark_after_accept: cover (mark[p] && wrote_receiving && accepted_writes != 0);
                 c_empty_mark_with_other_write: cover (mark[p] && !receiving && wrote);
             end
