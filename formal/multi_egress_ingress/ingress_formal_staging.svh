@@ -1,3 +1,10 @@
+    if (CHECK_GROUP == 41) begin : g_write_offer_choice
+        // The contract permits canceling an abort-edge prefix before the
+        // offer. This candidate never selects that option.
+        always @(posedge clk) if (history && rst_n)
+            a_candidate_offers_every_grant: assert (dut.rx.write_grant.present == dut.rx.write_offer);
+    end
+
     if (CHECK_GROUP inside {9, 10, 12, 13, 14, 16, 18, 23}) begin : g_staging_ownership
         for (genvar p = 0; p < N_RX; p++) begin : g_lane
             `define TM20_STAGE_LANE dut.rx.g_ingress[p].lane

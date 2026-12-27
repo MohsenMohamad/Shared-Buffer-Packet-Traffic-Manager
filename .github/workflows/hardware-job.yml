@@ -382,6 +382,9 @@ jobs:
           if [[ "$INGRESS_DIRECTED_ONLY" == true && "$DIRECTED_FOCUS" == composition ]]; then
             coverage="--workload composition_witnesses"
           fi
+          if [[ "$INGRESS_DIRECTED_ONLY" == true && "$DIRECTED_FOCUS" == format-reset ]]; then
+            coverage="--workload format_reset"
+          fi
           if [[ "$INGRESS_CLOSURE_DIRECTED" == true ]]; then coverage+=" --closure-directed"; fi
           "${exec_time[@]}" make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="--candidate-revision $TM20_CANDIDATE --boundary $boundary --profile $profile $latency_args $coverage"
 
@@ -464,6 +467,9 @@ jobs:
             make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$count_options --formal prove --formal-depth 5" || result=1
             make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$count_options --formal cover --formal-depth 48" || result=1
           }
+          write_offer_choice() {
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="--candidate-revision $TM20_CANDIDATE --property-group write-offer-choice --profile $profile --latency $latency --formal prove --formal-depth 3 --timeout 120"
+          }
           if [[ "$INGRESS_FORMAL_FOCUS" == tx-configured ]]; then
             test "$group" = tx
             configured_tx
@@ -479,11 +485,17 @@ jobs:
             receiving_count
             exit "$result"
           fi
+          if [[ "$INGRESS_FORMAL_FOCUS" == write-choice ]]; then
+            test "$group" = control
+            write_offer_choice
+            exit
+          fi
           make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --formal prove --formal-depth 12" || result=1
           if [[ "$group" != control && "$group" != cleanup-mark ]]; then
             make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --formal cover --formal-depth 48" || result=1
           fi
           if [[ "$group" == control ]]; then
+            write_offer_choice || result=1
             make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="--candidate-revision $TM20_CANDIDATE --property-group capture-declines-full-exchange --profile $profile --latency $latency --formal prove --formal-depth 3 --timeout 600" || result=1
             for staging_group in stage-ring receive-suffix drain-isolation status-fifo capture-fifo; do
               staging_options="--candidate-revision $TM20_CANDIDATE --property-group $staging_group --profile $profile --latency $latency --timeout 600"

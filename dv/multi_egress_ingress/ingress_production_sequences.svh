@@ -213,6 +213,65 @@
         endtask
     endclass
 
+    class ingress_format_reset extends ingress_targeted_workload;
+        function new(string name = "ingress_format_reset");
+            super.new(name);
+        endfunction
+
+        task mark_without_last(ingress_ecn_plan plan, int length, int bad_beat);
+            begin_targets();
+            sample_edge();
+            for (int beat = 0; beat <= bad_beat; beat++) begin
+                offers[0] = wire_word(length, beat, plan, 1, 0, 0);
+                if (beat == bad_beat) begin
+                    offers[0].beat.last = 0;
+                    offers[0].beat.keep ^= 8'h01;
+                end
+                sample_edge();
+                if (beat + 1 == bad_beat && bad_beat % 8 == 0) begin
+                    offers = '0;
+                    sample_edge();
+                end
+            end
+            offers = '0;
+            sample_edge();
+            if (!observed.pins.abort_mark[0].present || !observed.settled.draining[0] ||
+                int'(observed.pins.abort_mark[0].assigned_cells) != bad_beat / 8)
+                `uvm_fatal("FORMAT_RESET", "The source missed the marked, unterminated drain")
+            `uvm_info("FORMAT_RESET", $sformatf("length=%0d fault_beat=%0d assigned=%0d edge=%0d",
+                      length, bad_beat, observed.pins.abort_mark[0].assigned_cells,
+                      observed.pins.pre_edge), UVM_LOW)
+        endtask
+
+        task body();
+            ingress_ecn_plan plan = new;
+            int lengths[12] = '{192, 192, 192, 192, 192, 192, 64, 128, 192, 60, 65, 129};
+            int fault_beats[12] = '{0, 1, 8, 9, 16, 17, 7, 15, 23, 7, 8, 16};
+            bit completed;
+            plan.tag_seed = 16'h4eac;
+            plan.payload_seed = 32'hd37c9201;
+            // Reset the preceding marked drain without offering a terminator.
+            foreach (lengths[i])
+                mark_without_last(plan, lengths[i], fault_beats[i]);
+
+            // The last reset leads into a separate one-cell final-partial
+            // case. Delay its terminator until cleanup has completed.
+            mark_without_last(plan, 65, 8);
+            repeat (10) begin
+                sample_edge();
+                completed |= observed.pins.cleanup.done;
+            end
+            if (!completed || !observed.settled.draining[0] || observed.settled.cleanup_pending[0])
+                `uvm_fatal("FORMAT_RESET", "Cleanup did not finish before the delayed terminator")
+            offers[0] = wire_word(65, 8, plan, 1, 0, 0);
+            sample_edge();
+            offers = '0;
+            sample_edge();
+            send_tail(0, 0, 60, plan, 2, 0, 0);
+            stop_when_drained(96);
+        endtask
+    endclass
+
     class ingress_older_write_younger_frame extends ingress_targeted_workload;
         function new(string name = "ingress_older_write_younger_frame");
             super.new(name);
@@ -612,6 +671,10 @@
             end
             "format_lifetime": begin
                 ingress_format_lifetime seq = new;
+                return seq;
+            end
+            "format_reset": begin
+                ingress_format_reset seq = new;
                 return seq;
             end
             "reset_staging_reuse": begin

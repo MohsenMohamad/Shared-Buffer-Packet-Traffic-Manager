@@ -35,7 +35,8 @@ INGRESS_MUTATION_SELECTIONS = {
     'shutdown': ('ingress-mutation-idle-with-live-pool-ownership',),
     'reset-ecn': ('ingress-mutation-staged-word-survives-reset', 'ingress-mutation-ecn-uses-post-reservation-credit'),
 }
-INGRESS_FORMAL_FOCUS = {'tx-configured': 'tx', 'tx-witness': 'tx', 'physical-mark': 'cleanupmark'}
+INGRESS_FORMAL_FOCUS = {'tx-configured': 'tx', 'tx-witness': 'tx', 'physical-mark': 'cleanupmark',
+                       'write-choice': 'control'}
 
 
 def pr_revisions(event, root):
@@ -81,9 +82,9 @@ def request(name, event, paths):
         split_only = inputs.get('ingress_split_only') in (True, 'true')
         native_configuration = inputs.get('ingress_native_configuration_only') in (True, 'true')
         if archive_run:
-            patterns = {'ingress-simulation': r'(?:[1-9][0-9]*(?::[1-9][0-9]*){0,2}|directed|composition)',
+            patterns = {'ingress-simulation': r'(?:[1-9][0-9]*(?::[1-9][0-9]*){0,2}|directed|composition|format-reset)',
                         'ingress-native': r'[1-9][0-9]*:[1-9][0-9]*',
-                        'ingress-formal': r'(?:tx-configured|tx-witness|physical-mark)',
+                        'ingress-formal': r'(?:tx-configured|tx-witness|physical-mark|write-choice)',
                         'ingress-mutations': r'(?:closeout|grants|write|receive|lifetime|tx-due|reset-ecn|shutdown)'}
             if (choice not in patterns or split_only or native_configuration or not isinstance(archive_run, str)
                     or not re.fullmatch(patterns[choice], archive_run)):
@@ -213,7 +214,7 @@ def plan(name, event, paths, revisions, root):
             raise ValueError('The split ingress simulation gates must be registered')
         ingress_scans = list(INGRESS_SPLIT_GATES)
         source = event['inputs'].get('ingress_observation_run', '')
-        directed_only = source in ('directed', 'composition')
+        directed_only = source in ('directed', 'composition', 'format-reset')
         if directed_only:
             ingress_scans = []
             if source == 'composition':

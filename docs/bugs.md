@@ -433,3 +433,9 @@ first incorrect edge. The production scoreboard now checks an asserted
 idle output against the independent ownership ledger before the source
 acts on it. The focused witness holds egress while the ingress status
 drains and uses rejected-only traffic as its legal neighbor.
+
+The clean control passed in the first scoped campaign. The disposable
+build stopped before compilation because its source allowlist did not
+include the composed datapath file that drives idle. That exact
+registered source is now allowed for the disposable copy.
+[Initial scoped run](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52064958558)

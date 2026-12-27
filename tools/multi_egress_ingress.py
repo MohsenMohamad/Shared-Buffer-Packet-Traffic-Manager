@@ -122,7 +122,8 @@ def build(run, args, root, identity, uvm, profile, latency, boundary, plant=None
     if plant:
         source = plant['path']
         if source not in sources or not (source.startswith('rtl/multi_egress/tm_ingress') or
-                                         source == 'rtl/multi_egress/tm_resource_pools.sv'):
+                                         source in ('rtl/multi_egress/tm_resource_pools.sv',
+                                                    'rtl/multi_egress/tm_packet_datapath.sv')):
             raise ValueError(f'Mutation source outside the registered ingress build: {source}')
         original = inputs.read(source).decode()
         changes = [plant, *plant.get('additional_edits', ())]
@@ -301,7 +302,7 @@ def cases(args, registry, boundary, profile):
             yield workload, 17, 1, False
         return
     if args.workload in (*DIRECTED_CASES, *MUTATION_NEIGHBORS, *CLOSURE_DIRECTED_CASES,
-                         *COMPOSITION_DIRECTED_CASES, NATIVE_CONFIGURATION):
+                         *COMPOSITION_DIRECTED_CASES, 'format_reset', NATIVE_CONFIGURATION):
         yield args.workload, 17, 1, False
         return
     if args.workload in TARGETED_CASES:
@@ -337,7 +338,7 @@ def cases(args, registry, boundary, profile):
         if args.native_coverage:
             yield NATIVE_CONFIGURATION, 17, 1, False
     if getattr(args, 'closure_directed', False) and not args.workload and not args.seed:
-        for workload in CLOSURE_DIRECTED_CASES:
+        for workload in (*CLOSURE_DIRECTED_CASES, 'format_reset'):
             yield workload, 17, 1, False
         if boundary in ('external-ram', 'store'):
             for workload in COMPOSITION_DIRECTED_CASES:
@@ -437,7 +438,7 @@ def main(argv=None):
     parser.add_argument('--workload', choices=[*registry['workloads'], *DIRECTED_CASES, *MUTATION_NEIGHBORS,
                                                *CLOSURE_DIRECTED_CASES,
                                                *TARGETED_CASES, *COMPOSITION_DIRECTED_CASES, NATIVE_CONFIGURATION,
-                                               'qualification_witnesses', 'composition_witnesses',
+                                               'qualification_witnesses', 'composition_witnesses', 'format_reset',
                                                'closure_hazards', 'rejected_drain_pair'])
     parser.add_argument('--seed', type=int, choices=[*registry['seeds'], long_run['seed']])
     parser.add_argument('--smoke', action='store_true')
@@ -551,7 +552,7 @@ def main(argv=None):
     if (args.smoke or args.directed) and (args.workload or args.seed or (args.smoke and args.directed)):
         parser.error('Select one registered smoke, directed, or individual case')
     if ((args.workload in (*DIRECTED_CASES, *MUTATION_NEIGHBORS, *CLOSURE_DIRECTED_CASES,
-                          *COMPOSITION_DIRECTED_CASES, 'rejected_drain_pair', 'composition_witnesses') or
+                          *COMPOSITION_DIRECTED_CASES, 'rejected_drain_pair', 'composition_witnesses', 'format_reset') or
          (args.workload and args.workload.endswith('_directed'))) and args.seed):
         parser.error('Directed witnesses use seed 17')
 

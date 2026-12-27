@@ -1449,6 +1449,22 @@
       "neighbor_latency": 2,
       "neighbor_bmc": 24,
       "neighbor_capture_step": 19
+    },
+    "staged-word-survives-reset": {
+      "run": 52064546834,
+      "artifact": 17957313644,
+      "dv_revision": "a8506774e72fdeeab5dfd4ad6064bf8a3ce19676",
+      "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+      "effective_tree": "7e202d81f54075ca52b4152b194c2c97ed1436d2",
+      "detector_record": "RESET_STATE edge=18"
+    },
+    "ecn-uses-post-reservation-credit": {
+      "run": 52064546834,
+      "artifact": 17958330565,
+      "dv_revision": "a8506774e72fdeeab5dfd4ad6064bf8a3ce19676",
+      "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+      "effective_tree": "7e202d81f54075ca52b4152b194c2c97ed1436d2",
+      "detector_record": "PUBLICATION edge=15"
     }
   },
   "configured_tx_formal": {
@@ -3271,6 +3287,899 @@
           "WRITE-PUBLISH-RETURN/publication_with_old_singleton_pop",
           "WRITE-PUBLISH-RETURN/append_with_distinct_tx_and_abort_lookup"
         ]
+      }
+    }
+  },
+  "functional_with_full_pressure_and_reset": {
+    "run": 52063955423,
+    "baseline_run": 51047671218,
+    "extension_run": 52063249850,
+    "configurations": {
+      "store-primary-l1": {
+        "dv_revision": "b58a37aaa3cec1bbd61d0aad8352625525ec1b6f",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "dc5ae4c6d279b2aa0299f8f2abc74d444621bdb0",
+        "artifact": 17958480218,
+        "inputs": 135,
+        "execution": "PASS",
+        "coverage": "HOLD",
+        "measurements": {
+          "D": {
+            "raw_required": 296,
+            "raw_missing": 34,
+            "applicable_required": 284,
+            "applicable_missing": 22
+          },
+          "R": {
+            "raw_required": 350,
+            "raw_missing": 2,
+            "applicable_required": 348,
+            "applicable_missing": 0
+          },
+          "C": {
+            "raw_required": 1017,
+            "raw_missing": 28,
+            "applicable_required": 1012,
+            "applicable_missing": 23
+          }
+        },
+        "open_identities": {
+          "D": [
+            "BASELINE/cleanup 0,0,1,1",
+            "BASELINE/status_completion 8,2,0,0",
+            "FMT-LIFETIME/drain_order/0/0/3",
+            "FMT-LIFETIME/drain_order/1/2/3",
+            "FMT-LIFETIME/drain_order/3/2/1",
+            "FMT-LIFETIME/drain_order/3/2/2",
+            "FMT-LIFETIME/drain_order/3/2/3",
+            "FMT-LIFETIME/drain_order/4/2/1",
+            "FMT-LIFETIME/drain_order/4/2/2",
+            "FMT-LIFETIME/drain_order/4/2/3",
+            "FMT-LIFETIME/material/0/1/0/1",
+            "FMT-LIFETIME/material/0/1/1/1",
+            "FMT-LIFETIME/material/0/1/1/2",
+            "FMT-LIFETIME/material/1/1/0/1",
+            "FMT-LIFETIME/material/1/1/1/1",
+            "FMT-LIFETIME/material/1/1/1/2",
+            "FMT-LIFETIME/material/2/1/0/1",
+            "FMT-LIFETIME/material/2/1/0/2",
+            "FMT-LIFETIME/material/2/1/1/1",
+            "FMT-LIFETIME/material/2/1/1/2",
+            "WRITE-PUBLISH-RETURN/append_with_distinct_tx_and_abort_lookup",
+            "WRITE-PUBLISH-RETURN/publication_with_old_singleton_pop"
+          ],
+          "R": [],
+          "C": [
+            "FMT-LIFETIME/drain_order/0/0/3",
+            "FMT-LIFETIME/drain_order/1/1/3",
+            "FMT-LIFETIME/drain_order/1/2/3",
+            "FMT-LIFETIME/drain_order/3/0/3",
+            "FMT-LIFETIME/drain_order/3/1/3",
+            "FMT-LIFETIME/drain_order/3/2/1",
+            "FMT-LIFETIME/drain_order/3/2/2",
+            "FMT-LIFETIME/drain_order/3/2/3",
+            "FMT-LIFETIME/drain_order/4/0/3",
+            "FMT-LIFETIME/drain_order/4/1/3",
+            "FMT-LIFETIME/drain_order/4/2/3",
+            "FMT-LIFETIME/material/0/1/0/1",
+            "FMT-LIFETIME/material/0/1/1/0",
+            "FMT-LIFETIME/material/0/1/1/1",
+            "FMT-LIFETIME/material/0/1/1/2",
+            "FMT-LIFETIME/material/1/1/0/1",
+            "FMT-LIFETIME/material/1/1/1/0",
+            "FMT-LIFETIME/material/1/1/1/1",
+            "FMT-LIFETIME/material/2/1/0/1",
+            "FMT-LIFETIME/material/2/1/1/0",
+            "FMT-LIFETIME/material/2/1/1/1",
+            "WRITE-PUBLISH-RETURN/append_with_distinct_tx_and_abort_lookup",
+            "WRITE-PUBLISH-RETURN/publication_with_old_singleton_pop"
+          ]
+        }
+      },
+      "pools-primary-l0": {
+        "dv_revision": "b58a37aaa3cec1bbd61d0aad8352625525ec1b6f",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "dc5ae4c6d279b2aa0299f8f2abc74d444621bdb0",
+        "artifact": 17958300448,
+        "inputs": 134,
+        "execution": "PASS",
+        "coverage": "HOLD",
+        "measurements": {
+          "D": {
+            "raw_required": 296,
+            "raw_missing": 34,
+            "applicable_required": 284,
+            "applicable_missing": 22
+          },
+          "R": {
+            "raw_required": 350,
+            "raw_missing": 2,
+            "applicable_required": 348,
+            "applicable_missing": 0
+          },
+          "C": {
+            "raw_required": 1017,
+            "raw_missing": 28,
+            "applicable_required": 1012,
+            "applicable_missing": 23
+          }
+        },
+        "open_identities": {
+          "D": [
+            "BASELINE/cleanup 0,0,1,1",
+            "BASELINE/status_completion 8,2,0,0",
+            "FMT-LIFETIME/drain_order/0/0/3",
+            "FMT-LIFETIME/drain_order/1/2/3",
+            "FMT-LIFETIME/drain_order/3/2/1",
+            "FMT-LIFETIME/drain_order/3/2/2",
+            "FMT-LIFETIME/drain_order/3/2/3",
+            "FMT-LIFETIME/drain_order/4/2/1",
+            "FMT-LIFETIME/drain_order/4/2/2",
+            "FMT-LIFETIME/drain_order/4/2/3",
+            "FMT-LIFETIME/material/0/1/0/1",
+            "FMT-LIFETIME/material/0/1/1/1",
+            "FMT-LIFETIME/material/0/1/1/2",
+            "FMT-LIFETIME/material/1/1/0/1",
+            "FMT-LIFETIME/material/1/1/1/1",
+            "FMT-LIFETIME/material/1/1/1/2",
+            "FMT-LIFETIME/material/2/1/0/1",
+            "FMT-LIFETIME/material/2/1/0/2",
+            "FMT-LIFETIME/material/2/1/1/1",
+            "FMT-LIFETIME/material/2/1/1/2",
+            "WRITE-PUBLISH-RETURN/append_with_distinct_tx_and_abort_lookup",
+            "WRITE-PUBLISH-RETURN/publication_with_old_singleton_pop"
+          ],
+          "R": [],
+          "C": [
+            "FMT-LIFETIME/drain_order/0/0/3",
+            "FMT-LIFETIME/drain_order/1/1/3",
+            "FMT-LIFETIME/drain_order/1/2/3",
+            "FMT-LIFETIME/drain_order/3/0/3",
+            "FMT-LIFETIME/drain_order/3/1/3",
+            "FMT-LIFETIME/drain_order/3/2/1",
+            "FMT-LIFETIME/drain_order/3/2/2",
+            "FMT-LIFETIME/drain_order/3/2/3",
+            "FMT-LIFETIME/drain_order/4/0/3",
+            "FMT-LIFETIME/drain_order/4/1/3",
+            "FMT-LIFETIME/drain_order/4/2/3",
+            "FMT-LIFETIME/material/0/1/0/1",
+            "FMT-LIFETIME/material/0/1/1/0",
+            "FMT-LIFETIME/material/0/1/1/1",
+            "FMT-LIFETIME/material/0/1/1/2",
+            "FMT-LIFETIME/material/1/1/0/1",
+            "FMT-LIFETIME/material/1/1/1/0",
+            "FMT-LIFETIME/material/1/1/1/1",
+            "FMT-LIFETIME/material/2/1/0/1",
+            "FMT-LIFETIME/material/2/1/1/0",
+            "FMT-LIFETIME/material/2/1/1/1",
+            "WRITE-PUBLISH-RETURN/append_with_distinct_tx_and_abort_lookup",
+            "WRITE-PUBLISH-RETURN/publication_with_old_singleton_pop"
+          ]
+        }
+      },
+      "external-ram-primary-l2": {
+        "dv_revision": "b58a37aaa3cec1bbd61d0aad8352625525ec1b6f",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "dc5ae4c6d279b2aa0299f8f2abc74d444621bdb0",
+        "artifact": 17958096865,
+        "inputs": 135,
+        "execution": "PASS",
+        "coverage": "HOLD",
+        "measurements": {
+          "D": {
+            "raw_required": 296,
+            "raw_missing": 34,
+            "applicable_required": 284,
+            "applicable_missing": 22
+          },
+          "R": {
+            "raw_required": 350,
+            "raw_missing": 2,
+            "applicable_required": 348,
+            "applicable_missing": 0
+          },
+          "C": {
+            "raw_required": 1017,
+            "raw_missing": 28,
+            "applicable_required": 1012,
+            "applicable_missing": 23
+          }
+        },
+        "open_identities": {
+          "D": [
+            "BASELINE/cleanup 0,0,1,1",
+            "BASELINE/status_completion 8,2,0,0",
+            "FMT-LIFETIME/drain_order/0/0/3",
+            "FMT-LIFETIME/drain_order/1/2/3",
+            "FMT-LIFETIME/drain_order/3/2/1",
+            "FMT-LIFETIME/drain_order/3/2/2",
+            "FMT-LIFETIME/drain_order/3/2/3",
+            "FMT-LIFETIME/drain_order/4/2/1",
+            "FMT-LIFETIME/drain_order/4/2/2",
+            "FMT-LIFETIME/drain_order/4/2/3",
+            "FMT-LIFETIME/material/0/1/0/1",
+            "FMT-LIFETIME/material/0/1/1/1",
+            "FMT-LIFETIME/material/0/1/1/2",
+            "FMT-LIFETIME/material/1/1/0/1",
+            "FMT-LIFETIME/material/1/1/1/1",
+            "FMT-LIFETIME/material/1/1/1/2",
+            "FMT-LIFETIME/material/2/1/0/1",
+            "FMT-LIFETIME/material/2/1/0/2",
+            "FMT-LIFETIME/material/2/1/1/1",
+            "FMT-LIFETIME/material/2/1/1/2",
+            "WRITE-PUBLISH-RETURN/append_with_distinct_tx_and_abort_lookup",
+            "WRITE-PUBLISH-RETURN/publication_with_old_singleton_pop"
+          ],
+          "R": [],
+          "C": [
+            "FMT-LIFETIME/drain_order/0/0/3",
+            "FMT-LIFETIME/drain_order/1/1/3",
+            "FMT-LIFETIME/drain_order/1/2/3",
+            "FMT-LIFETIME/drain_order/3/0/3",
+            "FMT-LIFETIME/drain_order/3/1/3",
+            "FMT-LIFETIME/drain_order/3/2/1",
+            "FMT-LIFETIME/drain_order/3/2/2",
+            "FMT-LIFETIME/drain_order/3/2/3",
+            "FMT-LIFETIME/drain_order/4/0/3",
+            "FMT-LIFETIME/drain_order/4/1/3",
+            "FMT-LIFETIME/drain_order/4/2/3",
+            "FMT-LIFETIME/material/0/1/0/1",
+            "FMT-LIFETIME/material/0/1/1/0",
+            "FMT-LIFETIME/material/0/1/1/1",
+            "FMT-LIFETIME/material/0/1/1/2",
+            "FMT-LIFETIME/material/1/1/0/1",
+            "FMT-LIFETIME/material/1/1/1/0",
+            "FMT-LIFETIME/material/1/1/1/1",
+            "FMT-LIFETIME/material/2/1/0/1",
+            "FMT-LIFETIME/material/2/1/1/0",
+            "FMT-LIFETIME/material/2/1/1/1",
+            "WRITE-PUBLISH-RETURN/append_with_distinct_tx_and_abort_lookup",
+            "WRITE-PUBLISH-RETURN/publication_with_old_singleton_pop"
+          ]
+        }
+      },
+      "external-ram-primary-l1": {
+        "dv_revision": "b58a37aaa3cec1bbd61d0aad8352625525ec1b6f",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "dc5ae4c6d279b2aa0299f8f2abc74d444621bdb0",
+        "artifact": 17957962238,
+        "inputs": 135,
+        "execution": "PASS",
+        "coverage": "HOLD",
+        "measurements": {
+          "D": {
+            "raw_required": 296,
+            "raw_missing": 34,
+            "applicable_required": 284,
+            "applicable_missing": 22
+          },
+          "R": {
+            "raw_required": 350,
+            "raw_missing": 2,
+            "applicable_required": 348,
+            "applicable_missing": 0
+          },
+          "C": {
+            "raw_required": 1017,
+            "raw_missing": 28,
+            "applicable_required": 1012,
+            "applicable_missing": 23
+          }
+        },
+        "open_identities": {
+          "D": [
+            "BASELINE/cleanup 0,0,1,1",
+            "BASELINE/status_completion 8,2,0,0",
+            "FMT-LIFETIME/drain_order/0/0/3",
+            "FMT-LIFETIME/drain_order/1/2/3",
+            "FMT-LIFETIME/drain_order/3/2/1",
+            "FMT-LIFETIME/drain_order/3/2/2",
+            "FMT-LIFETIME/drain_order/3/2/3",
+            "FMT-LIFETIME/drain_order/4/2/1",
+            "FMT-LIFETIME/drain_order/4/2/2",
+            "FMT-LIFETIME/drain_order/4/2/3",
+            "FMT-LIFETIME/material/0/1/0/1",
+            "FMT-LIFETIME/material/0/1/1/1",
+            "FMT-LIFETIME/material/0/1/1/2",
+            "FMT-LIFETIME/material/1/1/0/1",
+            "FMT-LIFETIME/material/1/1/1/1",
+            "FMT-LIFETIME/material/1/1/1/2",
+            "FMT-LIFETIME/material/2/1/0/1",
+            "FMT-LIFETIME/material/2/1/0/2",
+            "FMT-LIFETIME/material/2/1/1/1",
+            "FMT-LIFETIME/material/2/1/1/2",
+            "WRITE-PUBLISH-RETURN/append_with_distinct_tx_and_abort_lookup",
+            "WRITE-PUBLISH-RETURN/publication_with_old_singleton_pop"
+          ],
+          "R": [],
+          "C": [
+            "FMT-LIFETIME/drain_order/0/0/3",
+            "FMT-LIFETIME/drain_order/1/1/3",
+            "FMT-LIFETIME/drain_order/1/2/3",
+            "FMT-LIFETIME/drain_order/3/0/3",
+            "FMT-LIFETIME/drain_order/3/1/3",
+            "FMT-LIFETIME/drain_order/3/2/1",
+            "FMT-LIFETIME/drain_order/3/2/2",
+            "FMT-LIFETIME/drain_order/3/2/3",
+            "FMT-LIFETIME/drain_order/4/0/3",
+            "FMT-LIFETIME/drain_order/4/1/3",
+            "FMT-LIFETIME/drain_order/4/2/3",
+            "FMT-LIFETIME/material/0/1/0/1",
+            "FMT-LIFETIME/material/0/1/1/0",
+            "FMT-LIFETIME/material/0/1/1/1",
+            "FMT-LIFETIME/material/0/1/1/2",
+            "FMT-LIFETIME/material/1/1/0/1",
+            "FMT-LIFETIME/material/1/1/1/0",
+            "FMT-LIFETIME/material/1/1/1/1",
+            "FMT-LIFETIME/material/2/1/0/1",
+            "FMT-LIFETIME/material/2/1/1/0",
+            "FMT-LIFETIME/material/2/1/1/1",
+            "WRITE-PUBLISH-RETURN/append_with_distinct_tx_and_abort_lookup",
+            "WRITE-PUBLISH-RETURN/publication_with_old_singleton_pop"
+          ]
+        }
+      },
+      "store-small-l1": {
+        "dv_revision": "b58a37aaa3cec1bbd61d0aad8352625525ec1b6f",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "dc5ae4c6d279b2aa0299f8f2abc74d444621bdb0",
+        "artifact": 17957915800,
+        "inputs": 132,
+        "execution": "PASS",
+        "coverage": "HOLD",
+        "measurements": {
+          "D": {
+            "raw_required": 249,
+            "raw_missing": 27,
+            "applicable_required": 237,
+            "applicable_missing": 15
+          },
+          "R": {
+            "raw_required": 223,
+            "raw_missing": 2,
+            "applicable_required": 221,
+            "applicable_missing": 0
+          },
+          "C": {
+            "raw_required": 674,
+            "raw_missing": 20,
+            "applicable_required": 669,
+            "applicable_missing": 15
+          }
+        },
+        "open_identities": {
+          "D": [
+            "BASELINE/cleanup 0,0,1,1",
+            "CAP-STAGE-STATUS/status_full_exchange",
+            "CAP-STAGE-STATUS/status_full_hold",
+            "FMT-LIFETIME/drain_order/0/0/3",
+            "FMT-LIFETIME/drain_order/1/2/3",
+            "FMT-LIFETIME/drain_order/3/2/3",
+            "FMT-LIFETIME/drain_order/4/2/3",
+            "FMT-LIFETIME/material/0/1/0/1",
+            "FMT-LIFETIME/material/0/1/1/1",
+            "FMT-LIFETIME/material/0/1/1/2",
+            "FMT-LIFETIME/material/1/1/0/1",
+            "FMT-LIFETIME/material/1/1/1/1",
+            "FMT-LIFETIME/material/1/1/1/2",
+            "WRITE-PUBLISH-RETURN/append_with_distinct_tx_and_abort_lookup",
+            "WRITE-PUBLISH-RETURN/publication_with_old_singleton_pop"
+          ],
+          "R": [],
+          "C": [
+            "FMT-LIFETIME/drain_order/1/1/3",
+            "FMT-LIFETIME/drain_order/1/2/3",
+            "FMT-LIFETIME/drain_order/2/0/3",
+            "FMT-LIFETIME/drain_order/3/0/3",
+            "FMT-LIFETIME/drain_order/3/1/3",
+            "FMT-LIFETIME/drain_order/3/2/3",
+            "FMT-LIFETIME/drain_order/4/0/3",
+            "FMT-LIFETIME/drain_order/4/1/3",
+            "FMT-LIFETIME/drain_order/4/2/3",
+            "FMT-LIFETIME/material/0/1/0/1",
+            "FMT-LIFETIME/material/0/1/1/1",
+            "FMT-LIFETIME/material/1/1/0/1",
+            "FMT-LIFETIME/material/1/1/1/1",
+            "WRITE-PUBLISH-RETURN/append_with_distinct_tx_and_abort_lookup",
+            "WRITE-PUBLISH-RETURN/publication_with_old_singleton_pop"
+          ]
+        }
+      },
+      "external-ram-small-l2": {
+        "dv_revision": "b58a37aaa3cec1bbd61d0aad8352625525ec1b6f",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "dc5ae4c6d279b2aa0299f8f2abc74d444621bdb0",
+        "artifact": 17957512939,
+        "inputs": 132,
+        "execution": "PASS",
+        "coverage": "HOLD",
+        "measurements": {
+          "D": {
+            "raw_required": 249,
+            "raw_missing": 27,
+            "applicable_required": 237,
+            "applicable_missing": 15
+          },
+          "R": {
+            "raw_required": 223,
+            "raw_missing": 2,
+            "applicable_required": 221,
+            "applicable_missing": 0
+          },
+          "C": {
+            "raw_required": 674,
+            "raw_missing": 21,
+            "applicable_required": 669,
+            "applicable_missing": 16
+          }
+        },
+        "open_identities": {
+          "D": [
+            "BASELINE/cleanup 0,0,1,1",
+            "CAP-STAGE-STATUS/status_full_exchange",
+            "CAP-STAGE-STATUS/status_full_hold",
+            "FMT-LIFETIME/drain_order/0/0/3",
+            "FMT-LIFETIME/drain_order/1/2/3",
+            "FMT-LIFETIME/drain_order/3/2/3",
+            "FMT-LIFETIME/drain_order/4/2/3",
+            "FMT-LIFETIME/material/0/1/0/1",
+            "FMT-LIFETIME/material/0/1/1/1",
+            "FMT-LIFETIME/material/0/1/1/2",
+            "FMT-LIFETIME/material/1/1/0/1",
+            "FMT-LIFETIME/material/1/1/1/1",
+            "FMT-LIFETIME/material/1/1/1/2",
+            "WRITE-PUBLISH-RETURN/append_with_distinct_tx_and_abort_lookup",
+            "WRITE-PUBLISH-RETURN/publication_with_old_singleton_pop"
+          ],
+          "R": [],
+          "C": [
+            "FMT-LIFETIME/drain_order/1/1/3",
+            "FMT-LIFETIME/drain_order/1/2/3",
+            "FMT-LIFETIME/drain_order/2/0/3",
+            "FMT-LIFETIME/drain_order/3/0/3",
+            "FMT-LIFETIME/drain_order/3/1/3",
+            "FMT-LIFETIME/drain_order/3/2/3",
+            "FMT-LIFETIME/drain_order/4/0/3",
+            "FMT-LIFETIME/drain_order/4/1/3",
+            "FMT-LIFETIME/drain_order/4/2/3",
+            "FMT-LIFETIME/material/0/1/0/1",
+            "FMT-LIFETIME/material/0/1/1/1",
+            "FMT-LIFETIME/material/0/1/1/2",
+            "FMT-LIFETIME/material/1/1/0/1",
+            "FMT-LIFETIME/material/1/1/1/1",
+            "WRITE-PUBLISH-RETURN/append_with_distinct_tx_and_abort_lookup",
+            "WRITE-PUBLISH-RETURN/publication_with_old_singleton_pop"
+          ]
+        }
+      },
+      "external-ram-small-l1": {
+        "dv_revision": "b58a37aaa3cec1bbd61d0aad8352625525ec1b6f",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "dc5ae4c6d279b2aa0299f8f2abc74d444621bdb0",
+        "artifact": 17957497138,
+        "inputs": 132,
+        "execution": "PASS",
+        "coverage": "HOLD",
+        "measurements": {
+          "D": {
+            "raw_required": 249,
+            "raw_missing": 27,
+            "applicable_required": 237,
+            "applicable_missing": 15
+          },
+          "R": {
+            "raw_required": 223,
+            "raw_missing": 2,
+            "applicable_required": 221,
+            "applicable_missing": 0
+          },
+          "C": {
+            "raw_required": 674,
+            "raw_missing": 20,
+            "applicable_required": 669,
+            "applicable_missing": 15
+          }
+        },
+        "open_identities": {
+          "D": [
+            "BASELINE/cleanup 0,0,1,1",
+            "CAP-STAGE-STATUS/status_full_exchange",
+            "CAP-STAGE-STATUS/status_full_hold",
+            "FMT-LIFETIME/drain_order/0/0/3",
+            "FMT-LIFETIME/drain_order/1/2/3",
+            "FMT-LIFETIME/drain_order/3/2/3",
+            "FMT-LIFETIME/drain_order/4/2/3",
+            "FMT-LIFETIME/material/0/1/0/1",
+            "FMT-LIFETIME/material/0/1/1/1",
+            "FMT-LIFETIME/material/0/1/1/2",
+            "FMT-LIFETIME/material/1/1/0/1",
+            "FMT-LIFETIME/material/1/1/1/1",
+            "FMT-LIFETIME/material/1/1/1/2",
+            "WRITE-PUBLISH-RETURN/append_with_distinct_tx_and_abort_lookup",
+            "WRITE-PUBLISH-RETURN/publication_with_old_singleton_pop"
+          ],
+          "R": [],
+          "C": [
+            "FMT-LIFETIME/drain_order/1/1/3",
+            "FMT-LIFETIME/drain_order/1/2/3",
+            "FMT-LIFETIME/drain_order/2/0/3",
+            "FMT-LIFETIME/drain_order/3/0/3",
+            "FMT-LIFETIME/drain_order/3/1/3",
+            "FMT-LIFETIME/drain_order/3/2/3",
+            "FMT-LIFETIME/drain_order/4/0/3",
+            "FMT-LIFETIME/drain_order/4/1/3",
+            "FMT-LIFETIME/drain_order/4/2/3",
+            "FMT-LIFETIME/material/0/1/0/1",
+            "FMT-LIFETIME/material/0/1/1/1",
+            "FMT-LIFETIME/material/1/1/0/1",
+            "FMT-LIFETIME/material/1/1/1/1",
+            "WRITE-PUBLISH-RETURN/append_with_distinct_tx_and_abort_lookup",
+            "WRITE-PUBLISH-RETURN/publication_with_old_singleton_pop"
+          ]
+        }
+      },
+      "standalone-primary-l0": {
+        "dv_revision": "b58a37aaa3cec1bbd61d0aad8352625525ec1b6f",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "dc5ae4c6d279b2aa0299f8f2abc74d444621bdb0",
+        "artifact": 17957443788,
+        "inputs": 134,
+        "execution": "PASS",
+        "coverage": "HOLD",
+        "measurements": {
+          "D": {
+            "raw_required": 296,
+            "raw_missing": 34,
+            "applicable_required": 284,
+            "applicable_missing": 22
+          },
+          "R": {
+            "raw_required": 350,
+            "raw_missing": 2,
+            "applicable_required": 348,
+            "applicable_missing": 0
+          },
+          "C": {
+            "raw_required": 1017,
+            "raw_missing": 28,
+            "applicable_required": 1012,
+            "applicable_missing": 23
+          }
+        },
+        "open_identities": {
+          "D": [
+            "BASELINE/cleanup 0,0,1,1",
+            "BASELINE/status_completion 8,2,0,0",
+            "FMT-LIFETIME/drain_order/0/0/3",
+            "FMT-LIFETIME/drain_order/1/2/3",
+            "FMT-LIFETIME/drain_order/3/2/1",
+            "FMT-LIFETIME/drain_order/3/2/2",
+            "FMT-LIFETIME/drain_order/3/2/3",
+            "FMT-LIFETIME/drain_order/4/2/1",
+            "FMT-LIFETIME/drain_order/4/2/2",
+            "FMT-LIFETIME/drain_order/4/2/3",
+            "FMT-LIFETIME/material/0/1/0/1",
+            "FMT-LIFETIME/material/0/1/1/1",
+            "FMT-LIFETIME/material/0/1/1/2",
+            "FMT-LIFETIME/material/1/1/0/1",
+            "FMT-LIFETIME/material/1/1/1/1",
+            "FMT-LIFETIME/material/1/1/1/2",
+            "FMT-LIFETIME/material/2/1/0/1",
+            "FMT-LIFETIME/material/2/1/0/2",
+            "FMT-LIFETIME/material/2/1/1/1",
+            "FMT-LIFETIME/material/2/1/1/2",
+            "WRITE-PUBLISH-RETURN/append_with_distinct_tx_and_abort_lookup",
+            "WRITE-PUBLISH-RETURN/publication_with_old_singleton_pop"
+          ],
+          "R": [],
+          "C": [
+            "FMT-LIFETIME/drain_order/0/0/3",
+            "FMT-LIFETIME/drain_order/1/1/3",
+            "FMT-LIFETIME/drain_order/1/2/3",
+            "FMT-LIFETIME/drain_order/3/0/3",
+            "FMT-LIFETIME/drain_order/3/1/3",
+            "FMT-LIFETIME/drain_order/3/2/1",
+            "FMT-LIFETIME/drain_order/3/2/2",
+            "FMT-LIFETIME/drain_order/3/2/3",
+            "FMT-LIFETIME/drain_order/4/0/3",
+            "FMT-LIFETIME/drain_order/4/1/3",
+            "FMT-LIFETIME/drain_order/4/2/3",
+            "FMT-LIFETIME/material/0/1/0/1",
+            "FMT-LIFETIME/material/0/1/1/0",
+            "FMT-LIFETIME/material/0/1/1/1",
+            "FMT-LIFETIME/material/0/1/1/2",
+            "FMT-LIFETIME/material/1/1/0/1",
+            "FMT-LIFETIME/material/1/1/1/0",
+            "FMT-LIFETIME/material/1/1/1/1",
+            "FMT-LIFETIME/material/2/1/0/1",
+            "FMT-LIFETIME/material/2/1/1/0",
+            "FMT-LIFETIME/material/2/1/1/1",
+            "WRITE-PUBLISH-RETURN/append_with_distinct_tx_and_abort_lookup",
+            "WRITE-PUBLISH-RETURN/publication_with_old_singleton_pop"
+          ]
+        }
+      },
+      "store-primary-l2": {
+        "dv_revision": "b58a37aaa3cec1bbd61d0aad8352625525ec1b6f",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "dc5ae4c6d279b2aa0299f8f2abc74d444621bdb0",
+        "artifact": 17957248827,
+        "inputs": 135,
+        "execution": "PASS",
+        "coverage": "HOLD",
+        "measurements": {
+          "D": {
+            "raw_required": 296,
+            "raw_missing": 34,
+            "applicable_required": 284,
+            "applicable_missing": 22
+          },
+          "R": {
+            "raw_required": 350,
+            "raw_missing": 2,
+            "applicable_required": 348,
+            "applicable_missing": 0
+          },
+          "C": {
+            "raw_required": 1017,
+            "raw_missing": 28,
+            "applicable_required": 1012,
+            "applicable_missing": 23
+          }
+        },
+        "open_identities": {
+          "D": [
+            "BASELINE/cleanup 0,0,1,1",
+            "BASELINE/status_completion 8,2,0,0",
+            "FMT-LIFETIME/drain_order/0/0/3",
+            "FMT-LIFETIME/drain_order/1/2/3",
+            "FMT-LIFETIME/drain_order/3/2/1",
+            "FMT-LIFETIME/drain_order/3/2/2",
+            "FMT-LIFETIME/drain_order/3/2/3",
+            "FMT-LIFETIME/drain_order/4/2/1",
+            "FMT-LIFETIME/drain_order/4/2/2",
+            "FMT-LIFETIME/drain_order/4/2/3",
+            "FMT-LIFETIME/material/0/1/0/1",
+            "FMT-LIFETIME/material/0/1/1/1",
+            "FMT-LIFETIME/material/0/1/1/2",
+            "FMT-LIFETIME/material/1/1/0/1",
+            "FMT-LIFETIME/material/1/1/1/1",
+            "FMT-LIFETIME/material/1/1/1/2",
+            "FMT-LIFETIME/material/2/1/0/1",
+            "FMT-LIFETIME/material/2/1/0/2",
+            "FMT-LIFETIME/material/2/1/1/1",
+            "FMT-LIFETIME/material/2/1/1/2",
+            "WRITE-PUBLISH-RETURN/append_with_distinct_tx_and_abort_lookup",
+            "WRITE-PUBLISH-RETURN/publication_with_old_singleton_pop"
+          ],
+          "R": [],
+          "C": [
+            "FMT-LIFETIME/drain_order/0/0/3",
+            "FMT-LIFETIME/drain_order/1/1/3",
+            "FMT-LIFETIME/drain_order/1/2/3",
+            "FMT-LIFETIME/drain_order/3/0/3",
+            "FMT-LIFETIME/drain_order/3/1/3",
+            "FMT-LIFETIME/drain_order/3/2/1",
+            "FMT-LIFETIME/drain_order/3/2/2",
+            "FMT-LIFETIME/drain_order/3/2/3",
+            "FMT-LIFETIME/drain_order/4/0/3",
+            "FMT-LIFETIME/drain_order/4/1/3",
+            "FMT-LIFETIME/drain_order/4/2/3",
+            "FMT-LIFETIME/material/0/1/0/1",
+            "FMT-LIFETIME/material/0/1/1/0",
+            "FMT-LIFETIME/material/0/1/1/1",
+            "FMT-LIFETIME/material/0/1/1/2",
+            "FMT-LIFETIME/material/1/1/0/1",
+            "FMT-LIFETIME/material/1/1/1/0",
+            "FMT-LIFETIME/material/1/1/1/1",
+            "FMT-LIFETIME/material/2/1/0/1",
+            "FMT-LIFETIME/material/2/1/1/0",
+            "FMT-LIFETIME/material/2/1/1/1",
+            "WRITE-PUBLISH-RETURN/append_with_distinct_tx_and_abort_lookup",
+            "WRITE-PUBLISH-RETURN/publication_with_old_singleton_pop"
+          ]
+        }
+      },
+      "store-small-l2": {
+        "dv_revision": "b58a37aaa3cec1bbd61d0aad8352625525ec1b6f",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "dc5ae4c6d279b2aa0299f8f2abc74d444621bdb0",
+        "artifact": 17957094623,
+        "inputs": 132,
+        "execution": "PASS",
+        "coverage": "HOLD",
+        "measurements": {
+          "D": {
+            "raw_required": 249,
+            "raw_missing": 27,
+            "applicable_required": 237,
+            "applicable_missing": 15
+          },
+          "R": {
+            "raw_required": 223,
+            "raw_missing": 2,
+            "applicable_required": 221,
+            "applicable_missing": 0
+          },
+          "C": {
+            "raw_required": 674,
+            "raw_missing": 21,
+            "applicable_required": 669,
+            "applicable_missing": 16
+          }
+        },
+        "open_identities": {
+          "D": [
+            "BASELINE/cleanup 0,0,1,1",
+            "CAP-STAGE-STATUS/status_full_exchange",
+            "CAP-STAGE-STATUS/status_full_hold",
+            "FMT-LIFETIME/drain_order/0/0/3",
+            "FMT-LIFETIME/drain_order/1/2/3",
+            "FMT-LIFETIME/drain_order/3/2/3",
+            "FMT-LIFETIME/drain_order/4/2/3",
+            "FMT-LIFETIME/material/0/1/0/1",
+            "FMT-LIFETIME/material/0/1/1/1",
+            "FMT-LIFETIME/material/0/1/1/2",
+            "FMT-LIFETIME/material/1/1/0/1",
+            "FMT-LIFETIME/material/1/1/1/1",
+            "FMT-LIFETIME/material/1/1/1/2",
+            "WRITE-PUBLISH-RETURN/append_with_distinct_tx_and_abort_lookup",
+            "WRITE-PUBLISH-RETURN/publication_with_old_singleton_pop"
+          ],
+          "R": [],
+          "C": [
+            "FMT-LIFETIME/drain_order/1/1/3",
+            "FMT-LIFETIME/drain_order/1/2/3",
+            "FMT-LIFETIME/drain_order/2/0/3",
+            "FMT-LIFETIME/drain_order/3/0/3",
+            "FMT-LIFETIME/drain_order/3/1/3",
+            "FMT-LIFETIME/drain_order/3/2/3",
+            "FMT-LIFETIME/drain_order/4/0/3",
+            "FMT-LIFETIME/drain_order/4/1/3",
+            "FMT-LIFETIME/drain_order/4/2/3",
+            "FMT-LIFETIME/material/0/1/0/1",
+            "FMT-LIFETIME/material/0/1/1/1",
+            "FMT-LIFETIME/material/0/1/1/2",
+            "FMT-LIFETIME/material/1/1/0/1",
+            "FMT-LIFETIME/material/1/1/1/1",
+            "WRITE-PUBLISH-RETURN/append_with_distinct_tx_and_abort_lookup",
+            "WRITE-PUBLISH-RETURN/publication_with_old_singleton_pop"
+          ]
+        }
+      },
+      "pools-small-l0": {
+        "dv_revision": "b58a37aaa3cec1bbd61d0aad8352625525ec1b6f",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "dc5ae4c6d279b2aa0299f8f2abc74d444621bdb0",
+        "artifact": 17956864159,
+        "inputs": 131,
+        "execution": "PASS",
+        "coverage": "HOLD",
+        "measurements": {
+          "D": {
+            "raw_required": 249,
+            "raw_missing": 27,
+            "applicable_required": 237,
+            "applicable_missing": 15
+          },
+          "R": {
+            "raw_required": 223,
+            "raw_missing": 2,
+            "applicable_required": 221,
+            "applicable_missing": 0
+          },
+          "C": {
+            "raw_required": 674,
+            "raw_missing": 21,
+            "applicable_required": 669,
+            "applicable_missing": 16
+          }
+        },
+        "open_identities": {
+          "D": [
+            "BASELINE/cleanup 0,0,1,1",
+            "CAP-STAGE-STATUS/status_full_exchange",
+            "CAP-STAGE-STATUS/status_full_hold",
+            "FMT-LIFETIME/drain_order/0/0/3",
+            "FMT-LIFETIME/drain_order/1/2/3",
+            "FMT-LIFETIME/drain_order/3/2/3",
+            "FMT-LIFETIME/drain_order/4/2/3",
+            "FMT-LIFETIME/material/0/1/0/1",
+            "FMT-LIFETIME/material/0/1/1/1",
+            "FMT-LIFETIME/material/0/1/1/2",
+            "FMT-LIFETIME/material/1/1/0/1",
+            "FMT-LIFETIME/material/1/1/1/1",
+            "FMT-LIFETIME/material/1/1/1/2",
+            "WRITE-PUBLISH-RETURN/append_with_distinct_tx_and_abort_lookup",
+            "WRITE-PUBLISH-RETURN/publication_with_old_singleton_pop"
+          ],
+          "R": [],
+          "C": [
+            "FMT-LIFETIME/drain_order/1/1/3",
+            "FMT-LIFETIME/drain_order/1/2/3",
+            "FMT-LIFETIME/drain_order/2/0/3",
+            "FMT-LIFETIME/drain_order/3/0/3",
+            "FMT-LIFETIME/drain_order/3/1/3",
+            "FMT-LIFETIME/drain_order/3/2/3",
+            "FMT-LIFETIME/drain_order/4/0/3",
+            "FMT-LIFETIME/drain_order/4/1/2",
+            "FMT-LIFETIME/drain_order/4/1/3",
+            "FMT-LIFETIME/drain_order/4/2/3",
+            "FMT-LIFETIME/material/0/1/0/1",
+            "FMT-LIFETIME/material/0/1/1/1",
+            "FMT-LIFETIME/material/1/1/0/1",
+            "FMT-LIFETIME/material/1/1/1/1",
+            "WRITE-PUBLISH-RETURN/append_with_distinct_tx_and_abort_lookup",
+            "WRITE-PUBLISH-RETURN/publication_with_old_singleton_pop"
+          ]
+        }
+      },
+      "standalone-small-l0": {
+        "dv_revision": "b58a37aaa3cec1bbd61d0aad8352625525ec1b6f",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "dc5ae4c6d279b2aa0299f8f2abc74d444621bdb0",
+        "artifact": 17956849180,
+        "inputs": 131,
+        "execution": "PASS",
+        "coverage": "HOLD",
+        "measurements": {
+          "D": {
+            "raw_required": 249,
+            "raw_missing": 27,
+            "applicable_required": 237,
+            "applicable_missing": 15
+          },
+          "R": {
+            "raw_required": 223,
+            "raw_missing": 2,
+            "applicable_required": 221,
+            "applicable_missing": 0
+          },
+          "C": {
+            "raw_required": 674,
+            "raw_missing": 21,
+            "applicable_required": 669,
+            "applicable_missing": 16
+          }
+        },
+        "open_identities": {
+          "D": [
+            "BASELINE/cleanup 0,0,1,1",
+            "CAP-STAGE-STATUS/status_full_exchange",
+            "CAP-STAGE-STATUS/status_full_hold",
+            "FMT-LIFETIME/drain_order/0/0/3",
+            "FMT-LIFETIME/drain_order/1/2/3",
+            "FMT-LIFETIME/drain_order/3/2/3",
+            "FMT-LIFETIME/drain_order/4/2/3",
+            "FMT-LIFETIME/material/0/1/0/1",
+            "FMT-LIFETIME/material/0/1/1/1",
+            "FMT-LIFETIME/material/0/1/1/2",
+            "FMT-LIFETIME/material/1/1/0/1",
+            "FMT-LIFETIME/material/1/1/1/1",
+            "FMT-LIFETIME/material/1/1/1/2",
+            "WRITE-PUBLISH-RETURN/append_with_distinct_tx_and_abort_lookup",
+            "WRITE-PUBLISH-RETURN/publication_with_old_singleton_pop"
+          ],
+          "R": [],
+          "C": [
+            "FMT-LIFETIME/drain_order/1/1/3",
+            "FMT-LIFETIME/drain_order/1/2/3",
+            "FMT-LIFETIME/drain_order/2/0/3",
+            "FMT-LIFETIME/drain_order/3/0/3",
+            "FMT-LIFETIME/drain_order/3/1/3",
+            "FMT-LIFETIME/drain_order/3/2/3",
+            "FMT-LIFETIME/drain_order/4/0/3",
+            "FMT-LIFETIME/drain_order/4/1/2",
+            "FMT-LIFETIME/drain_order/4/1/3",
+            "FMT-LIFETIME/drain_order/4/2/3",
+            "FMT-LIFETIME/material/0/1/0/1",
+            "FMT-LIFETIME/material/0/1/1/1",
+            "FMT-LIFETIME/material/1/1/0/1",
+            "FMT-LIFETIME/material/1/1/1/1",
+            "WRITE-PUBLISH-RETURN/append_with_distinct_tx_and_abort_lookup",
+            "WRITE-PUBLISH-RETURN/publication_with_old_singleton_pop"
+          ]
+        }
       }
     }
   }

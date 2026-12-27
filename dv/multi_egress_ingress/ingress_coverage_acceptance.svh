@@ -65,6 +65,11 @@
             inapplicable[identity] = DIRECTED | COMBINED;
             applicability_proof[identity] = "cleanup-release";
         end
+        // This exact baseline row samples a grant with neither a physical
+        // return nor completion while drain remains active. The joint
+        // immediate/physical-count assertions rule out that deferred grant.
+        inapplicable["BASELINE/cleanup 0,0,1,1"] = DIRECTED;
+        applicability_proof["BASELINE/cleanup 0,0,1,1"] = "cleanup-release";
 `endif
 
         fd = $fopen(path, "w");
