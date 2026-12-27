@@ -34,6 +34,7 @@ INGRESS_MUTATION_SELECTIONS = {
     'tx-due': ('ingress-formal-mutation-tx-due-slot',),
     'tx-output': ('ingress-formal-mutation-tx-held-final', 'ingress-formal-mutation-tx-presentation'),
     'queue-singleton': ('ingress-formal-mutation-queue-singleton',),
+    'full-capture': ('ingress-mutation-accept-while-capture-full-and-blocked',),
     'shutdown': ('ingress-mutation-idle-with-live-pool-ownership',),
     'arithmetic': ('ingress-mutation-ignore-protected-minimum', 'ingress-mutation-round-alpha-up'),
     'abort-owners': ('ingress-mutation-wrong-reused-status-tag', 'ingress-mutation-invalidate-older-final-on-younger-abort',
@@ -88,10 +89,10 @@ def request(name, event, paths):
         split_only = inputs.get('ingress_split_only') in (True, 'true')
         native_configuration = inputs.get('ingress_native_configuration_only') in (True, 'true')
         if archive_run:
-            patterns = {'ingress-simulation': r'(?:[1-9][0-9]*(?::[1-9][0-9]*){0,3}|directed|composition|format-reset)',
+            patterns = {'ingress-simulation': r'(?:[1-9][0-9]*(?::[1-9][0-9]*){0,3}|directed|composition|format-reset|format-turnover)',
                         'ingress-native': r'[1-9][0-9]*:[1-9][0-9]*',
                         'ingress-formal': r'(?:tx-configured|tx-witness|physical-mark|write-choice|tx-output-safety)',
-                        'ingress-mutations': r'(?:closeout|grants|write|receive|lifetime|tx-due|reset-ecn|shutdown|arithmetic|tx-output|abort-owners|queue-singleton)'}
+                        'ingress-mutations': r'(?:closeout|grants|write|receive|lifetime|tx-due|reset-ecn|shutdown|arithmetic|tx-output|abort-owners|queue-singleton|full-capture)'}
             if (choice not in patterns or split_only or native_configuration or not isinstance(archive_run, str)
                     or not re.fullmatch(patterns[choice], archive_run)):
                 raise ValueError('Invalid observation, archive or closeout selection for the ingress route')
@@ -220,7 +221,7 @@ def plan(name, event, paths, revisions, root):
             raise ValueError('The split ingress simulation gates must be registered')
         ingress_scans = list(INGRESS_SPLIT_GATES)
         source = event['inputs'].get('ingress_observation_run', '')
-        directed_only = source in ('directed', 'composition', 'format-reset')
+        directed_only = source in ('directed', 'composition', 'format-reset', 'format-turnover')
         if directed_only:
             ingress_scans = []
             if source == 'composition':

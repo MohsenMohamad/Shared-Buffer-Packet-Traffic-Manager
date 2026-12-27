@@ -272,6 +272,98 @@
         endtask
     endclass
 
+    class ingress_format_turnover extends ingress_targeted_workload;
+        function new(string name = "ingress_format_turnover");
+            super.new(name);
+        endfunction
+
+        task close_drain(ingress_ecn_plan plan, int length, bit delayed);
+            bit completed_early;
+            int last_beat = (length - 1) / 8;
+            begin_targets();
+            sample_edge();
+            for (int beat = 0; beat <= last_beat; beat++) begin
+                offers[0] = wire_word(length, beat, plan, 1, 0, 0);
+                if (beat == last_beat)
+                    offers[0].beat.last = 0;
+                sample_edge();
+            end
+            offers = '0;
+            sample_edge();
+            if (!observed.pins.abort_mark[0].present || observed.pins.abort_mark[0].assigned_cells != 2)
+                `uvm_fatal("FORMAT_TURNOVER", "The final-beat fault did not mark a two-cell prefix")
+            if (delayed) begin
+                repeat (3) begin
+                    sample_edge();
+                    completed_early |= observed.pins.cleanup.done;
+                end
+                if (!completed_early || !observed.settled.draining[0])
+                    `uvm_fatal("FORMAT_TURNOVER", "The delayed terminator missed completed cleanup")
+            end
+            offers[0] = wire_word(length, last_beat, plan, 1, 0, 0);
+            sample_edge();
+            offers = '0;
+            sample_edge();
+            if (!observed.pins.old.draining[0] || !observed.pins.discard[0] || observed.settled.draining[0] ||
+                observed.pins.cleanup.done != !delayed)
+                `uvm_fatal("FORMAT_TURNOVER", "Drain termination did not match the chosen cleanup edge")
+            `uvm_info("FORMAT_TURNOVER", $sformatf("length=%0d assigned=2 delayed=%0b", length, delayed), UVM_LOW)
+            stop_when_drained(96);
+        endtask
+
+        task mark_with_staging(ingress_ecn_plan plan, int old_written, bit partial, bit commit, bit reset_next);
+            int watched_lane, fault_beat;
+            edge_t sample;
+            watched_lane = partial ? (commit ? 1 : 2) : (commit ? 0 : 1);
+            fault_beat = (old_written + 1) * 8 + int'(partial);
+            begin_targets();
+            sample_edge();
+            for (int beat = 0; beat <= fault_beat; beat++) begin
+                for (int lane = 0; lane <= watched_lane; lane++) begin
+                    offers[lane] = wire_word(max_frame, beat, plan, lane, 0, lane * CLASS_COUNT);
+                    if (beat == fault_beat) begin
+                        offers[lane].beat.last = !reset_next;
+                        offers[lane].beat.keep ^= 8'h01;
+                    end
+                end
+                sample_edge();
+            end
+            offers = '0;
+            sample_edge();
+            sample = observed.pins;
+            if (!sample.abort_mark[watched_lane].present ||
+                int'(sample.abort_mark[watched_lane].assigned_cells) != old_written + int'(commit) ||
+                (sample.write_accept && int'(sample.write_grant.ingress_port) == watched_lane) != commit ||
+                observed.settled.draining[watched_lane] != reset_next)
+                `uvm_fatal("FORMAT_TURNOVER", "The mark missed its selected staged-write and drain boundary")
+            `uvm_info("FORMAT_TURNOVER", $sformatf("old_written=%0d partial=%0b commit=%0b reset=%0b",
+                old_written, partial, commit, reset_next), UVM_LOW)
+            if (!reset_next)
+                stop_when_drained(96);
+        endtask
+
+        task body();
+            ingress_ecn_plan plan = new;
+            plan.tag_seed = 16'h9f24;
+            plan.payload_seed = 32'h951bd06a;
+            mark_with_staging(plan, 0, 0, 0, 1);
+            for (int last_partial = 0; last_partial < 2; last_partial++)
+                for (int delayed = 0; delayed < 2; delayed++)
+                    close_drain(plan, 192 - last_partial, 1'(delayed));
+            for (int written = 0; written < (ports == 4 ? 3 : 2); written++) begin
+                mark_with_staging(plan, written, 1, 1, 0);
+                if (ports == 4)
+                    mark_with_staging(plan, written, 1, 0, 0);
+            end
+            if (ports == 4)
+                mark_with_staging(plan, 2, 0, 1, 0);
+            begin_targets();
+            sample_edge();
+            send_tail(0, 0, 60, plan, 7, 0, 0);
+            stop_when_drained(96);
+        endtask
+    endclass
+
     class ingress_older_write_younger_frame extends ingress_targeted_workload;
         function new(string name = "ingress_older_write_younger_frame");
             super.new(name);
@@ -308,6 +400,58 @@
             end
             offers = '0;
             stop_when_drained(160);
+        endtask
+    endclass
+
+    class ingress_full_capture_abort extends ingress_targeted_workload;
+        function new(string name = "ingress_full_capture_abort");
+            super.new(name);
+        endfunction
+
+        task body();
+            ingress_ecn_plan plan = new;
+            int sent;
+            bit held_offer, neighbor;
+            neighbor = workload_name == "capture_pressure_neighbor";
+            plan.tag_seed = 16'h2fbc;
+            plan.payload_seed = 32'hc3d2501e;
+            begin_targets();
+            sample_edge();
+            for (int beat = 0; beat < 16; beat++) begin
+                for (int lane = 0; lane < 2; lane++)
+                    offers[lane] = wire_word(192, beat, plan, lane, 0, lane * CLASS_COUNT);
+                sample_edge();
+            end
+            offers = '0;
+            repeat (2)
+                sample_edge();
+            for (int lane = 0; lane < 2; lane++) begin
+                offers[lane] = wire_word(192, 16, plan, lane, 0, lane * CLASS_COUNT);
+                offers[lane].beat.last = 1;
+            end
+            sample_edge();
+            offers = '0;
+            if (neighbor)
+                repeat (5)
+                    sample_edge();
+            for (int tick = 0; tick < 16 && sent < 3; tick++) begin
+                offers[1] = wire_word(60, 0, plan, 4 + sent, 0, CLASS_COUNT);
+                offers[1].metadata.destination = 8'hff;
+                offers[1].beat.last = 1;
+                drive(1, 1, 0, '0);
+                if (accepted[1])
+                    sent++;
+                else if (int'(observed.pins.old.capture_depth[1]) == RX_CAPTURE_DEPTH &&
+                         observed.pins.old.cleanup_pending[1] && !observed.pins.pop[1])
+                    held_offer = 1;
+            end
+            if (sent != 3 || held_offer != !neighbor)
+                `uvm_fatal("CAPTURE_PRESSURE", "The source missed the selected full capture hold boundary")
+            offers = '0;
+            repeat (6)
+                sample_edge();
+            send_tail(0, 0, 60, plan, 8, 0, 0);
+            stop_when_drained(96);
         endtask
     endclass
 
@@ -798,6 +942,14 @@
             end
             "format_reset": begin
                 ingress_format_reset seq = new;
+                return seq;
+            end
+            "format_turnover": begin
+                ingress_format_turnover seq = new;
+                return seq;
+            end
+            "capture_pressure", "capture_pressure_neighbor": begin
+                ingress_full_capture_abort seq = new;
                 return seq;
             end
             "reset_staging_reuse": begin

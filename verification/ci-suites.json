@@ -214,6 +214,7 @@
       "ingress-mutation-invalidate-older-final-on-younger-abort",
       "ingress-mutation-drop-mark-edge-write-from-cleanup",
       "ingress-mutation-admission-reuses-cleanup-credit",
+      "ingress-mutation-accept-while-capture-full-and-blocked",
       "ingress-formal-cleanupmark-small-1",
       "ingress-formal-cleanupmark-primary-1",
       "ingress-formal-cleanupmark-small-2",
