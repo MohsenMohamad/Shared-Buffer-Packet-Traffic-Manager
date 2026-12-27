@@ -31,6 +31,7 @@ PROPERTY_GROUP = {
     'queue-singleton-order': 44,
     'tx-held-final-witness': 45,
     'stage-position-range': 46,
+    'zero-cell-deadline-witness': 47,
 }
 TOP = 'ingress_production_formal'
 HARNESS = f'formal/multi_egress_ingress/{TOP}.sv'

@@ -7,6 +7,17 @@
     "property": "a_cleanup_cursor",
     "trigger": "The first legal cleanup grant whose successor differs from the old cursor."
   },
+  "late-zero-cell-completion": {
+    "group": "zero-cell-deadline-witness",
+    "path": "rtl/multi_egress/tm_ingress.sv",
+    "before": "    assign cleanup_grant = active ? rotate(cleanup_pending, cleanup_cursor_q) : '0;",
+    "after": "    logic [N_RX-1:0] cleanup_eligible;\n    for (genvar p = 0; p < N_RX; p++) begin : g_deferred_empty_cleanup\n        logic [2:0] waiting_edges;\n        always_ff @(posedge clk or negedge rst_n) begin\n            if (!rst_n) waiting_edges <= '0;\n            else if (!cleanup_pending[p]) waiting_edges <= '0;\n            else if (waiting_edges < 3'd4) waiting_edges <= waiting_edges + 3'd1;\n        end\n        assign cleanup_eligible[p] = cleanup_pending[p] && (MEM_RD_LATENCY != 1 ||\n            cleanup[p].remaining != '0 || waiting_edges == 3'd4);\n    end\n    assign cleanup_grant = active ? rotate(cleanup_eligible, cleanup_cursor_q) : '0;",
+    "property": "a_zero_cell_finishes_by_deadline",
+    "expected_step": 14,
+    "trigger": "A legal 64-byte grant with an early TLAST marks a zero-cell abort at step 10. The L1 fault delays eligibility through step 14, the inclusive completion deadline. No earlier cycle violates this deadline property.",
+    "neighbor_latency": 2,
+    "neighbor": "The same empty abort and early TLAST at L2 must mark, release once and clear by step 14."
+  },
   "stage-tail-double-removal": {
     "group": "stage-pointers",
     "path": "rtl/multi_egress/tm_ingress_lane.sv",

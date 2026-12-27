@@ -616,7 +616,7 @@ jobs:
 
       - name: Challenge independent production ingress properties
         id: campaign-ingress-formal-mutation
-        if: ${{ contains(fromJSON('["ingress-formal-mutation-cursor","ingress-formal-mutation-stage-tail","ingress-formal-mutation-rejected-drain","ingress-formal-mutation-descriptor-count","ingress-formal-mutation-tx-due-slot","ingress-formal-mutation-tx-held-final","ingress-formal-mutation-tx-presentation","ingress-formal-mutation-queue-singleton"]'), inputs.gate) }}
+        if: ${{ contains(fromJSON('["ingress-formal-mutation-cursor","ingress-formal-mutation-stage-tail","ingress-formal-mutation-rejected-drain","ingress-formal-mutation-descriptor-count","ingress-formal-mutation-tx-due-slot","ingress-formal-mutation-tx-held-final","ingress-formal-mutation-tx-presentation","ingress-formal-mutation-queue-singleton","ingress-formal-mutation-cleanup-deadline"]'), inputs.gate) }}
         env:
           INGRESS_GATE: ${{ inputs.gate }}
         run: |
@@ -629,6 +629,7 @@ jobs:
             ingress-formal-mutation-tx-held-final) group=tx-held-final-witness; mutant=return-held-final; depth=32 ;;
             ingress-formal-mutation-tx-presentation) group=tx-output-presentation; mutant=ready-gated-presentation; depth=27 ;;
             ingress-formal-mutation-queue-singleton) group=queue-singleton-order; mutant=singleton-pop-bypasses-old-head; depth=22 ;;
+            ingress-formal-mutation-cleanup-deadline) group=zero-cell-deadline-witness; mutant=late-zero-cell-completion; depth=16 ;;
           esac
           make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="--candidate-revision $TM20_CANDIDATE --profile small --latency 1 --formal bmc --property-group $group --formal-mutation $mutant --formal-depth $depth --timeout 180"
 

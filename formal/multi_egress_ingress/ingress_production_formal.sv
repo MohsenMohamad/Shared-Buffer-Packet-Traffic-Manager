@@ -128,6 +128,54 @@ module ingress_production_formal #(
             dut.rx.g_ingress[p].lane.owner[dut.rx.g_ingress[p].lane.staged_head.slot].desc;
     end
 
+    if (CHECK_GROUP == 47) begin : g_zero_cell_deadline
+        localparam admission_policy_t STATIC_POLICY = '{limit: cell_count_t'(N_CELL),
+            ecn_threshold: cell_count_t'(1), default: '0};
+        logic [3:0] startup = 0;
+        logic [3:0] mark_history;
+        logic released;
+        ingress_t source;
+        wire done = dut.cleanup_present && dut.cleanup_done && dut.rx.cleanup_grant.ingress == 0;
+
+        always_comb begin
+            source = '0;
+            if (startup == 8) begin
+                source.valid = 1;
+                source.metadata.length = 16'd64;
+                source.beat.keep = 8'hff;
+                source.beat.last = 1;
+            end
+        end
+        always @(posedge clk) begin
+            if (startup != 15)
+                startup <= startup + 1'b1;
+            assume (rst_n == (startup >= 2));
+            assume (run_enable == rst_n && !dynamic_policy);
+            assume (ingress[0] == source);
+        end
+        for (genvar p = 1; p < N_RX; p++) begin : g_idle_source
+            always @(posedge clk) assume (ingress[p] == '0);
+        end
+        for (genvar q = 0; q < N_Q; q++) begin : g_static_queue
+            always @(posedge clk) assume (policy[q] == STATIC_POLICY);
+        end
+        always @(posedge clk or negedge rst_n) begin
+            if (!rst_n) begin
+                mark_history <= '0;
+                released <= 0;
+            end else begin
+                mark_history <= {mark_history[2:0], mark[0]};
+                if (done)
+                    released <= 1;
+            end
+        end
+        always @(posedge clk) if (history && rst_n) begin
+            a_zero_cell_finishes_by_deadline: assert (!mark_history[3] || released || done);
+            c_zero_cell_mark: cover (mark[0] && !dut.write_accept);
+            c_zero_cell_deadline_neighbor: cover (mark_history[3] && released && !pending[0]);
+        end
+    end
+
     if (CHECK_GROUP inside {0, 4, 8, 11, 17}) begin : g_cleanup
         logic [N_RX-1:0] expected_pending;
         rx_id_t cursor, winner, tracked_lane;
