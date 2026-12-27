@@ -457,3 +457,13 @@ assignment pattern appeared directly in a packed-array element comparison.
 An explicitly typed policy constant now supplies the same legal static
 configuration. The unbounded TX boundary proofs use their own legal
 scheduler environment. [Elaboration failure](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52105747266)
+
+## TM20 descriptor rank check terminated ahead of the independent scoreboard
+
+The disposable descriptor-pool fault exposed the descriptor returned on
+that same edge in the old-free rank list. The embedded rank assertion
+terminated before the independent oracle could sample its verdict. A
+paired replay retained the condition as a logged censor and matched the
+captured prefix. The oracle then reported `RANK_FREE` at edge 7. Both the
+clean activation and the different queue-credit outcome passed.
+[Scoped trial](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52138740743)
