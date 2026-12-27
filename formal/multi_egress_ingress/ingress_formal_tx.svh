@@ -125,6 +125,8 @@
     end
 
     if (CHECK_GROUP == 45) begin : g_held_final_witness
+        localparam admission_policy_t STATIC_POLICY = '{limit: cell_count_t'(N_CELL),
+            ecn_threshold: cell_count_t'(1), default: '0};
         logic [1:0] startup = 0;
         logic [3:0] sent;
         logic held_last;
@@ -163,8 +165,7 @@
             always @(posedge clk) assume (ingress[p] == '0);
         end
         for (genvar q = 0; q < N_Q; q++) begin : g_static_queue
-            always @(posedge clk) assume (policy[q] == '{limit: cell_count_t'(N_CELL),
-                ecn_threshold: cell_count_t'(1), default: '0});
+            always @(posedge clk) assume (policy[q] == STATIC_POLICY);
         end
     end
 

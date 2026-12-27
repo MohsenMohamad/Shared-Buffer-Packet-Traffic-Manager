@@ -90,7 +90,7 @@ def request(name, event, paths):
         split_only = inputs.get('ingress_split_only') in (True, 'true')
         native_configuration = inputs.get('ingress_native_configuration_only') in (True, 'true')
         if archive_run:
-            patterns = {'ingress-simulation': r'(?:[1-9][0-9]*(?::[1-9][0-9]*){0,3}|directed|composition|format-reset|format-turnover)',
+            patterns = {'ingress-simulation': r'(?:[1-9][0-9]*(?::[1-9][0-9]*){0,4}|directed|composition|format-reset|format-turnover)',
                         'ingress-native': r'[1-9][0-9]*:[1-9][0-9]*',
                         'ingress-formal': r'(?:tx-configured|tx-witness|physical-mark|write-choice|tx-output-safety)',
                         'ingress-mutations': r'(?:closeout|grants|write|receive|lifetime|tx-due|reset-ecn|shutdown|arithmetic|tx-output|abort-owners|queue-singleton|full-capture|tx-held-final)'}

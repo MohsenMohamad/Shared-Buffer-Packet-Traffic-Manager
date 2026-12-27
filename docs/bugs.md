@@ -449,3 +449,11 @@ and adjacent-boundary neighbors passed. The revised activating headers
 terminate early, so both outcomes must discard while the arithmetic
 decision still differs. The original results carry no qualification
 credit. [Arithmetic trial](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52065796037)
+
+## TM20 held-final witness policy needed an explicit type
+
+The focused held-final harness stopped at Slang elaboration because an
+assignment pattern appeared directly in a packed-array element comparison.
+An explicitly typed policy constant now supplies the same legal static
+configuration. The unbounded TX boundary proofs use their own legal
+scheduler environment. [Elaboration failure](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52105747266)

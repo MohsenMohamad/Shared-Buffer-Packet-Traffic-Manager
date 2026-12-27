@@ -1547,6 +1547,14 @@
       "neighbor_covers": [
         "16 at ingress_production_formal: g_queue_singleton.c_old_singleton_exchange"
       ]
+    },
+    "accept-while-capture-full-and-blocked": {
+      "run": 52105491387,
+      "artifact": 17974432500,
+      "dv_revision": "8213189559fd5ae1717aa38b5bbabbce9dbdd9d7",
+      "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+      "effective_tree": "3b3eff85a944543ae305a1ea37167038f9032561",
+      "detector_record": "READY_FULL edge=26"
     }
   },
   "configured_tx_formal": {
@@ -6105,7 +6113,13 @@
       "clean_bmc_depth": 32,
       "clean_bmc": "PASS",
       "neighbor_bmc": "PASS",
-      "neighbor_cover": "TIMEOUT"
+      "neighbor_cover": "TIMEOUT",
+      "first_focused_attempt": {
+        "run": 52105747266,
+        "artifact": 17975055380,
+        "result": "TOOL_ERROR",
+        "reason": "Slang could not deduce an assignment pattern type at the policy comparison."
+      }
     }
   },
   "native_legal_credit_recheck": {
@@ -6816,5 +6830,206 @@
         }
       }
     ]
+  },
+  "format_turnover": {
+    "run": 52105487133,
+    "configurations": {
+      "standalone-primary-l0": {
+        "artifact": 17975230305,
+        "dv_revision": "8213189559fd5ae1717aa38b5bbabbce9dbdd9d7",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "3b3eff85a944543ae305a1ea37167038f9032561",
+        "result": "PASS"
+      },
+      "external-ram-small-l1": {
+        "artifact": 17975065970,
+        "dv_revision": "8213189559fd5ae1717aa38b5bbabbce9dbdd9d7",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "3b3eff85a944543ae305a1ea37167038f9032561",
+        "result": "PASS"
+      },
+      "store-small-l1": {
+        "artifact": 17974990876,
+        "dv_revision": "8213189559fd5ae1717aa38b5bbabbce9dbdd9d7",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "3b3eff85a944543ae305a1ea37167038f9032561",
+        "result": "PASS"
+      },
+      "store-primary-l2": {
+        "artifact": 17974935759,
+        "dv_revision": "8213189559fd5ae1717aa38b5bbabbce9dbdd9d7",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "3b3eff85a944543ae305a1ea37167038f9032561",
+        "result": "PASS"
+      },
+      "external-ram-primary-l2": {
+        "artifact": 17974891331,
+        "dv_revision": "8213189559fd5ae1717aa38b5bbabbce9dbdd9d7",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "3b3eff85a944543ae305a1ea37167038f9032561",
+        "result": "PASS"
+      },
+      "store-small-l2": {
+        "artifact": 17974726631,
+        "dv_revision": "8213189559fd5ae1717aa38b5bbabbce9dbdd9d7",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "3b3eff85a944543ae305a1ea37167038f9032561",
+        "result": "PASS"
+      },
+      "pools-small-l0": {
+        "artifact": 17974706591,
+        "dv_revision": "8213189559fd5ae1717aa38b5bbabbce9dbdd9d7",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "3b3eff85a944543ae305a1ea37167038f9032561",
+        "result": "PASS"
+      },
+      "external-ram-primary-l1": {
+        "artifact": 17974543578,
+        "dv_revision": "8213189559fd5ae1717aa38b5bbabbce9dbdd9d7",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "3b3eff85a944543ae305a1ea37167038f9032561",
+        "result": "PASS"
+      },
+      "store-primary-l1": {
+        "artifact": 17974467128,
+        "dv_revision": "8213189559fd5ae1717aa38b5bbabbce9dbdd9d7",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "3b3eff85a944543ae305a1ea37167038f9032561",
+        "result": "PASS"
+      },
+      "pools-primary-l0": {
+        "artifact": 17974432276,
+        "dv_revision": "8213189559fd5ae1717aa38b5bbabbce9dbdd9d7",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "3b3eff85a944543ae305a1ea37167038f9032561",
+        "result": "PASS"
+      },
+      "standalone-small-l0": {
+        "artifact": 17974004300,
+        "dv_revision": "8213189559fd5ae1717aa38b5bbabbce9dbdd9d7",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "3b3eff85a944543ae305a1ea37167038f9032561",
+        "result": "PASS"
+      },
+      "external-ram-small-l2": {
+        "artifact": 17973978446,
+        "dv_revision": "8213189559fd5ae1717aa38b5bbabbce9dbdd9d7",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "3b3eff85a944543ae305a1ea37167038f9032561",
+        "result": "PASS"
+      }
+    },
+    "witnesses": {
+      "primary": [
+        {
+          "old_written": 0,
+          "partial": 0,
+          "commit": 0,
+          "reset": 1
+        },
+        {
+          "length": 192,
+          "assigned": 2,
+          "delayed": 0
+        },
+        {
+          "length": 192,
+          "assigned": 2,
+          "delayed": 1
+        },
+        {
+          "length": 191,
+          "assigned": 2,
+          "delayed": 0
+        },
+        {
+          "length": 191,
+          "assigned": 2,
+          "delayed": 1
+        },
+        {
+          "old_written": 0,
+          "partial": 1,
+          "commit": 1,
+          "reset": 0
+        },
+        {
+          "old_written": 0,
+          "partial": 1,
+          "commit": 0,
+          "reset": 0
+        },
+        {
+          "old_written": 1,
+          "partial": 1,
+          "commit": 1,
+          "reset": 0
+        },
+        {
+          "old_written": 1,
+          "partial": 1,
+          "commit": 0,
+          "reset": 0
+        },
+        {
+          "old_written": 2,
+          "partial": 1,
+          "commit": 1,
+          "reset": 0
+        },
+        {
+          "old_written": 2,
+          "partial": 1,
+          "commit": 0,
+          "reset": 0
+        },
+        {
+          "old_written": 2,
+          "partial": 0,
+          "commit": 1,
+          "reset": 0
+        }
+      ],
+      "small": [
+        {
+          "old_written": 0,
+          "partial": 0,
+          "commit": 0,
+          "reset": 1
+        },
+        {
+          "length": 192,
+          "assigned": 2,
+          "delayed": 0
+        },
+        {
+          "length": 192,
+          "assigned": 2,
+          "delayed": 1
+        },
+        {
+          "length": 191,
+          "assigned": 2,
+          "delayed": 0
+        },
+        {
+          "length": 191,
+          "assigned": 2,
+          "delayed": 1
+        },
+        {
+          "old_written": 0,
+          "partial": 1,
+          "commit": 1,
+          "reset": 0
+        },
+        {
+          "old_written": 1,
+          "partial": 1,
+          "commit": 1,
+          "reset": 0
+        }
+      ]
+    }
   }
 }
