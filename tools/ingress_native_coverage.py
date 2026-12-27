@@ -9,6 +9,36 @@ from types import SimpleNamespace
 
 from memory_tx_native import coverage_fields, coverage_totals
 
+DEMAND_MIRRORS = {
+    'rtl/multi_egress/tm_ingress.sv': {
+        '35': ('reserve_cells[]',),
+        '43': ('publication.metadata.cells',),
+        '51': ('cleanup_released',),
+        '56': ('decision[].requested',),
+        '67': ('local_decision[].requested',),
+        '73': ('cleanup[].owner.cells',),
+        '74': ('final_write[].metadata.cells',),
+        '76': ('final_record.metadata.cells', 'publication_q.metadata.cells'),
+    },
+    'rtl/multi_egress/tm_ingress_lane.sv': {
+        '20': ('decision.requested',),
+        '29': ('final_write.metadata.cells',),
+        '33': ('cleanup_q.owner.cells',),
+        '88': ('owner[].cells',),
+        '104': ('abort_owner.cells', 'granted_owner.cells'),
+    },
+    'rtl/multi_egress/tm_packet_datapath.sv': {
+        '31': ('decision[].requested',),
+        '32': ('publication.metadata.cells',),
+        '42': ('reserve_cells[]',),
+        '56': ('cleanup_released',),
+    },
+    'rtl/multi_egress/tm_packet_datapath_with_store.sv': {
+        '30': ('decision[].requested',),
+        '31': ('publication.metadata.cells',),
+    },
+}
+
 
 def in_scope(name):
     path = Path(name)
@@ -72,11 +102,14 @@ def exclusion(point, parameters):
         return None
     ports, max_frame_cells = (2, 3) if capacity == 16 else (4, 24)
     line, kind, observation = point.get('l'), point['t'], point['o']
-    if point['f'] == 'rtl/multi_egress/tm_ingress_lane.sv' and line == '88' and kind == 'toggle':
-        slot_cells = re.fullmatch(r'owner\[([0-7])\]\.cells\[(\d+)\]:(?:0->1|1->0)', observation)
-        if slot_cells and int(slot_cells[2]) >= max_frame_cells.bit_length():
-            return (f'Each stored owner cell count comes from a valid grant with at most {max_frame_cells} cells. '
-                    'The slot has no assignment of a set bit at this position.')
+    mirrors = DEMAND_MIRRORS.get(point['f'], {}).get(line, ())
+    if mirrors and kind == 'toggle':
+        entry = re.fullmatch(r'(.+)\[(\d+)\]:(?:0->1|1->0)', observation)
+        if entry and int(entry[2]) >= max_frame_cells.bit_length():
+            signal = re.sub(r'\[\d+\]', '[]', entry[1])
+            if signal in mirrors:
+                return (f'Validated frame length bounds each original reservation to {max_frame_cells} cells. '
+                        'This declaration carries a copy of that demand, an original owner credit, or zero.')
     if point['f'] != 'rtl/multi_egress/tm_ingress_admission.sv':
         return None
     if kind == 'toggle':

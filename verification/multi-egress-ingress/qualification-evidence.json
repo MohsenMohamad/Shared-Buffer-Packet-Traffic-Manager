@@ -6670,5 +6670,151 @@
       }
     ],
     "hosted_merge_run": 52105203510
+  },
+  "native_demand_mirror_recheck": {
+    "archived_database_run": 52012581186,
+    "local_result": "HOLD",
+    "configuration": [
+      {
+        "profile": "primary",
+        "latency": 1,
+        "unresolved": 1299,
+        "exclusions": 2946,
+        "adjusted": {
+          "line": {
+            "hit": 114,
+            "total": 114
+          },
+          "branch": {
+            "hit": 395,
+            "total": 395
+          },
+          "expr": {
+            "hit": 1470,
+            "total": 1588
+          },
+          "toggle_0_to_1": {
+            "hit": 21545,
+            "total": 22112
+          },
+          "toggle_1_to_0": {
+            "hit": 21498,
+            "total": 22112
+          }
+        },
+        "module_unresolved": {
+          "tm_ingress": 226,
+          "tm_ingress_admission": 111,
+          "tm_ingress_lane": 740,
+          "tm_packet_datapath": 122,
+          "tm_packet_datapath_with_store": 100
+        }
+      },
+      {
+        "profile": "primary",
+        "latency": 2,
+        "unresolved": 1299,
+        "exclusions": 2946,
+        "adjusted": {
+          "line": {
+            "hit": 114,
+            "total": 114
+          },
+          "branch": {
+            "hit": 395,
+            "total": 395
+          },
+          "expr": {
+            "hit": 1470,
+            "total": 1588
+          },
+          "toggle_0_to_1": {
+            "hit": 21545,
+            "total": 22112
+          },
+          "toggle_1_to_0": {
+            "hit": 21498,
+            "total": 22112
+          }
+        },
+        "module_unresolved": {
+          "tm_ingress": 226,
+          "tm_ingress_admission": 111,
+          "tm_ingress_lane": 740,
+          "tm_packet_datapath": 122,
+          "tm_packet_datapath_with_store": 100
+        }
+      },
+      {
+        "profile": "small",
+        "latency": 1,
+        "unresolved": 594,
+        "exclusions": 586,
+        "adjusted": {
+          "line": {
+            "hit": 76,
+            "total": 76
+          },
+          "branch": {
+            "hit": 243,
+            "total": 243
+          },
+          "expr": {
+            "hit": 710,
+            "total": 782
+          },
+          "toggle_0_to_1": {
+            "hit": 10678,
+            "total": 10921
+          },
+          "toggle_1_to_0": {
+            "hit": 10642,
+            "total": 10921
+          }
+        },
+        "module_unresolved": {
+          "tm_ingress": 148,
+          "tm_ingress_admission": 34,
+          "tm_ingress_lane": 260,
+          "tm_packet_datapath": 79,
+          "tm_packet_datapath_with_store": 73
+        }
+      },
+      {
+        "profile": "small",
+        "latency": 2,
+        "unresolved": 594,
+        "exclusions": 586,
+        "adjusted": {
+          "line": {
+            "hit": 76,
+            "total": 76
+          },
+          "branch": {
+            "hit": 243,
+            "total": 243
+          },
+          "expr": {
+            "hit": 710,
+            "total": 782
+          },
+          "toggle_0_to_1": {
+            "hit": 10678,
+            "total": 10921
+          },
+          "toggle_1_to_0": {
+            "hit": 10642,
+            "total": 10921
+          }
+        },
+        "module_unresolved": {
+          "tm_ingress": 148,
+          "tm_ingress_admission": 34,
+          "tm_ingress_lane": 260,
+          "tm_packet_datapath": 79,
+          "tm_packet_datapath_with_store": 73
+        }
+      }
+    ]
   }
 }

@@ -82,6 +82,23 @@ class IngressCollectionTests(unittest.TestCase):
             self.assertIsNone(reason(270, 'physical_decision[2].ingress[1]'))
             self.assertIsNone(reason(270, 'physical_decision[4].ingress[1]'))
 
+    def test_native_demand_mirrors_exclude_only_original_credit_bits(self):
+        params = {'production_revision': '93aa7e8262b7733addc23b9d9189385547d41115', 'profile': 'primary'}
+        for direction in ('0->1', '1->0'):
+            def reason(line, signal, profile='primary'):
+                point = {'f': 'rtl/multi_egress/tm_ingress.sv', 'l': str(line), 't': 'toggle',
+                         'o': f'{signal}:{direction}'}
+                return exclusion(point, dict(params, profile=profile))
+
+            self.assertIsNotNone(reason(67, 'local_decision[0].requested[5]'))
+            self.assertIsNone(reason(67, 'local_decision[0].requested[4]'))
+            self.assertIsNone(reason(67, 'decision[0].requested[5]'))
+            self.assertIsNotNone(reason(73, 'cleanup[1].owner.cells[2]', 'small'))
+            self.assertIsNone(reason(73, 'cleanup[1].owner.cells[1]', 'small'))
+            self.assertIsNone(reason(73, 'cleanup[1].remaining[10]'))
+            self.assertIsNotNone(reason(76, 'publication_q.metadata.cells[5]'))
+            self.assertIsNone(reason(76, 'publication_q.metadata.length[15]'))
+
     def test_frozen_simulation_selection_keeps_replay_and_soak_obligations(self):
         registry = json.loads((ROOT / REGISTRY).read_text())
         args = SimpleNamespace(supplemental_performance=False, performance=False, workload=None,
