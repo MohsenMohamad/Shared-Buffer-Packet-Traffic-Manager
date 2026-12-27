@@ -13,7 +13,7 @@ from evidence import Case, Run, sha
 from ingress_functional_coverage import archived_observations, finish_collection, READER_INPUTS
 from ingress_native_coverage import exclusion
 from multi_egress_ingress import (cases, DIRECTED_CASES, MUTATION_NEIGHBORS, MUTATIONS, PROFILES, REGISTRY,
-                                 NATIVE_CONFIGURATION, simulation_partitions)
+                                 NATIVE_CONFIGURATION, native_review, simulation_partitions)
 
 
 class IngressCollectionTests(unittest.TestCase):
@@ -125,6 +125,40 @@ class IngressCollectionTests(unittest.TestCase):
         args.native_coverage = True
         rows = list(cases(args, registry, 'store', 'primary'))
         self.assertEqual(rows[-1], (NATIVE_CONFIGURATION, 17, 1, False))
+
+    def test_native_review_requires_complete_case_and_point_union(self):
+        name = 'store-small-l1'
+        expected = [name + '-mixed-17', name + '-length_sweep-17']
+        cases = {'complete': 'PASS', 'missing': 'NOT_RUN', 'duplicate': 'NOT_RUN',
+                 'population': 'TOOL_ERROR', 'lost-hit': 'TOOL_ERROR'}
+        for scenario, outcome in cases.items():
+            with self.subTest(scenario=scenario), TemporaryDirectory() as directory:
+                with patch('evidence.provenance', return_value={'production_revision': 'a' * 40}), \
+                     patch('failure_capture.capture_failure', return_value='fixture'):
+                    run = Run(directory)
+                    for index, testcase in enumerate(expected):
+                        if scenario == 'missing' and index == 1:
+                            continue
+                        record = Case(run, testcase)
+                        database = record.path / 'native.dat'
+                        second = 'foreign' if scenario == 'population' and index == 1 else 'second'
+                        database.write_text(f"C 'first' {int(index == 0)}\nC '{second}' {int(index == 1)}\n")
+                        record.finish('PASS', artifacts={'native_coverage': str(database)})
+                    if scenario == 'duplicate':
+                        run.cases.append(run.cases[-1])
+
+                    def aggregate(argv, **_):
+                        Path(argv[2]).write_text(f"C 'first' 1\nC 'second' {int(scenario != 'lost-hit')}\n")
+                        return {'result': 'PASS'}
+
+                    with patch.object(Case, 'execute', side_effect=aggregate), \
+                         patch('multi_egress_ingress.review', return_value=0) as review:
+                        native_review(run, name, 'small', 1, 'store', expected)
+                    self.assertEqual(run.cases[-1].data['result'], outcome)
+                    self.assertEqual(review.call_count, int(scenario == 'complete'))
+                    if scenario == 'complete':
+                        self.assertEqual(run.cases[-1].data['point_population'], 2)
+                        self.assertEqual(run.cases[-1].data['input_cases'], sorted(expected))
 
     def test_archive_requires_every_case_and_matching_reader_identity(self):
         config = 'store-primary-l1'

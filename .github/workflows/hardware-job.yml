@@ -440,11 +440,16 @@ jobs:
           INGRESS_GATE: ${{ inputs.gate }}
           NATIVE_CONFIGURATION_ONLY: ${{ inputs.ingress-native-configuration }}
           NATIVE_ARCHIVE: ${{ inputs.ingress-native-archive }}
+          INGRESS_CLOSURE_DIRECTED: ${{ inputs.ingress-closure-directed }}
         run: |
           profile_latency=${INGRESS_GATE#ingress-native-}
           if [[ -z "$NATIVE_ARCHIVE" ]]; then
             workload=""
-            if [[ "$NATIVE_CONFIGURATION_ONLY" == true ]]; then workload="--workload native_configuration"; fi
+            if [[ "$NATIVE_CONFIGURATION_ONLY" == true ]]; then
+              workload="--workload native_configuration"
+            elif [[ "$INGRESS_CLOSURE_DIRECTED" == true ]]; then
+              workload="--closure-directed"
+            fi
             make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="--candidate-revision $TM20_CANDIDATE --boundary store --profile ${profile_latency%-*} --latency ${profile_latency##*-} --native-coverage $workload"
             exit
           fi

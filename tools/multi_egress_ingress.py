@@ -16,7 +16,7 @@ from uuid import uuid4
 
 from evidence import Case, IGNORED, ROOT, Run, completed, output, sha
 from hdl_dependencies import GitInputs, WorktreeInputs, hdl_dependencies
-from ingress_native_coverage import review
+from ingress_native_coverage import read_database, review
 from ingress_formal import FORMAL_MUTATIONS, PROPERTY_GROUP, run_formal
 from ingress_functional_coverage import (COMPOSITION_DIRECTED_CASES, archived_observations, compare_checked_traces, finish_collection,
                                          functional_comparison)
@@ -259,7 +259,7 @@ def simulate(run, args, executable, name, workload, seed, edges, replay=None, re
         result, reason = 'FAIL', 'Missing sampled observations'
     if result == 'PASS' and not (mutation or replay) and (not coverage.is_file() or not coverage.stat().st_size):
         result, reason = 'FAIL', 'No successful production functional observations'
-    if result == 'PASS' and args.native_coverage and not native.is_file():
+    if result == 'PASS' and args.native_coverage and (not native.is_file() or not native.stat().st_size):
         result, reason = 'TOOL_ERROR', 'Missing native coverage database'
     artifacts = {}
     for key, path in samples.items():
@@ -405,24 +405,44 @@ def mutation_trial(run, args, root, identity, uvm, plant):
         trace.unlink()
 
 
-def native_review(run, name, profile, latency, boundary):
+def native_review(run, name, profile, latency, boundary, expected_baselines):
     case = Case(run, name + '-native-review')
-    databases = [record.data['artifacts']['native_coverage'] for record in run.cases
-                 if record.data['test'].startswith(name + '-') and
-                 'native_coverage' in record.data['artifacts']]
-    if not databases:
-        case.finish('NOT_RUN', 'No successful production observations for native coverage')
+    records = [record for record in run.cases if record.data['test'].startswith(name + '-') and
+               record.data.get('result') == 'PASS' and 'native_coverage' in record.data['artifacts']]
+    if ({record.data['test'] for record in records} != set(expected_baselines) or
+            len(records) != len(expected_baselines) or not records):
+        case.finish('NOT_RUN', 'Incomplete or duplicate registered native observations')
         return
+    databases = [Path(record.data['artifacts']['native_coverage']).resolve() for record in records]
+    if any(database != (record.path / 'native.dat').resolve() or not database.is_file()
+           for record, database in zip(records, databases, strict=True)):
+        case.finish('NOT_RUN', 'A registered native database is absent or comes from another case')
+        return
+    population = None
+    hits = set()
+    for database in databases:
+        points = read_database(database)
+        if not points or (population is not None and points.keys() != population):
+            case.finish('TOOL_ERROR', 'Registered native observations have inconsistent point populations')
+            return
+        if population is None:
+            population = set(points)
+        hits.update(key for key, count in points.items() if count)
     combined = case.path / 'combined.dat'
     point_report = case.path / 'points.json'
     step = case.execute(['verilator_coverage', '--write', combined, *databases], stem='aggregate')
     if step['result'] != 'PASS':
         case.finish(step['result'], step['first_failure'])
         return
+    merged = read_database(combined)
+    if merged.keys() != population or {key for key, count in merged.items() if count} != hits:
+        case.finish('TOOL_ERROR', 'Native aggregation changed the point population or the union of hits')
+        return
     open_points = review(combined, point_report, {'profile': profile, 'latency': latency, 'boundary': boundary,
                                                  'production_revision': run.provenance['production_revision']})
     case.finish('FAIL' if open_points else 'PASS',
                 f'{open_points} unexplained production points' if open_points else None,
+                input_cases=sorted(expected_baselines), point_population=len(population),
                 artifacts={'point_report': str(point_report), 'merged_coverage': str(combined)})
 
 
@@ -584,7 +604,8 @@ def main(argv=None):
     run = Run(args.output / f'tm20-{uuid4().hex[:12]}', source_paths=[
         REGISTRY, SOURCE_SET, MUTATIONS, FORMAL_MUTATIONS, 'tools/multi_egress_ingress.py', 'tools/dependencies.json',
         'tools/packages.lock.json', 'dv/multi_egress_ingress', 'dv/ingress_preparation',
-        'tools/ingress_formal.py', 'tools/ingress_functional_coverage.py', 'formal/multi_egress_ingress',
+        'tools/ingress_formal.py', 'tools/ingress_functional_coverage.py', 'tools/ingress_native_coverage.py',
+        'formal/multi_egress_ingress',
     ])
     run.scope = 'Independent production ingress composition at the pinned RTL revision'
     comparison = None
@@ -659,14 +680,24 @@ def main(argv=None):
                     executable = build(run, args, root, identity, uvm, profile, latency, boundary)
                     if executable:
                         name = f'{boundary}-{profile}-l{latency}'
-                        selected_cases = workloads if args.simulation_part else cases(args, registry, boundary, profile)
+                        selected_cases = workloads if args.simulation_part else list(cases(args, registry, boundary, profile))
                         with ThreadPoolExecutor(max_workers=args.jobs) as workers:
                             tasks = [workers.submit(simulate_pair, run, args, executable, name, *case)
                                      for case in selected_cases]
                             for task in tasks:
                                 task.result()
+                        if args.native_coverage or args.functional_collection or args.functional_comparison:
+                            baseline_cases = [f'{name}-{workload}-{seed}' for workload, seed, _, _ in selected_cases]
+                            required_cases = set(baseline_cases)
+                            required_cases.update(f'{case}-replay' for case, (_, _, _, replay) in
+                                                  zip(baseline_cases, selected_cases, strict=True) if replay)
+                            recorded = [case.data['test'] for case in run.cases
+                                        if case.data['test'].startswith(f'{name}-') and case.data['test'] != f'{name}-build']
+                            if set(recorded) != required_cases or len(recorded) != len(required_cases):
+                                Case(run, name + '-simulation-validation').finish(
+                                    'NOT_RUN', 'Incomplete or duplicate registered simulation cases')
                         if args.native_coverage:
-                            native_review(run, name, profile, latency, boundary)
+                            native_review(run, name, profile, latency, boundary, baseline_cases)
                         if args.functional_comparison or args.functional_collection:
                             comparison = functional_comparison(run, args, root, name, PROFILES[profile], random_workloads)
     except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
