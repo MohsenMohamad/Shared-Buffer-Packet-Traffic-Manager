@@ -1614,6 +1614,21 @@
         "step 10 at ingress_production_formal: g_zero_cell_deadline.c_zero_cell_mark",
         "step 14 at ingress_production_formal: g_zero_cell_deadline.c_zero_cell_deadline_neighbor"
       ]
+    },
+    "full-stage-blocks-discard": {
+      "scope": "Frozen sealed component boundary with production tm_ingress_lane",
+      "run": 52142956485,
+      "artifact": 17989810728,
+      "dv_revision": "fb707038b7d6ee203d12e26c9a4c3dd66cdf572c",
+      "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+      "effective_tree": "c17ba2010644df70bca004235b4222d088d79514",
+      "configuration": "primary-l1",
+      "detector_record": "a_full_stage_still_discards_malformed_beat step 36",
+      "clean": "PASS",
+      "neighbor": "PASS",
+      "neighbor_covers": [
+        "step 36 at ingress_lane_capacity_formal: c_full_stage_holds_well_formed_beat"
+      ]
     }
   },
   "configured_tx_formal": {
@@ -13238,6 +13253,76 @@
       "result": "UNKNOWN",
       "property": "a_terminal_descriptor_matches_old_owner",
       "reason": "Basecase passed and induction exhausted step 0 without the relationship between the oldest buffered cell and the scheduler active frame."
+    }
+  },
+  "tx_data_slot_formal": {
+    "run": 52142498639,
+    "engine": "smtbmc bitwuzla",
+    "prove_depth": 5,
+    "configuration": {
+      "primary-l1": {
+        "dv_revision": "c217bfcb91900c2d2ec66263497263099f322dfd",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "6c06998b7f802f6e59bf8ebd4d95c02f19fd6dd6",
+        "artifact": 17989167463,
+        "result": "PASS"
+      },
+      "primary-l2": {
+        "dv_revision": "c217bfcb91900c2d2ec66263497263099f322dfd",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "6c06998b7f802f6e59bf8ebd4d95c02f19fd6dd6",
+        "artifact": 17988877488,
+        "result": "PASS"
+      },
+      "small-l1": {
+        "dv_revision": "c217bfcb91900c2d2ec66263497263099f322dfd",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "6c06998b7f802f6e59bf8ebd4d95c02f19fd6dd6",
+        "artifact": 17989630463,
+        "result": "PASS"
+      },
+      "small-l2": {
+        "dv_revision": "c217bfcb91900c2d2ec66263497263099f322dfd",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "6c06998b7f802f6e59bf8ebd4d95c02f19fd6dd6",
+        "artifact": 17988498342,
+        "result": "PASS"
+      }
+    }
+  },
+  "publication_shape_formal": {
+    "run": 52143269317,
+    "engine": "smtbmc bitwuzla",
+    "prove_depth": 5,
+    "configuration": {
+      "primary-l1": {
+        "dv_revision": "4784c73edda112610716433e4d0b5b36a4b9d9fc",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "053d0b695013555bcaaaf0cef7541d295723253d",
+        "artifact": 17989508601,
+        "result": "PASS"
+      },
+      "primary-l2": {
+        "dv_revision": "4784c73edda112610716433e4d0b5b36a4b9d9fc",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "053d0b695013555bcaaaf0cef7541d295723253d",
+        "artifact": 17989548381,
+        "result": "PASS"
+      },
+      "small-l1": {
+        "dv_revision": "4784c73edda112610716433e4d0b5b36a4b9d9fc",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "053d0b695013555bcaaaf0cef7541d295723253d",
+        "artifact": 17988994099,
+        "result": "PASS"
+      },
+      "small-l2": {
+        "dv_revision": "4784c73edda112610716433e4d0b5b36a4b9d9fc",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "053d0b695013555bcaaaf0cef7541d295723253d",
+        "artifact": 17989641716,
+        "result": "PASS"
+      }
     }
   }
 }
