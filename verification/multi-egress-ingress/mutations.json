@@ -208,5 +208,41 @@
     "detector": "WRITE_BYTES",
     "edge": 14,
     "trigger": "The first committed cell contains a 60-byte frame. Swapping two valid bytes in the partial final beat changes the accepted physical write."
+  },
+  "broken-disposition-wrap": {
+    "path": "rtl/multi_egress/tm_ingress_lane.sv",
+    "before": "if (status_pop) status_head_q <= status_head_q + status_slot_t'(1);",
+    "after": "if (status_pop && status_head_q != status_slot_t'(STATUS_DEPTH-1)) status_head_q <= status_head_q + status_slot_t'(1);",
+    "workload": "status_metadata_reuse",
+    "neighbor": "mutation_reject_only",
+    "detector": "SETTLED_STATE",
+    "edge": 14,
+    "trigger": "The first eight accepted reject dispositions advance the head to its wrap edge. The eighth pop leaves the faulty head at slot seven."
+  },
+  "premature-cleanup-descriptor-release": {
+    "path": "rtl/multi_egress/tm_resource_pools.sv",
+    "before": "assign desc_present[N_TX] = cleanup_present && cleanup_done;",
+    "after": "assign desc_present[N_TX] = cleanup_present && (cleanup_done || cleanup_has_cell);",
+    "workload": "multicell_release",
+    "neighbor": "abort_neighbor",
+    "detector": "SETTLED_POOL",
+    "edge": 25,
+    "trigger": "The two-cell abort marks at edge 24 and returns its first cell at edge 25. Its descriptor must remain occupied until terminal completion."
+  },
+  "premature-cleanup-credit-release": {
+    "path": "rtl/multi_egress/tm_resource_pools.sv",
+    "before": "assign release_present[N_TX] = desc_present[N_TX];",
+    "after": "assign release_present[N_TX] = desc_present[N_TX] || cell_present[N_TX];",
+    "additional_edits": [
+      {
+        "before": "assign release_cells[N_TX] = cleanup_released;",
+        "after": "assign release_cells[N_TX] = cell_present[N_TX] && !cleanup_done ? cell_count_t'(1) : cleanup_released;"
+      }
+    ],
+    "workload": "multicell_release",
+    "neighbor": "abort_neighbor",
+    "detector": "SETTLED_POOL",
+    "edge": 25,
+    "trigger": "The first of the two physical cells returns at edge 25. The premature release changes held and unreserved credit while the descriptor remains live."
   }
 }

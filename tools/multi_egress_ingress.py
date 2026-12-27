@@ -34,9 +34,9 @@ REJECTED_DRAIN_CASES = ('rejected_drain_neighbor', 'rejected_drain_overlap')
 DIRECTED_CASES = ('length_sweep', 'abort_neighbor', 'abort_overlap', *REJECTED_DRAIN_CASES,
                   'status_metadata_reuse', 'older_write_younger_abort', 'older_write_younger_neighbor')
 MUTATION_NEIGHBORS = ('mutation_idle_disabled', 'mutation_idle_run', 'mutation_reject_only', 'mutation_cursor_last',
-                      'admission_rank_hole', 'admission_precedence')
+                      'admission_rank_hole', 'admission_precedence', 'multicell_release')
 NATIVE_CONFIGURATION = 'native_configuration'
-CLOSURE_DIRECTED_CASES = ('status_depth_pressure', 'format_lifetime', 'status_full_pressure')
+CLOSURE_DIRECTED_CASES = ('status_depth_pressure', 'format_lifetime', 'status_full_pressure', 'reset_staging_reuse')
 SUPPLEMENTAL_PERFORMANCE = {
     'primary': ('perf-offset', 'perf-independent', 'perf-rotate', 'perf-stall',
                 'perf-incast-short', 'perf-incast-long', 'perf-queue-shape', 'perf-port-shape',

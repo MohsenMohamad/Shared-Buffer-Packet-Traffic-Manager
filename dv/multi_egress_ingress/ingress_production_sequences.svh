@@ -250,6 +250,119 @@
         endtask
     endclass
 
+    class ingress_reset_staging_reuse extends ingress_targeted_workload;
+        function new(string name = "ingress_reset_staging_reuse");
+            super.new(name);
+        endfunction
+
+        task epoch(bit completed_and_partial);
+            ingress_ecn_plan plan = new;
+            publication_t old_owner, new_owner;
+            logic [511:0] old_bytes;
+            plan.publisher = 0;
+            plan.egress = 0;
+            plan.traffic_class = 0;
+            plan.tag_seed = 16'h5bc3;
+            plan.payload_seed = 32'h04a37e15;
+            begin_targets();
+            sample_edge();
+            send_tail(0, 0, 60, plan, 1, 0);
+            sample_edge();
+            sample_edge();
+            if (!observed.pins.ram_write.present)
+                `uvm_fatal("RESET_STAGING_REUSE", "The retained frame never wrote its old physical cell")
+            old_bytes = observed.pins.ram_write.data;
+            wait_old_owner(0, plan.tag_seed ^ 16'd1, 0);
+            old_owner = observed.pins.publication;
+
+            if (completed_and_partial) begin
+                for (int beat = 0; beat < 8; beat++) begin
+                    offers[0] = wire_word(192, beat, plan, 2, 0, 0);
+                    if (beat == 7)
+                        offers[1] = wire_word(60, 0, plan, 3, 0, CLASS_COUNT);
+                    sample_edge();
+                end
+                offers = '0;
+                sample_edge();
+                if (!observed.pins.assembly_close[0] || !observed.pins.assembly_write[1] ||
+                    observed.pins.assembly_close[1] || observed.settled.stage_depth[0] != 1 ||
+                    observed.settled.stage_depth[1] != 1)
+                    `uvm_fatal("RESET_STAGING_REUSE", "Reset did not intersect complete and partial staged cells")
+            end else begin
+                offers[0] = wire_word(60, 0, plan, 2, 0, 0);
+                sample_edge();
+                offers = '0;
+                sample_edge();
+                if (!observed.pins.assembly_write[0] || observed.pins.assembly_close[0] ||
+                    observed.settled.stage_depth[0] != 1)
+                    `uvm_fatal("RESET_STAGING_REUSE", "Reset did not intersect a partial-only staged cell")
+            end
+
+            begin_targets();
+            sample_edge();
+            plan.payload_seed ^= 32'h823df6a9;
+            send_tail(0, 0, 60, plan, 1, 0);
+            sample_edge();
+            sample_edge();
+            if (!observed.pins.ram_write.present || observed.pins.ram_write.data[479:0] == old_bytes[479:0])
+                `uvm_fatal("RESET_STAGING_REUSE", "The successor did not write changed payload bytes")
+            wait_old_owner(0, plan.tag_seed ^ 16'd1, 0);
+            new_owner = observed.pins.publication;
+            if (new_owner.descriptor != old_owner.descriptor || new_owner.first_cell != old_owner.first_cell ||
+                new_owner.tag_value != old_owner.tag_value)
+                `uvm_fatal("RESET_STAGING_REUSE", "The successor did not reuse the descriptor, address and tag")
+            stop_when_drained(96);
+        endtask
+
+        task body();
+            epoch(0);
+            epoch(1);
+        endtask
+    endclass
+
+    class ingress_multicell_release extends ingress_targeted_workload;
+        function new(string name = "ingress_multicell_release");
+            super.new(name);
+        endfunction
+
+        task body();
+            ingress_ecn_plan plan = new;
+            bit saw_nonterminal, saw_terminal;
+            plan.tag_seed = 16'h9bd7;
+            plan.payload_seed = 32'h5617acec;
+            begin_targets();
+            sample_edge('0);
+            for (int beat_index = 0; beat_index < 16; beat_index++) begin
+                offers[0] = wire_word(192, beat_index, plan, 0, 2'b0, 0);
+                sample_edge('0);
+            end
+            offers = '0;
+            repeat (2) sample_edge('0);
+            offers[0] = wire_word(192, 16, plan, 0, 2'b0, 0);
+            offers[0].beat.last = 1;
+            sample_edge('0);
+            offers = '0;
+            repeat (12) begin
+                sample_edge('0);
+                if (observed.pins.abort_mark[0].present && observed.pins.abort_mark[0].assigned_cells != 2)
+                    `uvm_fatal("MULTICELL_RELEASE", "The abort must mark exactly two accepted writes")
+                if (observed.pins.cleanup_grant && observed.pins.cleanup_ingress == 0 &&
+                    observed.pins.cleanup.has_cell) begin
+                    saw_nonterminal |= !observed.pins.cleanup.done;
+                    saw_terminal |= observed.pins.cleanup.done;
+                end
+            end
+            if (!saw_nonterminal || !saw_terminal)
+                `uvm_fatal("MULTICELL_RELEASE", "The physical reclaim and terminal release were not both sampled")
+            for (int beat_index = 0; beat_index < 8; beat_index++) begin
+                offers[0] = wire_word(64, beat_index, plan, 1, 2'b0, 0);
+                sample_edge('1);
+            end
+            offers = '0;
+            stop_when_drained(128);
+        endtask
+    endclass
+
     class ingress_admission_rank_hole extends ingress_targeted_workload;
         function new(string name = "ingress_admission_rank_hole");
             super.new(name);
@@ -384,6 +497,14 @@
             end
             "format_lifetime": begin
                 ingress_format_lifetime seq = new;
+                return seq;
+            end
+            "reset_staging_reuse": begin
+                ingress_reset_staging_reuse seq = new;
+                return seq;
+            end
+            "multicell_release": begin
+                ingress_multicell_release seq = new;
                 return seq;
             end
             "admission_rank_hole", "admission_precedence": begin

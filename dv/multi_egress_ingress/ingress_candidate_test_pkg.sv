@@ -250,7 +250,11 @@ package ingress_candidate_test_pkg;
                     `uvm_fatal("NATIVE_CONFIG", "Every configured queue must deliver its checked frame")
             end else if (cfg.workload_name == "length_sweep")
                 counts.verify_length_sweep(workload.max_frame);
-            else if (cfg.workload_name inside {"abort_overlap", "abort_neighbor"}) begin
+            else if (cfg.workload_name == "multicell_release") begin
+                if (counts.frames != 2 || counts.grants != 2 || counts.aborts != 1 || counts.statuses != 2 ||
+                    (packet_checker != null && packet_checker.reference.delivered_packets != 1))
+                    `uvm_fatal("MULTICELL_RELEASE", "The aborted frame and good successor did not drain exactly")
+            end else if (cfg.workload_name inside {"abort_overlap", "abort_neighbor"}) begin
                 if (counts.frames != 2 || counts.grants != 2 || counts.aborts != 1 ||
                     counts.statuses != 2 ||
                     (packet_checker != null && packet_checker.reference.delivered_packets != 1))
