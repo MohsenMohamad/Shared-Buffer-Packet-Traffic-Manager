@@ -557,6 +557,18 @@ jobs:
             stage_position_range
             exit "$result"
           fi
+          receive_suffix() {
+            suffix_options="--candidate-revision $TM20_CANDIDATE --property-group receive-suffix --profile $profile --latency $latency --timeout 180"
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$suffix_options --formal prove --formal-depth 5" || result=1
+            if [[ "$profile" == small || -z "$INGRESS_FORMAL_FOCUS" ]]; then
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$suffix_options --formal cover --formal-depth 48" || result=1
+            fi
+          }
+          if [[ "$INGRESS_FORMAL_FOCUS" == receive-suffix ]]; then
+            test "$group" = control
+            receive_suffix
+            exit "$result"
+          fi
           if [[ "$INGRESS_FORMAL_FOCUS" == tx-configured ]]; then
             test "$group" = tx
             configured_tx
@@ -584,8 +596,9 @@ jobs:
           if [[ "$group" == control ]]; then
             write_offer_choice || result=1
             stage_position_range
+            receive_suffix
             make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="--candidate-revision $TM20_CANDIDATE --property-group capture-declines-full-exchange --profile $profile --latency $latency --formal prove --formal-depth 3 --timeout 600" || result=1
-            for staging_group in stage-ring receive-suffix drain-isolation status-fifo capture-fifo; do
+            for staging_group in stage-ring drain-isolation status-fifo capture-fifo; do
               staging_options="--candidate-revision $TM20_CANDIDATE --property-group $staging_group --profile $profile --latency $latency --timeout 600"
               make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$staging_options --formal prove --formal-depth 18" || result=1
               make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$staging_options --formal cover --formal-depth 48" || result=1

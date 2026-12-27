@@ -59,11 +59,25 @@
                 localparam int STATUS_POINTER_WIDTH = $clog2(RX_DISPOSITION_DEPTH);
                 int receiving_entries;
                 logic receiving_context, contiguous_suffix, live_stage_owners;
+                logic ordered_owners, no_retiring_stage_owner, tail_is_complete, receiving_entries_nonfinal;
+                wire pending_publication = dut.rx.publication_valid_q &&
+                    dut.rx.publication_q.metadata.source == rx_id_t'(p);
+                wire [STATUS_POINTER_WIDTH-1:0] publication_distance =
+                    `TM20_STAGE_LANE.publish_slot - `TM20_STAGE_LANE.status_head_q;
+                wire [STATUS_POINTER_WIDTH-1:0] cleanup_distance =
+                    `TM20_STAGE_LANE.cleanup_q.slot - `TM20_STAGE_LANE.status_head_q;
                 always_comb begin
+                    logic [STATUS_POINTER_WIDTH-1:0] previous_distance;
+                    logic previous_final;
                     receiving_context = !`TM20_STAGE_LANE.service_first_q && !`TM20_STAGE_LANE.drain_q;
                     receiving_entries = 0;
                     contiguous_suffix = 1;
                     live_stage_owners = 1;
+                    ordered_owners = 1;
+                    no_retiring_stage_owner = 1;
+                    receiving_entries_nonfinal = 1;
+                    previous_distance = '0;
+                    previous_final = 0;
                     for (int offset = 0; offset < RX_STAGING_CELLS; offset++) begin
                         logic [POINTER_WIDTH-1:0] address;
                         logic [STATUS_POINTER_WIDTH-1:0] owner_slot, owner_distance;
@@ -75,20 +89,55 @@
                         if (offset < int'(`TM20_STAGE_LANE.closed_q)) begin
                             live_stage_owners &= int'(owner_distance) < int'(`TM20_STAGE_LANE.status_count_q) &&
                                 !`TM20_STAGE_LANE.status_ready_q[owner_slot];
+                            if (offset != 0)
+                                ordered_owners &= previous_final ? previous_distance < owner_distance :
+                                                                   previous_distance == owner_distance;
+                            no_retiring_stage_owner &= !(`TM20_STAGE_LANE.cleanup_q.pending &&
+                                owner_slot == `TM20_STAGE_LANE.cleanup_q.slot) && !(pending_publication &&
+                                owner_slot == `TM20_STAGE_LANE.publish_slot);
+                            receiving_entries_nonfinal &= !same_owner ||
+                                !`TM20_STAGE_LANE.stage_metadata[address].final_cell;
                             receiving_entries += int'(same_owner);
                             contiguous_suffix &= same_owner == (offset >= int'(`TM20_STAGE_LANE.closed_q) -
                                 int'(`TM20_STAGE_LANE.receiving_closed_q));
+                            previous_distance = owner_distance;
+                            previous_final = `TM20_STAGE_LANE.stage_metadata[address].final_cell;
                         end
                     end
+                    tail_is_complete = previous_final;
                 end
                 always @(posedge clk) if (history && rst_n) begin
                     a_suffix_ring_occupancy: assert (POINTER_WIDTH'(`TM20_STAGE_LANE.stage_tail_q -
                         `TM20_STAGE_LANE.stage_head_q) == POINTER_WIDTH'(`TM20_STAGE_LANE.closed_q));
                     a_suffix_ring_capacity: assert (int'(`TM20_STAGE_LANE.closed_q) <= RX_STAGING_CELLS);
+                    a_partial_slot_counts_toward_capacity: assert (int'(`TM20_STAGE_LANE.closed_q) +
+                        int'(`TM20_STAGE_LANE.word_q != '0) <= RX_STAGING_CELLS);
+                    a_partial_slot_belongs_to_receiver: assert (receiving_context || `TM20_STAGE_LANE.word_q == '0);
                     a_status_ring_capacity: assert (int'(`TM20_STAGE_LANE.status_count_q) <= RX_DISPOSITION_DEPTH);
                     a_status_ring_occupancy: assert (STATUS_POINTER_WIDTH'(`TM20_STAGE_LANE.status_tail_q -
                         `TM20_STAGE_LANE.status_head_q) == STATUS_POINTER_WIDTH'(`TM20_STAGE_LANE.status_count_q));
                     a_stage_owner_status_live: assert (live_stage_owners);
+                    a_stage_owners_follow_status_order: assert (ordered_owners);
+                    a_reclaim_and_publication_have_no_staged_entries: assert (no_retiring_stage_owner);
+                    a_receiving_entries_are_nonfinal: assert (receiving_entries_nonfinal);
+                    a_pending_cleanup_status_remains_unready: assert (!`TM20_STAGE_LANE.cleanup_q.pending ||
+                        (int'(cleanup_distance) < int'(`TM20_STAGE_LANE.status_count_q) &&
+                         !`TM20_STAGE_LANE.status_ready_q[`TM20_STAGE_LANE.cleanup_q.slot] &&
+                         (!receiving_context || `TM20_STAGE_LANE.cleanup_q.slot != `TM20_STAGE_LANE.receiving_slot_q)));
+                    a_pending_publication_status_remains_unready: assert (!pending_publication ||
+                        (int'(publication_distance) < int'(`TM20_STAGE_LANE.status_count_q) &&
+                         !`TM20_STAGE_LANE.status_ready_q[`TM20_STAGE_LANE.publish_slot] &&
+                         (!receiving_context || `TM20_STAGE_LANE.publish_slot != `TM20_STAGE_LANE.receiving_slot_q)));
+                    a_reclaim_and_publication_status_are_distinct: assert (!pending_publication ||
+                        !`TM20_STAGE_LANE.cleanup_q.pending ||
+                        `TM20_STAGE_LANE.publish_slot != `TM20_STAGE_LANE.cleanup_q.slot);
+                    a_receiving_status_is_newest: assert (!receiving_context ||
+                        (`TM20_STAGE_LANE.status_count_q != 0 &&
+                         `TM20_STAGE_LANE.receiving_slot_q == `TM20_STAGE_LANE.status_tail_q -
+                                                           STATUS_POINTER_WIDTH'(1) &&
+                         !`TM20_STAGE_LANE.status_ready_q[`TM20_STAGE_LANE.receiving_slot_q]));
+                    a_last_staged_entry_is_final_or_receiving: assert (`TM20_STAGE_LANE.closed_q == 0 ||
+                        tail_is_complete == (`TM20_STAGE_LANE.receiving_closed_q == 0));
                     a_suffix_within_closed: assert (`TM20_STAGE_LANE.receiving_closed_q <= `TM20_STAGE_LANE.closed_q);
                     a_count_live_receive_owner: assert (int'(`TM20_STAGE_LANE.receiving_closed_q) == receiving_entries);
                     a_receive_owner_suffix_is_contiguous: assert (contiguous_suffix);
@@ -101,6 +150,7 @@
                                                      $past(next_receive_suffix));
                     end
                     c_drain_with_old_write: cover (`TM20_STAGE_LANE.drain_q && `TM20_STAGE_LANE.write_take);
+                    c_abort_writes_own_staged_head: cover (`TM20_STAGE_LANE.abort_mark && write_from_receiving_frame);
                 end
             end else if (CHECK_GROUP inside {12, 16}) begin : g_drain_isolation
                 // Prove the drain transition independently of the reachable
