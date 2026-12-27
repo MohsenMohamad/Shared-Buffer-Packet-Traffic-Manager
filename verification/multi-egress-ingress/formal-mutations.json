@@ -18,6 +18,17 @@
     "neighbor_latency": 2,
     "neighbor": "The same empty abort and early TLAST at L2 must mark, release once and clear by step 14."
   },
+  "duplicate-cleanup-descriptor-release": {
+    "group": "zero-cell-deadline-witness",
+    "path": "rtl/multi_egress/tm_resource_pools.sv",
+    "before": "    assign desc_present[N_TX] = cleanup_present && cleanup_done;\n    assign release_present[N_TX] = desc_present[N_TX];\n    assign return_cell[N_TX] = cleanup_cell;\n    assign return_desc[N_TX] = cleanup_desc;",
+    "after": "    logic replay_release;\n    desc_id_t previous_cleanup_desc;\n    always_ff @(posedge clk or negedge rst_n) begin\n        if (!rst_n) begin\n            replay_release <= 1'b0;\n            previous_cleanup_desc <= '0;\n        end else begin\n            replay_release <= MEM_RD_LATENCY == 1 && cleanup_present && cleanup_done;\n            if (cleanup_present && cleanup_done) previous_cleanup_desc <= cleanup_desc;\n        end\n    end\n    assign desc_present[N_TX] = (cleanup_present && cleanup_done) || replay_release;\n    assign release_present[N_TX] = cleanup_present && cleanup_done;\n    assign return_cell[N_TX] = cleanup_cell;\n    assign return_desc[N_TX] = replay_release && !cleanup_done ? previous_cleanup_desc : cleanup_desc;",
+    "property": "a_cleanup_descriptor_releases_once",
+    "expected_step": 12,
+    "trigger": "The single empty abort marks at step 10 and completes at step 11. The L1 pool spuriously returns the same descriptor again at step 12. The reservation credit is released only on the genuine terminal event.",
+    "neighbor_latency": 2,
+    "neighbor": "The same zero-cell abort at L2 returns the physical descriptor once and clears within the deadline."
+  },
   "stage-tail-double-removal": {
     "group": "stage-pointers",
     "path": "rtl/multi_egress/tm_ingress_lane.sv",

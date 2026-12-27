@@ -136,6 +136,7 @@ module ingress_production_formal #(
         logic released;
         ingress_t source;
         wire done = dut.cleanup_present && dut.cleanup_done && dut.rx.cleanup_grant.ingress == 0;
+        wire physical_release = dut.pooled.pools.desc_present[N_TX];
 
         always_comb begin
             source = '0;
@@ -171,6 +172,7 @@ module ingress_production_formal #(
         end
         always @(posedge clk) if (history && rst_n) begin
             a_zero_cell_finishes_by_deadline: assert (!mark_history[3] || released || done);
+            a_cleanup_descriptor_releases_once: assert (!released || !physical_release);
             c_zero_cell_mark: cover (mark[0] && !dut.write_accept);
             c_zero_cell_deadline_neighbor: cover (mark_history[3] && released && !pending[0]);
         end

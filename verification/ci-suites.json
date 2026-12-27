@@ -228,7 +228,8 @@
       "ingress-formal-mutation-tx-held-final",
       "ingress-formal-mutation-tx-presentation",
       "ingress-formal-mutation-queue-singleton",
-      "ingress-formal-mutation-cleanup-deadline"
+      "ingress-formal-mutation-cleanup-deadline",
+      "ingress-formal-mutation-descriptor-release"
     ],
     "jobs": [
       "ingress-preparation"
