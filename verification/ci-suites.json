@@ -212,7 +212,8 @@
       "ingress-formal-mutation-cursor",
       "ingress-formal-mutation-stage-tail",
       "ingress-formal-mutation-rejected-drain",
-      "ingress-formal-mutation-descriptor-count"
+      "ingress-formal-mutation-descriptor-count",
+      "ingress-formal-mutation-tx-due-slot"
     ],
     "jobs": [
       "ingress-preparation"

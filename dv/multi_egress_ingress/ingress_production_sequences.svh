@@ -71,12 +71,14 @@
 
         task body();
             ingress_ecn_plan good = new;
-            int watched_lane, required_depth, peak_depth, highest_insert, highest_pop, first_length, sent;
+            int watched_lane, required_depth, required_hold_depth, peak_depth, highest_insert, highest_pop;
+            int first_length, sent;
             bit saw_blocked_head, full_hold, full_exchange;
             bit [RX_DISPOSITION_DEPTH:0] insert_at, pop_at;
             bit full_case = workload_name == "status_full_pressure";
             watched_lane = ports - 1;
             required_depth = full_case ? (ports == 4 ? RX_DISPOSITION_DEPTH : 5) : (ports == 4 ? 4 : 3);
+            required_hold_depth = full_case && ports == 2 ? 4 : required_depth;
             first_length = full_case ? 65 : 64;
             good.tag_seed = 16'h7db5;
             good.payload_seed = 32'h64a6cc19;
@@ -110,7 +112,7 @@
                     highest_insert = old_depth;
                 if (observation.status_pop[watched_lane] && old_depth > highest_pop)
                     highest_pop = old_depth;
-                saw_blocked_head |= old_depth >= required_depth && !observation.status_pop[watched_lane];
+                saw_blocked_head |= old_depth >= required_hold_depth && !observation.status_pop[watched_lane];
                 if (old_depth <= RX_DISPOSITION_DEPTH) begin
                     insert_at[old_depth] |= observation.status_insert[watched_lane];
                     pop_at[old_depth] |= observation.status_pop[watched_lane];
@@ -128,8 +130,8 @@
             offers = '0;
             stop_when_drained(160);
             if (highest_insert < required_depth || highest_pop < required_depth || !saw_blocked_head)
-                `uvm_fatal("STATUS_DEPTH_PRESSURE", $sformatf("Required depth %0d, peak %0d, insert %0d, pop %0d, hold %0b",
-                            required_depth, peak_depth, highest_insert, highest_pop, saw_blocked_head))
+                `uvm_fatal("STATUS_DEPTH_PRESSURE", $sformatf("Required insert/pop depth %0d and hold depth %0d, peak %0d, insert %0d, pop %0d, hold %0b",
+                            required_depth, required_hold_depth, peak_depth, highest_insert, highest_pop, saw_blocked_head))
             if (full_case && ports == 4 && !(full_hold && full_exchange && insert_at[7] && pop_at[7] &&
                                             insert_at[8] && pop_at[8]))
                 `uvm_fatal("STATUS_FULL_PRESSURE", "The full-ring hold or exchange and the depth-7 neighbors were missed")

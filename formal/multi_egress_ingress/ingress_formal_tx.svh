@@ -96,7 +96,7 @@
         end
     end
 
-    if (CHECK_GROUP inside {5, 25, 36, 39}) begin : g_composed_tx
+    if (CHECK_GROUP inside {5, 25, 36, 39, 40}) begin : g_composed_tx
         import tm_memory_tx_pkg::*;
         typedef struct packed {
             bit valid;

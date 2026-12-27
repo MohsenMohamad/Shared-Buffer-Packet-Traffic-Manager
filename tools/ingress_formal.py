@@ -2,6 +2,7 @@
 
 import json
 import re
+from copy import copy
 
 from evidence import Case, completed, output, sha
 from formal_solver import smtbmc_engine, verify_solver
@@ -23,6 +24,7 @@ PROPERTY_GROUP = {
     'tx-read-configured': 37,
     'receiving-physical-count': 38,
     'tx-configured-witness': 39,
+    'tx-due-slot-detector': 40,
 }
 TOP = 'ingress_production_formal'
 HARNESS = f'formal/multi_egress_ingress/{TOP}.sv'
@@ -62,12 +64,22 @@ def run_formal(run, args, combined, identity, source_set, profiles, latencies):
                 if clean_passed:
                     formal_case(run, args, combined, sources, dependencies, includes,
                                 engine, top, mutant_name, profile, number, latency, mutation=mutation)
+                    if 'neighbor_latency' in mutation:
+                        neighbor_latency = mutation['neighbor_latency']
+                        formal_case(run, args, combined, sources, dependencies, includes,
+                                    engine, top, mutant_name + '-neighbor', profile, number, neighbor_latency,
+                                    mutation=mutation, expect_failure=False)
+                        cover_args = copy(args)
+                        cover_args.formal = 'cover'
+                        formal_case(run, cover_args, combined, sources, dependencies, includes,
+                                    engine, top, mutant_name + '-neighbor-cover', profile, number, neighbor_latency,
+                                    mutation=mutation, expect_failure=False)
                 else:
                     Case(run, mutant_name).finish('NOT_RUN', 'Clean formal control did not pass')
 
 
 def formal_case(run, args, combined, sources, dependencies, includes, engine,
-                top, name, profile, number, latency, mutation=None):
+                top, name, profile, number, latency, mutation=None, expect_failure=True):
     case = Case(run, name)
     config = case.path / 'proof.sby'
     proof = case.path / 'proof'
@@ -102,7 +114,7 @@ def formal_case(run, args, combined, sources, dependencies, includes, engine,
         result, reason = 'FAIL', 'Counterexample or required cover not reached'
     if result != 'TIMEOUT' and 'DONE (UNKNOWN,' in transcript:
         result, reason = 'INCONCLUSIVE', 'Engine returned UNKNOWN'
-    if mutation and result in ('PASS', 'FAIL'):
+    if mutation and expect_failure and result in ('PASS', 'FAIL'):
         failing = {label.strip().split('.')[-1] for label in
                    re.findall(r'Assert failed in [^:\n]+: ([^\n]+)', transcript)}
         witness = proof / 'engine_0/trace.vcd'

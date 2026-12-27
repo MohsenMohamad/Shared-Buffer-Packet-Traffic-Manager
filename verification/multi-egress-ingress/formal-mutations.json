@@ -34,5 +34,16 @@
     "expected_step": 3,
     "trigger": "The first legal active commit consumes an old-free bit while the stored count gains one extra credit.",
     "neighbor": "A legal release-only edge keeps the count and bitmap in agreement."
+  },
+  "wrong-tx-due-slot": {
+    "group": "tx-due-slot-detector",
+    "path": "rtl/multi_egress/tm_tx_routes.sv",
+    "before": "assign due_slot = route[LATENCY-1].slot;",
+    "after": "assign due_slot = LATENCY == 1 ? route[LATENCY-1].slot ^ tm_memory_tx_pkg::data_slot_t'(1) : route[LATENCY-1].slot;",
+    "property": "a_tx_due_exact",
+    "expected_step": 18,
+    "trigger": "A legal packet issues a physical read at step 17 and the L1 due response selects the wrong slot at step 18.",
+    "neighbor_latency": 2,
+    "neighbor": "A legal L2 read uses the unmodified two-edge route with the same configured TX detector."
   }
 }

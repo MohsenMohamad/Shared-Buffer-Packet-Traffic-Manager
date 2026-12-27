@@ -509,7 +509,7 @@ jobs:
 
       - name: Challenge independent production ingress properties
         id: campaign-ingress-formal-mutation
-        if: ${{ contains(fromJSON('["ingress-formal-mutation-cursor","ingress-formal-mutation-stage-tail","ingress-formal-mutation-rejected-drain","ingress-formal-mutation-descriptor-count"]'), inputs.gate) }}
+        if: ${{ contains(fromJSON('["ingress-formal-mutation-cursor","ingress-formal-mutation-stage-tail","ingress-formal-mutation-rejected-drain","ingress-formal-mutation-descriptor-count","ingress-formal-mutation-tx-due-slot"]'), inputs.gate) }}
         env:
           INGRESS_GATE: ${{ inputs.gate }}
         run: |
@@ -518,6 +518,7 @@ jobs:
             ingress-formal-mutation-stage-tail) group=stage-pointers; mutant=stage-tail-double-removal; depth=18 ;;
             ingress-formal-mutation-rejected-drain) group=drain-witness; mutant=rejected-drain-debit; depth=22 ;;
             ingress-formal-mutation-descriptor-count) group=descriptor-pool-population; mutant=descriptor-count-bias; depth=8 ;;
+            ingress-formal-mutation-tx-due-slot) group=tx-due-slot-detector; mutant=wrong-tx-due-slot; depth=24 ;;
           esac
           make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="--candidate-revision $TM20_CANDIDATE --profile small --latency 1 --formal bmc --property-group $group --formal-mutation $mutant --formal-depth $depth --timeout 180"
 
