@@ -236,7 +236,7 @@
         end
     end
 
-    if (CHECK_GROUP inside {5, 25, 36, 39, 40}) begin : g_composed_tx
+    if (CHECK_GROUP inside {5, 25, 36, 39, 40, 51}) begin : g_composed_tx
         import tm_memory_tx_pkg::*;
         typedef struct packed {
             bit valid;
@@ -294,7 +294,7 @@
             end
         end
 
-        if (CHECK_GROUP == 5) for (genvar p = 0; p < N_TX; p++) begin : g_lane
+        if (CHECK_GROUP inside {5, 51}) for (genvar p = 0; p < N_TX; p++) begin : g_lane
             `define TM20_FORMAL_SLOTS dut.pooled.system.controller.g_tx[p].slots
             slot_state_t [DATA_SLOTS-1:0] expected_state;
             tx_cell_t [DATA_SLOTS-1:0] expected_owner;
@@ -303,6 +303,8 @@
             localparam int COUNT_WIDTH = $clog2(DATA_SLOTS + 1);
             logic [COUNT_WIDTH-1:0] count;
             logic accepted, final_frame, final_cell, reserve, eligible;
+            localparam int BEATS_PER_CELL = CELL_W / DATA_W;
+            logic [$clog2(BEATS_PER_CELL)-1:0] accepted_position;
             queue_binding_t owner;
             int remaining, packet_beats;
 
@@ -312,8 +314,23 @@
             assign eligible = active && owner.present && count != 0 &&
                 expected_state[in_order[read_head]] == BUFFERED;
             assign accepted = egress[p].valid && egress_ready[p];
-            assign final_frame = accepted && remaining == 1;
-            assign final_cell = accepted && (final_frame || (packet_beats - remaining) % 8 == 7);
+            if (CHECK_GROUP == 5) begin : g_frame_length
+                assign final_frame = accepted && remaining == 1;
+                assign final_cell = accepted && (final_frame ||
+                    (packet_beats - remaining) % BEATS_PER_CELL == BEATS_PER_CELL - 1);
+            end else begin : g_accepted_cell
+                assign final_frame = accepted && egress[p].beat.last;
+                assign final_cell = accepted && (final_frame || &accepted_position);
+                always @(posedge clk or negedge rst_n) begin
+                    if (!rst_n)
+                        accepted_position <= '0;
+                    else if (accepted)
+                        accepted_position <= final_frame ? '0 : accepted_position + 1'b1;
+                end
+                always @(posedge clk) if (history && rst_n)
+                    a_cell_position_follows_accepted_beats: assert (
+                        dut.pooled.system.controller.g_tx[p].serializer.beat_index == accepted_position);
+            end
             assign reserve = issue.enable && issue.egress == tx_id_t'(p);
 
             always @(posedge clk or negedge rst_n) begin
@@ -341,12 +358,21 @@
                                                 dut.pooled.tx_final[p] == final_frame);
                 a_tx_no_retire_bypass: assert (!reserve || (int'(count) < DATA_SLOTS &&
                     int'(issue.slot) < DATA_SLOTS && expected_state[issue.slot] == FREE));
-                a_tx_return_owner: assert (!final_cell ||
-                    (dut.pooled.tx_cell[p] == expected_owner[in_order[read_head]].address &&
-                     dut.pooled.tx_desc[p] == owner.desc && dut.pooled.tx_qid[p] == owner.qid &&
-                     expected_owner[in_order[read_head]].desc == owner.desc));
-                a_tx_hold: assert (!$past(rst_n && egress[p].valid && !egress_ready[p]) ||
-                                   egress[p] == $past(egress[p]));
+                if (CHECK_GROUP == 5) begin
+                    a_tx_return_owner: assert (!final_cell ||
+                        (dut.pooled.tx_cell[p] == expected_owner[in_order[read_head]].address &&
+                         dut.pooled.tx_desc[p] == owner.desc && dut.pooled.tx_qid[p] == owner.qid &&
+                         expected_owner[in_order[read_head]].desc == owner.desc));
+                    a_tx_hold: assert (!$past(rst_n && egress[p].valid && !egress_ready[p]) ||
+                                       egress[p] == $past(egress[p]));
+                end else begin
+                    a_slots_are_a_circular_fifo: assert (int'(write_tail) == (int'(read_head) + int'(count)) % DATA_SLOTS);
+                    a_physical_ring_pointers_match: assert (`TM20_FORMAL_SLOTS.insert == (DATA_SLOTS'(1) << write_tail) &&
+                        `TM20_FORMAL_SLOTS.consume == (DATA_SLOTS'(1) << read_head));
+                    a_return_uses_oldest_issued_cell: assert (!final_cell ||
+                        (dut.pooled.tx_cell[p] == expected_owner[read_head].address &&
+                         dut.pooled.tx_desc[p] == expected_owner[read_head].desc));
+                end
                 c_tx_full_due_retire: cover (int'(count) == DATA_SLOTS && final_cell &&
                                              due.valid && due.port == tx_id_t'(p));
                 c_tx_held_final: cover (egress[p].valid && !egress_ready[p] && egress[p].beat.last);
@@ -380,8 +406,25 @@
                     a_tx_slot_state: assert (`TM20_FORMAL_SLOTS.state[s] == expected_state[s]);
                     a_tx_slot_owner: assert (expected_state[s] == FREE ||
                                               `TM20_FORMAL_SLOTS.cell_ref[s] == expected_owner[s]);
-                    a_tx_capture_payload: assert (expected_state[s] != BUFFERED ||
-                                                    `TM20_FORMAL_SLOTS.payload[s] == due_data);
+                    if (CHECK_GROUP == 5)
+                        a_tx_capture_payload: assert (expected_state[s] != BUFFERED ||
+                                                       `TM20_FORMAL_SLOTS.payload[s] == due_data);
+                end
+                if (CHECK_GROUP == 51) begin : g_occupancy
+                    int distance, in_flight;
+                    always_comb begin
+                        distance = (s + DATA_SLOTS - int'(read_head)) % DATA_SLOTS;
+                        in_flight = 0;
+                        for (int stage = 0; stage < MEM_RD_LATENCY; stage++)
+                            in_flight += int'(routes[stage].valid && routes[stage].port == tx_id_t'(p) &&
+                                              routes[stage].slot == data_slot_t'(s));
+                    end
+                    always @(posedge clk) if (history && rst_n) begin
+                        a_nonfree_slots_form_the_live_interval: assert ((expected_state[s] != FREE) ==
+                            (distance < int'(count)));
+                        a_issued_position_remains_stable: assert (expected_state[s] == FREE || in_order[s] == data_slot_t'(s));
+                        a_outstanding_slot_has_one_due_response: assert (in_flight == int'(expected_state[s] == OUTSTANDING));
+                    end
                 end
             end
             `undef TM20_FORMAL_SLOTS

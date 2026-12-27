@@ -562,6 +562,15 @@ jobs:
             tx_frame_ownership
             exit "$result"
           fi
+          tx_slot_lifetime() {
+            slot_options="--candidate-revision $TM20_CANDIDATE --property-group tx-slot-lifetime --profile $profile --latency $latency --timeout 180"
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$slot_options --formal prove --formal-depth 5" || result=1
+          }
+          if [[ "$INGRESS_FORMAL_FOCUS" == tx-slot-lifetime ]]; then
+            test "$group" = tx
+            tx_slot_lifetime
+            exit "$result"
+          fi
           stage_position_range() {
             range_options="--candidate-revision $TM20_CANDIDATE --property-group stage-position-range --profile $profile --latency $latency --timeout 180"
             make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$range_options --formal prove --formal-depth 4" || result=1
@@ -656,6 +665,7 @@ jobs:
             configured_tx
             tx_output_safety
             tx_frame_ownership
+            tx_slot_lifetime
           fi
           if [[ "$group" == cleanup-mark ]]; then
             for mark_group in abort-reservation abort-installation; do

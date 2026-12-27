@@ -35,6 +35,7 @@ PROPERTY_GROUP = {
     'small-status-pressure': 48,
     'tx-frame-ownership': 49,
     'physical-prefix-witness': 50,
+    'tx-slot-lifetime': 51,
 }
 TOP = 'ingress_production_formal'
 HARNESS = f'formal/multi_egress_ingress/{TOP}.sv'
