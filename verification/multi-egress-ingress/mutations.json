@@ -300,5 +300,50 @@
     "detector": "ADMISSION_RESULT",
     "edge": 17,
     "trigger": "A held owner in another queue leaves 15 old-unreserved cells. The one-cell request leaves 14 shared cells, so alpha 18 gives 252/256 and rounds down to zero. Alpha 19 is its passing boundary neighbor. The activating header raises TLAST early. The admission outcome changes but both outcomes must discard the beat."
+  },
+  "wrong-reused-status-tag": {
+    "path": "rtl/multi_egress/tm_ingress_lane.sv",
+    "before": "tag_value: status_metadata[status_head_q].tag_value",
+    "after": "tag_value: owner_insert && grant_desc == owner[status_head_q].desc ?\n                    head.metadata.tag_value : status_metadata[status_head_q].tag_value",
+    "workload": "disposition_reuse",
+    "neighbor": "disposition_reuse_neighbor",
+    "detector": "STATUS_ORDER",
+    "edge": 8,
+    "trigger": "A zero-cell abort releases its descriptor on edge 7. On edge 8 a new good frame reuses it while its old disposition emits. The fault substitutes the new header tag for the retained tag. The other-ingress reuse neighbor preserves the old record."
+  },
+  "invalidate-older-final-on-younger-abort": {
+    "path": "rtl/multi_egress/tm_ingress.sv",
+    "before": "enable: 1'b1, address: write_id, data: staged_payload[write_grant.ingress]",
+    "after": "enable: !(local_decision[write_grant.ingress].present &&\n                          local_decision[write_grant.ingress].result == RX_GRANT &&\n                          candidate[write_grant.ingress].malformed),\n                address: write_id, data: staged_payload[write_grant.ingress]",
+    "workload": "older_write_younger_abort",
+    "neighbor": "older_write_younger_neighbor",
+    "detector": "WRITE_PRESENCE",
+    "edge": 14,
+    "trigger": "At edge 14 a younger one-beat malformed frame reserves on the same ingress that writes the older frame\u2019s final cell. The physical write of the older descriptor must still be present. The neighbor admits a well-framed younger header.",
+    "diagnostic_assertion": {
+      "name": "assert_exact_write",
+      "path": "rtl/multi_egress/tm_ingress.sv",
+      "before": "assert_exact_write: assert (committed_write.enable == (write_offer && write_accept));"
+    }
+  },
+  "drop-mark-edge-write-from-cleanup": {
+    "path": "rtl/multi_egress/tm_ingress_lane.sv",
+    "before": "cleanup_q.remaining <= chain_after_write.assigned;",
+    "after": "cleanup_q.remaining <= chain_after_write.assigned - cell_count_t'(same_receive_write);",
+    "workload": "abort_overlap",
+    "neighbor": "abort_neighbor",
+    "detector": "ABORT_MARK",
+    "edge": 14,
+    "trigger": "The old prefix cell of an aborting frame accepts physically on its mark edge. Cleanup incorrectly counts only the previous prefix and loses this write. The zero-cell abort neighbor has no coincident write."
+  },
+  "admission-reuses-cleanup-credit": {
+    "path": "rtl/multi_egress/tm_ingress.sv",
+    "before": "    tm_ingress_admission #(.PROFILE(PROFILE), .MEM_RD_LATENCY(MEM_RD_LATENCY)) admission (\n        .clk, .rst_n, .active, .dynamic_policy, .unreserved, .free_desc, .held,",
+    "after": "    cell_count_t [N_Q-1:0] early_held;\n    always_comb begin\n        early_held = held;\n        if (cleanup_done)\n            early_held[cleanup_qid] -= cleanup_released;\n    end\n\n    tm_ingress_admission #(.PROFILE(PROFILE), .MEM_RD_LATENCY(MEM_RD_LATENCY)) admission (\n        .clk, .rst_n, .active, .dynamic_policy, .unreserved, .free_desc, .held(early_held),",
+    "workload": "returned_credit_overlap",
+    "neighbor": "returned_credit_neighbor",
+    "detector": "ADMISSION_RESULT",
+    "edge": 7,
+    "trigger": "The zero-cell abort releases its full reservation on edge 7 while another request targets the same queue. Its one-cell static limit is still exhausted in the old sample. The neighbor requests a different queue. Both legal stimuli use early TLAST to keep discard matched."
   }
 }

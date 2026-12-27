@@ -210,6 +210,10 @@
       "ingress-mutation-idle-with-live-pool-ownership",
       "ingress-mutation-ignore-protected-minimum",
       "ingress-mutation-round-alpha-up",
+      "ingress-mutation-wrong-reused-status-tag",
+      "ingress-mutation-invalidate-older-final-on-younger-abort",
+      "ingress-mutation-drop-mark-edge-write-from-cleanup",
+      "ingress-mutation-admission-reuses-cleanup-credit",
       "ingress-formal-cleanupmark-small-1",
       "ingress-formal-cleanupmark-primary-1",
       "ingress-formal-cleanupmark-small-2",
@@ -220,7 +224,8 @@
       "ingress-formal-mutation-descriptor-count",
       "ingress-formal-mutation-tx-due-slot",
       "ingress-formal-mutation-tx-held-final",
-      "ingress-formal-mutation-tx-presentation"
+      "ingress-formal-mutation-tx-presentation",
+      "ingress-formal-mutation-queue-singleton"
     ],
     "jobs": [
       "ingress-preparation"

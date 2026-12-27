@@ -311,6 +311,81 @@
         endtask
     endclass
 
+    class ingress_returned_credit_boundary extends ingress_targeted_workload;
+        function new(string name = "ingress_returned_credit_boundary");
+            super.new(name);
+        endfunction
+
+        task body();
+            ingress_ecn_plan plan = new;
+            int younger_queue;
+            plan.tag_seed = 16'h1de7;
+            plan.payload_seed = 32'h58c421af;
+            younger_queue = int'(workload_name == "returned_credit_neighbor");
+            begin_targets();
+            current_policy.limit[0] = 1;
+            sample_edge();
+            offers[0] = wire_word(60, 0, plan, 0, 0, 0);
+            offers[0].beat.last = 1;
+            sample_edge();
+            offers = '0;
+            offers[1] = wire_word(60, 0, plan, 1, 0, younger_queue);
+            offers[1].beat.last = 1;
+            sample_edge();
+            if (!observed.pins.abort_mark[0].present || observed.pins.abort_mark[0].assigned_cells != 0)
+                `uvm_fatal("RETURNED_CREDIT", "The zero-cell abort did not reserve the last queue credit")
+            offers = '0;
+            sample_edge();
+            if (!observed.pins.cleanup.done || observed.pins.cleanup.qid != 0 ||
+                observed.pins.cleanup.released != 1 || observed.pins.old.pool.held[0] != 1 ||
+                !observed.pins.decision[0].present || int'(observed.pins.decision[0].qid) != younger_queue ||
+                observed.pins.reserve[0].present != (younger_queue != 0) || !observed.pins.discard[1])
+                `uvm_fatal("RETURNED_CREDIT", "The request missed the same-edge old-credit boundary")
+            repeat (8)
+                sample_edge();
+            send_tail(0, 0, 60, plan, 2, 0, 0);
+            stop_when_drained(96);
+        endtask
+    endclass
+
+    class ingress_disposition_after_reuse extends ingress_targeted_workload;
+        function new(string name = "ingress_disposition_after_reuse");
+            super.new(name);
+        endfunction
+
+        task body();
+            ingress_ecn_plan plan = new;
+            int younger_lane;
+            int unsigned old_descriptor;
+            plan.tag_seed = 16'h5c70;
+            plan.payload_seed = 32'h87b14a23;
+            younger_lane = int'(workload_name == "disposition_reuse_neighbor");
+            begin_targets();
+            sample_edge();
+            offers[0] = wire_word(60, 0, plan, 0, 0, 0);
+            offers[0].beat.last = 1;
+            sample_edge();
+            offers = '0;
+            sample_edge();
+            if (!observed.pins.abort_mark[0].present || observed.pins.abort_mark[0].assigned_cells != 0)
+                `uvm_fatal("DISPOSITION_REUSE", "The opening frame did not mark a zero-cell abort")
+            old_descriptor = observed.pins.abort_mark[0].descriptor;
+            offers[younger_lane] = wire_word(60, 0, plan, 1, 0, 0);
+            sample_edge();
+            if (!observed.pins.cleanup.done || observed.pins.cleanup.descriptor != old_descriptor)
+                `uvm_fatal("DISPOSITION_REUSE", "The abort did not release the old descriptor")
+            offers[younger_lane] = wire_word(60, 1, plan, 1, 0, 0);
+            sample_edge();
+            if (!observed.pins.status_pop[0] || !observed.pins.pulse[0].valid ||
+                observed.pins.pulse[0].tag_value != plan.tag_seed ||
+                !observed.pins.installed_owner[younger_lane].present ||
+                observed.pins.installed_owner[younger_lane].descriptor != old_descriptor)
+                `uvm_fatal("DISPOSITION_REUSE", "The new admission missed the old disposition and descriptor reuse")
+            send_tail(younger_lane, 2, 60, plan, 1, 0, 0);
+            stop_when_drained(96);
+        endtask
+    endclass
+
     class ingress_admission_arithmetic extends ingress_targeted_workload;
         function new(string name = "ingress_admission_arithmetic");
             super.new(name);
@@ -743,6 +818,14 @@
             end
             "alpha_rounding", "alpha_rounding_neighbor", "protected_minimum", "protected_minimum_neighbor": begin
                 ingress_admission_arithmetic seq = new;
+                return seq;
+            end
+            "disposition_reuse", "disposition_reuse_neighbor": begin
+                ingress_disposition_after_reuse seq = new;
+                return seq;
+            end
+            "returned_credit_overlap", "returned_credit_neighbor": begin
+                ingress_returned_credit_boundary seq = new;
                 return seq;
             end
             "multicell_release": begin

@@ -22,7 +22,7 @@ module ingress_production_formal #(
     input tm_scheduler_pkg::port_schedule_t [N_TX-1:0] legal_port_config
 );
     import tm_multi_fixed::*;
-    localparam bit VARIABLE_SCHEDULER = CHECK_GROUP inside {36, 37, 39, 40, 42, 43};
+    localparam bit VARIABLE_SCHEDULER = CHECK_GROUP inside {36, 37, 39, 40, 42, 43, 44};
     localparam int FRAME_CELLS = (MAX_FRAME_BYTES + 63) / 64;
     logic [N_RX-1:0] ingress_ready, capture_push;
     logic [N_RX-1:0][7:0] capture_class;

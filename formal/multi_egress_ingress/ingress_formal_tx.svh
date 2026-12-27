@@ -96,6 +96,34 @@
         end
     end
 
+    if (CHECK_GROUP == 44) begin : g_queue_singleton
+        wire queue_publication_t publication = dut.pooled.system.scheduler.queues.published;
+        logic [N_Q-1:0] singleton_exchange;
+        for (genvar q = 0; q < N_Q; q++) begin : g_queue
+            wire queue_dispatch_t old_pop = dut.pooled.system.scheduler.queues.dispatched[q / N_CLASS];
+            wire insert = publication.present && publication.qid == qid_t'(q);
+            wire remove = old_pop.present && old_pop.qid == qid_t'(q);
+            desc_count_t count;
+            desc_id_t last_inserted;
+            assign singleton_exchange[q] = insert && remove && count == desc_count_t'(1);
+
+            always @(posedge clk or negedge rst_n) begin
+                if (!rst_n) begin
+                    count <= '0;
+                    last_inserted <= '0;
+                end else begin
+                    count <= count + desc_count_t'(insert) - desc_count_t'(remove);
+                    if (insert)
+                        last_inserted <= publication.desc;
+                end
+            end
+            always @(posedge clk) if (history && rst_n)
+                a_pop_old_singleton: assert (!singleton_exchange[q] || old_pop.desc == last_inserted);
+        end
+        always @(posedge clk) if (history && rst_n)
+            c_old_singleton_exchange: cover (|singleton_exchange);
+    end
+
     // These boundary properties leave ownership of the buffered chain and
     // its oldest slot to the separate composed transport proof.
     if (CHECK_GROUP inside {42, 43}) begin : g_tx_output_boundary

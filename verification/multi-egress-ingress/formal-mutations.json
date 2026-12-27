@@ -67,5 +67,16 @@
     "trigger": "The first L1 response at step 18 fills the head for step 19. A stalled sink must still see that earliest valid offer.",
     "neighbor_latency": 2,
     "neighbor": "At L2 the buffered head remains visible to a stalled sink on the first eligible edge."
+  },
+  "singleton-pop-bypasses-old-head": {
+    "group": "queue-singleton-order",
+    "path": "rtl/multi_egress/tm_queues.sv",
+    "before": "assign selected_head[egress] = queue_state[selected_qid[egress]].head;",
+    "after": "assign selected_head[egress] = MEM_RD_LATENCY == 1 && publish &&\n            publication_qid == selected_qid[egress] && queue_state[selected_qid[egress]].depth == desc_count_t'(1) ?\n            publication.desc : queue_state[selected_qid[egress]].head;",
+    "property": "a_pop_old_singleton",
+    "expected_step": 16,
+    "trigger": "Two distinct minimum-size frames publish to one queue on consecutive edges. The older singleton has its pop concurrently with the new publication. The faulty L1 path dispatches the new descriptor.",
+    "neighbor_latency": 2,
+    "neighbor": "The L2 simultaneous singleton pop and append must return the old descriptor."
   }
 }
