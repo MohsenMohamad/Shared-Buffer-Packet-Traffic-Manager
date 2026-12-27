@@ -38,7 +38,7 @@ on:
         default: partitioned
         options: [partitioned, composed]
       ingress_observation_run:
-        description: Simulation run ID, baseline:extension or directed, native baseline:extension, formal tx-configured or physical-mark, mutations closeout, grants or write
+        description: Simulation run ID, baseline:extension or directed, native baseline:extension, formal tx-configured or physical-mark, mutations closeout, grants, write or receive
         type: string
         required: false
       ingress_split_only:

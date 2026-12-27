@@ -168,5 +168,45 @@
       "path": "rtl/multi_egress/tm_ingress.sv",
       "before": "assert_publication_timing: assert (publication.present == expected_publication);"
     }
+  },
+  "same-edge-capture-service": {
+    "path": "rtl/multi_egress/tm_ingress_lane.sv",
+    "before": "assign head = capture_mem[capture_head_q];",
+    "after": "wire capture_bypass = capture_count_q == '0 && capture_push;\n    assign head = capture_bypass ? capture_entry_t'{first: capture_first_q, beat: ingress.beat, metadata: ingress.metadata} : capture_mem[capture_head_q];",
+    "additional_edits": [
+      {
+        "before": "eligible: active && capture_count_q != '0 && head.first && service_first_q && !drain_q &&",
+        "after": "eligible: active && (capture_count_q != '0 || capture_bypass) && head.first && service_first_q && !drain_q &&"
+      },
+      {
+        "before": "if (active && capture_count_q != '0) begin",
+        "after": "if (active && (capture_count_q != '0 || capture_bypass)) begin"
+      }
+    ],
+    "workload": "abort_neighbor",
+    "neighbor": "mutation_idle_run",
+    "detector": "SERVICE",
+    "edge": 5,
+    "trigger": "The first accepted ingress beat arrives with an empty capture FIFO. The new payload is presented and serviced as an old head on the same edge."
+  },
+  "wrong-rejection-priority": {
+    "path": "rtl/multi_egress/tm_ingress_admission.sv",
+    "before": "if (!header[port].route_valid) scenario_reason[port][earlier] = BAD_ROUTE;\n                    else if (!header[port].length_valid) scenario_reason[port][earlier] = BAD_LENGTH;",
+    "after": "if (!header[port].length_valid) scenario_reason[port][earlier] = BAD_LENGTH;\n                    else if (!header[port].route_valid) scenario_reason[port][earlier] = BAD_ROUTE;",
+    "workload": "admission_precedence",
+    "neighbor": "admission_rank_hole",
+    "detector": "ADMISSION_RESULT",
+    "edge": 6,
+    "trigger": "The first ingress offers an invalid destination and a zero length while the second offers a good request. BAD_ROUTE must take precedence."
+  },
+  "partial-cell-byte-order": {
+    "path": "rtl/multi_egress/tm_ingress_lane.sv",
+    "before": "stage_data[slot][word*DATA_W +: DATA_W] <= head.beat.data;",
+    "after": "stage_data[slot][word*DATA_W +: DATA_W] <= head.beat.last && head.beat.keep != '1 ? {head.beat.data[63:16], head.beat.data[7:0], head.beat.data[15:8]} : head.beat.data;",
+    "workload": "mutation_cursor_last",
+    "neighbor": "abort_neighbor",
+    "detector": "WRITE_BYTES",
+    "edge": 14,
+    "trigger": "The first committed cell contains a 60-byte frame. Swapping two valid bytes in the partial final beat changes the accepted physical write."
   }
 }

@@ -27,6 +27,8 @@ INGRESS_MUTATION_SELECTIONS = {
     'grants': ('ingress-mutation-wrong-grant-destination', 'ingress-mutation-rejection-consumes-rank',
                 'ingress-formal-mutation-descriptor-count'),
     'write': ('ingress-mutation-wrong-write-cursor', 'ingress-mutation-early-publication'),
+    'receive': ('ingress-mutation-same-edge-capture-service', 'ingress-mutation-wrong-rejection-priority',
+                'ingress-mutation-partial-cell-byte-order'),
 }
 INGRESS_FORMAL_FOCUS = {'tx-configured': 'tx', 'physical-mark': 'cleanupmark'}
 
@@ -77,7 +79,7 @@ def request(name, event, paths):
             patterns = {'ingress-simulation': r'(?:[1-9][0-9]*(?::[1-9][0-9]*)?|directed)',
                         'ingress-native': r'[1-9][0-9]*:[1-9][0-9]*',
                         'ingress-formal': r'(?:tx-configured|physical-mark)',
-                        'ingress-mutations': r'(?:closeout|grants|write)'}
+                        'ingress-mutations': r'(?:closeout|grants|write|receive)'}
             if (choice not in patterns or split_only or native_configuration or not isinstance(archive_run, str)
                     or not re.fullmatch(patterns[choice], archive_run)):
                 raise ValueError('Invalid observation, archive or closeout selection for the ingress route')

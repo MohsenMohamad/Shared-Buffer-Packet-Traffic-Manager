@@ -34,7 +34,7 @@ REJECTED_DRAIN_CASES = ('rejected_drain_neighbor', 'rejected_drain_overlap')
 DIRECTED_CASES = ('length_sweep', 'abort_neighbor', 'abort_overlap', *REJECTED_DRAIN_CASES,
                   'status_metadata_reuse', 'older_write_younger_abort', 'older_write_younger_neighbor')
 MUTATION_NEIGHBORS = ('mutation_idle_disabled', 'mutation_idle_run', 'mutation_reject_only', 'mutation_cursor_last',
-                      'admission_rank_hole')
+                      'admission_rank_hole', 'admission_precedence')
 NATIVE_CONFIGURATION = 'native_configuration'
 CLOSURE_DIRECTED_CASES = ('status_depth_pressure', 'format_lifetime')
 SUPPLEMENTAL_PERFORMANCE = {
@@ -124,9 +124,14 @@ def build(run, args, root, identity, uvm, profile, latency, boundary, plant=None
                                          source == 'rtl/multi_egress/tm_resource_pools.sv'):
             raise ValueError(f'Mutation source outside the registered ingress build: {source}')
         original = inputs.read(source).decode()
-        if original.count(plant['before']) != 1:
-            raise ValueError(f'Mutation anchor is absent or ambiguous: {source}')
-        edits = {source: original.replace(plant['before'], plant['after'], 1)}
+        changes = [plant, *plant.get('additional_edits', ())]
+        anchors = [change['before'] for change in changes]
+        if len(set(anchors)) != len(anchors) or any(original.count(anchor) != 1 for anchor in anchors):
+            raise ValueError(f'Mutation anchor is absent, ambiguous or repeated: {source}')
+        mutated = original
+        for change in changes:
+            mutated = mutated.replace(change['before'], change['after'], 1)
+        edits = {source: mutated}
         if diagnostic:
             assertion = plant['diagnostic_assertion']
             path, anchor, label = (assertion[key] for key in ('path', 'before', 'name'))

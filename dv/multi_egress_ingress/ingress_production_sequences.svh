@@ -238,6 +238,8 @@
             sample_edge('1);
             offers[0] = wire_word(60, 0, plan, 0, 0);
             offers[0].metadata.destination = 8'hff;
+            if (workload_name == "admission_precedence")
+                offers[0].metadata.length = 0;
             offers[0].beat.last = 1;
             for (int beat = 0; beat < 8; beat++) begin
                 offers[1] = wire_word(60, beat, plan, 1, 0, CLASS_COUNT);
@@ -359,7 +361,7 @@
                 ingress_format_lifetime seq = new;
                 return seq;
             end
-            "admission_rank_hole": begin
+            "admission_rank_hole", "admission_precedence": begin
                 ingress_admission_rank_hole seq = new;
                 return seq;
             end

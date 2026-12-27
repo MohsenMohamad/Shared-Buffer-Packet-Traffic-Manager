@@ -15,22 +15,74 @@ def in_scope(name):
     return 'rtl' in path.parts and path.stem.startswith(('tm_ingress', 'tm_packet_datapath'))
 
 
+def admission_toggle_exclusion(line, observation, ports, max_frame_cells):
+    signal, _, direction = observation.rpartition(':')
+    if direction not in ('0->1', '1->0'):
+        return None
+    mask_limit = 1 << ports
+    if line in ('57', '58'):
+        pattern = (r'scenario_grant\[(\d+)\]\[(\d+)\]' if line == '57' else
+                   r'scenario_reason\[(\d+)\]\[(\d+)\]\[[0-2]\]')
+        entry = re.fullmatch(pattern, signal)
+        if entry:
+            port, earlier = map(int, entry.groups())
+            if port < ports and earlier < mask_limit and earlier & (1 << port):
+                return (f'The earlier-grant mask {earlier:#x} contains the current ingress {port}. '
+                        'Elaboration selects g_unused, with grant zero and reason COMMITTED (zero).')
+    if line in ('55', '56'):
+        pattern = (r'(?:used_cells|used_shared)\[(\d+)\]\[(\d+)\]' if line == '55' else
+                   r'used_on_queue\[(\d+)\]\[(\d+)\]\[(\d+)\]')
+        entry = re.fullmatch(pattern, signal)
+        if entry:
+            indices = tuple(map(int, entry.groups()))
+            if line == '56' and indices[0] >= ports:
+                return None
+            mask, bit_index = indices[-2:]
+            bound = mask.bit_count() * max_frame_cells
+            if mask < mask_limit and bit_index >= bound.bit_length():
+                return (f'The elaborated mask {mask:#x} includes {mask.bit_count()} ingresses. '
+                        f'Each valid length contributes at most {max_frame_cells} cells. '
+                        f'Queue filtering and protected-credit subtraction cannot exceed the demand bound {bound}.')
+    patterns = {'17': r'decision\[(\d+)\]\.requested\[(\d+)\]',
+                '19': r'reserve_cells\[(\d+)\]\[(\d+)\]',
+                '51': r'header\[(\d+)\]\.cells\[(\d+)\]',
+                '270': r'physical_decision\[(\d+)\]\.requested\[(\d+)\]'}
+    if line in patterns:
+        entry = re.fullmatch(patterns[line], signal)
+        if entry:
+            port, bit_index = map(int, entry.groups())
+            if port < ports and bit_index >= max_frame_cells.bit_length():
+                return (f'Validated frame lengths produce at most {max_frame_cells} cells per header. '
+                        'Raw invalid metadata produces no high demand bits, and the dense merge preserves zero bits.')
+    if line == '270':
+        entry = re.fullmatch(r'physical_decision\[(\d+)\]\.ingress\[(\d+)\]', signal)
+        if entry:
+            port, bit_index = map(int, entry.groups())
+            if port < ports and bit_index < (ports - 1).bit_length() and not port & (1 << bit_index):
+                return f'This bit of the physical decision ingress field is tied to zero for elaborated port {port}.'
+    return None
+
+
 def exclusion(point, parameters):
-    """Apply the contract bound to the reviewed production reduction tree."""
+    """Apply reviewed elaboration and contract bounds to exact production points."""
     if parameters.get('production_revision') != '93aa7e8262b7733addc23b9d9189385547d41115':
         return None
     capacity = {'small': 16, 'primary': 1024}.get(parameters.get('profile'))
     if capacity is None:
         return None
+    ports, max_frame_cells = (2, 3) if capacity == 16 else (4, 24)
     line, kind, observation = point.get('l'), point['t'], point['o']
     if point['f'] == 'rtl/multi_egress/tm_ingress_lane.sv' and line == '88' and kind == 'toggle':
         slot_cells = re.fullmatch(r'owner\[([0-7])\]\.cells\[(\d+)\]:(?:0->1|1->0)', observation)
-        max_frame_cells = 3 if capacity == 16 else 24
         if slot_cells and int(slot_cells[2]) >= max_frame_cells.bit_length():
             return (f'Each stored owner cell count comes from a valid grant with at most {max_frame_cells} cells. '
                     'The slot has no assignment of a set bit at this position.')
     if point['f'] != 'rtl/multi_egress/tm_ingress_admission.sv':
         return None
+    if kind == 'toggle':
+        reason = admission_toggle_exclusion(line, observation, ports, max_frame_cells)
+        if reason:
+            return reason
     if line == '52' and kind == 'toggle':
         bit = re.fullmatch(r'(deficit_tree|minimum_tree)\[\d+\]\[(\d+)\]:(?:0->1|1->0)', observation)
         if bit and int(bit[2]) >= capacity.bit_length():
@@ -46,7 +98,6 @@ def exclusion(point, parameters):
         )
         if arithmetic:
             port, earlier, signal, bit_index = arithmetic.groups()
-            ports, max_frame_cells = (2, 3) if capacity == 16 else (4, 24)
             port, earlier = int(port), int(earlier)
             if port < ports and earlier < (1 << ports) and not earlier & (1 << port):
                 # Every valid header contributes at most one maximum frame.

@@ -54,6 +54,30 @@ class IngressCollectionTests(unittest.TestCase):
             self.assertIsNone(reason(1, 'used_alpha', 24))
             self.assertIsNotNone(reason(0, 'threshold_cost', 20))
             self.assertIsNone(reason(0, 'threshold_cost', 19))
+
+    def test_native_admission_exclusions_preserve_reachable_mask_and_demand_bits(self):
+        registry = json.loads((ROOT / REGISTRY).read_text())
+        params = {'production_revision': registry['production_revision'], 'profile': 'primary'}
+        for direction in ('0->1', '1->0'):
+            def reason(line, signal):
+                point = {'f': 'rtl/multi_egress/tm_ingress_admission.sv', 'l': str(line), 't': 'toggle',
+                         'o': f'{signal}:{direction}'}
+                return exclusion(point, params)
+
+            self.assertIsNotNone(reason(58, 'scenario_reason[2][4][0]'))
+            self.assertIsNotNone(reason(57, 'scenario_grant[2][4]'))
+            self.assertIsNone(reason(58, 'scenario_reason[2][8][0]'))
+            self.assertIsNone(reason(57, 'scenario_grant[2][16]'))
+            self.assertIsNotNone(reason(56, 'used_on_queue[0][1][5]'))
+            self.assertIsNone(reason(56, 'used_on_queue[0][3][5]'))
+            self.assertIsNotNone(reason(55, 'used_shared[0][0]'))
+            self.assertIsNone(reason(55, 'used_cells[12][5]'))
+            self.assertIsNotNone(reason(17, 'decision[0].requested[5]'))
+            self.assertIsNone(reason(17, 'decision[0].requested[4]'))
+            self.assertIsNotNone(reason(270, 'physical_decision[2].ingress[0]'))
+            self.assertIsNone(reason(270, 'physical_decision[2].ingress[1]'))
+            self.assertIsNone(reason(270, 'physical_decision[4].ingress[1]'))
+
     def test_frozen_simulation_selection_keeps_replay_and_soak_obligations(self):
         registry = json.loads((ROOT / REGISTRY).read_text())
         args = SimpleNamespace(supplemental_performance=False, performance=False, workload=None,
