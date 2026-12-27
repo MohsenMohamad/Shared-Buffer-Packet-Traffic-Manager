@@ -97,7 +97,7 @@ class IngressCollectionTests(unittest.TestCase):
             self.assertIsNone(reason(73, 'cleanup[1].owner.cells[1]', 'small'))
             self.assertIsNone(reason(73, 'cleanup[1].remaining[10]'))
             self.assertIsNotNone(reason(76, 'publication_q.metadata.cells[5]'))
-            self.assertIsNone(reason(76, 'publication_q.metadata.length[15]'))
+            self.assertIsNone(reason(76, 'publication_q.metadata.length[10]'))
 
     def test_native_stage_position_bound_preserves_adjacent_bits_and_other_fields(self):
         params = {'production_revision': '93aa7e8262b7733addc23b9d9189385547d41115', 'profile': 'small'}
