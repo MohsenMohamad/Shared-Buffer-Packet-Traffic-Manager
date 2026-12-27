@@ -232,6 +232,13 @@ class PolicyTests(unittest.TestCase):
         self.assertEqual(turnover['ingress_scans'], reset['ingress_scans'])
         self.assertFalse(turnover['ingress_parts'])
         self.assertFalse(turnover['block_gates'])
+        event['inputs']['ingress_observation_run'] += ':52107712492'
+        component = plan('workflow_dispatch', event, None, None, ROOT)
+        self.assertEqual(len(component['ingress_scans']), 4)
+        self.assertTrue(all(gate.startswith(('ingress-sim-pools-', 'ingress-sim-standalone-'))
+                            for gate in component['ingress_scans']))
+        self.assertFalse(component['ingress_parts'])
+        self.assertFalse(component['block_gates'])
 
     def test_ingress_dispatch_rejects_empty_unknown_and_incompatible_requests(self):
         for choice in ('', None, 'ingress-all', 'ingress-simulation,ingress-native'):

@@ -38,6 +38,12 @@ DEMAND_MIRRORS = {
         '31': ('publication.metadata.cells',),
     },
 }
+STAGE_POSITION_FIELDS = {
+    '73': 'stage_metadata[].position',
+    '78': 'position_q',
+    '82': 'staged_head.position',
+    '101': 'assembly_position',
+}
 
 
 def in_scope(name):
@@ -103,13 +109,21 @@ def exclusion(point, parameters):
     ports, max_frame_cells = (2, 3) if capacity == 16 else (4, 24)
     line, kind, observation = point.get('l'), point['t'], point['o']
     mirrors = DEMAND_MIRRORS.get(point['f'], {}).get(line, ())
-    if mirrors and kind == 'toggle':
+    stage_position = (STAGE_POSITION_FIELDS.get(line) if point['f'] == 'rtl/multi_egress/tm_ingress_lane.sv'
+                      else None)
+    if kind == 'toggle' and (mirrors or stage_position):
         entry = re.fullmatch(r'(.+)\[(\d+)\]:(?:0->1|1->0)', observation)
-        if entry and int(entry[2]) >= max_frame_cells.bit_length():
+        if entry:
+            bit = int(entry[2])
             signal = re.sub(r'\[\d+\]', '[]', entry[1])
-            if signal in mirrors:
+            if signal in mirrors and bit >= max_frame_cells.bit_length():
                 return (f'Validated frame length bounds each original reservation to {max_frame_cells} cells. '
                         'This declaration carries a copy of that demand, an original owner credit, or zero.')
+            if signal == stage_position and bit >= (max_frame_cells - 1).bit_length():
+                return (f'Unbounded stage-position-range proof 52106685846 bounds receive and closed '
+                        f'positions to 0..{max_frame_cells - 1}. Assembly copies the receive position or zero. '
+                        'The staged-head array mux copies entries written only on closure. '
+                        'The native model initializes unwritten entries to zero.')
     if point['f'] != 'rtl/multi_egress/tm_ingress_admission.sv':
         return None
     if kind == 'toggle':

@@ -279,7 +279,7 @@ jobs:
           }
           revision=$(git rev-parse HEAD)
           if [[ -n "$ARCHIVE_RUN" ]]; then
-            IFS=: read -r ARCHIVE_RUN EXTENSION_RUN COMPOSITION_RUN FORMAT_RESET_RUN TURNOVER_RUN <<< "$ARCHIVE_RUN"
+            IFS=: read -r ARCHIVE_RUN EXTENSION_RUN COMPOSITION_RUN FORMAT_RESET_RUN TURNOVER_RUN COMPONENT_RUN <<< "$ARCHIVE_RUN"
             [[ "$ARCHIVE_RUN" =~ ^[1-9][0-9]*$ ]]
             revision=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$ARCHIVE_RUN" --jq \
               'select(.path == ".github/workflows/toolchain.yml" and .event == "workflow_dispatch" and .status == "completed") | .head_sha')
@@ -290,6 +290,9 @@ jobs:
             fi
             if [[ -n "$COMPOSITION_RUN" && "$INGRESS_GATE" =~ ^ingress-sim-(store|ram)- ]]; then
               resolve_extension composition "$COMPOSITION_RUN"
+            fi
+            if [[ -n "$COMPONENT_RUN" && "$INGRESS_GATE" =~ ^ingress-sim-(pools|standalone)- ]]; then
+              resolve_extension composition "$COMPONENT_RUN"
             fi
             if [[ -n "$FORMAT_RESET_RUN" ]]; then
               resolve_extension format_reset "$FORMAT_RESET_RUN"

@@ -1555,6 +1555,21 @@
       "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
       "effective_tree": "3b3eff85a944543ae305a1ea37167038f9032561",
       "detector_record": "READY_FULL edge=26"
+    },
+    "return-held-final": {
+      "run": 52106344709,
+      "artifact": 17975201834,
+      "dv_revision": "ae97d510ed62a7653c5b422569a26e114fc411e2",
+      "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+      "effective_tree": "d63dda0112cd55d33b4a1eaf29444b2ec2ca0543",
+      "detector_record": "a_physical_return_requires_accept step 26",
+      "configuration": "small-l1",
+      "clean_bmc": "PASS",
+      "neighbor_bmc": "PASS",
+      "neighbor_covers": [
+        "c_stalled_last_beat step 27",
+        "c_accepted_last_beat step 28"
+      ]
     }
   },
   "configured_tx_formal": {
@@ -7448,5 +7463,200 @@
         }
       ]
     }
+  },
+  "stage_position_formal": {
+    "run": 52106685846,
+    "configuration": {
+      "primary-l1": {
+        "dv_revision": "3ae7159e01ba93e1002debbe1048162aab6d1673",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "99287b2cf25cac31e402d37c1852068c6d78cb48",
+        "artifact": 17974419557,
+        "depth": 4,
+        "engine": "smtbmc bitwuzla",
+        "result": "PASS"
+      },
+      "primary-l2": {
+        "dv_revision": "3ae7159e01ba93e1002debbe1048162aab6d1673",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "99287b2cf25cac31e402d37c1852068c6d78cb48",
+        "artifact": 17974369754,
+        "depth": 4,
+        "engine": "smtbmc bitwuzla",
+        "result": "PASS"
+      },
+      "small-l1": {
+        "dv_revision": "3ae7159e01ba93e1002debbe1048162aab6d1673",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "99287b2cf25cac31e402d37c1852068c6d78cb48",
+        "artifact": 17975118819,
+        "depth": 4,
+        "engine": "smtbmc bitwuzla",
+        "result": "PASS",
+        "covers": [
+          "lane 0 maximum staged position step 22",
+          "lane 1 maximum staged position step 22"
+        ]
+      },
+      "small-l2": {
+        "dv_revision": "3ae7159e01ba93e1002debbe1048162aab6d1673",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "99287b2cf25cac31e402d37c1852068c6d78cb48",
+        "artifact": 17975118643,
+        "depth": 4,
+        "engine": "smtbmc bitwuzla",
+        "result": "PASS",
+        "covers": [
+          "lane 0 maximum staged position step 22",
+          "lane 1 maximum staged position step 22"
+        ]
+      }
+    }
+  },
+  "native_staging_position_local_recheck": {
+    "basis": "Archived four-profile/latency databases with the stage-position-range rule, pending hosted archive merge",
+    "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+    "configurations": [
+      {
+        "profile": "primary",
+        "latency": 1,
+        "unresolved": 963,
+        "exclusions": 3282,
+        "adjusted": {
+          "line": {
+            "hit": 114,
+            "total": 114
+          },
+          "branch": {
+            "hit": 395,
+            "total": 395
+          },
+          "expr": {
+            "hit": 1470,
+            "total": 1588
+          },
+          "toggle_0_to_1": {
+            "hit": 21545,
+            "total": 21944
+          },
+          "toggle_1_to_0": {
+            "hit": 21498,
+            "total": 21944
+          }
+        },
+        "module_unresolved": {
+          "tm_ingress": 226,
+          "tm_ingress_admission": 111,
+          "tm_ingress_lane": 404,
+          "tm_packet_datapath": 122,
+          "tm_packet_datapath_with_store": 100
+        }
+      },
+      {
+        "profile": "primary",
+        "latency": 2,
+        "unresolved": 963,
+        "exclusions": 3282,
+        "adjusted": {
+          "line": {
+            "hit": 114,
+            "total": 114
+          },
+          "branch": {
+            "hit": 395,
+            "total": 395
+          },
+          "expr": {
+            "hit": 1470,
+            "total": 1588
+          },
+          "toggle_0_to_1": {
+            "hit": 21545,
+            "total": 21944
+          },
+          "toggle_1_to_0": {
+            "hit": 21498,
+            "total": 21944
+          }
+        },
+        "module_unresolved": {
+          "tm_ingress": 226,
+          "tm_ingress_admission": 111,
+          "tm_ingress_lane": 404,
+          "tm_packet_datapath": 122,
+          "tm_packet_datapath_with_store": 100
+        }
+      },
+      {
+        "profile": "small",
+        "latency": 1,
+        "unresolved": 510,
+        "exclusions": 670,
+        "adjusted": {
+          "line": {
+            "hit": 76,
+            "total": 76
+          },
+          "branch": {
+            "hit": 243,
+            "total": 243
+          },
+          "expr": {
+            "hit": 710,
+            "total": 782
+          },
+          "toggle_0_to_1": {
+            "hit": 10678,
+            "total": 10879
+          },
+          "toggle_1_to_0": {
+            "hit": 10642,
+            "total": 10879
+          }
+        },
+        "module_unresolved": {
+          "tm_ingress": 148,
+          "tm_ingress_admission": 34,
+          "tm_ingress_lane": 176,
+          "tm_packet_datapath": 79,
+          "tm_packet_datapath_with_store": 73
+        }
+      },
+      {
+        "profile": "small",
+        "latency": 2,
+        "unresolved": 510,
+        "exclusions": 670,
+        "adjusted": {
+          "line": {
+            "hit": 76,
+            "total": 76
+          },
+          "branch": {
+            "hit": 243,
+            "total": 243
+          },
+          "expr": {
+            "hit": 710,
+            "total": 782
+          },
+          "toggle_0_to_1": {
+            "hit": 10678,
+            "total": 10879
+          },
+          "toggle_1_to_0": {
+            "hit": 10642,
+            "total": 10879
+          }
+        },
+        "module_unresolved": {
+          "tm_ingress": 148,
+          "tm_ingress_admission": 34,
+          "tm_ingress_lane": 176,
+          "tm_packet_datapath": 79,
+          "tm_packet_datapath_with_store": 73
+        }
+      }
+    ]
   }
 }

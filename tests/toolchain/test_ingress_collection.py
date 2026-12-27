@@ -99,6 +99,22 @@ class IngressCollectionTests(unittest.TestCase):
             self.assertIsNotNone(reason(76, 'publication_q.metadata.cells[5]'))
             self.assertIsNone(reason(76, 'publication_q.metadata.length[15]'))
 
+    def test_native_stage_position_bound_preserves_adjacent_bits_and_other_fields(self):
+        params = {'production_revision': '93aa7e8262b7733addc23b9d9189385547d41115', 'profile': 'small'}
+        point = {'f': 'rtl/multi_egress/tm_ingress_lane.sv', 't': 'toggle'}
+        for direction in ('0->1', '1->0'):
+            for line, signal in ((73, 'stage_metadata[3].position'), (78, 'position_q'),
+                                 (82, 'staged_head.position'), (101, 'assembly_position')):
+                def reason(bit, **configuration):
+                    return exclusion(dict(point, l=str(line), o=f'{signal}[{bit}]:{direction}'),
+                                     dict(params, **configuration))
+                self.assertIsNone(reason(1))
+                self.assertIsNotNone(reason(2))
+                self.assertIsNone(reason(4, profile='primary'))
+                self.assertIsNotNone(reason(5, profile='primary'))
+            self.assertIsNone(exclusion(dict(point, l='73', o=f'stage_metadata[3].slot[4]:{direction}'), params))
+            self.assertIsNone(exclusion(dict(point, l='168', o=f'position_q[4]:{direction}'), params))
+
     def test_frozen_simulation_selection_keeps_replay_and_soak_obligations(self):
         registry = json.loads((ROOT / REGISTRY).read_text())
         args = SimpleNamespace(supplemental_performance=False, performance=False, workload=None,

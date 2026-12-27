@@ -519,8 +519,10 @@ def main(argv=None):
             parser.error('Archived observations require the immutable DV revision and source run ID')
         if args.require_archive_coverage and args.archive_whole:
             parser.error('Required coverage must use both registered partitions')
-        if args.archive_composition and (not args.archive_extension or args.boundary not in ('external-ram', 'store')):
-            parser.error('Composition evidence requires the directed archive and a composed boundary')
+        if args.archive_composition and not args.archive_extension:
+            parser.error('Composition evidence requires the directed archive')
+        if args.archive_composition and args.boundary in ('standalone', 'pools') and not args.archive_format_turnover:
+            parser.error('Component composition evidence requires the preceding framing archives')
         if args.archive_format_reset and (not args.archive_extension or
                 (args.boundary in ('external-ram', 'store') and not args.archive_composition)):
             parser.error('Framing reset evidence requires the registered preceding archives')
