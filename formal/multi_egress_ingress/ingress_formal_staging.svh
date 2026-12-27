@@ -267,6 +267,38 @@
         end
     end
 
+    if (CHECK_GROUP == 46) begin : g_stage_position_range
+        for (genvar p = 0; p < N_RX; p++) begin : g_lane
+            `define TM20_RANGE_LANE dut.rx.g_ingress[p].lane
+            localparam int STAGE_INDEX_WIDTH = $clog2(RX_STAGING_CELLS);
+            wire receiving = !`TM20_RANGE_LANE.service_first_q && !`TM20_RANGE_LANE.drain_q;
+            wire assembled = `TM20_RANGE_LANE.assembly_write;
+            wire closes = `TM20_RANGE_LANE.assembly_close;
+            wire [STAGE_INDEX_WIDTH-1:0] destination = `TM20_RANGE_LANE.stage_tail_q;
+            int remaining, used, position, header_length;
+            assign remaining = int'(`TM20_RANGE_LANE.bytes_left_q);
+            assign used = 64 * int'(`TM20_RANGE_LANE.position_q) + 8 * int'(`TM20_RANGE_LANE.word_q);
+            assign position = int'(`TM20_RANGE_LANE.assembly_position);
+            assign header_length = int'(`TM20_RANGE_LANE.head.metadata.length);
+
+            always @(posedge clk) if (history && rst_n) begin
+                a_first_assembled_word_has_legal_length: assert (!assembled ||
+                    !`TM20_RANGE_LANE.service_first_q || header_length inside { [MIN_FRAME_BYTES:MAX_FRAME_BYTES] });
+                // A non-final assembled beat moves eight bytes from the
+                // remaining count into the word/cell position.
+                a_receiving_length_budget: assert (!receiving ||
+                    (remaining > 0 && used + remaining <= MAX_FRAME_BYTES));
+                a_empty_receive_position: assert (receiving || used == 0);
+                a_staged_position_within_profile: assert (!closes || position < FRAME_CELLS);
+                if ($past(rst_n && closes))
+                    a_stored_stage_position_within_profile: assert (
+                        int'(`TM20_RANGE_LANE.stage_metadata[$past(destination)].position) < FRAME_CELLS);
+                c_maximum_staged_position: cover (closes && position == FRAME_CELLS - 1);
+            end
+            `undef TM20_RANGE_LANE
+        end
+    end
+
     if (CHECK_GROUP == 29) begin : g_assembly_position
         for (genvar p = 0; p < N_RX; p++) begin : g_lane
             `define TM20_ASSEMBLY_LANE dut.rx.g_ingress[p].lane

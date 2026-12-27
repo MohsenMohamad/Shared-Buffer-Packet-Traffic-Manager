@@ -517,6 +517,18 @@ jobs:
             tx_output_safety
             exit "$result"
           fi
+          stage_position_range() {
+            range_options="--candidate-revision $TM20_CANDIDATE --property-group stage-position-range --profile $profile --latency $latency --timeout 180"
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$range_options --formal prove --formal-depth 4" || result=1
+            if [[ "$profile" == small ]]; then
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$range_options --formal cover --formal-depth 48" || result=1
+            fi
+          }
+          if [[ "$INGRESS_FORMAL_FOCUS" == stage-position-range ]]; then
+            test "$group" = control
+            stage_position_range
+            exit "$result"
+          fi
           if [[ "$INGRESS_FORMAL_FOCUS" == tx-configured ]]; then
             test "$group" = tx
             configured_tx
@@ -543,6 +555,7 @@ jobs:
           fi
           if [[ "$group" == control ]]; then
             write_offer_choice || result=1
+            stage_position_range
             make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="--candidate-revision $TM20_CANDIDATE --property-group capture-declines-full-exchange --profile $profile --latency $latency --formal prove --formal-depth 3 --timeout 600" || result=1
             for staging_group in stage-ring receive-suffix drain-isolation status-fifo capture-fifo; do
               staging_options="--candidate-revision $TM20_CANDIDATE --property-group $staging_group --profile $profile --latency $latency --timeout 600"
