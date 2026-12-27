@@ -344,8 +344,8 @@
     // releases the completed record after the physical state has settled.
     always @(stream.request_id) begin
         edge_t pre;
-`ifndef TM20_COMPONENT
         transport_edge_t tx_pre;
+`ifndef TM20_COMPONENT
         binding_mask_t captured_bindings, cleared_bindings;
         bindings_t slot_capture_data, old_frame_slots;
         desc_count_t [N_Q-1:0] old_queue_depth;
@@ -361,6 +361,13 @@
             schedule.port_balance = '0;
             schedule.queue_balance[N_Q-1:0] = `TM20_SYSTEM.scheduler.queue_balance;
             schedule.port_balance[N_TX-1:0] = `TM20_SYSTEM.scheduler.port_balance;
+`else
+            tx_pre = '0;
+            if ($onehot(`TM20_DATAPATH.tx_present & ~`TM20_DATAPATH.tx_final))
+                for (int p = 0; p < N_TX; p++)
+                    if (`TM20_DATAPATH.tx_lookup[p].enable)
+                        tx_pre.link = '{1, 32'(`TM20_DATAPATH.tx_lookup[p].address),
+                                        32'(`TM20_DATAPATH.tx_successor[p])};
 `endif
             edge_lane = lane_view;
             stream.ready = pre.ready;
@@ -416,8 +423,14 @@
                 for (int s = 0; s < DATA_SLOTS; s++)
                     if (tx_pre.captured[p][s])
                         tx_pre.stored_capture_data = slot_data[p][s];
-            transport.pins = tx_pre;
+`else
+            packets.pins = '0;
+            for (int p = 0; p < N_TX; p++)
+                if (rst_n && !stream.reset_assertion && `TM20_DATAPATH.caller_dispatch[p].present)
+                    packets.pins.dispatch[p] = '{1, 32'(`TM20_DATAPATH.caller_dispatch[p].qid),
+                                                  32'(`TM20_DATAPATH.caller_dispatch[p].desc)};
 `endif
+            transport.pins = tx_pre;
             trace.pins = pre;
             trace.settled = sample_state();
             trace.settled_edge = edge_number;

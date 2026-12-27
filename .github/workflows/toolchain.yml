@@ -38,7 +38,7 @@ on:
         default: partitioned
         options: [partitioned, composed]
       ingress_observation_run:
-        description: Simulation run ID, baseline:directed[:composition[:format-reset[:turnover]]], directed, composition, format-reset or format-turnover, native baseline:extension, formal tx-configured, tx-witness, physical-mark, write-choice, tx-output-safety or stage-position-range, mutations closeout, grants, write, receive, lifetime, tx-due, reset-ecn, shutdown, arithmetic, tx-output, abort-owners, queue-singleton, full-capture or tx-held-final
+        description: Simulation run ID, baseline:directed[:composition[:format-reset[:turnover]]], directed, composition, format-reset, format-turnover or component-composition, native baseline:extension, formal tx-configured, tx-witness, physical-mark, write-choice, tx-output-safety or stage-position-range, mutations closeout, grants, write, receive, lifetime, tx-due, reset-ecn, shutdown, arithmetic, tx-output, abort-owners, queue-singleton, full-capture or tx-held-final
         type: string
         required: false
       ingress_split_only:

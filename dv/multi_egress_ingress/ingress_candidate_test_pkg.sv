@@ -154,15 +154,15 @@ package ingress_candidate_test_pkg;
                 observed_bins.ports = streams.cfg.ports;
             end
             void'(uvm_config_db #(bit)::get(this, "", "component_boundary", component_boundary));
+            if (observed_bins != null &&
+                (!uvm_config_db #(virtual ingress_packet_observe_if)::get(this, "", "packet_pins", observed_bins.packets) ||
+                 !uvm_config_db #(virtual ingress_transport_if)::get(this, "", "transport", observed_bins.transport)))
+                `uvm_fatal("PRODUCTION_COVERAGE", "Missing production boundary observations")
             if (!component_boundary) begin
                 if (!uvm_config_db #(virtual ingress_stream_if)::get(this, "", "streams", scoreboard.stream_sample))
                     `uvm_fatal("SHUTDOWN_ACCOUNTING", "Missing physical idle observation")
                 packet_monitor = ingress_packet_monitor::type_id::create("packet_monitor", this);
                 packet_checker = new("packet_checker", this);
-                if (observed_bins != null &&
-                    (!uvm_config_db #(virtual ingress_packet_observe_if)::get(this, "", "packet_pins", observed_bins.packets) ||
-                     !uvm_config_db #(virtual ingress_transport_if)::get(this, "", "transport", observed_bins.transport)))
-                    `uvm_fatal("PRODUCTION_COVERAGE", "Missing composed coverage observations")
             end
             if (cfg.workload_name.substr(0, 3) == "perf") begin
                 if (component_boundary)
@@ -209,9 +209,11 @@ package ingress_candidate_test_pkg;
             end else if (targeted != null) begin
                 targeted.observed = cfg.signals;
                 if (cfg.workload_name inside {"publication_singleton", "three_link_overlap"}) begin
-                    if (component_boundary || observed_bins == null)
-                        `uvm_fatal("COMPOSITION_OVERLAP", "The sequence requires production coverage and TX")
-                    targeted.physical_sink = observed_bins.packets;
+                    ingress_composition_overlaps composition;
+                    if (observed_bins == null || !$cast(composition, targeted))
+                        `uvm_fatal("COMPOSITION_OVERLAP", "The sequence requires observed production events")
+                    composition.component_responder = component_boundary;
+                    composition.physical_sink = observed_bins.packets;
                 end
                 if (cfg.workload_name == "native_configuration") begin
                     ingress_native_configuration configuration;

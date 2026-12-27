@@ -343,9 +343,8 @@ def cases(args, registry, boundary, profile):
     if getattr(args, 'closure_directed', False) and not args.workload and not args.seed:
         for workload in (*CLOSURE_DIRECTED_CASES, 'format_reset', 'format_turnover'):
             yield workload, 17, 1, False
-        if boundary in ('external-ram', 'store'):
-            for workload in COMPOSITION_DIRECTED_CASES:
-                yield workload, 17, 1, False
+        for workload in COMPOSITION_DIRECTED_CASES:
+            yield workload, 17, 1, False
 
 
 def simulation_partitions(workloads, registry):
@@ -591,10 +590,6 @@ def main(argv=None):
                           'format_turnover') or
          (args.workload and args.workload.endswith('_directed'))) and args.seed):
         parser.error('Directed witnesses use seed 17')
-
-    if args.workload in (*COMPOSITION_DIRECTED_CASES, 'composition_witnesses'):
-        if args.boundary not in ('external-ram', 'store'):
-            parser.error('Composition witnesses require external-ram or store')
 
     if args.workload and 'primary_prefix' in args.workload:
         if args.profile not in (None, 'primary'):

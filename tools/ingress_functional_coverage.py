@@ -28,12 +28,11 @@ def functional_comparison(run, args, root, configuration, profile, random_worklo
         if (info['test'].startswith(configuration + '-') and info.get('result') == 'PASS' and
                 trace and not info['test'].endswith('-replay') and not info.get('mutation')):
             entry = {'observations': trace, 'random': info['parameters']['workload'] in random_workloads}
-            if configuration.startswith(('store-', 'external-ram-')):
-                observation = info['artifacts'].get('functional_observations')
-                if observation:
-                    entry['composition'] = observation
-                elif info['parameters']['workload'] in COMPOSITION_DIRECTED_CASES:
-                    raise ValueError(f"Missing checked production composition file for {info['test']}")
+            observation = info['artifacts'].get('functional_observations')
+            if observation:
+                entry['composition'] = observation
+            elif info['parameters']['workload'] in COMPOSITION_DIRECTED_CASES:
+                raise ValueError(f"Missing checked production composition file for {info['test']}")
             traces.append(entry)
     return compare_checked_traces(run, args, root, configuration, profile, traces)
 
@@ -105,15 +104,14 @@ def archived_observations(directory, root, configuration, archive_dv, rtl, parti
             if not replay:
                 entry = {'observations': str(run_path / name / filenames[0]),
                          'random': parameters['workload'] in random_workloads}
-                if len(filenames) > 1:
-                    record = run_path / name / 'production-functional.txt'
-                    selected = [arg.removeprefix('+functional_record=') for arg in argv
-                                if arg.startswith('+functional_record=')]
-                    if selected or record.exists() or parameters['workload'] in COMPOSITION_DIRECTED_CASES:
-                        if (len(selected) != 1 or Path(selected[0]).parts[-2:] != (name, record.name)
-                                or not record.is_file() or not record.stat().st_size):
-                            raise ValueError(f'Unchecked production composition file for {name}')
-                        entry['composition'] = str(record)
+                record = run_path / name / 'production-functional.txt'
+                selected = [arg.removeprefix('+functional_record=') for arg in argv
+                            if arg.startswith('+functional_record=')]
+                if selected or record.exists() or parameters['workload'] in COMPOSITION_DIRECTED_CASES:
+                    if (len(selected) != 1 or Path(selected[0]).parts[-2:] != (name, record.name)
+                            or not record.is_file() or not record.stat().st_size):
+                        raise ValueError(f'Unchecked production composition file for {name}')
+                    entry['composition'] = str(record)
                 traces.append(entry)
     if seen != set(required):
         raise ValueError(f'Missing archived observation partitions {sorted(set(required) - seen)}')

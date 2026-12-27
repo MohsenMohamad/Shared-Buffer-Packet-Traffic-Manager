@@ -630,6 +630,8 @@
     endclass
 
     class ingress_composition_overlaps extends ingress_targeted_workload;
+        bit component_responder;
+
         function new(string name = "ingress_composition_overlaps");
             super.new(name);
         endfunction
@@ -638,7 +640,11 @@
             int tx_start;
             begin_targets();
             sample_edge('1);
-            if (ports == 2) begin
+            if (component_responder) begin
+                send_tail(0, 0, 65, plan, 2, 0, 0);
+                wait_old_owner(0, plan.tag_seed ^ 16'd2, 0);
+                sample_edge();
+            end else if (ports == 2) begin
                 // The first binding consumes the full queue-zero bucket.
                 // The next 65-byte binding must wait for 33 refill edges.
                 send_tail(0, 0, max_frame, plan, 1, 0, 0);
@@ -664,9 +670,9 @@
                 end
                 if (tick inside {[9:17]})
                     offers[1] = wire_word(65, tick - 9, plan, 4, 0, CLASS_COUNT);
-                if (ports == 4 && tick >= tx_start && tick < tx_start + 9)
+                if (!component_responder && ports == 4 && tick >= tx_start && tick < tx_start + 9)
                     offers[2] = wire_word(65, tick - tx_start, plan, 2, 0, 0);
-                sample_edge('1);
+                sample_edge(component_responder ? (tick == 19 ? 4'b0001 : '0) : '1);
             end
             stop_when_drained(128);
         endtask
@@ -685,7 +691,9 @@
                 end
                 offers = '0;
                 stop_when_drained(96);
-            end else
+            end else if (component_responder)
+                lookup_epoch(plan, 0);
+            else
                 for (int phase_offset = 11; phase_offset <= 18; phase_offset++)
                     lookup_epoch(plan, phase_offset);
         endtask

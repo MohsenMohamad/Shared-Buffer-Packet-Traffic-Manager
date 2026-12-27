@@ -65,6 +65,9 @@ module ingress_component_dut #(
     queue_publication_t [N_TX-1:0] retiring;
     cell_id_t [N_TX-1:0] retiring_cell;
     cell_count_t [N_TX-1:0] retiring_count;
+    queue_dispatch_t [N_TX-1:0] caller_dispatch;
+    cell_lookup_t [N_TX-1:0] tx_lookup;
+    cell_id_t [N_TX-1:0] tx_successor;
 
     assign idle = initialized && rx_idle && unreserved == cell_count_t'(N_CELL) &&
                   free_desc == desc_count_t'(N_DESC);
@@ -82,6 +85,8 @@ module ingress_component_dut #(
         assign tx_cell[p] = retiring_cell[p];
         assign tx_desc[p] = retiring[p].desc;
         assign tx_qid[p] = retiring[p].qid;
+        assign tx_lookup[p] = '{enable: tx_present[p] && !tx_final[p], address: tx_cell[p]};
+        assign tx_successor[p] = tx_lookup[p].enable ? successor[tx_lookup[p].address] : '0;
     end
 
     always @(posedge clk or negedge rst_n) begin : legal_consumer
@@ -89,19 +94,22 @@ module ingress_component_dut #(
             retiring <= '0;
             retiring_count <= '0;
             retiring_cell <= '0;
+            caller_dispatch <= '0;
             foreach (queues[p])
                 queues[p] = new;
         end else begin
             for (int p = 0; p < N_TX; p++) begin
+                caller_dispatch[p] <= '0;
                 if (tx_present[p]) begin
                     queues[p].remaining--;
                     if (queues[p].remaining != '0)
-                        queues[p].next_cell = successor[tx_cell[p]];
+                        queues[p].next_cell = tx_successor[p];
                 end
                 if (queues[p].remaining == '0 && queues[p].pending.size() != 0) begin
                     queues[p].current = queues[p].pending.pop_front();
                     queues[p].remaining = queues[p].current.metadata.cells;
                     queues[p].next_cell = queues[p].current.metadata.first_cell;
+                    caller_dispatch[p] <= '{present: 1'b1, qid: queues[p].current.qid, desc: queues[p].current.desc};
                 end
                 retiring[p] <= queues[p].current;
                 retiring_count[p] <= queues[p].remaining;

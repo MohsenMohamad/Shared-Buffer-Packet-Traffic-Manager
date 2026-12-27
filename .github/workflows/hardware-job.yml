@@ -412,7 +412,7 @@ jobs:
             exec_time=()
           fi
           if [[ "$INGRESS_DIRECTED_ONLY" == true ]]; then coverage="--workload qualification_witnesses"; fi
-          if [[ "$INGRESS_DIRECTED_ONLY" == true && "$DIRECTED_FOCUS" == composition ]]; then
+          if [[ "$INGRESS_DIRECTED_ONLY" == true && "$DIRECTED_FOCUS" =~ ^(composition|component-composition)$ ]]; then
             coverage="--workload composition_witnesses"
           fi
           if [[ "$INGRESS_DIRECTED_ONLY" == true && "$DIRECTED_FOCUS" == format-reset ]]; then

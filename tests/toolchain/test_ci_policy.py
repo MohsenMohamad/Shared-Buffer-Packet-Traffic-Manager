@@ -302,6 +302,12 @@ class PolicyTests(unittest.TestCase):
             f'ingress-sim-{boundary}-{profile}-{latency}'
             for boundary in ('ram', 'store') for profile in ('primary', 'small') for latency in (1, 2)
         })
+        event['inputs']['ingress_observation_run'] = 'component-composition'
+        selection = plan('workflow_dispatch', event, None, None, ROOT)
+        self.assertEqual(set(selection['block_gates']), {
+            f'ingress-sim-{boundary}-{profile}-0'
+            for boundary in ('standalone', 'pools') for profile in ('primary', 'small')
+        })
 
     def test_scoped_mutation_replay_preserves_registered_closeout_gates(self):
         inputs = {'ci_tier': 'ingress-mutations', 'ingress_observation_run': 'closeout'}
