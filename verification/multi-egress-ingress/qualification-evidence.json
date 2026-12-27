@@ -1332,5 +1332,197 @@
       "result": "PASS",
       "run": "tm20-4447442e59fb"
     }
+  },
+  "qualified_closeout_mutations": {
+    "wrong-reservation-count": {
+      "run": 52014359469,
+      "artifact": 17938575360,
+      "dv_revision": "55f00faa0c9b140cfb231bd47bf53edcc4bfe70a",
+      "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+      "effective_tree": "4f065fed983d623eea51f0ed99f265b1ec9b47c6",
+      "detector_record": "] RESERVE_COMMIT edge=6"
+    },
+    "missing-cleanup-grant": {
+      "run": 52014359469,
+      "artifact": 17938237391,
+      "dv_revision": "55f00faa0c9b140cfb231bd47bf53edcc4bfe70a",
+      "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+      "effective_tree": "4f065fed983d623eea51f0ed99f265b1ec9b47c6",
+      "detector_record": "] CLEANUP_GRANT edge=7"
+    },
+    "wrong-grant-destination": {
+      "run": 52014965564,
+      "artifact": 17937154386,
+      "dv_revision": "ed6665b672151375d46015cdd14f9dbea043c601",
+      "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+      "effective_tree": "19a711e3c0c0b5b7a76e1325d9605dc447e4cae8",
+      "detector_record": "] RESERVE_DESTINATION edge=6"
+    },
+    "descriptor-count-bias": {
+      "run": 52014965564,
+      "artifact": 17937504341,
+      "dv_revision": "ed6665b672151375d46015cdd14f9dbea043c601",
+      "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+      "effective_tree": "19a711e3c0c0b5b7a76e1325d9605dc447e4cae8",
+      "detector_record": "ingress_descriptor_population_formal.\\pool_contract.a_descriptor_bitmap_population at ../../../sources/formal/multi_egress_ingress/ingress_pool_transition_formal.sv:90.13-90.104 step 3"
+    },
+    "wrong-write-cursor": {
+      "run": 52015659702,
+      "artifact": 17938462466,
+      "dv_revision": "026a1ff977b8343a60a6b0a417952dfc9c3c5465",
+      "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+      "effective_tree": "4f778fb65e679867549e3612d340b1be2f089849",
+      "detector_record": "WRITE_GRANT edge=14"
+    },
+    "early-publication": {
+      "run": 52015659702,
+      "artifact": 17938158298,
+      "dv_revision": "026a1ff977b8343a60a6b0a417952dfc9c3c5465",
+      "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+      "effective_tree": "4f778fb65e679867549e3612d340b1be2f089849",
+      "detector_record": "PUBLICATION edge=16"
+    },
+    "rejection-consumes-rank": {
+      "run": 52014965564,
+      "artifact": 17938203856,
+      "dv_revision": "ed6665b672151375d46015cdd14f9dbea043c601",
+      "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+      "effective_tree": "19a711e3c0c0b5b7a76e1325d9605dc447e4cae8",
+      "detector_record": "RESERVE_COMMIT edge=6"
+    }
+  },
+  "configured_tx_formal": {
+    "run": 52014960725,
+    "configuration": {
+      "small-l1": {
+        "artifact": 17938720016,
+        "dv_revision": "ed6665b672151375d46015cdd14f9dbea043c601",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "19a711e3c0c0b5b7a76e1325d9605dc447e4cae8",
+        "checks": {
+          "formal-tx-due-configured-prove-small-l1": "PASS",
+          "formal-tx-read-configured-prove-small-l1": "PASS",
+          "formal-tx-read-configured-cover-small-l1": "PASS",
+          "formal-tx-due-configured-cover-small-l1": "PASS"
+        },
+        "covers": [
+          "17 at ingress_production_formal: g_composed_tx.g_check_configured_traffic.c_issue_with_pure_drr",
+          "17 at ingress_production_formal: g_composed_tx.g_check_configured_traffic.c_issue_with_strict_shaping",
+          "18 at ingress_production_formal: g_composed_tx.c_actual_response_capture",
+          "18 at ingress_production_formal: g_composed_tx.c_tx_reset_outstanding",
+          "19 at ingress_production_formal: g_tx_read_service.c_read_arbiter_contention",
+          "20 at ingress_production_formal: g_tx_read_service.g_lane[0].c_continuous_request_waits_then_issues",
+          "20 at ingress_production_formal: g_tx_read_service.g_lane[1].c_continuous_request_waits_then_issues"
+        ]
+      },
+      "small-l2": {
+        "artifact": 17937837320,
+        "dv_revision": "ed6665b672151375d46015cdd14f9dbea043c601",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "19a711e3c0c0b5b7a76e1325d9605dc447e4cae8",
+        "checks": {
+          "formal-tx-due-configured-prove-small-l2": "PASS",
+          "formal-tx-due-configured-cover-small-l2": "PASS",
+          "formal-tx-read-configured-cover-small-l2": "PASS",
+          "formal-tx-read-configured-prove-small-l2": "PASS"
+        },
+        "covers": [
+          "17 at ingress_production_formal: g_composed_tx.g_check_configured_traffic.c_issue_with_pure_drr",
+          "17 at ingress_production_formal: g_composed_tx.g_check_configured_traffic.c_issue_with_strict_shaping",
+          "18 at ingress_production_formal: g_composed_tx.c_tx_reset_outstanding",
+          "19 at ingress_production_formal: g_composed_tx.c_actual_response_capture",
+          "19 at ingress_production_formal: g_tx_read_service.c_read_arbiter_contention",
+          "20 at ingress_production_formal: g_tx_read_service.g_lane[0].c_continuous_request_waits_then_issues",
+          "20 at ingress_production_formal: g_tx_read_service.g_lane[1].c_continuous_request_waits_then_issues"
+        ]
+      },
+      "primary-l1": {
+        "artifact": 17938222289,
+        "dv_revision": "ed6665b672151375d46015cdd14f9dbea043c601",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "19a711e3c0c0b5b7a76e1325d9605dc447e4cae8",
+        "checks": {
+          "formal-tx-due-configured-prove-primary-l1": "PASS",
+          "formal-tx-due-configured-cover-primary-l1": "TIMEOUT",
+          "formal-tx-read-configured-prove-primary-l1": "PASS",
+          "formal-tx-read-configured-cover-primary-l1": "TIMEOUT"
+        }
+      },
+      "primary-l2": {
+        "artifact": 17938602102,
+        "dv_revision": "ed6665b672151375d46015cdd14f9dbea043c601",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "19a711e3c0c0b5b7a76e1325d9605dc447e4cae8",
+        "checks": {
+          "formal-tx-due-configured-prove-primary-l2": "PASS",
+          "formal-tx-due-configured-cover-primary-l2": "TIMEOUT",
+          "formal-tx-read-configured-prove-primary-l2": "PASS",
+          "formal-tx-read-configured-cover-primary-l2": "TIMEOUT"
+        }
+      }
+    }
+  },
+  "functional_archive_recheck": {
+    "run": 52015290222,
+    "configuration": {
+      "store-primary-l1": {
+        "artifact": 17939230186,
+        "dv_revision": "b9fcdb4cbf535f3404692a726e9a7eab88fdcbcd",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "900b3861f330dd4c12edfb2e5058f53b177a4ea2",
+        "execution": "PASS",
+        "coverage": "HOLD",
+        "inputs": 131,
+        "measurements": {
+          "D": {
+            "raw_required": 296,
+            "raw_missing": 62,
+            "applicable_required": 284,
+            "applicable_missing": 50
+          },
+          "R": {
+            "raw_required": 350,
+            "raw_missing": 2,
+            "applicable_required": 348,
+            "applicable_missing": 0
+          },
+          "C": {
+            "raw_required": 1017,
+            "raw_missing": 53,
+            "applicable_required": 1012,
+            "applicable_missing": 48
+          }
+        }
+      },
+      "external-ram-primary-l2": {
+        "artifact": 17938702829,
+        "dv_revision": "b9fcdb4cbf535f3404692a726e9a7eab88fdcbcd",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "900b3861f330dd4c12edfb2e5058f53b177a4ea2",
+        "execution": "PASS",
+        "coverage": "HOLD",
+        "inputs": 131,
+        "measurements": {
+          "D": {
+            "raw_required": 296,
+            "raw_missing": 62,
+            "applicable_required": 284,
+            "applicable_missing": 50
+          },
+          "R": {
+            "raw_required": 350,
+            "raw_missing": 2,
+            "applicable_required": 348,
+            "applicable_missing": 0
+          },
+          "C": {
+            "raw_required": 1017,
+            "raw_missing": 53,
+            "applicable_required": 1012,
+            "applicable_missing": 48
+          }
+        }
+      }
+    }
   }
 }

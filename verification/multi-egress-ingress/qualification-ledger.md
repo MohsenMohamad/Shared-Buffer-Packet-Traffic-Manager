@@ -33,7 +33,7 @@ Reviewed prompt SHA-256 `ead91cd9af43a3242ef525c4c3e5ca3eb5fb8cca5b7c686cec060b6
 | 11. Exact native line/branch/expr and directional points on checked production | Open | All four archives merged with identical point populations and no lost hits. The updated protected-minimum, arithmetic-mask and stored-owner audit leaves 2,971 primary and 946 small unexplained per latency. [Verified native merge](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52012581186) [Baseline](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/51048635302) · [Extension](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/51140730204) |
 | 11. Reachable control transitions, exact justified exclusions, zero unexplained | Open | The protected-minimum reduction bound is candidate-pinned and reviewed at exact points. Remaining expression/transition claims need applicable checked stimulus or a proved exclusion at the exact hierarchy and direction. |
 | 12. Frozen positive, negative and detector-removal fixtures | Passed | 185 TM18 detector fixture executions. [Preparation execution](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/blob/e30daf5c9693562bfa8d7cad13126c9993b4ed8c/dv/ingress_preparation/execution.md) |
-| 12. Production mutations, controls, intended first detector, legal neighbor and survivor disposition | Open | Nine simulation and three formal results passed in registered scope. The mechanism rows below distinguish exact demonstrated faults from prospective stimuli. [Mutation artifacts](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/51050590165) |
+| 12. Production mutations, controls, intended first detector, legal neighbor and survivor disposition | Open | Fifteen simulation and four formal results passed in registered scope. The mechanism rows below distinguish exact demonstrated faults from prospective stimuli. [Mutation artifacts](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/51050590165) |
 | 13. FP-ALLOC old free, distinct simultaneous allocation, bitmap/count, old-owned returns and no same-edge reuse | Inconclusive | Old-free pool-selection and distinct offered ranks proved. The descriptor-pool lemma proves population equality and no return bypass in small/L1 and small/L2 under old-free commit and old-owned distinct return premises. Discharge those premises in composition. |
 | 13. FP-DESC dense ranks, unique allocation, RX/queue/TX/abort lifetime and reuse | Inconclusive | Symbolic-descriptor induction reached impossible return or commit prestates. Need correspondence between all live owners and physical allocator state, including successor ownership and retained disposition metadata. |
 | 13. FP-CREDIT prefix arithmetic, deltas, conservation, cleanup hold/release | Inconclusive | Small stored-width delta induction, protected-minimum bound and installed cleanup release passed. Composed arithmetic and global conservation remain open. |
@@ -58,28 +58,28 @@ Open rows describe intended independent detectors and legal activation plans. Th
 | 3 | Missing mandatory service | Passed, `missing-service`, SERVICE edge 6 | First eligible old head, `abort_neighbor`. |
 | 4 | Incorrect full capture exchange | Open, READY_FULL | Hold an offer with two captured beats and no eligible pop. |
 | 5 | Wrong admission cursor/advance | Passed, `hold-admission-cursor`, NEXT_CURSOR edge 6 | First ingress-zero decision, `abort_neighbor`. |
-| 6 | Rejection consumes descriptor rank | Open, RESERVE or physical grant | Invalid route ahead of a simultaneous legal grant. |
-| 7 | Wrong physical grant destination | Open, physical grant or owner association | Two successful admissions to distinct physical lanes. |
+| 6 | Rejection consumes descriptor rank | Passed, `rejection-consumes-rank`, RESERVE_COMMIT edge 6 | Bad route precedes the good ingress-one grant, `admission_rank_hole`. |
+| 7 | Wrong physical grant destination | Passed, `wrong-grant-destination`, RESERVE_DESTINATION edge 6 | Two successful admissions install distinct descriptors on opposite physical lanes. |
 | 8 | Same-edge returned resource reused for admission | Open, ADMISSION_RESULT or free-ID checker | Exhaust a pool, then offer a fitting request on a physical return. |
 | 9 | Protected-minimum/shared-credit arithmetic | Open, ADMISSION_RESULT | Dynamic admission crossing a protected minimum and a concurrent earlier grant. |
 | 10 | Alpha truncation or floor | Open, ADMISSION_RESULT | Legal fractional Q8.8 boundary with adjacent demands. |
 | 11 | Wrong rejection precedence | Open, ADMISSION_RESULT | A beat with invalid route and invalid length. |
-| 12 | Reservation count or descriptor mismatch | Open, RESERVE_COMMIT at edge 6 for wrong reservation count | A 129-byte header needs three cells. The original fault stopped at `assert_reservation_count`; the isolated replay checks the original sampled prefix. |
+| 12 | Reservation count or descriptor mismatch | Passed, `wrong-reservation-count`, RESERVE_COMMIT edge 6 | A 129-byte header needs three cells. The isolated replay matched the original sampled prefix after `assert_reservation_count` censored the first attempt. |
 | 13 | Full staging blocks discard | Open, SERVICE | Old malformed head or rejected continuation while staging is full. Formal drain-debit covers a separate fault. |
 | 14 | Wrong partial-cell update/byte order | Open, assembly or WRITE_BYTES | Partial final cell with distinct bytes in accepted lanes. Existing generic physical corruption is credited under 17. |
 | 15 | Lost simultaneous staging update | Passed, `stage-tail-double-removal`, `a_pointer_distance_equals_closed` step 15 | Coincident abort and own-head write. |
-| 16 | Wrong write grant or cursor | Open, WRITE_GRANT | Two old completed stages across a cursor wrap. |
+| 16 | Wrong write grant or cursor | Passed, `wrong-write-cursor`, WRITE_GRANT edge 14 | Both old final cells are eligible at the reset cursor. |
 | 17 | Incorrect physical RAM address/data | Passed, wrong-write-address and wrong-write-byte at 16 | First accepted write of a good 64-byte frame. |
 | 18 | Missing/incorrect link append | Passed, `omit-chain-append`, LINK_PRESENCE edge 32 | Accepted position-one write in the length sweep. |
 | 19 | Abort invalidates unrelated frame | Open, WRITE_CANCEL or ownership checker | Older staged frame and a younger abort overlap. Existing cancel-unrelated-write suppresses a write independently of abort and leaves this cross open. |
 | 20 | Coincident abort loses committed write | Open, write/prefix ownership proof | Abort mark coincides with accepted prefix write. |
-| 21 | Publication early/late | Open, PUBLICATION | Final good write and its immediately following edge. |
+| 21 | Publication early/late | Passed, `early-publication`, PUBLICATION edge 16 | The successor attempts publication on its final write edge. The isolated replay matched the original sampled prefix. |
 | 22 | Wrong ECN held-credit sample | Open, PUBLICATION or queue mark check | Threshold crossed on publication by a separate reservation or release. |
 | 23 | Status head bypass/wrap | Passed for bypass, `early-disposition`, STATUS_ORDER edge 7 | Unready head during cleanup. Separate wrap fault remains open. |
 | 24 | Wrong disposition after descriptor reuse | Open, STATUS_ORDER/content | Old unresolved disposition survives descriptor release and reuse. |
 | 25 | Early/duplicate descriptor release | Open, descriptor ownership or expected acceptance | Held final TX beat or first reclaim in multi-cell abort. |
 | 26 | Early credit release during reclaim | Open, cleanup/credit accounting | Two-cell abort with a nonterminal reclaim. |
-| 27 | Missing cleanup grant | Open, CLEANUP_GRANT at edge 7 | One pending zero-cell abort. The original fault stopped at `assert_cleanup_work_conserving`; the isolated replay checks the original sampled prefix. |
+| 27 | Missing cleanup grant | Passed, `missing-cleanup-grant`, CLEANUP_GRANT edge 7 | One pending zero-cell abort. The isolated replay matched the original sampled prefix after `assert_cleanup_work_conserving` censored the first attempt. |
 | 28 | Wrong cleanup cursor advance | Passed, `cleanup-cursor`, `a_cleanup_cursor` | First eligible grant requiring a cursor advance. |
 | 29 | Late completion | Open, cleanup deadline safety | Contended abort at the grant deadline. Existing `lost-zero-cell-completion` qualifies the immediate-action alarm, not deadline induction. |
 | 30 | Stale state survives reset | Open, reset epoch or stale-output alarm | Reset with an outstanding read or staged/abort ownership, followed by changed-byte reuse. |
@@ -89,7 +89,7 @@ Open rows describe intended independent detectors and legal activation plans. Th
 | 34 | Return without accepted transfer | Open, transport acceptance and ownership | Cell-final valid while its sink stalls. |
 | 35 | Incorrect shutdown accounting | Open, live scoreboard finish | Offered work at cutoff, resource baseline required after complete drain. |
 
-The three formal mutants also include `rejected-drain-debit` (`a_drain_cannot_debit_receiver`, step 16). This qualifies the specific late older-write drain fault independently of §12.13. Exact RTL changes, trigger descriptions, simulator edges and neighbors are pinned in [simulation registry](mutations.json) and [formal registry](formal-mutations.json).
+The original formal mutants include `rejected-drain-debit` (`a_drain_cannot_debit_receiver`, step 16). This qualifies the specific late older-write drain fault independently of §12.13. Exact RTL changes, trigger descriptions, simulator edges and neighbors are pinned in [simulation registry](mutations.json) and [formal registry](formal-mutations.json).
 
 ## Formal diagnostics
 
@@ -99,8 +99,14 @@ The three formal mutants also include `rejected-drain-debit` (`a_drain_cannot_de
 | Descriptor releases and lifetime | `tm20-861822a2ce18`, small/L1, SMTBMC Bitwuzla. Basecase passed. Induction exhausted step 0 at `a_return_releases_pre_edge_owned_id`. | Prove correspondence of transport and cleanup return events to current ownership of the watched identity. |
 | Descriptor bitmap and advertised count | `tm20-81af2c812057`, SMTBMC Bitwuzla. Both small and primary/L1 basecases passed and induction exhausted step 0 at `a_grant_consumes_pre_edge_free_id`. Primary/L2 passed basecase and timed out during step 0. | Prove population preservation from actual unique old-free allocations and distinct old-owned returns, then use the result in composed dense-grant proof. |
 
-The two newly censored negatives, passing clean controls and distinct rejected-only neighbors are preserved in the [scoped mutation artifacts](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52013035372). Neither censored run earned credit. The paired cases keep each assertion condition and log its activation while allowing the independent scoreboard to evaluate.
+The two initially censored negatives, passing clean controls and distinct rejected-only neighbors are preserved in the [scoped mutation artifacts](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52013035372). Neither censored run earned credit. The paired cases keep each assertion condition and log its activation while allowing the independent scoreboard to evaluate.
 
 The descriptor-pool lemma proved by depth-3 induction in small/L1 and small/L2. Primary/L1 and L2 reached induction step 1 and timed out at 65 seconds after the basecase passed. The separate covers reached simultaneous old-free commits, all return lanes with a concurrent commit, and release-only operation in both small latencies. A narrower arithmetic/cardinality partition is needed for primary. The composed caller still owes the actual commit bound and unique old-owned return tests in both profiles.
 
 The deferred-finish applicability evidence uses `tm20-e73044f9d75b` at L1 and `tm20-88de2fce692a` at L2. RTL `93aa7e8` was unchanged across both proofs. `a_cleanup_immediate` and `a_cleanup_looks_up_nonfinal` exclude the exact sampler predicate of a nonterminal grant without lookup. The properties use the cleanup interface and cover both profiles, so the exclusion also applies to standalone and real-pool callers of the same ingress implementation.
+
+Six additional production simulation faults passed with a clean and a neighboring control. The new formal descriptor-count mutant raised `a_descriptor_bitmap_population` at step 3 on small/L1. Its clean depth-8 BMC passed. The `descriptor-pool-population` covers include release-only work. [Grant and descriptor-count mutations](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52014965564) · [Write and publication mutations](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52015659702)
+
+With configurable DRR and shaping, due-route and read-service safety proved by depth-5 induction for both profiles at L1 and L2. All small covers passed. Both primary cover groups timed out at depth limit 48 with 300 seconds per group. Primary configured witnesses remain open. [Configured TX proofs and covers](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52014960725)
+
+The hardened archive route accepted 131 baselines per primary split pair. The SV gate reported 50 directed, zero random, and 48 combined applicable misses for each. Raw baselines remain 62, 2 and 53. [Hardened archive replay](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52015290222)

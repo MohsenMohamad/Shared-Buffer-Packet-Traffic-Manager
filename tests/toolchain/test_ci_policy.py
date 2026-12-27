@@ -200,6 +200,20 @@ class PolicyTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             request('workflow_dispatch', {'inputs': dict(event['inputs'], ingress_split_only=True)}, None)
 
+    def test_ingress_archive_extension_requires_all_registered_comparisons(self):
+        event = {'inputs': {'ci_tier': 'ingress-simulation', 'ingress_observation_run': '51047671218:52014354890'}}
+        selection = plan('workflow_dispatch', event, None, None, ROOT)
+        self.assertEqual(selection['ingress_archive'], '51047671218:52014354890')
+        self.assertFalse(selection['ingress_parts'])
+        self.assertFalse(selection['block_gates'])
+        self.assertEqual(len(selection['ingress_scans']), 12)
+        self.assertEqual(len(selection['matrix']), 12)
+        needs, jobs = self.results(selection)
+        self.assertTrue(qualification(needs, jobs, selection)[0])
+        self.assertFalse(qualification(needs, jobs[:-1], selection)[0])
+        with self.assertRaisesRegex(ValueError, 'distinct'):
+            request('workflow_dispatch', {'inputs': dict(event['inputs'], ingress_observation_run='1:1')}, None)
+
     def test_ingress_dispatch_rejects_empty_unknown_and_incompatible_requests(self):
         for choice in ('', None, 'ingress-all', 'ingress-simulation,ingress-native'):
             with self.subTest(choice=choice), self.assertRaises(ValueError):
@@ -248,7 +262,7 @@ class PolicyTests(unittest.TestCase):
         self.assertEqual(len(selection['block_gates']), 4)
         self.assertTrue(all(gate.startswith('ingress-native-') for gate in selection['block_gates']))
         self.assertFalse(selection['ingress_scans'])
-        for choice in ('complete', 'ingress-simulation'):
+        for choice in ('complete', 'ingress-formal', 'ingress-mutations'):
             with self.assertRaises(ValueError):
                 request('workflow_dispatch', {'inputs': dict(inputs, ci_tier=choice)}, None)
         with self.assertRaises(ValueError):

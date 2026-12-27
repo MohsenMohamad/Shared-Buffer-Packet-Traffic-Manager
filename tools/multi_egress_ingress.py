@@ -442,6 +442,8 @@ def main(argv=None):
     parser.add_argument('--archive-run')
     parser.add_argument('--archive-whole', action='store_true',
                         help='Review a prior unpartitioned simulation artifact')
+    parser.add_argument('--archive-extension', nargs=3, metavar=('DIRECTORY', 'DV_REVISION', 'RUN_ID'),
+                        help='Add the registered checked directed witnesses from a second archive')
     parser.add_argument('--closure-directed', action='store_true',
                         help='Include the targeted production coverage witnesses in the checked campaign')
     parser.add_argument('--require-archive-coverage', action='store_true',
@@ -474,7 +476,13 @@ def main(argv=None):
             parser.error('Archived observations require the immutable DV revision and source run ID')
         if args.require_archive_coverage and args.archive_whole:
             parser.error('Required coverage must use both registered partitions')
-    elif args.archive_dv or args.archive_run or args.archive_whole or args.require_archive_coverage:
+        if args.archive_extension:
+            directory, extension_dv, extension_run = args.archive_extension
+            if (not args.archive_whole or args.closure_directed or not re.fullmatch(r'[0-9a-f]{40}', extension_dv)
+                    or not re.fullmatch(r'[1-9][0-9]*', extension_run) or extension_run == args.archive_run
+                    or Path(directory).resolve() == args.functional_archive):
+                parser.error('Directed extensions require a distinct archive and a complete historical baseline')
+    elif args.archive_dv or args.archive_run or args.archive_whole or args.require_archive_coverage or args.archive_extension:
         parser.error('Archive provenance is only valid when reviewing archived observations')
     if args.seed == long_run['seed'] and (args.workload != 'contention' or
             (args.boundary is not None and args.boundary not in long_run['boundaries'])):
@@ -542,6 +550,8 @@ def main(argv=None):
         elif args.functional_archive:
             expected_cases = {'candidate-identity', 'archived-observations', f'{name}-functional-build',
                               f'{name}-functional-comparison'}
+        archive_extension = [(workload, 17, 1, False) for workload in CLOSURE_DIRECTED_CASES] if args.archive_extension else []
+        expected_inputs = len(baselines) + len(archive_extension)
     root = run.path / 'sources'
     binding = Case(run, 'candidate-identity')
     try:
@@ -572,8 +582,24 @@ def main(argv=None):
             )
             if tree != archived_tree:
                 raise ValueError('Archived effective tree does not match the recorded DV and RTL revisions')
+            extension = {}
+            if archive_extension:
+                directory, extension_dv, extension_run = args.archive_extension
+                extension_tree, _ = combined_tree(root, args.candidate_revision, extension_dv)
+                extra_traces, observed_tree = archived_observations(
+                    Path(directory).resolve(), root, name, extension_dv, args.candidate_revision,
+                    {'directed': archive_extension}, set(),
+                )
+                if extension_tree != observed_tree:
+                    raise ValueError('Directed extension tree does not match the recorded DV and RTL revisions')
+                if {Path(row['observations']).parent.name for row in traces} & {
+                        Path(row['observations']).parent.name for row in extra_traces}:
+                    raise ValueError('Baseline and directed extension contain duplicate production cases')
+                traces.extend(extra_traces)
+                extension = dict(extension_dv_revision=extension_dv, extension_effective_tree=extension_tree,
+                                 extension_run=extension_run, extension_input_count=len(extra_traces))
             source.finish('PASS', observation_dv_revision=args.archive_dv, observation_effective_tree=archived_tree,
-                          observation_run=args.archive_run, input_count=len(traces))
+                          observation_run=args.archive_run, input_count=len(traces), **extension)
             comparison = compare_checked_traces(run, args, root, name, PROFILES[args.profile], traces)
         boundaries = registry['boundaries'] if args.seed != long_run['seed'] else long_run['boundaries']
         for boundary in (() if args.formal or args.mutation or args.functional_archive else
@@ -600,7 +626,7 @@ def main(argv=None):
         if root.is_dir():
             git(ROOT, 'worktree', 'remove', str(root))
     if args.functional_collection or args.functional_archive:
-        return finish_collection(run, expected_cases, comparison, len(baselines), args.require_archive_coverage)
+        return finish_collection(run, expected_cases, comparison, expected_inputs, args.require_archive_coverage)
     if args.simulation_part and (not workloads or {case.data['test'] for case in run.cases} != expected_cases
                                 or len(run.cases) != len(expected_cases)):
         Case(run, 'partition-validation').finish('NOT_RUN', 'Incomplete registered simulation partition')
