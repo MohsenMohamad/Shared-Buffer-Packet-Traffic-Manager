@@ -1,0 +1,143 @@
+module ingress_admission_prefix_formal #(
+    parameter int CHECK_GROUP = 54,
+`include "tm_multi_parameters.svh"
+`define TM_MULTI_ANSI_TYPES
+`define TM_MULTI_GEOMETRY_ONLY
+`include "tm_multi_types.svh"
+`undef TM_MULTI_GEOMETRY_ONLY
+`undef TM_MULTI_ANSI_TYPES
+`include "tm_ingress_types.svh"
+)(
+    input logic clk, rst_n, active, dynamic_policy,
+    input cell_count_t unreserved,
+    input desc_count_t free_desc,
+    input cell_count_t [N_Q-1:0] held,
+    input admission_policy_t [N_Q-1:0] policy,
+    input header_candidate_t [N_RX-1:0] candidate
+);
+    import tm_multi_fixed::*;
+    typedef logic [N_Q-1:0][CELL_COUNT_W-1:0] credit_t;
+    admission_decision_t [N_RX-1:0] decision, expected;
+    logic [N_RX-1:0] reserve_commit, expected_commit;
+    cell_count_t [N_RX-1:0] reserve_cells, expected_cells;
+    qid_t [N_RX-1:0] reserve_qid, expected_qid;
+    rx_id_t cursor;
+    logic history = 0;
+    int services;
+
+    tm_ingress_admission #(.PROFILE(PROFILE), .MEM_RD_LATENCY(MEM_RD_LATENCY)) dut (
+        .clk, .rst_n, .active, .dynamic_policy, .unreserved, .free_desc, .held, .policy,
+        .candidate, .decision, .reserve_commit, .reserve_cells, .reserve_qid
+    );
+
+    function automatic logic fits(credit_t credit, int available, int target, int request);
+        int protected_sum, existing_excess, new_excess, shared_left;
+        int existing, minimum;
+        logic [CELL_COUNT_W+12:0] alpha_times_shared;
+        existing = int'(credit[target]);
+        minimum = int'(policy[target].minimum);
+        if (!dynamic_policy)
+            return existing + request <= int'(policy[target].limit);
+        protected_sum = 0;
+        for (int q = 0; q < N_Q; q++)
+            if (int'(policy[q].minimum) > int'(credit[q]))
+                protected_sum += int'(policy[q].minimum) - int'(credit[q]);
+        existing_excess = existing > minimum ? existing - minimum : 0;
+        new_excess = existing + request > minimum ? existing + request - minimum : 0;
+        if (new_excess == existing_excess)
+            return 1;
+        shared_left = available - protected_sum - (new_excess - existing_excess);
+        if (shared_left < 0)
+            return 0;
+        alpha_times_shared = policy[target].alpha * cell_count_t'(shared_left);
+        return new_excess <= int'(alpha_times_shared >> 8);
+    endfunction
+
+    always_comb begin : ordered_admission
+        credit_t provisional;
+        int cells_available, descriptors_available;
+        provisional = held;
+        cells_available = int'(unreserved);
+        descriptors_available = int'(free_desc);
+        services = 0;
+        expected = '0;
+        expected_commit = '0;
+        expected_cells = '0;
+        expected_qid = '0;
+        for (int offset = 0; offset < N_RX; offset++) begin
+            rx_id_t port;
+            ingress_metadata_t header;
+            disposition_code_t reason;
+            int length, request, target;
+            logic has_route, has_length;
+            port = cursor + rx_id_t'(offset);
+            header = candidate[port].metadata;
+            length = int'(header.length);
+            has_route = int'(header.destination) < N_TX && int'(header.traffic_class) < N_CLASS;
+            has_length = length inside {[MIN_FRAME_BYTES:MAX_FRAME_BYTES]};
+            request = has_route && has_length ? (length + 63) / 64 : 0;
+            target = has_route ? int'(header.destination) * N_CLASS + int'(header.traffic_class) : 0;
+            reason = COMMITTED;
+            if (!has_route) reason = BAD_ROUTE;
+            else if (!has_length) reason = BAD_LENGTH;
+            else if (!fits('0, N_CELL, target, request)) reason = QUEUE_LIMIT;
+            else if (descriptors_available == 0) reason = NO_DESCRIPTOR;
+            else if (cells_available < request) reason = NO_CELLS;
+            else if (!fits(provisional, cells_available, target, request)) reason = QUEUE_LIMIT;
+
+            if (active && candidate[port].eligible &&
+                    (reason != COMMITTED || candidate[port].malformed || candidate[port].stage_room)) begin
+                expected[services] = '{present: 1, ingress: port, metadata: header,
+                    result: reason == COMMITTED ? RX_GRANT : RX_REJECT, reason: reason,
+                    route_valid: has_route, qid: qid_t'(target), requested: cell_count_t'(request)};
+                if (reason == COMMITTED) begin
+                    expected_commit[services] = 1;
+                    expected_cells[services] = cell_count_t'(request);
+                    expected_qid[services] = qid_t'(target);
+                    descriptors_available--;
+                    cells_available -= request;
+                    provisional[target] += cell_count_t'(request);
+                end
+                services++;
+            end
+        end
+    end
+
+    always @(posedge clk or negedge rst_n) begin
+        if (!rst_n)
+            cursor <= '0;
+        else if (services != 0)
+            cursor <= expected[0].ingress + rx_id_t'(1);
+    end
+
+    always @(posedge clk) begin : legal_boundary
+        int total, minima;
+        history <= 1;
+        if (!history) assume (!rst_n);
+        assume (dynamic_policy == (CHECK_GROUP == 55));
+        if (!rst_n) assume (!active);
+        else if (active) assume ($stable({dynamic_policy, policy}));
+        total = int'(unreserved);
+        minima = 0;
+        for (int q = 0; q < N_Q; q++) begin
+            total += int'(held[q]);
+            minima += int'(policy[q].minimum);
+            assume (int'(policy[q].limit) <= N_CELL && int'(policy[q].alpha) <= 4096);
+        end
+        assume (total == N_CELL && minima <= N_CELL && int'(free_desc) <= N_DESC);
+        if (history && rst_n) begin
+            a_cursor_tracks_old_first_service: assert (cursor == dut.cursor_q);
+            if (active)
+                a_empty_shared_credit_matches_prepared_policy: assert (int'(dut.empty_shared_q) == N_CELL - minima);
+            a_ordered_prefix_matches_every_candidate: assert (decision == expected);
+            a_old_pool_commits_match_prefix: assert ({reserve_commit, reserve_cells, reserve_qid} ==
+                {expected_commit, expected_cells, expected_qid});
+        end
+    end
+
+    for (genvar q = 0; q < N_Q; q++) begin : g_policy
+        always @(posedge clk) if (history && rst_n && active)
+            a_protected_minimum_matches_prepared_policy: assert (
+                dut.protected_minimum_q[q] == (dynamic_policy ? policy[q].minimum : '0));
+    end
+endmodule

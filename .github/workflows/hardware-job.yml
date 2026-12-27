@@ -642,6 +642,11 @@ jobs:
             write_offer_choice
             exit
           fi
+          if [[ "$INGRESS_FORMAL_FOCUS" =~ ^prefix-(fixed|dynamic)$ ]]; then
+            test "$group" = prefix
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group admission-$INGRESS_FORMAL_FOCUS --formal prove --formal-depth 3 --timeout 180"
+            exit
+          fi
           make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --formal prove --formal-depth 12" || result=1
           if [[ "$group" != control && "$group" != cleanup-mark ]]; then
             make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --formal cover --formal-depth 48" || result=1

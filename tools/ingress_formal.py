@@ -38,6 +38,8 @@ PROPERTY_GROUP = {
     'tx-slot-lifetime': 51,
     'full-stage-discard-witness': 52,
     'publication-shape': 53,
+    'admission-prefix-fixed': 54,
+    'admission-prefix-dynamic': 55,
 }
 TOP = 'ingress_production_formal'
 HARNESS = f'formal/multi_egress_ingress/{TOP}.sv'
@@ -45,6 +47,7 @@ POOL_TOP = 'ingress_pool_transition_formal'
 DESCRIPTOR_POOL_TOP = 'ingress_descriptor_population_formal'
 POOL_HARNESS = f'formal/multi_egress_ingress/{POOL_TOP}.sv'
 LANE_TOP = 'ingress_lane_capacity_formal'
+ADMISSION_TOP = 'ingress_admission_prefix_formal'
 FORMAL_MUTATIONS = 'verification/multi-egress-ingress/formal-mutations.json'
 
 
@@ -53,11 +56,15 @@ def run_formal(run, args, combined, identity, source_set, profiles, latencies):
     sources = [file for file in declarations['sources'] if file.startswith('rtl/')]
     top = {'pool-credit-transitions': POOL_TOP,
            'descriptor-pool-population': DESCRIPTOR_POOL_TOP,
-           'full-stage-discard-witness': LANE_TOP}.get(args.property_group, TOP)
+           'full-stage-discard-witness': LANE_TOP,
+           'admission-prefix-fixed': ADMISSION_TOP,
+           'admission-prefix-dynamic': ADMISSION_TOP}.get(args.property_group, TOP)
     if top in (POOL_TOP, DESCRIPTOR_POOL_TOP):
         sources += [*declarations['pool'], POOL_HARNESS]
     elif top == LANE_TOP:
         sources += ['rtl/multi_egress/tm_ingress_lane.sv', f'formal/multi_egress_ingress/{LANE_TOP}.sv']
+    elif top == ADMISSION_TOP:
+        sources += ['rtl/multi_egress/tm_ingress_admission.sv', f'formal/multi_egress_ingress/{ADMISSION_TOP}.sv']
     else:
         sources += [*declarations['composed'], POOL_HARNESS, HARNESS]
     headers = [file for file in declarations['headers'] if file.startswith('rtl/')]
@@ -116,7 +123,7 @@ def formal_case(run, args, combined, sources, dependencies, includes, engine,
         effective = [replacement if file == original else file for file in effective]
         parameters['mutation'] = {**mutation, 'sha256': sha(replacement), 'source': str(replacement)}
     script = ' '.join([*(f'-I{combined / path}' for path in includes), *map(str, effective)])
-    group = f'-GCHECK_GROUP={PROPERTY_GROUP[args.property_group]} ' if top == TOP else ''
+    group = f'-GCHECK_GROUP={PROPERTY_GROUP[args.property_group]} ' if top in (TOP, ADMISSION_TOP) else ''
     config.write_text(f'[options]\nmode {args.formal}\ndepth {args.formal_depth}\ntimeout {args.timeout}\n'
                       f'\n[engines]\n{engine}\n\n[script]\nread_slang --top {top} '
                       f'-GPROFILE={number} -GMEM_RD_LATENCY={latency} '

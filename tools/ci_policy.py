@@ -51,7 +51,8 @@ INGRESS_FORMAL_FOCUS = {'tx-configured': 'tx', 'tx-witness': 'tx', 'physical-mar
                        'physical-head': 'cleanupmark', 'physical-prefix-witness': 'cleanupmark',
                        'write-choice': 'control', 'tx-output-safety': 'tx', 'stage-position-range': 'control',
                        'receive-suffix': 'control', 'small-status-pressure': 'control', 'tx-frame-ownership': 'tx',
-                       'tx-slot-lifetime': 'tx', 'publication-shape': 'control'}
+                       'tx-slot-lifetime': 'tx', 'publication-shape': 'control',
+                       'prefix-fixed': 'prefix', 'prefix-dynamic': 'prefix'}
 
 
 def pr_revisions(event, root):
@@ -99,7 +100,7 @@ def request(name, event, paths):
         if archive_run:
             patterns = {'ingress-simulation': r'(?:[1-9][0-9]*(?::[1-9][0-9]*){0,6}|directed|composition|format-reset|format-turnover|component-composition|status-double-completion)',
                         'ingress-native': r'(?:[1-9][0-9]*(?::[1-9][0-9]*){1,3}|credit-pressure(?:-primary)?)',
-                        'ingress-formal': r'(?:tx-configured|tx-witness|physical-mark|physical-head|physical-prefix-witness|write-choice|tx-output-safety|stage-position-range|receive-suffix|small-status-pressure|tx-frame-ownership|tx-slot-lifetime|publication-shape)',
+                        'ingress-formal': r'(?:tx-configured|tx-witness|physical-mark|physical-head|physical-prefix-witness|write-choice|tx-output-safety|stage-position-range|receive-suffix|small-status-pressure|tx-frame-ownership|tx-slot-lifetime|publication-shape|prefix-fixed|prefix-dynamic)',
                         'ingress-mutations': r'(?:closeout|grants|write|receive|lifetime|tx-due|reset-ecn|shutdown|arithmetic|tx-output|abort-owners|queue-singleton|full-capture|tx-held-final|cleanup-deadline|descriptor-reuse|descriptor-release|full-stage-discard)'}
             if (choice not in patterns or split_only or native_configuration or not isinstance(archive_run, str)
                     or not re.fullmatch(patterns[choice], archive_run)):
