@@ -1570,6 +1570,22 @@
         "c_stalled_last_beat step 27",
         "c_accepted_last_beat step 28"
       ]
+    },
+    "late-zero-cell-completion": {
+      "run": 52108656757,
+      "artifact": 17976037147,
+      "dv_revision": "85ea22f7f0c7bdd9eea6ccbd27ca3ec903aeff1e",
+      "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+      "effective_tree": "af39cc38d85474fc6af974df325c108311e08927",
+      "configuration": "small-l1",
+      "detector_record": "a_zero_cell_finishes_by_deadline step 14",
+      "clean_bmc": "PASS",
+      "neighbor_bmc": "PASS",
+      "neighbor_latency": 2,
+      "neighbor_covers": [
+        "step 10 at ingress_production_formal: g_zero_cell_deadline.c_zero_cell_mark",
+        "step 14 at ingress_production_formal: g_zero_cell_deadline.c_zero_cell_deadline_neighbor"
+      ]
     }
   },
   "configured_tx_formal": {
@@ -7513,150 +7529,2123 @@
       }
     }
   },
-  "native_staging_position_local_recheck": {
-    "basis": "Archived four-profile/latency databases with the stage-position-range rule, pending hosted archive merge",
-    "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
-    "configurations": [
-      {
-        "profile": "primary",
-        "latency": 1,
-        "unresolved": 963,
-        "exclusions": 3282,
-        "adjusted": {
-          "line": {
-            "hit": 114,
-            "total": 114
+  "functional_with_format_turnover": {
+    "run": 52106348696,
+    "baseline_run": 51047671218,
+    "extension_run": 52063249850,
+    "configurations": {
+      "external-ram-primary-l2": {
+        "dv_revision": "ae97d510ed62a7653c5b422569a26e114fc411e2",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "d63dda0112cd55d33b4a1eaf29444b2ec2ca0543",
+        "artifact": 17975915151,
+        "inputs": 139,
+        "execution": "PASS",
+        "coverage": "HOLD",
+        "measurements": {
+          "D": {
+            "raw_required": 296,
+            "raw_missing": 20,
+            "applicable_required": 277,
+            "applicable_missing": 1
           },
-          "branch": {
-            "hit": 395,
-            "total": 395
+          "R": {
+            "raw_required": 350,
+            "raw_missing": 2,
+            "applicable_required": 348,
+            "applicable_missing": 0
           },
-          "expr": {
-            "hit": 1470,
-            "total": 1588
-          },
-          "toggle_0_to_1": {
-            "hit": 21545,
-            "total": 21944
-          },
-          "toggle_1_to_0": {
-            "hit": 21498,
-            "total": 21944
+          "C": {
+            "raw_required": 1017,
+            "raw_missing": 11,
+            "applicable_required": 1006,
+            "applicable_missing": 0
           }
         },
-        "module_unresolved": {
-          "tm_ingress": 226,
-          "tm_ingress_admission": 111,
-          "tm_ingress_lane": 404,
-          "tm_packet_datapath": 122,
-          "tm_packet_datapath_with_store": 100
+        "open_identities": {
+          "D": [
+            "BASELINE/status_completion 8,2,0,0"
+          ],
+          "R": [],
+          "C": []
         }
       },
-      {
-        "profile": "primary",
-        "latency": 2,
-        "unresolved": 963,
-        "exclusions": 3282,
-        "adjusted": {
-          "line": {
-            "hit": 114,
-            "total": 114
+      "external-ram-small-l1": {
+        "dv_revision": "ae97d510ed62a7653c5b422569a26e114fc411e2",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "d63dda0112cd55d33b4a1eaf29444b2ec2ca0543",
+        "artifact": 17975885013,
+        "inputs": 136,
+        "execution": "PASS",
+        "coverage": "HOLD",
+        "measurements": {
+          "D": {
+            "raw_required": 249,
+            "raw_missing": 19,
+            "applicable_required": 232,
+            "applicable_missing": 2
           },
-          "branch": {
-            "hit": 395,
-            "total": 395
+          "R": {
+            "raw_required": 223,
+            "raw_missing": 2,
+            "applicable_required": 221,
+            "applicable_missing": 0
           },
-          "expr": {
-            "hit": 1470,
-            "total": 1588
-          },
-          "toggle_0_to_1": {
-            "hit": 21545,
-            "total": 21944
-          },
-          "toggle_1_to_0": {
-            "hit": 21498,
-            "total": 21944
+          "C": {
+            "raw_required": 674,
+            "raw_missing": 9,
+            "applicable_required": 665,
+            "applicable_missing": 0
           }
         },
-        "module_unresolved": {
-          "tm_ingress": 226,
-          "tm_ingress_admission": 111,
-          "tm_ingress_lane": 404,
-          "tm_packet_datapath": 122,
-          "tm_packet_datapath_with_store": 100
+        "open_identities": {
+          "D": [
+            "CAP-STAGE-STATUS/status_full_exchange",
+            "CAP-STAGE-STATUS/status_full_hold"
+          ],
+          "R": [],
+          "C": []
         }
       },
-      {
-        "profile": "small",
-        "latency": 1,
-        "unresolved": 510,
-        "exclusions": 670,
-        "adjusted": {
-          "line": {
-            "hit": 76,
-            "total": 76
+      "store-primary-l2": {
+        "dv_revision": "ae97d510ed62a7653c5b422569a26e114fc411e2",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "d63dda0112cd55d33b4a1eaf29444b2ec2ca0543",
+        "artifact": 17975846074,
+        "inputs": 139,
+        "execution": "PASS",
+        "coverage": "HOLD",
+        "measurements": {
+          "D": {
+            "raw_required": 296,
+            "raw_missing": 20,
+            "applicable_required": 277,
+            "applicable_missing": 1
           },
-          "branch": {
-            "hit": 243,
-            "total": 243
+          "R": {
+            "raw_required": 350,
+            "raw_missing": 2,
+            "applicable_required": 348,
+            "applicable_missing": 0
           },
-          "expr": {
-            "hit": 710,
-            "total": 782
-          },
-          "toggle_0_to_1": {
-            "hit": 10678,
-            "total": 10879
-          },
-          "toggle_1_to_0": {
-            "hit": 10642,
-            "total": 10879
+          "C": {
+            "raw_required": 1017,
+            "raw_missing": 11,
+            "applicable_required": 1006,
+            "applicable_missing": 0
           }
         },
-        "module_unresolved": {
-          "tm_ingress": 148,
-          "tm_ingress_admission": 34,
-          "tm_ingress_lane": 176,
-          "tm_packet_datapath": 79,
-          "tm_packet_datapath_with_store": 73
+        "open_identities": {
+          "D": [
+            "BASELINE/status_completion 8,2,0,0"
+          ],
+          "R": [],
+          "C": []
         }
       },
-      {
-        "profile": "small",
-        "latency": 2,
-        "unresolved": 510,
-        "exclusions": 670,
-        "adjusted": {
-          "line": {
-            "hit": 76,
-            "total": 76
+      "store-primary-l1": {
+        "dv_revision": "ae97d510ed62a7653c5b422569a26e114fc411e2",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "d63dda0112cd55d33b4a1eaf29444b2ec2ca0543",
+        "artifact": 17975607161,
+        "inputs": 139,
+        "execution": "PASS",
+        "coverage": "HOLD",
+        "measurements": {
+          "D": {
+            "raw_required": 296,
+            "raw_missing": 20,
+            "applicable_required": 277,
+            "applicable_missing": 1
           },
-          "branch": {
-            "hit": 243,
-            "total": 243
+          "R": {
+            "raw_required": 350,
+            "raw_missing": 2,
+            "applicable_required": 348,
+            "applicable_missing": 0
           },
-          "expr": {
-            "hit": 710,
-            "total": 782
-          },
-          "toggle_0_to_1": {
-            "hit": 10678,
-            "total": 10879
-          },
-          "toggle_1_to_0": {
-            "hit": 10642,
-            "total": 10879
+          "C": {
+            "raw_required": 1017,
+            "raw_missing": 11,
+            "applicable_required": 1006,
+            "applicable_missing": 0
           }
         },
-        "module_unresolved": {
-          "tm_ingress": 148,
-          "tm_ingress_admission": 34,
-          "tm_ingress_lane": 176,
-          "tm_packet_datapath": 79,
-          "tm_packet_datapath_with_store": 73
+        "open_identities": {
+          "D": [
+            "BASELINE/status_completion 8,2,0,0"
+          ],
+          "R": [],
+          "C": []
+        }
+      },
+      "standalone-primary-l0": {
+        "dv_revision": "ae97d510ed62a7653c5b422569a26e114fc411e2",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "d63dda0112cd55d33b4a1eaf29444b2ec2ca0543",
+        "artifact": 17975262360,
+        "inputs": 136,
+        "execution": "PASS",
+        "coverage": "HOLD",
+        "measurements": {
+          "D": {
+            "raw_required": 296,
+            "raw_missing": 22,
+            "applicable_required": 277,
+            "applicable_missing": 3
+          },
+          "R": {
+            "raw_required": 350,
+            "raw_missing": 2,
+            "applicable_required": 348,
+            "applicable_missing": 0
+          },
+          "C": {
+            "raw_required": 1017,
+            "raw_missing": 13,
+            "applicable_required": 1006,
+            "applicable_missing": 2
+          }
+        },
+        "open_identities": {
+          "D": [
+            "BASELINE/status_completion 8,2,0,0",
+            "WRITE-PUBLISH-RETURN/append_with_distinct_tx_and_abort_lookup",
+            "WRITE-PUBLISH-RETURN/publication_with_old_singleton_pop"
+          ],
+          "R": [],
+          "C": [
+            "WRITE-PUBLISH-RETURN/append_with_distinct_tx_and_abort_lookup",
+            "WRITE-PUBLISH-RETURN/publication_with_old_singleton_pop"
+          ]
+        }
+      },
+      "pools-primary-l0": {
+        "dv_revision": "ae97d510ed62a7653c5b422569a26e114fc411e2",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "d63dda0112cd55d33b4a1eaf29444b2ec2ca0543",
+        "artifact": 17975146933,
+        "inputs": 136,
+        "execution": "PASS",
+        "coverage": "HOLD",
+        "measurements": {
+          "D": {
+            "raw_required": 296,
+            "raw_missing": 22,
+            "applicable_required": 277,
+            "applicable_missing": 3
+          },
+          "R": {
+            "raw_required": 350,
+            "raw_missing": 2,
+            "applicable_required": 348,
+            "applicable_missing": 0
+          },
+          "C": {
+            "raw_required": 1017,
+            "raw_missing": 13,
+            "applicable_required": 1006,
+            "applicable_missing": 2
+          }
+        },
+        "open_identities": {
+          "D": [
+            "BASELINE/status_completion 8,2,0,0",
+            "WRITE-PUBLISH-RETURN/append_with_distinct_tx_and_abort_lookup",
+            "WRITE-PUBLISH-RETURN/publication_with_old_singleton_pop"
+          ],
+          "R": [],
+          "C": [
+            "WRITE-PUBLISH-RETURN/append_with_distinct_tx_and_abort_lookup",
+            "WRITE-PUBLISH-RETURN/publication_with_old_singleton_pop"
+          ]
+        }
+      },
+      "store-small-l2": {
+        "dv_revision": "ae97d510ed62a7653c5b422569a26e114fc411e2",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "d63dda0112cd55d33b4a1eaf29444b2ec2ca0543",
+        "artifact": 17975127177,
+        "inputs": 136,
+        "execution": "PASS",
+        "coverage": "HOLD",
+        "measurements": {
+          "D": {
+            "raw_required": 249,
+            "raw_missing": 19,
+            "applicable_required": 232,
+            "applicable_missing": 2
+          },
+          "R": {
+            "raw_required": 223,
+            "raw_missing": 2,
+            "applicable_required": 221,
+            "applicable_missing": 0
+          },
+          "C": {
+            "raw_required": 674,
+            "raw_missing": 9,
+            "applicable_required": 665,
+            "applicable_missing": 0
+          }
+        },
+        "open_identities": {
+          "D": [
+            "CAP-STAGE-STATUS/status_full_exchange",
+            "CAP-STAGE-STATUS/status_full_hold"
+          ],
+          "R": [],
+          "C": []
+        }
+      },
+      "pools-small-l0": {
+        "dv_revision": "ae97d510ed62a7653c5b422569a26e114fc411e2",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "d63dda0112cd55d33b4a1eaf29444b2ec2ca0543",
+        "artifact": 17975024106,
+        "inputs": 133,
+        "execution": "PASS",
+        "coverage": "HOLD",
+        "measurements": {
+          "D": {
+            "raw_required": 249,
+            "raw_missing": 21,
+            "applicable_required": 232,
+            "applicable_missing": 4
+          },
+          "R": {
+            "raw_required": 223,
+            "raw_missing": 2,
+            "applicable_required": 221,
+            "applicable_missing": 0
+          },
+          "C": {
+            "raw_required": 674,
+            "raw_missing": 11,
+            "applicable_required": 665,
+            "applicable_missing": 2
+          }
+        },
+        "open_identities": {
+          "D": [
+            "CAP-STAGE-STATUS/status_full_exchange",
+            "CAP-STAGE-STATUS/status_full_hold",
+            "WRITE-PUBLISH-RETURN/append_with_distinct_tx_and_abort_lookup",
+            "WRITE-PUBLISH-RETURN/publication_with_old_singleton_pop"
+          ],
+          "R": [],
+          "C": [
+            "WRITE-PUBLISH-RETURN/append_with_distinct_tx_and_abort_lookup",
+            "WRITE-PUBLISH-RETURN/publication_with_old_singleton_pop"
+          ]
+        }
+      },
+      "standalone-small-l0": {
+        "dv_revision": "ae97d510ed62a7653c5b422569a26e114fc411e2",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "d63dda0112cd55d33b4a1eaf29444b2ec2ca0543",
+        "artifact": 17975019164,
+        "inputs": 133,
+        "execution": "PASS",
+        "coverage": "HOLD",
+        "measurements": {
+          "D": {
+            "raw_required": 249,
+            "raw_missing": 21,
+            "applicable_required": 232,
+            "applicable_missing": 4
+          },
+          "R": {
+            "raw_required": 223,
+            "raw_missing": 2,
+            "applicable_required": 221,
+            "applicable_missing": 0
+          },
+          "C": {
+            "raw_required": 674,
+            "raw_missing": 11,
+            "applicable_required": 665,
+            "applicable_missing": 2
+          }
+        },
+        "open_identities": {
+          "D": [
+            "CAP-STAGE-STATUS/status_full_exchange",
+            "CAP-STAGE-STATUS/status_full_hold",
+            "WRITE-PUBLISH-RETURN/append_with_distinct_tx_and_abort_lookup",
+            "WRITE-PUBLISH-RETURN/publication_with_old_singleton_pop"
+          ],
+          "R": [],
+          "C": [
+            "WRITE-PUBLISH-RETURN/append_with_distinct_tx_and_abort_lookup",
+            "WRITE-PUBLISH-RETURN/publication_with_old_singleton_pop"
+          ]
+        }
+      },
+      "external-ram-small-l2": {
+        "dv_revision": "ae97d510ed62a7653c5b422569a26e114fc411e2",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "d63dda0112cd55d33b4a1eaf29444b2ec2ca0543",
+        "artifact": 17974703963,
+        "inputs": 136,
+        "execution": "PASS",
+        "coverage": "HOLD",
+        "measurements": {
+          "D": {
+            "raw_required": 249,
+            "raw_missing": 19,
+            "applicable_required": 232,
+            "applicable_missing": 2
+          },
+          "R": {
+            "raw_required": 223,
+            "raw_missing": 2,
+            "applicable_required": 221,
+            "applicable_missing": 0
+          },
+          "C": {
+            "raw_required": 674,
+            "raw_missing": 9,
+            "applicable_required": 665,
+            "applicable_missing": 0
+          }
+        },
+        "open_identities": {
+          "D": [
+            "CAP-STAGE-STATUS/status_full_exchange",
+            "CAP-STAGE-STATUS/status_full_hold"
+          ],
+          "R": [],
+          "C": []
+        }
+      },
+      "external-ram-primary-l1": {
+        "dv_revision": "ae97d510ed62a7653c5b422569a26e114fc411e2",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "d63dda0112cd55d33b4a1eaf29444b2ec2ca0543",
+        "artifact": 17974694516,
+        "inputs": 139,
+        "execution": "PASS",
+        "coverage": "HOLD",
+        "measurements": {
+          "D": {
+            "raw_required": 296,
+            "raw_missing": 20,
+            "applicable_required": 277,
+            "applicable_missing": 1
+          },
+          "R": {
+            "raw_required": 350,
+            "raw_missing": 2,
+            "applicable_required": 348,
+            "applicable_missing": 0
+          },
+          "C": {
+            "raw_required": 1017,
+            "raw_missing": 11,
+            "applicable_required": 1006,
+            "applicable_missing": 0
+          }
+        },
+        "open_identities": {
+          "D": [
+            "BASELINE/status_completion 8,2,0,0"
+          ],
+          "R": [],
+          "C": []
+        }
+      },
+      "store-small-l1": {
+        "dv_revision": "ae97d510ed62a7653c5b422569a26e114fc411e2",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "d63dda0112cd55d33b4a1eaf29444b2ec2ca0543",
+        "artifact": 17974603524,
+        "inputs": 136,
+        "execution": "PASS",
+        "coverage": "HOLD",
+        "measurements": {
+          "D": {
+            "raw_required": 249,
+            "raw_missing": 19,
+            "applicable_required": 232,
+            "applicable_missing": 2
+          },
+          "R": {
+            "raw_required": 223,
+            "raw_missing": 2,
+            "applicable_required": 221,
+            "applicable_missing": 0
+          },
+          "C": {
+            "raw_required": 674,
+            "raw_missing": 9,
+            "applicable_required": 665,
+            "applicable_missing": 0
+          }
+        },
+        "open_identities": {
+          "D": [
+            "CAP-STAGE-STATUS/status_full_exchange",
+            "CAP-STAGE-STATUS/status_full_hold"
+          ],
+          "R": [],
+          "C": []
         }
       }
+    },
+    "composition_run": 52063952350,
+    "format_reset_run": 52065513363,
+    "turnover_run": 52105487133
+  },
+  "native_staging_position_recheck": {
+    "hosted_merge_run": 52108125969,
+    "archived_comparison_run": 52106072641,
+    "verdict": "HOLD",
+    "configuration": [
+      {
+        "artifact": 17975940914,
+        "sources": [
+          {
+            "dv_revision": "b4c7b09cd533b571f7c04ef55a19ed01d9262d0c",
+            "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+            "effective_tree": "8266e0fc6581292b1486c3eb8ee390d6010ff08f",
+            "run": "51048635302",
+            "baselines": 131
+          },
+          {
+            "dv_revision": "7f903549a503f482bb0b94ac4798432fbe974b64",
+            "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+            "effective_tree": "52d729b49b41baab239d8d97d3aa5c8d42b72a7c",
+            "run": "51140730204",
+            "baselines": 1
+          }
+        ],
+        "profile": "primary",
+        "latency": 1,
+        "point_population": 49507,
+        "changed_point_population": 0,
+        "lost_hits": 0,
+        "unresolved": 963,
+        "ranked_artifact_path": "runs/tm20-native-archive/store-primary-1-native-review/points.json",
+        "position_exclusions": [
+          {
+            "line": "101",
+            "direction": "0->1",
+            "points": 24
+          },
+          {
+            "line": "101",
+            "direction": "1->0",
+            "points": 24
+          },
+          {
+            "line": "73",
+            "direction": "0->1",
+            "points": 96
+          },
+          {
+            "line": "73",
+            "direction": "1->0",
+            "points": 96
+          },
+          {
+            "line": "78",
+            "direction": "0->1",
+            "points": 24
+          },
+          {
+            "line": "78",
+            "direction": "1->0",
+            "points": 24
+          },
+          {
+            "line": "82",
+            "direction": "0->1",
+            "points": 24
+          },
+          {
+            "line": "82",
+            "direction": "1->0",
+            "points": 24
+          }
+        ],
+        "module_totals": {
+          "tm_ingress": {
+            "raw": {
+              "line": {
+                "hit": 13,
+                "total": 13
+              },
+              "branch": {
+                "hit": 36,
+                "total": 36
+              },
+              "expr": {
+                "hit": 98,
+                "total": 127
+              },
+              "toggle_0_to_1": {
+                "hit": 2571,
+                "total": 2811
+              },
+              "toggle_1_to_0": {
+                "hit": 2566,
+                "total": 2811
+              }
+            },
+            "adjusted": {
+              "line": {
+                "hit": 13,
+                "total": 13
+              },
+              "branch": {
+                "hit": 36,
+                "total": 36
+              },
+              "expr": {
+                "hit": 98,
+                "total": 127
+              },
+              "toggle_0_to_1": {
+                "hit": 2571,
+                "total": 2667
+              },
+              "toggle_1_to_0": {
+                "hit": 2566,
+                "total": 2667
+              }
+            },
+            "exclusions": 288,
+            "unresolved": 226
+          },
+          "tm_ingress_admission": {
+            "raw": {
+              "line": {
+                "hit": 25,
+                "total": 25
+              },
+              "branch": {
+                "hit": 45,
+                "total": 46
+              },
+              "expr": {
+                "hit": 381,
+                "total": 403
+              },
+              "toggle_0_to_1": {
+                "hit": 5028,
+                "total": 5994
+              },
+              "toggle_1_to_0": {
+                "hit": 5018,
+                "total": 5994
+              }
+            },
+            "adjusted": {
+              "line": {
+                "hit": 25,
+                "total": 25
+              },
+              "branch": {
+                "hit": 45,
+                "total": 45
+              },
+              "expr": {
+                "hit": 381,
+                "total": 402
+              },
+              "toggle_0_to_1": {
+                "hit": 5028,
+                "total": 5068
+              },
+              "toggle_1_to_0": {
+                "hit": 5018,
+                "total": 5068
+              }
+            },
+            "exclusions": 1854,
+            "unresolved": 111
+          },
+          "tm_ingress_lane": {
+            "raw": {
+              "line": {
+                "hit": 76,
+                "total": 76
+              },
+              "branch": {
+                "hit": 304,
+                "total": 304
+              },
+              "expr": {
+                "hit": 976,
+                "total": 1044
+              },
+              "toggle_0_to_1": {
+                "hit": 8720,
+                "total": 9364
+              },
+              "toggle_1_to_0": {
+                "hit": 8712,
+                "total": 9364
+              }
+            },
+            "adjusted": {
+              "line": {
+                "hit": 76,
+                "total": 76
+              },
+              "branch": {
+                "hit": 304,
+                "total": 304
+              },
+              "expr": {
+                "hit": 976,
+                "total": 1044
+              },
+              "toggle_0_to_1": {
+                "hit": 8720,
+                "total": 8884
+              },
+              "toggle_1_to_0": {
+                "hit": 8712,
+                "total": 8884
+              }
+            },
+            "exclusions": 960,
+            "unresolved": 404
+          },
+          "tm_packet_datapath": {
+            "raw": {
+              "line": {
+                "hit": 0,
+                "total": 0
+              },
+              "branch": {
+                "hit": 10,
+                "total": 10
+              },
+              "expr": {
+                "hit": 15,
+                "total": 15
+              },
+              "toggle_0_to_1": {
+                "hit": 2813,
+                "total": 2928
+              },
+              "toggle_1_to_0": {
+                "hit": 2801,
+                "total": 2928
+              }
+            },
+            "adjusted": {
+              "line": {
+                "hit": 0,
+                "total": 0
+              },
+              "branch": {
+                "hit": 10,
+                "total": 10
+              },
+              "expr": {
+                "hit": 15,
+                "total": 15
+              },
+              "toggle_0_to_1": {
+                "hit": 2813,
+                "total": 2868
+              },
+              "toggle_1_to_0": {
+                "hit": 2801,
+                "total": 2868
+              }
+            },
+            "exclusions": 120,
+            "unresolved": 122
+          },
+          "tm_packet_datapath_with_store": {
+            "raw": {
+              "line": {
+                "hit": 0,
+                "total": 0
+              },
+              "branch": {
+                "hit": 0,
+                "total": 0
+              },
+              "expr": {
+                "hit": 0,
+                "total": 0
+              },
+              "toggle_0_to_1": {
+                "hit": 2413,
+                "total": 2487
+              },
+              "toggle_1_to_0": {
+                "hit": 2401,
+                "total": 2487
+              }
+            },
+            "adjusted": {
+              "line": {
+                "hit": 0,
+                "total": 0
+              },
+              "branch": {
+                "hit": 0,
+                "total": 0
+              },
+              "expr": {
+                "hit": 0,
+                "total": 0
+              },
+              "toggle_0_to_1": {
+                "hit": 2413,
+                "total": 2457
+              },
+              "toggle_1_to_0": {
+                "hit": 2401,
+                "total": 2457
+              }
+            },
+            "exclusions": 60,
+            "unresolved": 100
+          }
+        },
+        "top_unresolved_families": [
+          {
+            "module": "tm_ingress",
+            "signal": "cleanup[].remaining[]",
+            "kind": "toggle",
+            "points": 48
+          },
+          {
+            "module": "tm_ingress_lane",
+            "signal": "cleanup_q.remaining[]",
+            "kind": "toggle",
+            "points": 48
+          },
+          {
+            "module": "tm_ingress_lane",
+            "signal": "chain_q.assigned[]",
+            "kind": "toggle",
+            "points": 48
+          },
+          {
+            "module": "tm_ingress_lane",
+            "signal": "chain_after_write.assigned[]",
+            "kind": "toggle",
+            "points": 48
+          },
+          {
+            "module": "tm_ingress",
+            "signal": "final_write[].metadata.length[]",
+            "kind": "toggle",
+            "points": 40
+          },
+          {
+            "module": "tm_ingress_lane",
+            "signal": "final_write.metadata.length[]",
+            "kind": "toggle",
+            "points": 40
+          },
+          {
+            "module": "tm_packet_datapath",
+            "signal": "egress[].length[]",
+            "kind": "toggle",
+            "points": 40
+          },
+          {
+            "module": "tm_packet_datapath_with_store",
+            "signal": "egress[].length[]",
+            "kind": "toggle",
+            "points": 40
+          },
+          {
+            "module": "tm_ingress_admission",
+            "signal": "g_classify[].g_earlier[].g_possible.threshold_cost[]",
+            "kind": "toggle",
+            "points": 32
+          },
+          {
+            "module": "tm_ingress",
+            "signal": "final_write[].metadata.source[]",
+            "kind": "toggle",
+            "points": 16
+          }
+        ]
+      },
+      {
+        "artifact": 17975297870,
+        "sources": [
+          {
+            "dv_revision": "b4c7b09cd533b571f7c04ef55a19ed01d9262d0c",
+            "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+            "effective_tree": "8266e0fc6581292b1486c3eb8ee390d6010ff08f",
+            "run": "51048635302",
+            "baselines": 131
+          },
+          {
+            "dv_revision": "7f903549a503f482bb0b94ac4798432fbe974b64",
+            "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+            "effective_tree": "52d729b49b41baab239d8d97d3aa5c8d42b72a7c",
+            "run": "51140730204",
+            "baselines": 1
+          }
+        ],
+        "profile": "primary",
+        "latency": 2,
+        "point_population": 49507,
+        "changed_point_population": 0,
+        "lost_hits": 0,
+        "unresolved": 963,
+        "ranked_artifact_path": "runs/tm20-native-archive/store-primary-2-native-review/points.json",
+        "position_exclusions": [
+          {
+            "line": "101",
+            "direction": "0->1",
+            "points": 24
+          },
+          {
+            "line": "101",
+            "direction": "1->0",
+            "points": 24
+          },
+          {
+            "line": "73",
+            "direction": "0->1",
+            "points": 96
+          },
+          {
+            "line": "73",
+            "direction": "1->0",
+            "points": 96
+          },
+          {
+            "line": "78",
+            "direction": "0->1",
+            "points": 24
+          },
+          {
+            "line": "78",
+            "direction": "1->0",
+            "points": 24
+          },
+          {
+            "line": "82",
+            "direction": "0->1",
+            "points": 24
+          },
+          {
+            "line": "82",
+            "direction": "1->0",
+            "points": 24
+          }
+        ],
+        "module_totals": {
+          "tm_ingress": {
+            "raw": {
+              "line": {
+                "hit": 13,
+                "total": 13
+              },
+              "branch": {
+                "hit": 36,
+                "total": 36
+              },
+              "expr": {
+                "hit": 98,
+                "total": 127
+              },
+              "toggle_0_to_1": {
+                "hit": 2571,
+                "total": 2811
+              },
+              "toggle_1_to_0": {
+                "hit": 2566,
+                "total": 2811
+              }
+            },
+            "adjusted": {
+              "line": {
+                "hit": 13,
+                "total": 13
+              },
+              "branch": {
+                "hit": 36,
+                "total": 36
+              },
+              "expr": {
+                "hit": 98,
+                "total": 127
+              },
+              "toggle_0_to_1": {
+                "hit": 2571,
+                "total": 2667
+              },
+              "toggle_1_to_0": {
+                "hit": 2566,
+                "total": 2667
+              }
+            },
+            "exclusions": 288,
+            "unresolved": 226
+          },
+          "tm_ingress_admission": {
+            "raw": {
+              "line": {
+                "hit": 25,
+                "total": 25
+              },
+              "branch": {
+                "hit": 45,
+                "total": 46
+              },
+              "expr": {
+                "hit": 381,
+                "total": 403
+              },
+              "toggle_0_to_1": {
+                "hit": 5028,
+                "total": 5994
+              },
+              "toggle_1_to_0": {
+                "hit": 5018,
+                "total": 5994
+              }
+            },
+            "adjusted": {
+              "line": {
+                "hit": 25,
+                "total": 25
+              },
+              "branch": {
+                "hit": 45,
+                "total": 45
+              },
+              "expr": {
+                "hit": 381,
+                "total": 402
+              },
+              "toggle_0_to_1": {
+                "hit": 5028,
+                "total": 5068
+              },
+              "toggle_1_to_0": {
+                "hit": 5018,
+                "total": 5068
+              }
+            },
+            "exclusions": 1854,
+            "unresolved": 111
+          },
+          "tm_ingress_lane": {
+            "raw": {
+              "line": {
+                "hit": 76,
+                "total": 76
+              },
+              "branch": {
+                "hit": 304,
+                "total": 304
+              },
+              "expr": {
+                "hit": 976,
+                "total": 1044
+              },
+              "toggle_0_to_1": {
+                "hit": 8720,
+                "total": 9364
+              },
+              "toggle_1_to_0": {
+                "hit": 8712,
+                "total": 9364
+              }
+            },
+            "adjusted": {
+              "line": {
+                "hit": 76,
+                "total": 76
+              },
+              "branch": {
+                "hit": 304,
+                "total": 304
+              },
+              "expr": {
+                "hit": 976,
+                "total": 1044
+              },
+              "toggle_0_to_1": {
+                "hit": 8720,
+                "total": 8884
+              },
+              "toggle_1_to_0": {
+                "hit": 8712,
+                "total": 8884
+              }
+            },
+            "exclusions": 960,
+            "unresolved": 404
+          },
+          "tm_packet_datapath": {
+            "raw": {
+              "line": {
+                "hit": 0,
+                "total": 0
+              },
+              "branch": {
+                "hit": 10,
+                "total": 10
+              },
+              "expr": {
+                "hit": 15,
+                "total": 15
+              },
+              "toggle_0_to_1": {
+                "hit": 2813,
+                "total": 2928
+              },
+              "toggle_1_to_0": {
+                "hit": 2801,
+                "total": 2928
+              }
+            },
+            "adjusted": {
+              "line": {
+                "hit": 0,
+                "total": 0
+              },
+              "branch": {
+                "hit": 10,
+                "total": 10
+              },
+              "expr": {
+                "hit": 15,
+                "total": 15
+              },
+              "toggle_0_to_1": {
+                "hit": 2813,
+                "total": 2868
+              },
+              "toggle_1_to_0": {
+                "hit": 2801,
+                "total": 2868
+              }
+            },
+            "exclusions": 120,
+            "unresolved": 122
+          },
+          "tm_packet_datapath_with_store": {
+            "raw": {
+              "line": {
+                "hit": 0,
+                "total": 0
+              },
+              "branch": {
+                "hit": 0,
+                "total": 0
+              },
+              "expr": {
+                "hit": 0,
+                "total": 0
+              },
+              "toggle_0_to_1": {
+                "hit": 2413,
+                "total": 2487
+              },
+              "toggle_1_to_0": {
+                "hit": 2401,
+                "total": 2487
+              }
+            },
+            "adjusted": {
+              "line": {
+                "hit": 0,
+                "total": 0
+              },
+              "branch": {
+                "hit": 0,
+                "total": 0
+              },
+              "expr": {
+                "hit": 0,
+                "total": 0
+              },
+              "toggle_0_to_1": {
+                "hit": 2413,
+                "total": 2457
+              },
+              "toggle_1_to_0": {
+                "hit": 2401,
+                "total": 2457
+              }
+            },
+            "exclusions": 60,
+            "unresolved": 100
+          }
+        },
+        "top_unresolved_families": [
+          {
+            "module": "tm_ingress",
+            "signal": "cleanup[].remaining[]",
+            "kind": "toggle",
+            "points": 48
+          },
+          {
+            "module": "tm_ingress_lane",
+            "signal": "cleanup_q.remaining[]",
+            "kind": "toggle",
+            "points": 48
+          },
+          {
+            "module": "tm_ingress_lane",
+            "signal": "chain_q.assigned[]",
+            "kind": "toggle",
+            "points": 48
+          },
+          {
+            "module": "tm_ingress_lane",
+            "signal": "chain_after_write.assigned[]",
+            "kind": "toggle",
+            "points": 48
+          },
+          {
+            "module": "tm_ingress",
+            "signal": "final_write[].metadata.length[]",
+            "kind": "toggle",
+            "points": 40
+          },
+          {
+            "module": "tm_ingress_lane",
+            "signal": "final_write.metadata.length[]",
+            "kind": "toggle",
+            "points": 40
+          },
+          {
+            "module": "tm_packet_datapath",
+            "signal": "egress[].length[]",
+            "kind": "toggle",
+            "points": 40
+          },
+          {
+            "module": "tm_packet_datapath_with_store",
+            "signal": "egress[].length[]",
+            "kind": "toggle",
+            "points": 40
+          },
+          {
+            "module": "tm_ingress_admission",
+            "signal": "g_classify[].g_earlier[].g_possible.threshold_cost[]",
+            "kind": "toggle",
+            "points": 32
+          },
+          {
+            "module": "tm_ingress",
+            "signal": "final_write[].metadata.source[]",
+            "kind": "toggle",
+            "points": 16
+          }
+        ]
+      },
+      {
+        "artifact": 17975457683,
+        "sources": [
+          {
+            "dv_revision": "b4c7b09cd533b571f7c04ef55a19ed01d9262d0c",
+            "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+            "effective_tree": "8266e0fc6581292b1486c3eb8ee390d6010ff08f",
+            "run": "51048635302",
+            "baselines": 128
+          },
+          {
+            "dv_revision": "7f903549a503f482bb0b94ac4798432fbe974b64",
+            "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+            "effective_tree": "52d729b49b41baab239d8d97d3aa5c8d42b72a7c",
+            "run": "51140730204",
+            "baselines": 1
+          }
+        ],
+        "profile": "small",
+        "latency": 1,
+        "point_population": 23769,
+        "changed_point_population": 0,
+        "lost_hits": 0,
+        "unresolved": 510,
+        "ranked_artifact_path": "runs/tm20-native-archive/store-small-1-native-review/points.json",
+        "position_exclusions": [
+          {
+            "line": "101",
+            "direction": "0->1",
+            "points": 6
+          },
+          {
+            "line": "101",
+            "direction": "1->0",
+            "points": 6
+          },
+          {
+            "line": "73",
+            "direction": "0->1",
+            "points": 24
+          },
+          {
+            "line": "73",
+            "direction": "1->0",
+            "points": 24
+          },
+          {
+            "line": "78",
+            "direction": "0->1",
+            "points": 6
+          },
+          {
+            "line": "78",
+            "direction": "1->0",
+            "points": 6
+          },
+          {
+            "line": "82",
+            "direction": "0->1",
+            "points": 6
+          },
+          {
+            "line": "82",
+            "direction": "1->0",
+            "points": 6
+          }
+        ],
+        "module_totals": {
+          "tm_ingress": {
+            "raw": {
+              "line": {
+                "hit": 13,
+                "total": 13
+              },
+              "branch": {
+                "hit": 36,
+                "total": 36
+              },
+              "expr": {
+                "hit": 82,
+                "total": 107
+              },
+              "toggle_0_to_1": {
+                "hit": 1365,
+                "total": 1467
+              },
+              "toggle_1_to_0": {
+                "hit": 1362,
+                "total": 1467
+              }
+            },
+            "adjusted": {
+              "line": {
+                "hit": 13,
+                "total": 13
+              },
+              "branch": {
+                "hit": 36,
+                "total": 36
+              },
+              "expr": {
+                "hit": 82,
+                "total": 107
+              },
+              "toggle_0_to_1": {
+                "hit": 1365,
+                "total": 1425
+              },
+              "toggle_1_to_0": {
+                "hit": 1362,
+                "total": 1425
+              }
+            },
+            "exclusions": 84,
+            "unresolved": 148
+          },
+          "tm_ingress_admission": {
+            "raw": {
+              "line": {
+                "hit": 25,
+                "total": 25
+              },
+              "branch": {
+                "hit": 45,
+                "total": 46
+              },
+              "expr": {
+                "hit": 125,
+                "total": 139
+              },
+              "toggle_0_to_1": {
+                "hit": 1170,
+                "total": 1324
+              },
+              "toggle_1_to_0": {
+                "hit": 1167,
+                "total": 1324
+              }
+            },
+            "adjusted": {
+              "line": {
+                "hit": 25,
+                "total": 25
+              },
+              "branch": {
+                "hit": 45,
+                "total": 45
+              },
+              "expr": {
+                "hit": 125,
+                "total": 138
+              },
+              "toggle_0_to_1": {
+                "hit": 1170,
+                "total": 1179
+              },
+              "toggle_1_to_0": {
+                "hit": 1167,
+                "total": 1179
+              }
+            },
+            "exclusions": 292,
+            "unresolved": 34
+          },
+          "tm_ingress_lane": {
+            "raw": {
+              "line": {
+                "hit": 38,
+                "total": 38
+              },
+              "branch": {
+                "hit": 152,
+                "total": 152
+              },
+              "expr": {
+                "hit": 488,
+                "total": 522
+              },
+              "toggle_0_to_1": {
+                "hit": 3937,
+                "total": 4126
+              },
+              "toggle_1_to_0": {
+                "hit": 3933,
+                "total": 4126
+              }
+            },
+            "adjusted": {
+              "line": {
+                "hit": 38,
+                "total": 38
+              },
+              "branch": {
+                "hit": 152,
+                "total": 152
+              },
+              "expr": {
+                "hit": 488,
+                "total": 522
+              },
+              "toggle_0_to_1": {
+                "hit": 3937,
+                "total": 4006
+              },
+              "toggle_1_to_0": {
+                "hit": 3933,
+                "total": 4006
+              }
+            },
+            "exclusions": 240,
+            "unresolved": 176
+          },
+          "tm_packet_datapath": {
+            "raw": {
+              "line": {
+                "hit": 0,
+                "total": 0
+              },
+              "branch": {
+                "hit": 10,
+                "total": 10
+              },
+              "expr": {
+                "hit": 15,
+                "total": 15
+              },
+              "toggle_0_to_1": {
+                "hit": 2164,
+                "total": 2215
+              },
+              "toggle_1_to_0": {
+                "hit": 2151,
+                "total": 2215
+              }
+            },
+            "adjusted": {
+              "line": {
+                "hit": 0,
+                "total": 0
+              },
+              "branch": {
+                "hit": 10,
+                "total": 10
+              },
+              "expr": {
+                "hit": 15,
+                "total": 15
+              },
+              "toggle_0_to_1": {
+                "hit": 2164,
+                "total": 2197
+              },
+              "toggle_1_to_0": {
+                "hit": 2151,
+                "total": 2197
+              }
+            },
+            "exclusions": 36,
+            "unresolved": 79
+          },
+          "tm_packet_datapath_with_store": {
+            "raw": {
+              "line": {
+                "hit": 0,
+                "total": 0
+              },
+              "branch": {
+                "hit": 0,
+                "total": 0
+              },
+              "expr": {
+                "hit": 0,
+                "total": 0
+              },
+              "toggle_0_to_1": {
+                "hit": 2042,
+                "total": 2081
+              },
+              "toggle_1_to_0": {
+                "hit": 2029,
+                "total": 2081
+              }
+            },
+            "adjusted": {
+              "line": {
+                "hit": 0,
+                "total": 0
+              },
+              "branch": {
+                "hit": 0,
+                "total": 0
+              },
+              "expr": {
+                "hit": 0,
+                "total": 0
+              },
+              "toggle_0_to_1": {
+                "hit": 2042,
+                "total": 2072
+              },
+              "toggle_1_to_0": {
+                "hit": 2029,
+                "total": 2072
+              }
+            },
+            "exclusions": 18,
+            "unresolved": 73
+          }
+        },
+        "top_unresolved_families": [
+          {
+            "module": "tm_ingress",
+            "signal": "final_write[].metadata.length[]",
+            "kind": "toggle",
+            "points": 32
+          },
+          {
+            "module": "tm_ingress_lane",
+            "signal": "final_write.metadata.length[]",
+            "kind": "toggle",
+            "points": 32
+          },
+          {
+            "module": "tm_packet_datapath",
+            "signal": "egress[].length[]",
+            "kind": "toggle",
+            "points": 32
+          },
+          {
+            "module": "tm_packet_datapath_with_store",
+            "signal": "egress[].length[]",
+            "kind": "toggle",
+            "points": 32
+          },
+          {
+            "module": "tm_ingress",
+            "signal": "publication.metadata.length[]",
+            "kind": "toggle",
+            "points": 16
+          },
+          {
+            "module": "tm_ingress",
+            "signal": "publication_q.metadata.length[]",
+            "kind": "toggle",
+            "points": 16
+          },
+          {
+            "module": "tm_ingress",
+            "signal": "final_record.metadata.length[]",
+            "kind": "toggle",
+            "points": 16
+          },
+          {
+            "module": "tm_packet_datapath",
+            "signal": "publication.metadata.length[]",
+            "kind": "toggle",
+            "points": 16
+          },
+          {
+            "module": "tm_packet_datapath_with_store",
+            "signal": "publication.metadata.length[]",
+            "kind": "toggle",
+            "points": 16
+          },
+          {
+            "module": "tm_ingress",
+            "signal": "cleanup[].remaining[]",
+            "kind": "toggle",
+            "points": 12
+          }
+        ]
+      },
+      {
+        "artifact": 17976075424,
+        "sources": [
+          {
+            "dv_revision": "b4c7b09cd533b571f7c04ef55a19ed01d9262d0c",
+            "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+            "effective_tree": "8266e0fc6581292b1486c3eb8ee390d6010ff08f",
+            "run": "51048635302",
+            "baselines": 128
+          },
+          {
+            "dv_revision": "7f903549a503f482bb0b94ac4798432fbe974b64",
+            "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+            "effective_tree": "52d729b49b41baab239d8d97d3aa5c8d42b72a7c",
+            "run": "51140730204",
+            "baselines": 1
+          }
+        ],
+        "profile": "small",
+        "latency": 2,
+        "point_population": 23769,
+        "changed_point_population": 0,
+        "lost_hits": 0,
+        "unresolved": 510,
+        "ranked_artifact_path": "runs/tm20-native-archive/store-small-2-native-review/points.json",
+        "position_exclusions": [
+          {
+            "line": "101",
+            "direction": "0->1",
+            "points": 6
+          },
+          {
+            "line": "101",
+            "direction": "1->0",
+            "points": 6
+          },
+          {
+            "line": "73",
+            "direction": "0->1",
+            "points": 24
+          },
+          {
+            "line": "73",
+            "direction": "1->0",
+            "points": 24
+          },
+          {
+            "line": "78",
+            "direction": "0->1",
+            "points": 6
+          },
+          {
+            "line": "78",
+            "direction": "1->0",
+            "points": 6
+          },
+          {
+            "line": "82",
+            "direction": "0->1",
+            "points": 6
+          },
+          {
+            "line": "82",
+            "direction": "1->0",
+            "points": 6
+          }
+        ],
+        "module_totals": {
+          "tm_ingress": {
+            "raw": {
+              "line": {
+                "hit": 13,
+                "total": 13
+              },
+              "branch": {
+                "hit": 36,
+                "total": 36
+              },
+              "expr": {
+                "hit": 82,
+                "total": 107
+              },
+              "toggle_0_to_1": {
+                "hit": 1365,
+                "total": 1467
+              },
+              "toggle_1_to_0": {
+                "hit": 1362,
+                "total": 1467
+              }
+            },
+            "adjusted": {
+              "line": {
+                "hit": 13,
+                "total": 13
+              },
+              "branch": {
+                "hit": 36,
+                "total": 36
+              },
+              "expr": {
+                "hit": 82,
+                "total": 107
+              },
+              "toggle_0_to_1": {
+                "hit": 1365,
+                "total": 1425
+              },
+              "toggle_1_to_0": {
+                "hit": 1362,
+                "total": 1425
+              }
+            },
+            "exclusions": 84,
+            "unresolved": 148
+          },
+          "tm_ingress_admission": {
+            "raw": {
+              "line": {
+                "hit": 25,
+                "total": 25
+              },
+              "branch": {
+                "hit": 45,
+                "total": 46
+              },
+              "expr": {
+                "hit": 125,
+                "total": 139
+              },
+              "toggle_0_to_1": {
+                "hit": 1170,
+                "total": 1324
+              },
+              "toggle_1_to_0": {
+                "hit": 1167,
+                "total": 1324
+              }
+            },
+            "adjusted": {
+              "line": {
+                "hit": 25,
+                "total": 25
+              },
+              "branch": {
+                "hit": 45,
+                "total": 45
+              },
+              "expr": {
+                "hit": 125,
+                "total": 138
+              },
+              "toggle_0_to_1": {
+                "hit": 1170,
+                "total": 1179
+              },
+              "toggle_1_to_0": {
+                "hit": 1167,
+                "total": 1179
+              }
+            },
+            "exclusions": 292,
+            "unresolved": 34
+          },
+          "tm_ingress_lane": {
+            "raw": {
+              "line": {
+                "hit": 38,
+                "total": 38
+              },
+              "branch": {
+                "hit": 152,
+                "total": 152
+              },
+              "expr": {
+                "hit": 488,
+                "total": 522
+              },
+              "toggle_0_to_1": {
+                "hit": 3937,
+                "total": 4126
+              },
+              "toggle_1_to_0": {
+                "hit": 3933,
+                "total": 4126
+              }
+            },
+            "adjusted": {
+              "line": {
+                "hit": 38,
+                "total": 38
+              },
+              "branch": {
+                "hit": 152,
+                "total": 152
+              },
+              "expr": {
+                "hit": 488,
+                "total": 522
+              },
+              "toggle_0_to_1": {
+                "hit": 3937,
+                "total": 4006
+              },
+              "toggle_1_to_0": {
+                "hit": 3933,
+                "total": 4006
+              }
+            },
+            "exclusions": 240,
+            "unresolved": 176
+          },
+          "tm_packet_datapath": {
+            "raw": {
+              "line": {
+                "hit": 0,
+                "total": 0
+              },
+              "branch": {
+                "hit": 10,
+                "total": 10
+              },
+              "expr": {
+                "hit": 15,
+                "total": 15
+              },
+              "toggle_0_to_1": {
+                "hit": 2164,
+                "total": 2215
+              },
+              "toggle_1_to_0": {
+                "hit": 2151,
+                "total": 2215
+              }
+            },
+            "adjusted": {
+              "line": {
+                "hit": 0,
+                "total": 0
+              },
+              "branch": {
+                "hit": 10,
+                "total": 10
+              },
+              "expr": {
+                "hit": 15,
+                "total": 15
+              },
+              "toggle_0_to_1": {
+                "hit": 2164,
+                "total": 2197
+              },
+              "toggle_1_to_0": {
+                "hit": 2151,
+                "total": 2197
+              }
+            },
+            "exclusions": 36,
+            "unresolved": 79
+          },
+          "tm_packet_datapath_with_store": {
+            "raw": {
+              "line": {
+                "hit": 0,
+                "total": 0
+              },
+              "branch": {
+                "hit": 0,
+                "total": 0
+              },
+              "expr": {
+                "hit": 0,
+                "total": 0
+              },
+              "toggle_0_to_1": {
+                "hit": 2042,
+                "total": 2081
+              },
+              "toggle_1_to_0": {
+                "hit": 2029,
+                "total": 2081
+              }
+            },
+            "adjusted": {
+              "line": {
+                "hit": 0,
+                "total": 0
+              },
+              "branch": {
+                "hit": 0,
+                "total": 0
+              },
+              "expr": {
+                "hit": 0,
+                "total": 0
+              },
+              "toggle_0_to_1": {
+                "hit": 2042,
+                "total": 2072
+              },
+              "toggle_1_to_0": {
+                "hit": 2029,
+                "total": 2072
+              }
+            },
+            "exclusions": 18,
+            "unresolved": 73
+          }
+        },
+        "top_unresolved_families": [
+          {
+            "module": "tm_ingress",
+            "signal": "final_write[].metadata.length[]",
+            "kind": "toggle",
+            "points": 32
+          },
+          {
+            "module": "tm_ingress_lane",
+            "signal": "final_write.metadata.length[]",
+            "kind": "toggle",
+            "points": 32
+          },
+          {
+            "module": "tm_packet_datapath",
+            "signal": "egress[].length[]",
+            "kind": "toggle",
+            "points": 32
+          },
+          {
+            "module": "tm_packet_datapath_with_store",
+            "signal": "egress[].length[]",
+            "kind": "toggle",
+            "points": 32
+          },
+          {
+            "module": "tm_ingress",
+            "signal": "publication.metadata.length[]",
+            "kind": "toggle",
+            "points": 16
+          },
+          {
+            "module": "tm_ingress",
+            "signal": "publication_q.metadata.length[]",
+            "kind": "toggle",
+            "points": 16
+          },
+          {
+            "module": "tm_ingress",
+            "signal": "final_record.metadata.length[]",
+            "kind": "toggle",
+            "points": 16
+          },
+          {
+            "module": "tm_packet_datapath",
+            "signal": "publication.metadata.length[]",
+            "kind": "toggle",
+            "points": 16
+          },
+          {
+            "module": "tm_packet_datapath_with_store",
+            "signal": "publication.metadata.length[]",
+            "kind": "toggle",
+            "points": 16
+          },
+          {
+            "module": "tm_ingress",
+            "signal": "cleanup[].remaining[]",
+            "kind": "toggle",
+            "points": 12
+          }
+        ]
+      }
     ]
+  },
+  "functional_with_component_composition": {
+    "run": 52108168344,
+    "baseline_run": 51047671218,
+    "extension_run": 52063249850,
+    "configurations": {
+      "standalone-primary-l0": {
+        "dv_revision": "f0914626e1d619a804f7d645c87ade118f644729",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "c54a12c88587ec0801c2cdc343cae9af16ee7123",
+        "artifact": 17975558422,
+        "inputs": 138,
+        "execution": "PASS",
+        "coverage": "HOLD",
+        "measurements": {
+          "D": {
+            "raw_required": 296,
+            "raw_missing": 20,
+            "applicable_required": 277,
+            "applicable_missing": 1
+          },
+          "R": {
+            "raw_required": 350,
+            "raw_missing": 2,
+            "applicable_required": 348,
+            "applicable_missing": 0
+          },
+          "C": {
+            "raw_required": 1017,
+            "raw_missing": 11,
+            "applicable_required": 1006,
+            "applicable_missing": 0
+          }
+        },
+        "open_identities": {
+          "D": [
+            "BASELINE/status_completion 8,2,0,0"
+          ],
+          "R": [],
+          "C": []
+        }
+      },
+      "pools-primary-l0": {
+        "dv_revision": "f0914626e1d619a804f7d645c87ade118f644729",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "c54a12c88587ec0801c2cdc343cae9af16ee7123",
+        "artifact": 17975488059,
+        "inputs": 138,
+        "execution": "PASS",
+        "coverage": "HOLD",
+        "measurements": {
+          "D": {
+            "raw_required": 296,
+            "raw_missing": 20,
+            "applicable_required": 277,
+            "applicable_missing": 1
+          },
+          "R": {
+            "raw_required": 350,
+            "raw_missing": 2,
+            "applicable_required": 348,
+            "applicable_missing": 0
+          },
+          "C": {
+            "raw_required": 1017,
+            "raw_missing": 11,
+            "applicable_required": 1006,
+            "applicable_missing": 0
+          }
+        },
+        "open_identities": {
+          "D": [
+            "BASELINE/status_completion 8,2,0,0"
+          ],
+          "R": [],
+          "C": []
+        }
+      },
+      "pools-small-l0": {
+        "dv_revision": "f0914626e1d619a804f7d645c87ade118f644729",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "c54a12c88587ec0801c2cdc343cae9af16ee7123",
+        "artifact": 17975123402,
+        "inputs": 135,
+        "execution": "PASS",
+        "coverage": "HOLD",
+        "measurements": {
+          "D": {
+            "raw_required": 249,
+            "raw_missing": 19,
+            "applicable_required": 232,
+            "applicable_missing": 2
+          },
+          "R": {
+            "raw_required": 223,
+            "raw_missing": 2,
+            "applicable_required": 221,
+            "applicable_missing": 0
+          },
+          "C": {
+            "raw_required": 674,
+            "raw_missing": 9,
+            "applicable_required": 665,
+            "applicable_missing": 0
+          }
+        },
+        "open_identities": {
+          "D": [
+            "CAP-STAGE-STATUS/status_full_exchange",
+            "CAP-STAGE-STATUS/status_full_hold"
+          ],
+          "R": [],
+          "C": []
+        }
+      },
+      "standalone-small-l0": {
+        "dv_revision": "f0914626e1d619a804f7d645c87ade118f644729",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "c54a12c88587ec0801c2cdc343cae9af16ee7123",
+        "artifact": 17975038866,
+        "inputs": 135,
+        "execution": "PASS",
+        "coverage": "HOLD",
+        "measurements": {
+          "D": {
+            "raw_required": 249,
+            "raw_missing": 19,
+            "applicable_required": 232,
+            "applicable_missing": 2
+          },
+          "R": {
+            "raw_required": 223,
+            "raw_missing": 2,
+            "applicable_required": 221,
+            "applicable_missing": 0
+          },
+          "C": {
+            "raw_required": 674,
+            "raw_missing": 9,
+            "applicable_required": 665,
+            "applicable_missing": 0
+          }
+        },
+        "open_identities": {
+          "D": [
+            "CAP-STAGE-STATUS/status_full_exchange",
+            "CAP-STAGE-STATUS/status_full_hold"
+          ],
+          "R": [],
+          "C": []
+        }
+      }
+    },
+    "component_composition_run": 52107712492,
+    "format_reset_run": 52065513363,
+    "turnover_run": 52105487133
   }
 }
