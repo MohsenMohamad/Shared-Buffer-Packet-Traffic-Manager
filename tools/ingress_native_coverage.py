@@ -330,8 +330,8 @@ def review(database, artifact, parameters):
     return len(unresolved)
 
 
-def read_archive(directory, parameters, extension):
-    from multi_egress_ingress import cases, NATIVE_CONFIGURATION, REGISTRY
+def read_archive(directory, parameters, workload):
+    from multi_egress_ingress import cases, REGISTRY
 
     config = f"store-{parameters['profile']}-l{parameters['latency']}"
     binding_path, = directory.rglob('candidate-identity/manifest.json')
@@ -347,7 +347,7 @@ def read_archive(directory, parameters, extension):
             not re.fullmatch(r'[0-9a-f]{40}', binding['effective_tree']) or archive_review['parameters'] != parameters):
         raise ValueError(f'Native source identity mismatch in {directory.name}')
     registry = json.loads((Path(__file__).resolve().parents[1] / REGISTRY).read_text())
-    args = SimpleNamespace(workload=NATIVE_CONFIGURATION if extension else None, seed=None, directed=False,
+    args = SimpleNamespace(workload=workload, seed=None, directed=False,
                            smoke=False, performance=False, supplemental_performance=False, native_coverage=False)
     expected = {}
     for workload, seed, edges, replay in cases(args, registry, 'store', parameters['profile']):
@@ -388,22 +388,29 @@ def read_archive(directory, parameters, extension):
     return {**{key: binding[key] for key in identity}, 'run': directory.name, 'baselines': len(baselines)}, points
 
 
-def merge_archives(baseline, extension, output, parameters):
-    left, original = read_archive(baseline, parameters, extension=False)
-    right, additional = read_archive(extension, parameters, extension=True)
-    if left['run'] == right['run'] or original.keys() != additional.keys() or not original:
+def merge_archives(baseline, extension, output, parameters, pressure=None):
+    from multi_egress_ingress import NATIVE_CONFIGURATION, NATIVE_CREDIT_PRESSURE
+
+    inputs = [(baseline, None), (extension, NATIVE_CONFIGURATION)]
+    if pressure:
+        inputs.append((pressure, NATIVE_CREDIT_PRESSURE))
+    sources, observations = zip(*(read_archive(directory, parameters, workload) for directory, workload in inputs))
+    original = observations[0]
+    if (len({row['run'] for row in sources}) != len(sources) or not original or
+            any(points.keys() != original.keys() for points in observations[1:])):
         raise ValueError('Native archives have duplicate runs or different point populations')
+    merged = {key: sum(points[key] for points in observations) for key in original}
     output.mkdir(parents=True)
     database = output / 'combined.dat'
     with database.open('w') as stream:
         stream.write('# SystemC::Coverage-3\n')
-        for key, count in original.items():
-            stream.write(f"C '{key}' {count + additional[key]}\n")
+        for key, count in merged.items():
+            stream.write(f"C '{key}' {count}\n")
     missing = review(database, output / 'points.json', parameters)
     (output / 'merge-summary.json').write_text(json.dumps({
-        'sources': [left, right], 'parameters': parameters, 'point_population': len(original),
+        'sources': sources, 'parameters': parameters, 'point_population': len(original),
         'changed_point_population': 0, 'lost_hits': 0,
-        'new_hits': sum(count == 0 and additional[key] > 0 for key, count in original.items()),
+        'new_hits': sum(count == 0 and merged[key] > 0 for key, count in original.items()),
         'unexplained_points': missing, 'native_coverage': 'FAIL' if missing else 'PASS',
     }, indent=2) + '\n')
     print(f'Native archive merged for {parameters["profile"]}/L={parameters["latency"]}: {missing} unexplained points')
@@ -413,6 +420,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description='Merge two checked native ingress archives')
     parser.add_argument('--baseline', type=Path, required=True)
     parser.add_argument('--extension', type=Path, required=True)
+    parser.add_argument('--pressure', type=Path)
     parser.add_argument('--profile', choices=('small', 'primary'), required=True)
     parser.add_argument('--latency', type=int, choices=(1, 2), required=True)
     parser.add_argument('--rtl', required=True)
@@ -420,4 +428,4 @@ if __name__ == '__main__':
     args = parser.parse_args()
     merge_archives(args.baseline, args.extension, args.output, {
         'profile': args.profile, 'latency': args.latency, 'boundary': 'store', 'production_revision': args.rtl,
-    })
+    }, pressure=args.pressure)

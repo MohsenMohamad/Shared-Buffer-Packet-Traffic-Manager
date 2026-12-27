@@ -299,6 +299,13 @@ class PolicyTests(unittest.TestCase):
                 request('workflow_dispatch', {'inputs': dict(inputs, ci_tier=choice)}, None)
         with self.assertRaises(ValueError):
             request('workflow_dispatch', {'inputs': dict(inputs, ingress_native_configuration_only=True)}, None)
+        for selection_input in ('credit-pressure', '51048635302:51140730204:52141227741'):
+            focused = plan('workflow_dispatch', {'inputs': dict(inputs, ingress_observation_run=selection_input)},
+                           None, None, ROOT)
+            self.assertEqual(focused['block_gates'], selection['block_gates'])
+            self.assertEqual(focused['ingress_native_archive'], selection_input)
+        with self.assertRaisesRegex(ValueError, 'distinct'):
+            request('workflow_dispatch', {'inputs': dict(inputs, ingress_observation_run='1:2:1')}, None)
 
     def test_scoped_directed_ingress_selection_uses_every_configuration(self):
         event = {'inputs': {'ci_tier': 'ingress-simulation', 'ingress_observation_run': 'directed'}}

@@ -466,9 +466,11 @@ jobs:
           INGRESS_CLOSURE_DIRECTED: ${{ inputs.ingress-closure-directed }}
         run: |
           profile_latency=${INGRESS_GATE#ingress-native-}
-          if [[ -z "$NATIVE_ARCHIVE" ]]; then
+          if [[ -z "$NATIVE_ARCHIVE" || "$NATIVE_ARCHIVE" == credit-pressure ]]; then
             workload=""
-            if [[ "$NATIVE_CONFIGURATION_ONLY" == true ]]; then
+            if [[ "$NATIVE_ARCHIVE" == credit-pressure ]]; then
+              workload="--workload native_credit_pressure --timeout 300"
+            elif [[ "$NATIVE_CONFIGURATION_ONLY" == true ]]; then
               workload="--workload native_configuration"
             elif [[ "$INGRESS_CLOSURE_DIRECTED" == true ]]; then
               workload="--closure-directed"
@@ -476,11 +478,16 @@ jobs:
             make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="--candidate-revision $TM20_CANDIDATE --boundary store --profile ${profile_latency%-*} --latency ${profile_latency##*-} --native-coverage $workload"
             exit
           fi
-          [[ "$NATIVE_ARCHIVE" =~ ^[1-9][0-9]*:[1-9][0-9]*$ ]]
-          IFS=: read -r baseline extension <<< "$NATIVE_ARCHIVE"
-          test "$baseline" != "$extension"
+          [[ "$NATIVE_ARCHIVE" =~ ^[1-9][0-9]*:[1-9][0-9]*(:[1-9][0-9]*)?$ ]]
+          IFS=: read -r baseline extension pressure <<< "$NATIVE_ARCHIVE"
+          archives=("$baseline" "$extension")
+          optional_pressure=()
+          if [[ -n "$pressure" ]]; then
+            archives+=("$pressure")
+            optional_pressure=(--pressure ".build/ingress-native-archives/$pressure")
+          fi
           mkdir -p .build/ingress-native-archives
-          for run in "$baseline" "$extension"; do
+          for run in "${archives[@]}"; do
             revision=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" --jq \
               'select(.path == ".github/workflows/toolchain.yml" and .event == "workflow_dispatch" and .status == "completed") | .head_sha')
             [[ "$revision" =~ ^[0-9a-f]{40}$ ]]
@@ -489,6 +496,7 @@ jobs:
           done
           python3 tools/ingress_native_coverage.py \
             --baseline ".build/ingress-native-archives/$baseline" --extension ".build/ingress-native-archives/$extension" \
+            "${optional_pressure[@]}" \
             --profile "${profile_latency%-*}" --latency "${profile_latency##*-}" --rtl "$TM20_CANDIDATE" \
             --output ".build/runs/tm20-native-archive/store-$profile_latency-native-review"
 

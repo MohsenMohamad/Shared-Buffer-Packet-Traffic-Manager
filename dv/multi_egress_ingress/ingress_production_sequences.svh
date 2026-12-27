@@ -930,10 +930,47 @@
         endtask
     endclass
 
+    class ingress_native_credit_pressure extends ingress_targeted_workload;
+        function new(string name = "ingress_native_credit_pressure");
+            super.new(name);
+        endfunction
+
+        task body();
+            ingress_ecn_plan plan = new;
+            int queues[$];
+            int frame_index;
+            if (ports == 2)
+                queues = '{0};
+            else
+                queues = '{8, 10, 11, 12, 14, 15};
+            plan.tag_seed = 16'h2ef3;
+            plan.payload_seed = 32'h7a620ca5;
+            begin_targets();
+            foreach (queues[i]) begin
+                int qid = queues[i];
+                int remaining = capacity;
+                int cells_per_frame = max_frame / 64;
+                while (remaining != 0) begin
+                    int cells = remaining >= cells_per_frame ? cells_per_frame : remaining;
+                    send_tail(qid % ports, 0, 64 * cells, plan, frame_index++, 0, qid);
+                    remaining -= cells;
+                end
+                sample_edge();
+                if (int'(observed.pins.old.pool.held[qid]) != capacity || observed.pins.old.pool.unreserved != 0)
+                    `uvm_fatal("NATIVE_CREDIT_PRESSURE", "The blocked queue did not hold the complete cell pool")
+                stop_when_drained(8 * capacity + 128);
+            end
+        endtask
+    endclass
+
     function automatic ingress_targeted_workload targeted_ingress(string name);
         case (name)
             "native_configuration": begin
                 ingress_native_configuration seq = new;
+                return seq;
+            end
+            "native_credit_pressure": begin
+                ingress_native_credit_pressure seq = new;
                 return seq;
             end
             "mutation_idle_disabled", "mutation_idle_run", "mutation_reject_only", "mutation_cursor_last": begin
