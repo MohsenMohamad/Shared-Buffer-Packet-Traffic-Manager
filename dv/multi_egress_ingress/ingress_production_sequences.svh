@@ -252,6 +252,25 @@
         endtask
     endclass
 
+    class ingress_shutdown_hold extends ingress_targeted_workload;
+        function new(string name = "ingress_shutdown_hold");
+            super.new(name);
+        endfunction
+
+        task body();
+            ingress_ecn_plan plan = new;
+            plan.tag_seed = 16'h724c;
+            plan.payload_seed = 32'ha5190d68;
+            begin_targets();
+            sample_edge();
+            send_tail(0, 0, 60, plan, 0, 0, 0);
+            wait_old_owner(0, plan.tag_seed, 0);
+            repeat (4)
+                sample_edge();
+            stop_when_drained(96);
+        endtask
+    endclass
+
     class ingress_ecn_sample_edge extends ingress_targeted_workload;
         function new(string name = "ingress_ecn_sample_edge");
             super.new(name);
@@ -605,6 +624,10 @@
             end
             "ecn_credit_overlap", "ecn_credit_neighbor": begin
                 ingress_ecn_sample_edge seq = new;
+                return seq;
+            end
+            "shutdown_hold": begin
+                ingress_shutdown_hold seq = new;
                 return seq;
             end
             "multicell_release": begin

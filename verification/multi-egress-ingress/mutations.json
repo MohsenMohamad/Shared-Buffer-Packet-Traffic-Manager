@@ -270,5 +270,15 @@
     "detector": "PUBLICATION",
     "edge": 15,
     "trigger": "The first ECT frame publishes with held=1 and threshold=2. On the same edge a one-cell admission raises that queue to held=2. The neighbor admits to another queue so the old and new credit of the publishing queue agree."
+  },
+  "idle-with-live-pool-ownership": {
+    "path": "rtl/multi_egress/tm_packet_datapath.sv",
+    "before": "assign idle = initialized && rx_idle &&\n        pool_unreserved == cell_count_t'(N_CELL) && pool_free_desc == desc_count_t'(N_DESC);",
+    "after": "assign idle = initialized && rx_idle;",
+    "workload": "shutdown_hold",
+    "neighbor": "mutation_reject_only",
+    "detector": "SHUTDOWN_ACCOUNTING",
+    "edge": 16,
+    "trigger": "The ingress final disposition has left on edge 16 while the egress is held and the one-cell packet still owns its descriptor and credit. The rejected-only neighbor never takes ownership."
   }
 }

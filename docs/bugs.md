@@ -423,3 +423,13 @@ addresses. The new witnesses check same-queue singleton replacement and
 simultaneous append, TX lookup and abort lookup with distinct addresses.
 The independent packet, transport and ingress scoreboards still check
 ordering, link data and delivery. See the [coverage registry](../dv/ingress_preparation/coverage-registry.md).
+
+## TM20 live drain polling needed a physical idle check
+
+The stimulus polled the DUT's idle output to end an epoch. The end-of-run
+scoreboards checked for remaining ownership. They could not distinguish
+a false idle advertisement from a later shutdown consequence on the
+first incorrect edge. The production scoreboard now checks an asserted
+idle output against the independent ownership ledger before the source
+acts on it. The focused witness holds egress while the ingress status
+drains and uses rejected-only traffic as its legal neighbor.

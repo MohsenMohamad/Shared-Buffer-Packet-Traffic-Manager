@@ -14,6 +14,7 @@ package ingress_candidate_test_pkg;
     `include "ingress_production_bins.svh"
 
     class ingress_candidate_scoreboard extends ingress_scoreboard;
+        virtual ingress_stream_if stream_sample;
         int clean_trace;
         int censored_trace;
         int older_final_writes_during_drain;
@@ -61,6 +62,13 @@ package ingress_candidate_test_pkg;
                     `uvm_fatal("MUTATION_STIMULUS", "Public ingress stimulus differs before the intended detector")
             end
             super.write(item);
+            if (!matched_alarm && stream_sample != null && current.rst_n && current.settled.running &&
+                stream_sample.drained && !oracle.idle()) begin
+                if (cfg.expected_alarm != "SHUTDOWN_ACCOUNTING" || current.pre_edge != cfg.alarm_edge)
+                    `uvm_fatal("SHUTDOWN_ACCOUNTING", $sformatf("Idle with live ownership at edge %0d", current.pre_edge))
+                oracle.check(0, "SHUTDOWN_ACCOUNTING");
+                matched_alarm = 1;
+            end
             write_lane = int'(current.write_grant.ingress_port);
             if (current.write_accept && current.write_grant.final_cell &&
                 current.old.draining[write_lane] && current.discard[write_lane] && current.pop[write_lane])
@@ -147,6 +155,8 @@ package ingress_candidate_test_pkg;
             end
             void'(uvm_config_db #(bit)::get(this, "", "component_boundary", component_boundary));
             if (!component_boundary) begin
+                if (!uvm_config_db #(virtual ingress_stream_if)::get(this, "", "streams", scoreboard.stream_sample))
+                    `uvm_fatal("SHUTDOWN_ACCOUNTING", "Missing physical idle observation")
                 packet_monitor = ingress_packet_monitor::type_id::create("packet_monitor", this);
                 packet_checker = new("packet_checker", this);
                 if (observed_bins != null &&

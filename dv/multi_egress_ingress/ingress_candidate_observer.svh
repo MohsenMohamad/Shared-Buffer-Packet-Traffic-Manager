@@ -421,6 +421,7 @@
             trace.pins = pre;
             trace.settled = sample_state();
             trace.settled_edge = edge_number;
+            stream.drained = idle;
             trace.rst_n = rst_n;
             if (!stream.reset_assertion)
                 trace.clk = 1;
@@ -428,7 +429,6 @@
             trace.clk = 0;
             clk = 0;
             edge_number++;
-            stream.drained = idle;
             stream.answered_id = stream.request_id;
         end
     end
