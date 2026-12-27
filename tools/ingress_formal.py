@@ -22,6 +22,7 @@ PROPERTY_GROUP = {
     'tx-due-configured': 36,
     'tx-read-configured': 37,
     'receiving-physical-count': 38,
+    'tx-configured-witness': 39,
 }
 TOP = 'ingress_production_formal'
 HARNESS = f'formal/multi_egress_ingress/{TOP}.sv'

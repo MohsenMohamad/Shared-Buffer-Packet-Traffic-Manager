@@ -32,7 +32,8 @@ is used. The profile, latency, proof mode and depth appear in each manifest.
 | descriptor-pool-population | On the actual descriptor pool, advertised free count equals bitmap population, and ranks name distinct old-free IDs with no return bypass. The caller must commit at most the old bitmap population and return distinct pre-edge owned IDs. The composed allocate and descriptor partitions own those preconditions. |
 | tx | Actual issue and due routing, physical slot updates, earliest presentation, holds and acceptance-qualified returns. |
 | tx-due-route | Actual RAM issue and fixed-latency due route, including the physical capture destination and sampled payload bus. Slot ownership and accepted retirement remain composed obligations. |
-| tx-due-configured and tx-read-configured | The due-route and read-service checks with legal scheduler and shaping configuration exposed. Covers require issue under pure DRR and shaped strict DRR. |
+| tx-due-configured and tx-read-configured | The due-route and read-service safety checks with legal scheduler and shaping configuration exposed. |
+| tx-configured-witness | Primary reachability search with public three-cell frames, full token buckets, pure or strict DRR, and optional reset after a read issue. Uses the same due-route and read-service cover predicates. Accepted ingress beats alone advance the source. |
 | control | Capture/stage bounds, no bypass service, empty stage pointer consistency and publication delay. |
 
 These groups retain separate BMC, prove and cover outcomes. The prefix checks actual decisions. It does not establish mandatory service

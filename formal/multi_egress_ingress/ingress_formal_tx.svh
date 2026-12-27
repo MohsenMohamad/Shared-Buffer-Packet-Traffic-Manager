@@ -1,4 +1,50 @@
-    if (CHECK_GROUP inside {26, 37}) begin : g_tx_read_service
+    if (CHECK_GROUP == 39) begin : g_tx_cover_witness
+        // Limit only the reachability search. The configured safety proofs
+        // retain arbitrary contract-legal traffic, stalls, resets and policies.
+        logic [1:0] startup = 0;
+        logic cancel_after_issue = 0;
+        localparam tm_scheduler_pkg::bucket_config_t SHAPED =
+            '{enabled: 1'b1, rate: 20'(MAX_RATE), capacity: 16'(MAX_FRAME_BYTES)};
+
+        always @(posedge clk) begin
+            if (startup < 2)
+                startup <= startup + 1'b1;
+            if (rst_n && witness[0] && ram_read.enable)
+                cancel_after_issue <= 1;
+            assume (rst_n == (startup == 2 && !cancel_after_issue));
+            assume (run_enable == rst_n && !dynamic_policy && &egress_ready && ram_data == '0);
+        end
+        for (genvar q = 0; q < N_Q; q++) begin : g_queue
+            always @(posedge clk) begin
+                assume (policy[q] == admission_policy_t'{limit: cell_count_t'(N_CELL), ecn_threshold: 1, default: 0});
+                assume (queue_config[q] == tm_scheduler_pkg::queue_schedule_t'{quantum: 13'd192, bucket: SHAPED});
+            end
+        end
+        for (genvar lane = 0; lane < N_RX; lane++) begin : g_lane
+            logic [4:0] beat_index;
+            ingress_t next_beat;
+            always @(posedge clk or negedge rst_n)
+                if (!rst_n)
+                    beat_index <= '0;
+                else if (ingress[lane].valid && ingress_ready[lane])
+                    beat_index <= beat_index + 1'b1;
+            always_comb begin
+                next_beat = '0;
+                if (active && beat_index < 24) begin
+                    next_beat.valid = 1;
+                    next_beat.beat = '{64'b0, 8'hff, beat_index == 23};
+                    next_beat.metadata = '{16'd192, 8'(lane), 8'b0, 16'(lane), 2'b0};
+                end
+            end
+            always @(posedge clk) begin
+                assume (ingress[lane] == next_beat);
+                assume (port_config[lane] == tm_scheduler_pkg::port_schedule_t'{
+                    mode: witness[1] ? PURE_DRR : STRICT_DRR, strict_class: 0, bucket: SHAPED});
+            end
+        end
+    end
+
+    if (CHECK_GROUP inside {26, 37, 39}) begin : g_tx_read_service
         import tm_memory_tx_pkg::*;
         wire tx_issue_t issued = dut.pooled.system.issue;
         wire [N_TX-1:0] eligible = dut.pooled.system.controller.eligible;
@@ -50,7 +96,7 @@
         end
     end
 
-    if (CHECK_GROUP inside {5, 25, 36}) begin : g_composed_tx
+    if (CHECK_GROUP inside {5, 25, 36, 39}) begin : g_composed_tx
         import tm_memory_tx_pkg::*;
         typedef struct packed {
             bit valid;
@@ -89,7 +135,7 @@
             end
         end
 
-        if (CHECK_GROUP inside {25, 36}) begin : g_due_destination
+        if (CHECK_GROUP inside {25, 36, 39}) begin : g_due_destination
             for (genvar p = 0; p < N_TX; p++) begin : g_lane
                 for (genvar s = 0; s < DATA_SLOTS; s++) begin : g_slot
                     always @(posedge clk) if (history && rst_n)
@@ -100,7 +146,7 @@
             end
         end
 
-        if (CHECK_GROUP == 36) begin : g_check_configured_traffic
+        if (CHECK_GROUP inside {36, 39}) begin : g_check_configured_traffic
             always @(posedge clk) if (history && rst_n && issue.enable) begin
                 c_issue_with_pure_drr: cover (port_config[issue.egress].mode == PURE_DRR);
                 c_issue_with_strict_shaping: cover (port_config[issue.egress].mode == STRICT_DRR &&

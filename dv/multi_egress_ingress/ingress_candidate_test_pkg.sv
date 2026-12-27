@@ -264,7 +264,7 @@ package ingress_candidate_test_pkg;
                     counts.statuses != rejected + workload.ports ||
                     (packet_checker != null && packet_checker.reference.delivered_packets != workload.ports))
                     `uvm_fatal("STATUS_METADATA_REUSE", "Raw rejected headers or their legal successors were lost")
-            end else if (cfg.workload_name == "status_depth_pressure") begin
+            end else if (cfg.workload_name inside {"status_depth_pressure", "status_full_pressure"}) begin
                 int expected = workload.ports + RX_DISPOSITION_DEPTH;
                 if (counts.frames != expected || counts.grants != workload.ports ||
                     counts.statuses != expected || counts.rejects != RX_DISPOSITION_DEPTH || counts.aborts != 0 ||

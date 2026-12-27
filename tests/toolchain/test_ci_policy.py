@@ -297,6 +297,10 @@ class PolicyTests(unittest.TestCase):
             f'ingress-formal-cleanupmark-{profile}-{latency}' for profile in ('primary', 'small') for latency in (1, 2)
         })
         self.assertEqual(selection['ingress_formal_focus'], 'physical-mark')
+        inputs['ingress_observation_run'] = 'tx-witness'
+        selection = plan('workflow_dispatch', {'inputs': inputs}, None, None, ROOT)
+        self.assertEqual(set(selection['block_gates']), {'ingress-formal-tx-primary-1', 'ingress-formal-tx-primary-2'})
+        self.assertEqual(selection['ingress_formal_focus'], 'tx-witness')
 
     def test_impact_from_complete_git_diff(self):
         with tempfile.TemporaryDirectory() as temp:

@@ -36,7 +36,7 @@ DIRECTED_CASES = ('length_sweep', 'abort_neighbor', 'abort_overlap', *REJECTED_D
 MUTATION_NEIGHBORS = ('mutation_idle_disabled', 'mutation_idle_run', 'mutation_reject_only', 'mutation_cursor_last',
                       'admission_rank_hole', 'admission_precedence')
 NATIVE_CONFIGURATION = 'native_configuration'
-CLOSURE_DIRECTED_CASES = ('status_depth_pressure', 'format_lifetime')
+CLOSURE_DIRECTED_CASES = ('status_depth_pressure', 'format_lifetime', 'status_full_pressure')
 SUPPLEMENTAL_PERFORMANCE = {
     'primary': ('perf-offset', 'perf-independent', 'perf-rotate', 'perf-stall',
                 'perf-incast-short', 'perf-incast-long', 'perf-queue-shape', 'perf-port-shape',
@@ -506,6 +506,8 @@ def main(argv=None):
     if args.formal:
         if args.property_group == 'drain-witness' and args.formal == 'prove':
             parser.error('The fixed drain trace is a bounded witness, not an unbounded proof')
+        if args.property_group == 'tx-configured-witness' and args.formal != 'cover':
+            parser.error('The configured TX witness uses a separate cover-only environment')
         if any((args.boundary, args.workload, args.seed, args.performance, args.supplemental_performance, args.native_coverage,
                               args.functional_comparison,
                 args.smoke, args.directed)) or args.formal_depth < 1:

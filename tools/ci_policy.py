@@ -30,7 +30,7 @@ INGRESS_MUTATION_SELECTIONS = {
     'receive': ('ingress-mutation-same-edge-capture-service', 'ingress-mutation-wrong-rejection-priority',
                 'ingress-mutation-partial-cell-byte-order'),
 }
-INGRESS_FORMAL_FOCUS = {'tx-configured': 'tx', 'physical-mark': 'cleanupmark'}
+INGRESS_FORMAL_FOCUS = {'tx-configured': 'tx', 'tx-witness': 'tx', 'physical-mark': 'cleanupmark'}
 
 
 def pr_revisions(event, root):
@@ -78,7 +78,7 @@ def request(name, event, paths):
         if archive_run:
             patterns = {'ingress-simulation': r'(?:[1-9][0-9]*(?::[1-9][0-9]*)?|directed)',
                         'ingress-native': r'[1-9][0-9]*:[1-9][0-9]*',
-                        'ingress-formal': r'(?:tx-configured|physical-mark)',
+                        'ingress-formal': r'(?:tx-configured|tx-witness|physical-mark)',
                         'ingress-mutations': r'(?:closeout|grants|write|receive)'}
             if (choice not in patterns or split_only or native_configuration or not isinstance(archive_run, str)
                     or not re.fullmatch(patterns[choice], archive_run)):
@@ -190,8 +190,9 @@ def plan(name, event, paths, revisions, root):
                 blocks = list(mutation_selection)
         if formal_focus:
             group = INGRESS_FORMAL_FOCUS[formal_focus]
+            profiles = ('primary',) if formal_focus == 'tx-witness' else ('primary', 'small')
             focused_gates = [f'ingress-formal-{group}-{profile}-{latency}'
-                             for profile in ('primary', 'small') for latency in (1, 2)]
+                             for profile in profiles for latency in (1, 2)]
             if not set(focused_gates) <= set(blocks):
                 raise ValueError('The requested focused ingress proof gates must be registered')
             blocks = focused_gates

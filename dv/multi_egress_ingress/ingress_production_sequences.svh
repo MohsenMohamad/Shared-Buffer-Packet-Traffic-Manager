@@ -71,30 +71,37 @@
 
         task body();
             ingress_ecn_plan good = new;
-            int watched_lane, required_depth, peak_depth, highest_insert, highest_pop;
-            bit saw_blocked_head;
+            int watched_lane, required_depth, peak_depth, highest_insert, highest_pop, first_length, sent;
+            bit saw_blocked_head, full_hold, full_exchange;
+            bit [RX_DISPOSITION_DEPTH:0] insert_at, pop_at;
+            bit full_case = workload_name == "status_full_pressure";
             watched_lane = ports - 1;
-            required_depth = ports == 4 ? 4 : 3;
+            required_depth = full_case ? (ports == 4 ? RX_DISPOSITION_DEPTH : 5) : (ports == 4 ? 4 : 3);
+            first_length = full_case ? 65 : 64;
             good.tag_seed = 16'h7db5;
             good.payload_seed = 32'h64a6cc19;
             begin_targets();
             sample_edge('0);
 
-            // All final cells become eligible together. The last physical lane
-            // waits behind the other old writes while younger rejects accumulate.
-            for (int beat = 0; beat < 8; beat++) begin
+            // In the full-ring case the last ingress must wait for two rounds
+            // of mandatory cell writes. During that wait it admits the rejects.
+            for (int beat = 0; beat < (first_length + 7) / 8; beat++) begin
                 for (int lane = 0; lane < ports; lane++)
-                    offers[lane] = wire_word(64, beat, good, lane, 0, lane * CLASS_COUNT);
+                    offers[lane] = wire_word(first_length, beat, good, lane, 0, lane * CLASS_COUNT);
                 sample_edge('0);
             end
-            for (int index = 0; index < RX_DISPOSITION_DEPTH; index++) begin
+            for (int attempt = 0; attempt < 3 * RX_DISPOSITION_DEPTH; attempt++) begin
                 edge_t observation;
                 int old_depth;
                 offers = '0;
-                offers[watched_lane] = wire_word(64, 0, good, ports + index, 0);
-                offers[watched_lane].metadata.destination = 8'hff;
-                offers[watched_lane].beat.last = 1;
-                sample_edge('0);
+                if (sent < RX_DISPOSITION_DEPTH) begin
+                    offers[watched_lane] = wire_word(64, 0, good, ports + sent, 0);
+                    offers[watched_lane].metadata.destination = 8'hff;
+                    offers[watched_lane].beat.last = 1;
+                end
+                drive(1, 1, 0, '0);
+                if (offers[watched_lane].valid && accepted[watched_lane])
+                    sent++;
                 observation = observed.pins;
                 old_depth = int'(observation.old.status_depth[watched_lane]);
                 if (old_depth > peak_depth)
@@ -104,14 +111,32 @@
                 if (observation.status_pop[watched_lane] && old_depth > highest_pop)
                     highest_pop = old_depth;
                 saw_blocked_head |= old_depth >= required_depth && !observation.status_pop[watched_lane];
+                if (old_depth <= RX_DISPOSITION_DEPTH) begin
+                    insert_at[old_depth] |= observation.status_insert[watched_lane];
+                    pop_at[old_depth] |= observation.status_pop[watched_lane];
+                end
+                if (old_depth == RX_DISPOSITION_DEPTH) begin
+                    full_hold |= !observation.status_insert[watched_lane] && !observation.status_pop[watched_lane] &&
+                        observation.old.capture_depth[watched_lane] != 0 && !observation.pop[watched_lane] &&
+                        !observation.old.assembling[watched_lane] && !observation.old.draining[watched_lane] &&
+                        !observation.old.cleanup_pending[watched_lane];
+                    full_exchange |= observation.status_insert[watched_lane] && observation.status_pop[watched_lane];
+                end
             end
+            if (sent != RX_DISPOSITION_DEPTH)
+                `uvm_fatal("STATUS_DEPTH_PRESSURE", "The source did not send every planned reject")
             offers = '0;
             stop_when_drained(160);
             if (highest_insert < required_depth || highest_pop < required_depth || !saw_blocked_head)
                 `uvm_fatal("STATUS_DEPTH_PRESSURE", $sformatf("Required depth %0d, peak %0d, insert %0d, pop %0d, hold %0b",
                             required_depth, peak_depth, highest_insert, highest_pop, saw_blocked_head))
-            `uvm_info("STATUS_DEPTH_PRESSURE", $sformatf("lane=%0d peak=%0d insert=%0d pop=%0d hold=%0b",
-                      watched_lane, peak_depth, highest_insert, highest_pop, saw_blocked_head), UVM_LOW)
+            if (full_case && ports == 4 && !(full_hold && full_exchange && insert_at[7] && pop_at[7] &&
+                                            insert_at[8] && pop_at[8]))
+                `uvm_fatal("STATUS_FULL_PRESSURE", "The full-ring hold or exchange and the depth-7 neighbors were missed")
+            `uvm_info("STATUS_DEPTH_PRESSURE",
+                      $sformatf("lane=%0d peak=%0d insert=%0d pop=%0d hold=%0b full_hold=%0b full_exchange=%0b insert_mask=%h pop_mask=%h",
+                                watched_lane, peak_depth, highest_insert, highest_pop, saw_blocked_head,
+                                full_hold, full_exchange, insert_at, pop_at), UVM_LOW)
         endtask
     endclass
 
@@ -353,7 +378,7 @@
                 ingress_status_metadata_reuse seq = new;
                 return seq;
             end
-            "status_depth_pressure": begin
+            "status_depth_pressure", "status_full_pressure": begin
                 ingress_status_depth_pressure seq = new;
                 return seq;
             end

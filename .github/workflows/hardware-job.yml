@@ -419,12 +419,19 @@ jobs:
           if [[ "$group" == cleanupmark ]]; then group=cleanup-mark; fi
           options="--candidate-revision $TM20_CANDIDATE --property-group $group --profile $profile --latency $latency --timeout 600"
           result=0
+          configured_tx_witness() {
+            witness_options="--candidate-revision $TM20_CANDIDATE --property-group tx-configured-witness --profile $profile --latency $latency --timeout 300"
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$witness_options --formal cover --formal-depth 64" || result=1
+          }
           configured_tx() {
             for tx_group in tx-due-configured tx-read-configured; do
               tx_options="--candidate-revision $TM20_CANDIDATE --property-group $tx_group --profile $profile --latency $latency --timeout 300"
               make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$tx_options --formal prove --formal-depth 5" || result=1
-              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$tx_options --formal cover --formal-depth 48" || result=1
+              if [[ "$profile" == small ]]; then
+                make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$tx_options --formal cover --formal-depth 48" || result=1
+              fi
             done
+            if [[ "$profile" == primary ]]; then configured_tx_witness; fi
           }
           receiving_count() {
             count_options="--candidate-revision $TM20_CANDIDATE --property-group receiving-physical-count --profile $profile --latency $latency --timeout 300"
@@ -434,6 +441,11 @@ jobs:
           if [[ "$INGRESS_FORMAL_FOCUS" == tx-configured ]]; then
             test "$group" = tx
             configured_tx
+            exit "$result"
+          fi
+          if [[ "$INGRESS_FORMAL_FOCUS" == tx-witness ]]; then
+            test "$group-$profile" = tx-primary
+            configured_tx_witness
             exit "$result"
           fi
           if [[ "$INGRESS_FORMAL_FOCUS" == physical-mark ]]; then
