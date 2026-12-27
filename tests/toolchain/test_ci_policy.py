@@ -245,6 +245,12 @@ class PolicyTests(unittest.TestCase):
         self.assertTrue(all('-primary-' in gate for gate in primary['ingress_scans']))
         self.assertFalse(primary['ingress_parts'])
         self.assertFalse(primary['block_gates'])
+        event['inputs']['ingress_observation_run'] = 'small-structural-51047671218:52063249850:52063952350:52065513363:52105487133:52107712492'
+        small = plan('workflow_dispatch', event, None, None, ROOT)
+        self.assertEqual(small['ingress_archive'], event['inputs']['ingress_observation_run'].removeprefix('small-structural-'))
+        self.assertEqual(len(small['ingress_scans']), 6)
+        self.assertTrue(all('-small-' in gate for gate in small['ingress_scans']))
+        self.assertFalse(small['ingress_parts'])
 
     def test_ingress_dispatch_rejects_empty_unknown_and_incompatible_requests(self):
         for choice in ('', None, 'ingress-all', 'ingress-simulation,ingress-native'):

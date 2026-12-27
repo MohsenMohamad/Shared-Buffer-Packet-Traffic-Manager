@@ -98,14 +98,14 @@ def request(name, event, paths):
         split_only = inputs.get('ingress_split_only') in (True, 'true')
         native_configuration = inputs.get('ingress_native_configuration_only') in (True, 'true')
         if archive_run:
-            patterns = {'ingress-simulation': r'(?:[1-9][0-9]*(?::[1-9][0-9]*){0,6}|directed|composition|format-reset|format-turnover|component-composition|status-double-completion)',
+            patterns = {'ingress-simulation': r'(?:[1-9][0-9]*(?::[1-9][0-9]*){0,6}|small-structural-[1-9][0-9]*(?::[1-9][0-9]*){5}|directed|composition|format-reset|format-turnover|component-composition|status-double-completion)',
                         'ingress-native': r'(?:[1-9][0-9]*(?::[1-9][0-9]*){1,3}|credit-pressure(?:-primary)?)',
                         'ingress-formal': r'(?:tx-configured|tx-witness|physical-mark|physical-head|physical-prefix-witness|write-choice|tx-output-safety|stage-position-range|receive-suffix|small-status-pressure|tx-frame-ownership|tx-slot-lifetime|publication-shape|prefix-fixed|prefix-dynamic)',
                         'ingress-mutations': r'(?:closeout|grants|write|receive|lifetime|tx-due|reset-ecn|shutdown|arithmetic|tx-output|abort-owners|queue-singleton|full-capture|tx-held-final|cleanup-deadline|descriptor-reuse|descriptor-release|full-stage-discard)'}
             if (choice not in patterns or split_only or native_configuration or not isinstance(archive_run, str)
                     or not re.fullmatch(patterns[choice], archive_run)):
                 raise ValueError('Invalid observation, archive or closeout selection for the ingress route')
-            archive_ids = archive_run.split(':')
+            archive_ids = archive_run.removeprefix('small-structural-').split(':')
             if len(set(archive_ids)) != len(archive_ids):
                 raise ValueError('Use distinct ingress baseline and extension archives')
         if split_only and choice != 'ingress-simulation':
@@ -244,16 +244,18 @@ def plan(name, event, paths, revisions, root):
             if source == 'status-double-completion':
                 blocks = [gate for gate in blocks if '-primary-' in gate]
         elif source:
-            ingress_archive = source
+            ingress_archive = source.removeprefix('small-structural-')
             if ':' in source:
                 ingress_scans = list(blocks)
-            if source.count(':') == 2:
+            if source.startswith('small-structural-'):
+                ingress_scans = [gate for gate in ingress_scans if '-small-' in gate]
+            elif source.count(':') == 2:
                 ingress_scans = [gate for gate in ingress_scans
                                  if gate.startswith(('ingress-sim-store-', 'ingress-sim-ram-'))]
-            if source.count(':') == 5:
+            elif source.count(':') == 5:
                 ingress_scans = [gate for gate in ingress_scans
                                  if gate.startswith(('ingress-sim-pools-', 'ingress-sim-standalone-'))]
-            if source.count(':') == 6:
+            elif source.count(':') == 6:
                 ingress_scans = [gate for gate in ingress_scans if '-primary-' in gate]
             blocks = []
         else:

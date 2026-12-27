@@ -28,8 +28,8 @@
         $fclose(input_list);
     endtask
 
-    // Run the frozen structural fixtures with their own registry. Only the
-    // structural_stage rows are assigned exclusively to those fixtures.
+    // Use the frozen registry's sealed stage cases and small logical status
+    // capacity cases. The primary status cases still require live hits.
     task automatic report_production_acceptance(string path, int frozen_misses);
         ingress_coverage_registry production, structural;
         categories_t inapplicable[string], fixture_only[string];
@@ -45,6 +45,10 @@
         gate = production;
         for (int index = 0; index < 7; index++)
             fixture_only[{CAP, "/", key("structural_stage", index)}] = DIRECTED;
+        if (profile == SMALL) begin
+            fixture_only[{CAP, "/status_full_hold"}] = DIRECTED;
+            fixture_only[{CAP, "/status_full_exchange"}] = DIRECTED;
+        end
 
 `ifdef TM20_PROVED_APPLICABILITY_93AA7E8
         // ingress.md permits declining full-pop capture exchange. The pinned
