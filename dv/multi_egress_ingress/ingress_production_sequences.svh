@@ -926,6 +926,12 @@
                 stop_when_drained(128);
             end
             current_policy = defaults();
+            // Every queue and port was shaped during the sweep. Commit the
+            // disabled configuration on a stopped, drained edge as well.
+            for (int q = 0; q < queues; q++)
+                schedule.queues[q].bucket.enabled = 0;
+            for (int p = 0; p < ports; p++)
+                schedule.ports[p].bucket.enabled = 0;
             sample_edge('1, 0);
         endtask
     endclass
