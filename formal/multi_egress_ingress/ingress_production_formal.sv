@@ -88,13 +88,15 @@ module ingress_production_formal #(
             assume (witness == $past(witness));
             if (rst_n && !$past(rst_n))
                 assume (reset_age == 2);
-            if (rst_n && $past(rst_n) && initialized) begin
+            // The focused prefix witness fixes RUN and the complete policy
+            // for the entire active epoch, so these are already satisfied.
+            if (CHECK_GROUP != 50 && rst_n && $past(rst_n) && initialized) begin
                 if (!idle) assume ($stable(run_enable));
                 if (!idle || running) assume ($stable({policy, dynamic_policy}));
                 if (VARIABLE_SCHEDULER && (!idle || running))
                     assume ($stable({queue_config, port_config}));
             end
-            if (rst_n && $past(rst_n) && running && !run_enable)
+            if (CHECK_GROUP != 50 && rst_n && $past(rst_n) && running && !run_enable)
                 assume (idle && !(|capture_push));
         end
         protected_total = 0;

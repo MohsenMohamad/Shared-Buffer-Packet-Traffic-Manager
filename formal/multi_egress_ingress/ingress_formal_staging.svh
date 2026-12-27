@@ -292,7 +292,47 @@
         end
     end
 
-    if (CHECK_GROUP == 38) begin : g_receiving_physical_count
+    if (CHECK_GROUP == 50) begin : g_physical_prefix_witness
+        localparam admission_policy_t STATIC_POLICY = '{limit: cell_count_t'(N_CELL),
+            ecn_threshold: cell_count_t'(1), default: '0};
+        logic [1:0] startup = 0;
+        logic [4:0] sent;
+        wire rx_id_t source_lane = rx_id_t'(witness);
+        ingress_t source;
+
+        always_comb begin
+            source = '0;
+            if (active && sent < 17) begin
+                source.valid = 1;
+                source.metadata.length = 16'd144;
+                source.beat.keep = 8'hff;
+                // Two full cells precede the early terminator. The second
+                // close supplies the old head on the mark edge.
+                source.beat.last = sent == 16;
+            end
+        end
+        always @(posedge clk) begin
+            if (startup != 2)
+                startup <= startup + 1'b1;
+            assume (rst_n == (startup == 2));
+            assume (run_enable == rst_n && !dynamic_policy && ram_data == '0 && egress_ready == '0);
+            assume (witness == desc_id_t'(source_lane));
+        end
+        always @(posedge clk or negedge rst_n) begin
+            if (!rst_n)
+                sent <= '0;
+            else if (source.valid && ingress_ready[source_lane])
+                sent <= sent + 1'b1;
+        end
+        for (genvar p = 0; p < N_RX; p++) begin : g_source_lane
+            always @(posedge clk) assume (ingress[p] == (source_lane == rx_id_t'(p) ? source : ingress_t'('0)));
+        end
+        for (genvar q = 0; q < N_Q; q++) begin : g_static_queue
+            always @(posedge clk) assume (policy[q] == STATIC_POLICY);
+        end
+    end
+
+    if (CHECK_GROUP inside {38, 50}) begin : g_receiving_physical_count
         for (genvar p = 0; p < N_RX; p++) begin : g_lane
             `define TM20_RECEIVE_LANE dut.rx.g_ingress[p].lane
             cell_count_t accepted_writes;
@@ -318,35 +358,38 @@
             always @(posedge clk) if (wrote_receiving && accepted_writes == 0)
                 first_accepted_address <= ram_write.address;
             always @(posedge clk) if (history && rst_n) begin
-                a_write_reaches_physical_ram: assert (wrote == `TM20_RECEIVE_LANE.write_take);
-                a_materialized_chain_count_within_profile: assert (
-                    int'(`TM20_RECEIVE_LANE.chain_q.assigned) <= FRAME_CELLS &&
-                    int'(`TM20_RECEIVE_LANE.chain_after_write.assigned) <= FRAME_CELLS);
-                a_cleanup_counter_within_profile: assert (int'(cleanup_remaining[p]) <= FRAME_CELLS);
-                a_other_open_chain_has_staged_successor: assert (!`TM20_RECEIVE_LANE.chain_q.present ||
-                    (receiving && current_chain) || (`TM20_RECEIVE_LANE.closed_q != 0 &&
-                    `TM20_RECEIVE_LANE.staged_head.slot == `TM20_RECEIVE_LANE.chain_q.slot));
-                a_open_receiving_chain_has_no_older_staged_entries: assert (!receiving || !current_chain ||
-                    `TM20_RECEIVE_LANE.closed_q == `TM20_RECEIVE_LANE.receiving_closed_q);
-                if (receiving) begin
-                    a_receive_physical_prefix_plus_suffix: assert (
-                        int'(accepted_writes) + int'(`TM20_RECEIVE_LANE.receiving_closed_q) ==
-                        int'(`TM20_RECEIVE_LANE.position_q));
-                    a_receiving_chain_tracks_physical_writes: assert (
-                        current_chain == (accepted_writes != 0) &&
-                        (!current_chain || `TM20_RECEIVE_LANE.chain_q.assigned == accepted_writes));
-                    a_receiving_chain_head_is_first_write: assert (!current_chain ||
-                        `TM20_RECEIVE_LANE.chain_q.head == first_accepted_address);
-                end else
-                    a_new_receive_has_no_accepted_writes: assert (accepted_writes == 0);
-                if ($past(rst_n && mark[p])) begin
-                    a_mark_installs_physical_receiving_count: assert (
-                        pending[p] && cleanup_remaining[p] == $past(on_mark));
-                    a_mark_installs_first_physical_address: assert ($past(on_mark) == 0 ||
-                        cleanup_head[p] == $past(head_on_mark));
+                if (CHECK_GROUP == 38) begin
+                    a_write_reaches_physical_ram: assert (wrote == `TM20_RECEIVE_LANE.write_take);
+                    a_materialized_chain_count_within_profile: assert (
+                        int'(`TM20_RECEIVE_LANE.chain_q.assigned) <= FRAME_CELLS &&
+                        int'(`TM20_RECEIVE_LANE.chain_after_write.assigned) <= FRAME_CELLS);
+                    a_cleanup_counter_within_profile: assert (int'(cleanup_remaining[p]) <= FRAME_CELLS);
+                    a_other_open_chain_has_staged_successor: assert (!`TM20_RECEIVE_LANE.chain_q.present ||
+                        (receiving && current_chain) || (`TM20_RECEIVE_LANE.closed_q != 0 &&
+                        `TM20_RECEIVE_LANE.staged_head.slot == `TM20_RECEIVE_LANE.chain_q.slot));
+                    a_open_receiving_chain_has_no_older_staged_entries: assert (!receiving || !current_chain ||
+                        `TM20_RECEIVE_LANE.closed_q == `TM20_RECEIVE_LANE.receiving_closed_q);
+                    if (receiving) begin
+                        a_receive_physical_prefix_plus_suffix: assert (
+                            int'(accepted_writes) + int'(`TM20_RECEIVE_LANE.receiving_closed_q) ==
+                            int'(`TM20_RECEIVE_LANE.position_q));
+                        a_receiving_chain_tracks_physical_writes: assert (
+                            current_chain == (accepted_writes != 0) &&
+                            (!current_chain || `TM20_RECEIVE_LANE.chain_q.assigned == accepted_writes));
+                        a_receiving_chain_head_is_first_write: assert (!current_chain ||
+                            `TM20_RECEIVE_LANE.chain_q.head == first_accepted_address);
+                    end else
+                        a_new_receive_has_no_accepted_writes: assert (accepted_writes == 0);
+                    if ($past(rst_n && mark[p])) begin
+                        a_mark_installs_physical_receiving_count: assert (
+                            pending[p] && cleanup_remaining[p] == $past(on_mark));
+                        a_mark_installs_first_physical_address: assert ($past(on_mark) == 0 ||
+                            cleanup_head[p] == $past(head_on_mark));
+                    end
                 end
                 c_mark_after_accept: cover (mark[p] && wrote_receiving && accepted_writes != 0);
-                c_empty_mark_with_other_write: cover (mark[p] && !receiving && wrote);
+                if (CHECK_GROUP == 38)
+                    c_empty_mark_with_other_write: cover (mark[p] && !receiving && wrote);
             end
             `undef TM20_RECEIVE_LANE
         end
