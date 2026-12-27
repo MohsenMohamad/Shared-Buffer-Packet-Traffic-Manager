@@ -6107,5 +6107,151 @@
       "neighbor_bmc": "PASS",
       "neighbor_cover": "TIMEOUT"
     }
+  },
+  "native_legal_credit_recheck": {
+    "archived_database_run": 52012581186,
+    "local_result": "HOLD",
+    "configuration": [
+      {
+        "profile": "primary",
+        "latency": 1,
+        "unresolved": 2007,
+        "exclusions": 2238,
+        "adjusted": {
+          "line": {
+            "hit": 114,
+            "total": 114
+          },
+          "branch": {
+            "hit": 395,
+            "total": 395
+          },
+          "expr": {
+            "hit": 1470,
+            "total": 1588
+          },
+          "toggle_0_to_1": {
+            "hit": 21545,
+            "total": 22466
+          },
+          "toggle_1_to_0": {
+            "hit": 21498,
+            "total": 22466
+          }
+        },
+        "module_unresolved": {
+          "tm_ingress": 514,
+          "tm_ingress_admission": 111,
+          "tm_ingress_lane": 980,
+          "tm_packet_datapath": 242,
+          "tm_packet_datapath_with_store": 160
+        }
+      },
+      {
+        "profile": "primary",
+        "latency": 2,
+        "unresolved": 2007,
+        "exclusions": 2238,
+        "adjusted": {
+          "line": {
+            "hit": 114,
+            "total": 114
+          },
+          "branch": {
+            "hit": 395,
+            "total": 395
+          },
+          "expr": {
+            "hit": 1470,
+            "total": 1588
+          },
+          "toggle_0_to_1": {
+            "hit": 21545,
+            "total": 22466
+          },
+          "toggle_1_to_0": {
+            "hit": 21498,
+            "total": 22466
+          }
+        },
+        "module_unresolved": {
+          "tm_ingress": 514,
+          "tm_ingress_admission": 111,
+          "tm_ingress_lane": 980,
+          "tm_packet_datapath": 242,
+          "tm_packet_datapath_with_store": 160
+        }
+      },
+      {
+        "profile": "small",
+        "latency": 1,
+        "unresolved": 792,
+        "exclusions": 388,
+        "adjusted": {
+          "line": {
+            "hit": 76,
+            "total": 76
+          },
+          "branch": {
+            "hit": 243,
+            "total": 243
+          },
+          "expr": {
+            "hit": 710,
+            "total": 782
+          },
+          "toggle_0_to_1": {
+            "hit": 10678,
+            "total": 11020
+          },
+          "toggle_1_to_0": {
+            "hit": 10642,
+            "total": 11020
+          }
+        },
+        "module_unresolved": {
+          "tm_ingress": 232,
+          "tm_ingress_admission": 34,
+          "tm_ingress_lane": 320,
+          "tm_packet_datapath": 115,
+          "tm_packet_datapath_with_store": 91
+        }
+      },
+      {
+        "profile": "small",
+        "latency": 2,
+        "unresolved": 792,
+        "exclusions": 388,
+        "adjusted": {
+          "line": {
+            "hit": 76,
+            "total": 76
+          },
+          "branch": {
+            "hit": 243,
+            "total": 243
+          },
+          "expr": {
+            "hit": 710,
+            "total": 782
+          },
+          "toggle_0_to_1": {
+            "hit": 10678,
+            "total": 11020
+          },
+          "toggle_1_to_0": {
+            "hit": 10642,
+            "total": 11020
+          }
+        },
+        "module_unresolved": {
+          "tm_ingress": 232,
+          "tm_ingress_admission": 34,
+          "tm_ingress_lane": 320,
+          "tm_packet_datapath": 115,
+          "tm_packet_datapath_with_store": 91
+        }
+      }
+    ]
   }
 }

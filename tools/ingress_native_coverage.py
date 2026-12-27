@@ -91,29 +91,29 @@ def exclusion(point, parameters):
                         f'Every subtree sum is bounded by the contractual sum of protected minima ({capacity} cells).')
             return (f'Each subtree sums a subset of nonnegative configured protected minima, whose legal '
                     f'total is at most {capacity} cells.')
-    if line == '189' and kind == 'toggle':
+    if line in ('188', '189') and kind == 'toggle':
+        fields = 'after_reserve|excess' if line == '188' else 'used_alpha|threshold_cost'
         arithmetic = re.fullmatch(
             r'g_classify\[(\d+)\]\.g_earlier\[(\d+)\]\.g_possible\.'
-            r'(used_alpha|threshold_cost)\[(\d+)\]:(?:0->1|1->0)', observation,
+            rf'({fields})\[(\d+)\]:(?:0->1|1->0)', observation,
         )
         if arithmetic:
             port, earlier, signal, bit_index = arithmetic.groups()
             port, earlier = int(port), int(earlier)
             if port < ports and earlier < (1 << ports) and not earlier & (1 << port):
-                # Every valid header contributes at most one maximum frame.
-                # Protected credit is a sum of disjoint capped queue demand,
-                # so subtracting it cannot increase the batch cell count.
+                # A hypothetical mask can include its current header and all
+                # earlier headers, even if the physical batch would reject.
+                # The old H is bounded by the conserved pool and legal Q8.8
+                # codes are capped at 4096. Subtracting protection only lowers
+                # excess and the number of new shared cells.
                 demand_bound = (earlier.bit_count() + 1) * max_frame_cells
-                alpha_product_bound = ((1 << 13) - 1) * demand_bound
-                if signal == 'used_alpha':
-                    bound = alpha_product_bound
-                else:
-                    encoded_held_max = (1 << capacity.bit_length()) - 1
-                    excess_bound = encoded_held_max + demand_bound
-                    bound = (excess_bound << 8) + alpha_product_bound
+                shared_product_bound = 4096 * demand_bound
+                sum_bound = capacity + demand_bound
+                bound = {'after_reserve': sum_bound, 'excess': sum_bound, 'used_alpha': shared_product_bound,
+                         'threshold_cost': (sum_bound << 8) + shared_product_bound}[signal]
                 if int(bit_index) >= bound.bit_length():
-                    return (f'This elaborated mask has at most {demand_bound} demanded cells. '
-                            f'With the 13-bit alpha and encoded held-credit widths, {signal} is at most {bound}.')
+                    return (f'This elaborated mask includes at most {demand_bound} demanded cells. The legal '
+                            f'held-credit bound {capacity} and alpha cap 4096 bound {signal} by {bound}.')
     if ((line == '91' and kind == 'branch' and observation == 'cond_else') or
             (line == '90' and kind == 'expr' and re.fullmatch(
                 r'\(\(minimum_tree\[[^\n]+\] <= N_CELL\[\d+:0\]\)==0\) => 0', observation))):

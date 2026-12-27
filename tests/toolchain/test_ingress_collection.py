@@ -46,14 +46,18 @@ class IngressCollectionTests(unittest.TestCase):
         for direction in ('0->1', '1->0'):
             def reason(mask, signal, bit):
                 identity = f'g_classify[0].g_earlier[{mask}].g_possible.{signal}[{bit}]:{direction}'
-                return exclusion(dict(point, o=identity), params)
-            self.assertIsNotNone(reason(0, 'used_alpha', 18))
-            self.assertIsNone(reason(0, 'used_alpha', 17))
-            self.assertIsNone(reason(14, 'used_alpha', 19))
-            self.assertIsNotNone(reason(14, 'used_alpha', 20))
+                declaration = '188' if signal in ('after_reserve', 'excess') else '189'
+                return exclusion(dict(point, l=declaration, o=identity), params)
+            self.assertIsNotNone(reason(0, 'used_alpha', 17))
+            self.assertIsNone(reason(0, 'used_alpha', 16))
+            self.assertIsNone(reason(14, 'used_alpha', 18))
+            self.assertIsNotNone(reason(14, 'used_alpha', 19))
             self.assertIsNone(reason(1, 'used_alpha', 24))
-            self.assertIsNotNone(reason(0, 'threshold_cost', 20))
-            self.assertIsNone(reason(0, 'threshold_cost', 19))
+            self.assertIsNotNone(reason(0, 'threshold_cost', 19))
+            self.assertIsNone(reason(0, 'threshold_cost', 18))
+            for signal in ('after_reserve', 'excess'):
+                self.assertIsNone(reason(0, signal, 10))
+                self.assertIsNotNone(reason(0, signal, 11))
 
     def test_native_admission_exclusions_preserve_reachable_mask_and_demand_bits(self):
         registry = json.loads((ROOT / REGISTRY).read_text())
