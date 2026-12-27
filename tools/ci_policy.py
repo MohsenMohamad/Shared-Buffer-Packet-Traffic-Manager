@@ -80,15 +80,15 @@ def request(name, event, paths):
         split_only = inputs.get('ingress_split_only') in (True, 'true')
         native_configuration = inputs.get('ingress_native_configuration_only') in (True, 'true')
         if archive_run:
-            patterns = {'ingress-simulation': r'(?:[1-9][0-9]*(?::[1-9][0-9]*)?|directed|composition)',
+            patterns = {'ingress-simulation': r'(?:[1-9][0-9]*(?::[1-9][0-9]*){0,2}|directed|composition)',
                         'ingress-native': r'[1-9][0-9]*:[1-9][0-9]*',
                         'ingress-formal': r'(?:tx-configured|tx-witness|physical-mark)',
                         'ingress-mutations': r'(?:closeout|grants|write|receive|lifetime|tx-due|reset-ecn)'}
             if (choice not in patterns or split_only or native_configuration or not isinstance(archive_run, str)
                     or not re.fullmatch(patterns[choice], archive_run)):
                 raise ValueError('Invalid observation, archive or closeout selection for the ingress route')
-            baseline_id, separator, extension_id = archive_run.partition(':')
-            if separator and baseline_id == extension_id:
+            archive_ids = archive_run.split(':')
+            if len(set(archive_ids)) != len(archive_ids):
                 raise ValueError('Use distinct ingress baseline and extension archives')
         if split_only and choice != 'ingress-simulation':
             raise ValueError('Partition selection requires the ingress simulation route')
@@ -221,6 +221,9 @@ def plan(name, event, paths, revisions, root):
             ingress_archive = source
             if ':' in source:
                 ingress_scans = list(blocks)
+            if source.count(':') == 2:
+                ingress_scans = [gate for gate in ingress_scans
+                                 if gate.startswith(('ingress-sim-store-', 'ingress-sim-ram-'))]
             blocks = []
         else:
             blocks = ([] if event['inputs'].get('ingress_split_only') in (True, 'true') else

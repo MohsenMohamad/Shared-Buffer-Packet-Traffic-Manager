@@ -213,6 +213,15 @@ class PolicyTests(unittest.TestCase):
         self.assertFalse(qualification(needs, jobs[:-1], selection)[0])
         with self.assertRaisesRegex(ValueError, 'distinct'):
             request('workflow_dispatch', {'inputs': dict(event['inputs'], ingress_observation_run='1:1')}, None)
+        with self.assertRaisesRegex(ValueError, 'distinct'):
+            request('workflow_dispatch', {'inputs': dict(event['inputs'], ingress_observation_run='1:2:1')}, None)
+        event['inputs']['ingress_observation_run'] = '51047671218:52063249850:52063952350'
+        composition = plan('workflow_dispatch', event, None, None, ROOT)
+        self.assertEqual(len(composition['ingress_scans']), 8)
+        self.assertTrue(all(gate.startswith(('ingress-sim-store-', 'ingress-sim-ram-'))
+                            for gate in composition['ingress_scans']))
+        self.assertFalse(composition['ingress_parts'])
+        self.assertFalse(composition['block_gates'])
 
     def test_ingress_dispatch_rejects_empty_unknown_and_incompatible_requests(self):
         for choice in ('', None, 'ingress-all', 'ingress-simulation,ingress-native'):

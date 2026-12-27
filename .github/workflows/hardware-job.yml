@@ -270,7 +270,7 @@ jobs:
         run: |
           revision=$(git rev-parse HEAD)
           if [[ -n "$ARCHIVE_RUN" ]]; then
-            IFS=: read -r ARCHIVE_RUN EXTENSION_RUN <<< "$ARCHIVE_RUN"
+            IFS=: read -r ARCHIVE_RUN EXTENSION_RUN COMPOSITION_RUN <<< "$ARCHIVE_RUN"
             [[ "$ARCHIVE_RUN" =~ ^[1-9][0-9]*$ ]]
             revision=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$ARCHIVE_RUN" --jq \
               'select(.path == ".github/workflows/toolchain.yml" and .event == "workflow_dispatch" and .status == "completed") | .head_sha')
@@ -283,6 +283,14 @@ jobs:
               [[ "$extension_dv" =~ ^[0-9a-f]{40}$ ]]
               printf 'extension_run=%s\nextension_dv=%s\nextension_name=%s\n' \
                 "$EXTENSION_RUN" "$extension_dv" "toolchain-$INGRESS_GATE-$extension_dv" >> "$GITHUB_OUTPUT"
+            fi
+            if [[ -n "$COMPOSITION_RUN" && "$INGRESS_GATE" =~ ^ingress-sim-(store|ram)- ]]; then
+              [[ "$COMPOSITION_RUN" =~ ^[1-9][0-9]*$ && "$COMPOSITION_RUN" != "$ARCHIVE_RUN" && "$COMPOSITION_RUN" != "$EXTENSION_RUN" ]]
+              composition_dv=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$COMPOSITION_RUN" --jq \
+                'select(.path == ".github/workflows/toolchain.yml" and .event == "workflow_dispatch" and .conclusion == "success") | .head_sha')
+              [[ "$composition_dv" =~ ^[a-f0-9]{40}$ ]]
+              printf 'composition_run=%s\ncomposition_dv=%s\ncomposition_name=%s\n' \
+                "$COMPOSITION_RUN" "$composition_dv" "toolchain-$INGRESS_GATE-$composition_dv" >> "$GITHUB_OUTPUT"
             fi
           else
             ARCHIVE_RUN="$GITHUB_RUN_ID"
@@ -308,6 +316,15 @@ jobs:
           github-token: ${{ github.token }}
           run-id: ${{ steps.ingress-observations.outputs.extension_run }}
 
+      - name: Receive checked composition observations
+        if: ${{ steps.ingress-observations.outputs.composition_run != '' }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ steps.ingress-observations.outputs.composition_name }}
+          path: .build/ingress-observations-composition
+          github-token: ${{ github.token }}
+          run-id: ${{ steps.ingress-observations.outputs.composition_run }}
+
       - name: Run production ingress simulation shard
         id: campaign-ingress-simulation
         if: ${{ contains(fromJSON('["ingress-sim-standalone-primary-0","ingress-sim-standalone-small-0","ingress-sim-pools-primary-0","ingress-sim-pools-small-0","ingress-sim-ram-primary-1","ingress-sim-ram-primary-2","ingress-sim-ram-small-1","ingress-sim-ram-small-2","ingress-sim-store-primary-1","ingress-sim-store-primary-2","ingress-sim-store-small-1","ingress-sim-store-small-2"]'), inputs.gate) }}
@@ -325,6 +342,8 @@ jobs:
           OBSERVATION_WHOLE: ${{ inputs.ingress-observation-run != '' }}
           OBSERVATION_EXTENSION_RUN: ${{ steps.ingress-observations.outputs.extension_run }}
           OBSERVATION_EXTENSION_DV: ${{ steps.ingress-observations.outputs.extension_dv }}
+          OBSERVATION_COMPOSITION_RUN: ${{ steps.ingress-observations.outputs.composition_run }}
+          OBSERVATION_COMPOSITION_DV: ${{ steps.ingress-observations.outputs.composition_dv }}
         timeout-minutes: ${{ inputs.ingress-part != '' && 80 || 90 }}
         run: |
           IFS=- read -r block suite boundary profile latency <<< "$INGRESS_GATE"
@@ -341,6 +360,9 @@ jobs:
               if [[ "$INGRESS_REQUIRE_COVERAGE" == true ]]; then coverage+=" --require-archive-coverage"; fi
               if [[ -n "$OBSERVATION_EXTENSION_RUN" ]]; then
                 coverage+=" --archive-extension .build/ingress-observations-extension $OBSERVATION_EXTENSION_DV $OBSERVATION_EXTENSION_RUN"
+              fi
+              if [[ -n "$OBSERVATION_COMPOSITION_RUN" ]]; then
+                coverage+=" --archive-composition .build/ingress-observations-composition $OBSERVATION_COMPOSITION_DV $OBSERVATION_COMPOSITION_RUN"
               fi
             else
               coverage=--functional-collection
