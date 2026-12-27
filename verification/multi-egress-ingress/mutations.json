@@ -244,5 +244,31 @@
     "detector": "SETTLED_POOL",
     "edge": 25,
     "trigger": "The first of the two physical cells returns at edge 25. The premature release changes held and unreserved credit while the descriptor remains live."
+  },
+  "staged-word-survives-reset": {
+    "path": "rtl/multi_egress/tm_ingress_lane.sv",
+    "before": "closed_q <= '0;\n            word_q <= '0;\n            position_q <= '0;",
+    "after": "closed_q <= '0;\n            word_q <= word_q;\n            position_q <= '0;",
+    "workload": "reset_staging_reuse",
+    "neighbor": "mutation_idle_run",
+    "detector": "RESET_STATE",
+    "edge": 18,
+    "trigger": "On asynchronous reset at edge 18, the receiver has one partially assembled cell. Its old word position survives the reset and keeps a staged word visible."
+  },
+  "ecn-uses-post-reservation-credit": {
+    "path": "rtl/multi_egress/tm_ingress.sv",
+    "before": "always_comb begin\n        final_record = final_write[write_grant.ingress];",
+    "after": "always_comb begin\n        int mark_credit;\n        mark_credit = int'(held[publication_q.qid]);\n        for (int lane = 0; lane < N_RX; lane++)\n            if (reserve_commit[lane] && reserve_qid[lane] == publication_q.qid)\n                mark_credit += int'(reserve_cells[lane]);\n        final_record = final_write[write_grant.ingress];",
+    "additional_edits": [
+      {
+        "before": "held[publication_q.qid] >= policy[publication_q.qid].ecn_threshold",
+        "after": "mark_credit >= int'(policy[publication_q.qid].ecn_threshold)"
+      }
+    ],
+    "workload": "ecn_credit_overlap",
+    "neighbor": "ecn_credit_neighbor",
+    "detector": "PUBLICATION",
+    "edge": 15,
+    "trigger": "The first ECT frame publishes with held=1 and threshold=2. On the same edge a one-cell admission raises that queue to held=2. The neighbor admits to another queue so the old and new credit of the publishing queue agree."
   }
 }

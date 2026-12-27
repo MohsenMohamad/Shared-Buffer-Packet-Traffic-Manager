@@ -1,3 +1,33 @@
+    // These exact identities come from cases accepted by all live production
+    // scoreboards. Other rows in the same report are diagnostic counters.
+    task automatic scan_production_composition(string list_path);
+        int input_list, observation, randomized;
+        string line, path, identity;
+        input_list = $fopen(list_path, "r");
+        if (input_list == 0)
+            $fatal(1, "Cannot open production composition input list");
+        while ($fgets(line, input_list) != 0) begin
+            if ($sscanf(line, "%d %s", randomized, path) != 2 || !(randomized inside {0, 1}))
+                $fatal(1, "Invalid production composition input entry");
+            observation = $fopen(path, "r");
+            if (observation == 0)
+                $fatal(1, "Cannot open checked composition observations %s", path);
+            while ($fgets(line, observation) != 0) begin
+                if ($sscanf(line, "%s", identity) != 1)
+                    $fatal(1, "Invalid composition observation in %s", path);
+                case (identity)
+                    "WRITE-PUBLISH-RETURN/publication_with_old_singleton_pop":
+                        gate.observe(randomized == 1, WRITE_RETURN, "publication_with_old_singleton_pop");
+                    "WRITE-PUBLISH-RETURN/append_with_distinct_tx_and_abort_lookup":
+                        gate.observe(randomized == 1, WRITE_RETURN, "append_with_distinct_tx_and_abort_lookup");
+                    default: begin end
+                endcase
+            end
+            $fclose(observation);
+        end
+        $fclose(input_list);
+    endtask
+
     // Run the frozen structural fixtures with their own registry. Only the
     // structural_stage rows are assigned exclusively to those fixtures.
     task automatic report_production_acceptance(string path, int frozen_misses);

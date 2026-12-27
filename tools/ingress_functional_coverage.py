@@ -12,6 +12,7 @@ PREPARATION = Path('dv/ingress_preparation')
 CROSS_TOP = 'ingress_cross_top'
 ACCEPTANCE = Path('dv/multi_egress_ingress/ingress_coverage_acceptance.svh')
 APPLICABILITY_PROOF_RTL = '93aa7e8262b7733addc23b9d9189385547d41115'
+COMPOSITION_DIRECTED_CASES = ('publication_singleton', 'three_link_overlap')
 SOURCES = ('ingress_raw_pkg', 'ingress_e2e_pkg', 'ingress_policy_pkg', 'ingress_oracle_pkg',
            'ingress_coverage_pkg', 'ingress_live_fixture_pkg', CROSS_TOP)
 READER_INPUTS = [*(PREPARATION / (source + '.sv') for source in SOURCES),
@@ -26,8 +27,14 @@ def functional_comparison(run, args, root, configuration, profile, random_worklo
         trace = info['artifacts'].get('ingress_trace')
         if (info['test'].startswith(configuration + '-') and info.get('result') == 'PASS' and
                 trace and not info['test'].endswith('-replay') and not info.get('mutation')):
-            traces.append({'observations': trace,
-                           'random': info['parameters']['workload'] in random_workloads})
+            entry = {'observations': trace, 'random': info['parameters']['workload'] in random_workloads}
+            if configuration.startswith(('store-', 'external-ram-')):
+                observation = info['artifacts'].get('functional_observations')
+                if observation:
+                    entry['composition'] = observation
+                elif info['parameters']['workload'] in COMPOSITION_DIRECTED_CASES:
+                    raise ValueError(f"Missing checked production composition file for {info['test']}")
+            traces.append(entry)
     return compare_checked_traces(run, args, root, configuration, profile, traces)
 
 
@@ -96,8 +103,18 @@ def archived_observations(directory, root, configuration, archive_dv, rtl, parti
                 elif selected:
                     raise ValueError(f'Archived baseline used replay inputs for {name}')
             if not replay:
-                traces.append({'observations': str(run_path / name / filenames[0]),
-                               'random': parameters['workload'] in random_workloads})
+                entry = {'observations': str(run_path / name / filenames[0]),
+                         'random': parameters['workload'] in random_workloads}
+                if len(filenames) > 1:
+                    record = run_path / name / 'production-functional.txt'
+                    selected = [arg.removeprefix('+functional_record=') for arg in argv
+                                if arg.startswith('+functional_record=')]
+                    if selected or record.exists() or parameters['workload'] in COMPOSITION_DIRECTED_CASES:
+                        if (len(selected) != 1 or Path(selected[0]).parts[-2:] != (name, record.name)
+                                or not record.is_file() or not record.stat().st_size):
+                            raise ValueError(f'Unchecked production composition file for {name}')
+                        entry['composition'] = str(record)
+                traces.append(entry)
     if seen != set(required):
         raise ValueError(f'Missing archived observation partitions {sorted(set(required) - seen)}')
     return traces, effective_tree
@@ -107,10 +124,12 @@ def production_reader(root, destination):
     """Wire the production-only gate to the unchanged frozen sampler."""
     source = (root / PREPARATION / f'{CROSS_TOP}.sv').read_text()
     hook = '    initial begin : run_coverage\n'
+    score = '        misses = gate.report(report_fd, 1);\n'
     result = '        if (PRODUCTION)\n            $display("TM20_FROZEN_CROSS_COMPARISON missing=%0d", misses);'
-    if source.count(hook) != 1 or source.count(result) != 1:
+    if source.count(hook) != 1 or source.count(score) != 1 or source.count(result) != 1:
         raise ValueError('Frozen coverage reader integration points changed')
     source = source.replace(hook, f'    `include "{ACCEPTANCE.name}"\n\n{hook}')
+    source = source.replace(score, '        scan_production_composition({report_path, ".composition"});\n' + score)
     source = source.replace(result, f'        if (PRODUCTION) begin\n{result.splitlines()[1]}\n'
                                     '            report_production_acceptance({report_path, ".acceptance"}, misses);\n'
                                     '        end')
@@ -150,13 +169,17 @@ def compare_checked_traces(run, args, root, configuration, profile, traces):
     case = Case(run, configuration + '-functional-comparison')
     listing = case.path / 'checked-production-inputs.json'
     listing.write_text(json.dumps(traces, indent=2) + '\n')
+    report = case.path / 'component-coverage.jsonl'
+    composition = report.with_suffix('.jsonl.composition')
+    composition.write_text(''.join(f"{int(row['random'])} {row['composition']}\n"
+                                   for row in traces if 'composition' in row))
     step = case.execute([sys.executable, root / PREPARATION / 'coverage_stream.py',
                          binary, listing, case.path, str(profile)], timeout=args.timeout,
                         cwd=root, stem='compare-frozen')
     result, reason = completed(step, 'TM20_FROZEN_CROSS_COMPARISON')
-    report = case.path / 'component-coverage.jsonl'
     acceptance = report.with_suffix('.jsonl.acceptance')
-    outputs = {'inputs': str(listing), 'comparison': str(report), 'acceptance': str(acceptance)}
+    outputs = {'inputs': str(listing), 'composition_inputs': str(composition),
+               'comparison': str(report), 'acceptance': str(acceptance)}
     collected = False
     if result == 'PASS':
         transcript = output(step)

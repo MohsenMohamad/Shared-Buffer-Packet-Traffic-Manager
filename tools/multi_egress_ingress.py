@@ -18,7 +18,7 @@ from evidence import Case, IGNORED, ROOT, Run, completed, output, sha
 from hdl_dependencies import GitInputs, WorktreeInputs, hdl_dependencies
 from ingress_native_coverage import review
 from ingress_formal import FORMAL_MUTATIONS, PROPERTY_GROUP, run_formal
-from ingress_functional_coverage import (archived_observations, compare_checked_traces, finish_collection,
+from ingress_functional_coverage import (COMPOSITION_DIRECTED_CASES, archived_observations, compare_checked_traces, finish_collection,
                                          functional_comparison)
 from multi_egress_memory_tx import checked_toolchain
 
@@ -34,9 +34,9 @@ REJECTED_DRAIN_CASES = ('rejected_drain_neighbor', 'rejected_drain_overlap')
 DIRECTED_CASES = ('length_sweep', 'abort_neighbor', 'abort_overlap', *REJECTED_DRAIN_CASES,
                   'status_metadata_reuse', 'older_write_younger_abort', 'older_write_younger_neighbor')
 MUTATION_NEIGHBORS = ('mutation_idle_disabled', 'mutation_idle_run', 'mutation_reject_only', 'mutation_cursor_last',
-                      'admission_rank_hole', 'admission_precedence', 'multicell_release')
+                      'admission_rank_hole', 'admission_precedence', 'multicell_release',
+                      'ecn_credit_overlap', 'ecn_credit_neighbor')
 NATIVE_CONFIGURATION = 'native_configuration'
-COMPOSITION_DIRECTED_CASES = ('publication_singleton', 'three_link_overlap')
 CLOSURE_DIRECTED_CASES = ('status_depth_pressure', 'format_lifetime', 'status_full_pressure', 'reset_staging_reuse')
 SUPPLEMENTAL_PERFORMANCE = {
     'primary': ('perf-offset', 'perf-independent', 'perf-rotate', 'perf-stall',
@@ -339,6 +339,9 @@ def cases(args, registry, boundary, profile):
     if getattr(args, 'closure_directed', False) and not args.workload and not args.seed:
         for workload in CLOSURE_DIRECTED_CASES:
             yield workload, 17, 1, False
+        if boundary in ('external-ram', 'store'):
+            for workload in COMPOSITION_DIRECTED_CASES:
+                yield workload, 17, 1, False
 
 
 def simulation_partitions(workloads, registry):

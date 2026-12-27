@@ -9,7 +9,7 @@
 | Performance | PASS | Eight aligned PERF-01 tests delivered 9,216 transfers per port in each direction during the scoring window. All 34 supplemental tests passed. [Performance artifacts](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/51047247522) |
 | Functional coverage | OPEN | The last complete checked comparison leaves applicable D/R/C misses of 28/0/28–29 in primary and 18/0/18–19 in small. Subsequent witnesses reached primary depth 8 with full hold/exchange and exercised staged reset reuse in all 12 configurations. [Exact worklists](../../verification/multi-egress-ingress/qualification-evidence.json) |
 | Native coverage | OPEN | The merged archive and updated arithmetic and owner-field audit leave 2,263 unexplained points per primary latency and 824 per small latency. [Native archive merge](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52061831164) |
-| Detector qualification | OPEN | 185 TM18 detector fixture executions, 21 production simulation mutants and four formal mutants have passing evidence. [Mutation ledger](../../verification/multi-egress-ingress/qualification-ledger.md#section-12-mechanism-map) |
+| Detector qualification | OPEN | 185 TM18 detector fixture executions, 21 production simulation mutants and five formal mutants have passing evidence. [Mutation ledger](../../verification/multi-egress-ingress/qualification-ledger.md#section-12-mechanism-map) |
 | Formal | OPEN | Both profiles and latencies have proofs for capture/status FIFOs, stage pointers, drain isolation, abort reservation/installation, installed cleanup release and deadline, and TX read arbitration/due route. Composed ownership, conservation and physical abort accounting remain open. |
 | Final Tier 3 | PENDING | The normal route uses the four partitions and requires both coverage comparisons. The final full run awaits closure. |
 
@@ -30,7 +30,7 @@ Use the locked installation. A separate DV checkout can pass its installation ch
 
 ## Open items
 
-- **DV, functional.** Close the remaining framing lifetime and reset phases, small full disposition hold/exchange, and the physical-return, append, lookup and publication overlaps. Record applicable D/R/C separately for each configuration and complete production transport-cross acceptance.
+- **DV, functional.** Close the remaining framing lifetime and reset phases, small full disposition hold/exchange, and the remaining physical-return overlaps. Both the old singleton pop and the distinct three-port link overlap passed across all eight composed configurations. Record applicable D/R/C separately for each configuration and complete production transport-cross acceptance.
 - **DV, exclusions.** Three capture identities and three deferred cleanup-finish identities are inapplicable by candidate-specific unbounded proofs. The ledger retains the raw denominators and TM18 alternatives. Seven structural staging identities have their own live fixture result.
 - **DV, native.** Classify merged points by exact hierarchy and direction, exercise reachable gaps, and justify each remaining exclusion. Small adjusted line, branch and expression results are 76/76, 243/243 and 710/782.
 - **DV, mutations.** Complete the 35-mechanism ledger with an independently detected production fault, a clean control and a legal neighbor for each applicable mechanism.

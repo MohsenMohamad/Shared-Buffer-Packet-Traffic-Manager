@@ -1437,6 +1437,18 @@
       "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
       "effective_tree": "5a9ac78d18a73a8a9b66c8f8533c697dfa4f338b",
       "detector_record": "SETTLED_POOL edge=25"
+    },
+    "wrong-tx-due-slot": {
+      "run": 52063246128,
+      "artifact": 17956314882,
+      "dv_revision": "4885e3680b80862a9de0372958367a7965193fbc",
+      "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+      "effective_tree": "fb6ee623b0481533c2b7ab00179060287e16dabb",
+      "detector_record": "a_tx_due_exact step 18",
+      "clean_bmc": 24,
+      "neighbor_latency": 2,
+      "neighbor_bmc": 24,
+      "neighbor_capture_step": 19
     }
   },
   "configured_tx_formal": {
@@ -3173,6 +3185,92 @@
           "insert_mask": 510,
           "pop_mask": 510
         }
+      }
+    },
+    "followup_run": 52063249850
+  },
+  "physical_composition_witnesses": {
+    "run": 52063952350,
+    "configurations": {
+      "store-small-l1": {
+        "artifact": 17958225506,
+        "dv_revision": "b58a37aaa3cec1bbd61d0aad8352625525ec1b6f",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "dc5ae4c6d279b2aa0299f8f2abc74d444621bdb0",
+        "checked_identities": [
+          "WRITE-PUBLISH-RETURN/publication_with_old_singleton_pop",
+          "WRITE-PUBLISH-RETURN/append_with_distinct_tx_and_abort_lookup"
+        ]
+      },
+      "external-ram-small-l2": {
+        "artifact": 17957847166,
+        "dv_revision": "b58a37aaa3cec1bbd61d0aad8352625525ec1b6f",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "dc5ae4c6d279b2aa0299f8f2abc74d444621bdb0",
+        "checked_identities": [
+          "WRITE-PUBLISH-RETURN/publication_with_old_singleton_pop",
+          "WRITE-PUBLISH-RETURN/append_with_distinct_tx_and_abort_lookup"
+        ]
+      },
+      "store-primary-l1": {
+        "artifact": 17957797382,
+        "dv_revision": "b58a37aaa3cec1bbd61d0aad8352625525ec1b6f",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "dc5ae4c6d279b2aa0299f8f2abc74d444621bdb0",
+        "checked_identities": [
+          "WRITE-PUBLISH-RETURN/publication_with_old_singleton_pop",
+          "WRITE-PUBLISH-RETURN/append_with_distinct_tx_and_abort_lookup"
+        ]
+      },
+      "external-ram-primary-l1": {
+        "artifact": 17957687129,
+        "dv_revision": "b58a37aaa3cec1bbd61d0aad8352625525ec1b6f",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "dc5ae4c6d279b2aa0299f8f2abc74d444621bdb0",
+        "checked_identities": [
+          "WRITE-PUBLISH-RETURN/publication_with_old_singleton_pop",
+          "WRITE-PUBLISH-RETURN/append_with_distinct_tx_and_abort_lookup"
+        ]
+      },
+      "store-small-l2": {
+        "artifact": 17957611617,
+        "dv_revision": "b58a37aaa3cec1bbd61d0aad8352625525ec1b6f",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "dc5ae4c6d279b2aa0299f8f2abc74d444621bdb0",
+        "checked_identities": [
+          "WRITE-PUBLISH-RETURN/publication_with_old_singleton_pop",
+          "WRITE-PUBLISH-RETURN/append_with_distinct_tx_and_abort_lookup"
+        ]
+      },
+      "external-ram-primary-l2": {
+        "artifact": 17957588179,
+        "dv_revision": "b58a37aaa3cec1bbd61d0aad8352625525ec1b6f",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "dc5ae4c6d279b2aa0299f8f2abc74d444621bdb0",
+        "checked_identities": [
+          "WRITE-PUBLISH-RETURN/publication_with_old_singleton_pop",
+          "WRITE-PUBLISH-RETURN/append_with_distinct_tx_and_abort_lookup"
+        ]
+      },
+      "store-primary-l2": {
+        "artifact": 17957576809,
+        "dv_revision": "b58a37aaa3cec1bbd61d0aad8352625525ec1b6f",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "dc5ae4c6d279b2aa0299f8f2abc74d444621bdb0",
+        "checked_identities": [
+          "WRITE-PUBLISH-RETURN/publication_with_old_singleton_pop",
+          "WRITE-PUBLISH-RETURN/append_with_distinct_tx_and_abort_lookup"
+        ]
+      },
+      "external-ram-small-l1": {
+        "artifact": 17957443124,
+        "dv_revision": "b58a37aaa3cec1bbd61d0aad8352625525ec1b6f",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "dc5ae4c6d279b2aa0299f8f2abc74d444621bdb0",
+        "checked_identities": [
+          "WRITE-PUBLISH-RETURN/publication_with_old_singleton_pop",
+          "WRITE-PUBLISH-RETURN/append_with_distinct_tx_and_abort_lookup"
+        ]
       }
     }
   }

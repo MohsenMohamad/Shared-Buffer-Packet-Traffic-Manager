@@ -135,6 +135,17 @@ class IngressCollectionTests(unittest.TestCase):
             traces, tree = archived_observations(*args)
             self.assertEqual([trace['random'] for trace in traces], [True, False])
             self.assertEqual(tree, identity['effective_tree'])
+            self.assertNotIn('composition', traces[1])
+            composition_manifest = next(directory.rglob('*-length_sweep-17/manifest.json'))
+            observations = composition_manifest.with_name('production-functional.txt')
+            observations.write_text('WRITE-PUBLISH-RETURN/publication_with_old_singleton_pop\n')
+            with self.assertRaisesRegex(ValueError, 'Unchecked production composition file'):
+                archived_observations(*args)
+            data = json.loads(composition_manifest.read_text())
+            data['steps'][0]['argv'].append(f'+functional_record={observations}')
+            composition_manifest.write_text(json.dumps(data))
+            traces, _ = archived_observations(*args)
+            self.assertEqual(traces[1]['composition'], str(observations))
             with self.assertRaisesRegex(ValueError, 'Duplicate registered observation case'):
                 archived_observations(*args[:5], dict(parts, second=parts['first']), args[-1])
             archive = directory / 'artifact-second' / 'runs' / 'tm20-fixture' / 'candidate-identity' / 'manifest.json'

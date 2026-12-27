@@ -252,6 +252,38 @@
         endtask
     endclass
 
+    class ingress_ecn_sample_edge extends ingress_targeted_workload;
+        function new(string name = "ingress_ecn_sample_edge");
+            super.new(name);
+        endfunction
+
+        task body();
+            ingress_ecn_plan plan = new;
+            int younger_queue;
+            plan.tag_seed = 16'ha12d;
+            plan.payload_seed = 32'hc1ef29b8;
+            younger_queue = workload_name == "ecn_credit_neighbor" ? CLASS_COUNT : 0;
+            begin_targets();
+            current_policy.ecn_enable[0] = 1;
+            current_policy.threshold[0] = 2;
+            sample_edge('1);
+            send_tail(0, 0, 60, plan, 0, 2'b10, 0);
+            sample_edge('1);
+            offers[1] = wire_word(60, 0, plan, 1, 0, younger_queue);
+            sample_edge('1);
+            offers[1] = wire_word(60, 1, plan, 1, 0, younger_queue);
+            sample_edge('1);
+            if (!observed.pins.publication.present || observed.pins.publication.qid != 0 ||
+                observed.pins.publication.original_ecn != 2'b10 || observed.pins.publication.mark ||
+                observed.pins.old.pool.held[0] != 1 || !observed.pins.reserve[0].present ||
+                int'(observed.pins.reserve[0].qid) != younger_queue ||
+                observed.settled.pool.held[0] != 11'(younger_queue == 0 ? 2 : 1))
+                `uvm_fatal("ECN_SAMPLE_EDGE", "The stimulus missed its old and settled held-credit boundary")
+            send_tail(1, 2, 60, plan, 1, 0, younger_queue);
+            stop_when_drained(96);
+        endtask
+    endclass
+
     class ingress_composition_overlaps extends ingress_targeted_workload;
         function new(string name = "ingress_composition_overlaps");
             super.new(name);
@@ -569,6 +601,10 @@
             end
             "publication_singleton", "three_link_overlap": begin
                 ingress_composition_overlaps seq = new;
+                return seq;
+            end
+            "ecn_credit_overlap", "ecn_credit_neighbor": begin
+                ingress_ecn_sample_edge seq = new;
                 return seq;
             end
             "multicell_release": begin
