@@ -280,5 +280,25 @@
     "detector": "SHUTDOWN_ACCOUNTING",
     "edge": 16,
     "trigger": "The ingress final disposition has left on edge 16 while the egress is held and the one-cell packet still owns its descriptor and credit. The rejected-only neighbor never takes ownership."
+  },
+  "ignore-protected-minimum": {
+    "path": "rtl/multi_egress/tm_ingress_admission.sv",
+    "before": "assign excess = after_reserve > sum_t'(header[port].minimum) ?\n                    after_reserve - sum_t'(header[port].minimum) : '0;",
+    "after": "assign excess = after_reserve;",
+    "workload": "protected_minimum",
+    "neighbor": "protected_minimum_neighbor",
+    "detector": "ADMISSION_RESULT",
+    "edge": 6,
+    "trigger": "In an empty 16-cell pool, a two-cell request crosses a protected minimum of one. Alpha 19 and 14 post-reservation shared cells cover one excess cell, but not two. The one-cell neighbor is entirely protected."
+  },
+  "round-alpha-up": {
+    "path": "rtl/multi_egress/tm_ingress_admission.sv",
+    "before": "threshold_cost > allowance);",
+    "after": "threshold_cost > allowance + product_t'((1 << ALPHA_FRACTION_BITS) - 1));",
+    "workload": "alpha_rounding",
+    "neighbor": "alpha_rounding_neighbor",
+    "detector": "ADMISSION_RESULT",
+    "edge": 17,
+    "trigger": "A held owner in another queue leaves 15 old-unreserved cells. The one-cell request leaves 14 shared cells, so alpha 18 gives 252/256 and rounds down to zero. Alpha 19 is its passing boundary neighbor."
   }
 }

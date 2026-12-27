@@ -130,7 +130,7 @@ class PolicyTests(unittest.TestCase):
 
     def test_ingress_dispatch_selects_only_registered_group(self):
         all_ingress = set()
-        sizes = dict(zip(INGRESS_DISPATCH, (12, 4, 6, 32, 29)))
+        sizes = dict(zip(INGRESS_DISPATCH, (12, 4, 6, 32, 31)))
         normal = plan('workflow_dispatch', {'inputs': {'ci_tier': 'complete'}}, None, None, ROOT)
         registered = {gate for gate in normal['block_gates'] if gate.startswith('ingress-')} | set(normal['ingress_scans'])
         for group, count in sizes.items():

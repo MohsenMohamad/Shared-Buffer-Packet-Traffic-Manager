@@ -70,6 +70,15 @@
         // immediate/physical-count assertions rule out that deferred grant.
         inapplicable["BASELINE/cleanup 0,0,1,1"] = DIRECTED;
         applicability_proof["BASELINE/cleanup 0,0,1,1"] = "cleanup-release";
+
+        // A cancelled mark-edge grant samples choice 1. The same ingress
+        // instantiation offers every grant in both profiles and latencies.
+        for (int written = 0; written < (profile == SMALL ? 2 : 3); written++)
+            for (int partial = 0; partial < 2; partial++) begin
+                string identity = {FMT, "/", key("material", written, 1, partial, 1)};
+                inapplicable[identity] = DIRECTED | COMBINED;
+                applicability_proof[identity] = "write-offer-choice";
+            end
 `endif
 
         fd = $fopen(path, "w");

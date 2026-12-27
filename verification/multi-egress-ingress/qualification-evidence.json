@@ -4182,5 +4182,70 @@
         }
       }
     }
+  },
+  "write_offer_applicability": {
+    "run": 52065516820,
+    "configurations": {
+      "primary-l1": {
+        "dv_revision": "a0cc341e238d1593a92a012e4a52e684a74f71e5",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "edded5d15b37f9a1a68571215f0cb17991131528",
+        "artifact": 17957822833,
+        "property": "a_candidate_offers_every_grant",
+        "engine": "smtbmc bitwuzla",
+        "depth": 3,
+        "result": "PASS"
+      },
+      "primary-l2": {
+        "dv_revision": "a0cc341e238d1593a92a012e4a52e684a74f71e5",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "edded5d15b37f9a1a68571215f0cb17991131528",
+        "artifact": 17958158418,
+        "property": "a_candidate_offers_every_grant",
+        "engine": "smtbmc bitwuzla",
+        "depth": 3,
+        "result": "PASS"
+      },
+      "small-l1": {
+        "dv_revision": "a0cc341e238d1593a92a012e4a52e684a74f71e5",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "edded5d15b37f9a1a68571215f0cb17991131528",
+        "artifact": 17957289457,
+        "property": "a_candidate_offers_every_grant",
+        "engine": "smtbmc bitwuzla",
+        "depth": 3,
+        "result": "PASS"
+      },
+      "small-l2": {
+        "dv_revision": "a0cc341e238d1593a92a012e4a52e684a74f71e5",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "edded5d15b37f9a1a68571215f0cb17991131528",
+        "artifact": 17958665374,
+        "property": "a_candidate_offers_every_grant",
+        "engine": "smtbmc bitwuzla",
+        "depth": 3,
+        "result": "PASS"
+      }
+    },
+    "excluded_identities": {
+      "primary": [
+        "FMT-LIFETIME/material/0/1/0/1",
+        "FMT-LIFETIME/material/0/1/1/1",
+        "FMT-LIFETIME/material/1/1/0/1",
+        "FMT-LIFETIME/material/1/1/1/1",
+        "FMT-LIFETIME/material/2/1/0/1",
+        "FMT-LIFETIME/material/2/1/1/1"
+      ],
+      "small": [
+        "FMT-LIFETIME/material/0/1/0/1",
+        "FMT-LIFETIME/material/0/1/1/1",
+        "FMT-LIFETIME/material/1/1/0/1",
+        "FMT-LIFETIME/material/1/1/1/1"
+      ]
+    },
+    "categories": [
+      "D",
+      "C"
+    ]
   }
 }

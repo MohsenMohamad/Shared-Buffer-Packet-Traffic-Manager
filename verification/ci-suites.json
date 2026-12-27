@@ -208,6 +208,8 @@
       "ingress-mutation-staged-word-survives-reset",
       "ingress-mutation-ecn-uses-post-reservation-credit",
       "ingress-mutation-idle-with-live-pool-ownership",
+      "ingress-mutation-ignore-protected-minimum",
+      "ingress-mutation-round-alpha-up",
       "ingress-formal-cleanupmark-small-1",
       "ingress-formal-cleanupmark-primary-1",
       "ingress-formal-cleanupmark-small-2",

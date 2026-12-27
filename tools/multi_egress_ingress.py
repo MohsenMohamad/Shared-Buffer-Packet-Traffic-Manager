@@ -35,7 +35,8 @@ DIRECTED_CASES = ('length_sweep', 'abort_neighbor', 'abort_overlap', *REJECTED_D
                   'status_metadata_reuse', 'older_write_younger_abort', 'older_write_younger_neighbor')
 MUTATION_NEIGHBORS = ('mutation_idle_disabled', 'mutation_idle_run', 'mutation_reject_only', 'mutation_cursor_last',
                       'admission_rank_hole', 'admission_precedence', 'multicell_release',
-                      'ecn_credit_overlap', 'ecn_credit_neighbor', 'shutdown_hold')
+                      'ecn_credit_overlap', 'ecn_credit_neighbor', 'shutdown_hold',
+                      'alpha_rounding', 'alpha_rounding_neighbor', 'protected_minimum', 'protected_minimum_neighbor')
 NATIVE_CONFIGURATION = 'native_configuration'
 CLOSURE_DIRECTED_CASES = ('status_depth_pressure', 'format_lifetime', 'status_full_pressure', 'reset_staging_reuse')
 SUPPLEMENTAL_PERFORMANCE = {

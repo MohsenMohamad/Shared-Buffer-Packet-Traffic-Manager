@@ -311,6 +311,45 @@
         endtask
     endclass
 
+    class ingress_admission_arithmetic extends ingress_targeted_workload;
+        function new(string name = "ingress_admission_arithmetic");
+            super.new(name);
+        endfunction
+
+        task body();
+            ingress_ecn_plan plan = new;
+            int length;
+            bit alpha_case, neighbor;
+            alpha_case = workload_name inside {"alpha_rounding", "alpha_rounding_neighbor"};
+            neighbor = workload_name inside {"alpha_rounding_neighbor", "protected_minimum_neighbor"};
+            length = alpha_case || neighbor ? 60 : 65;
+            plan.tag_seed = 16'hba08;
+            plan.payload_seed = 32'h31dace49;
+            if (capacity != 16)
+                `uvm_fatal("ADMISSION_ARITHMETIC", "The directed thresholds use the 16-cell pool")
+            begin_targets();
+            current_policy.dynamic_policy = 1;
+            current_policy.minimum[0] = 11'(!alpha_case);
+            current_policy.alpha[0] = alpha_case && !neighbor ? 13'd18 : 13'd19;
+            current_policy.alpha[1] = 13'd256;
+            sample_edge();
+            if (alpha_case) begin
+                send_tail(0, 0, 60, plan, 1, 0, 1);
+                wait_old_owner(1, plan.tag_seed ^ 16'd1, 0);
+            end
+            for (int beat = 0; beat < (length + 7) / 8; beat++) begin
+                offers[0] = wire_word(length, beat, plan, 2, 0, 0);
+                sample_edge();
+                if (beat == 1 && (!observed.pins.decision[0].present || observed.pins.decision[0].qid != 0 ||
+                    observed.pins.old.pool.unreserved != (alpha_case ? 15 : 16) ||
+                    observed.pins.reserve[0].present != (!alpha_case || neighbor)))
+                    `uvm_fatal("ADMISSION_ARITHMETIC", "The legal request missed its frozen arithmetic boundary")
+            end
+            offers = '0;
+            stop_when_drained(96);
+        endtask
+    endclass
+
     class ingress_shutdown_hold extends ingress_targeted_workload;
         function new(string name = "ingress_shutdown_hold");
             super.new(name);
@@ -691,6 +730,10 @@
             end
             "shutdown_hold": begin
                 ingress_shutdown_hold seq = new;
+                return seq;
+            end
+            "alpha_rounding", "alpha_rounding_neighbor", "protected_minimum", "protected_minimum_neighbor": begin
+                ingress_admission_arithmetic seq = new;
                 return seq;
             end
             "multicell_release": begin
