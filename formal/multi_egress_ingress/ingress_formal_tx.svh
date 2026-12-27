@@ -194,6 +194,48 @@
         end
     end
 
+    if (CHECK_GROUP == 49) begin : g_tx_frame_ownership
+        for (genvar p = 0; p < N_TX; p++) begin : g_lane
+            queue_binding_t expected_active, expected_successor;
+            wire queue_binding_t binding = dut.pooled.system.binding[p];
+            wire queue_binding_t actual_active = dut.pooled.system.active_owner[p];
+            wire queue_binding_t actual_successor = dut.pooled.system.next_owner[p];
+            wire accepted = egress[p].valid && egress_ready[p];
+            wire terminal = accepted && egress[p].beat.last;
+
+            // Track logical roles instead of mirroring the scheduler's two
+            // physical indices. Only an accepted terminal beat removes the old
+            // active owner. A dispatch then becomes active or the successor.
+            always @(posedge clk or negedge rst_n) begin
+                if (!rst_n) begin
+                    expected_active <= '0;
+                    expected_successor <= '0;
+                end else if (terminal) begin
+                    expected_active <= expected_successor.present ? expected_successor : binding;
+                    expected_successor <= '0;
+                end else if (binding.present) begin
+                    if (expected_active.present)
+                        expected_successor <= binding;
+                    else
+                        expected_active <= binding;
+                end
+            end
+
+            always @(posedge clk) if (history && rst_n) begin
+                a_active_owner_matches_ordered_dispatch: assert (actual_active.present == expected_active.present &&
+                    (!expected_active.present || actual_active == expected_active));
+                a_successor_follows_active_owner: assert (actual_successor.present == expected_successor.present &&
+                    (!expected_successor.present || actual_successor == expected_successor));
+                a_successor_requires_an_active_owner: assert (!expected_successor.present || expected_active.present);
+                a_dispatch_respects_empty_successor: assert (!binding.present || !expected_successor.present);
+                a_terminal_requires_old_owner: assert (!terminal || expected_active.present);
+                a_terminal_releases_one_physical_descriptor: assert (dut.pooled.pools.desc_present[p] == terminal);
+                c_terminal_promotes_successor: cover (terminal && expected_successor.present);
+                c_terminal_binds_replacement: cover (terminal && binding.present);
+            end
+        end
+    end
+
     if (CHECK_GROUP inside {5, 25, 36, 39, 40}) begin : g_composed_tx
         import tm_memory_tx_pkg::*;
         typedef struct packed {

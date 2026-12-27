@@ -49,7 +49,7 @@ INGRESS_MUTATION_SELECTIONS = {
 INGRESS_FORMAL_FOCUS = {'tx-configured': 'tx', 'tx-witness': 'tx', 'physical-mark': 'cleanupmark',
                        'physical-head': 'cleanupmark',
                        'write-choice': 'control', 'tx-output-safety': 'tx', 'stage-position-range': 'control',
-                       'receive-suffix': 'control', 'small-status-pressure': 'control'}
+                       'receive-suffix': 'control', 'small-status-pressure': 'control', 'tx-frame-ownership': 'tx'}
 
 
 def pr_revisions(event, root):
@@ -97,7 +97,7 @@ def request(name, event, paths):
         if archive_run:
             patterns = {'ingress-simulation': r'(?:[1-9][0-9]*(?::[1-9][0-9]*){0,6}|directed|composition|format-reset|format-turnover|component-composition|status-double-completion)',
                         'ingress-native': r'[1-9][0-9]*:[1-9][0-9]*',
-                        'ingress-formal': r'(?:tx-configured|tx-witness|physical-mark|physical-head|write-choice|tx-output-safety|stage-position-range|receive-suffix|small-status-pressure)',
+                        'ingress-formal': r'(?:tx-configured|tx-witness|physical-mark|physical-head|write-choice|tx-output-safety|stage-position-range|receive-suffix|small-status-pressure|tx-frame-ownership)',
                         'ingress-mutations': r'(?:closeout|grants|write|receive|lifetime|tx-due|reset-ecn|shutdown|arithmetic|tx-output|abort-owners|queue-singleton|full-capture|tx-held-final|cleanup-deadline|descriptor-reuse|descriptor-release)'}
             if (choice not in patterns or split_only or native_configuration or not isinstance(archive_run, str)
                     or not re.fullmatch(patterns[choice], archive_run)):

@@ -33,6 +33,7 @@ PROPERTY_GROUP = {
     'stage-position-range': 46,
     'zero-cell-deadline-witness': 47,
     'small-status-pressure': 48,
+    'tx-frame-ownership': 49,
 }
 TOP = 'ingress_production_formal'
 HARNESS = f'formal/multi_egress_ingress/{TOP}.sv'

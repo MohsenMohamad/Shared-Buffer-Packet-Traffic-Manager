@@ -545,6 +545,15 @@ jobs:
             tx_output_safety
             exit "$result"
           fi
+          tx_frame_ownership() {
+            frame_options="--candidate-revision $TM20_CANDIDATE --property-group tx-frame-ownership --profile $profile --latency $latency --timeout 180"
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$frame_options --formal prove --formal-depth 5" || result=1
+          }
+          if [[ "$INGRESS_FORMAL_FOCUS" == tx-frame-ownership ]]; then
+            test "$group" = tx
+            tx_frame_ownership
+            exit "$result"
+          fi
           stage_position_range() {
             range_options="--candidate-revision $TM20_CANDIDATE --property-group stage-position-range --profile $profile --latency $latency --timeout 180"
             make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$range_options --formal prove --formal-depth 4" || result=1
@@ -633,6 +642,7 @@ jobs:
             done
             configured_tx
             tx_output_safety
+            tx_frame_ownership
           fi
           if [[ "$group" == cleanup-mark ]]; then
             for mark_group in abort-reservation abort-installation; do

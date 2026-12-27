@@ -23,6 +23,7 @@ premise. The profile, latency, proof mode and depth appear in each manifest.
 | cleanup-mark | Physical prefix at mark, including a concurrent write, and the original reservation captured at grant. |
 | receiving-physical-count | Counts physically accepted writes while the frame owns the receiving context. Checks that the written prefix plus the unwritten suffix matches the assembly position and that the abort context installs the count including a write on the mark edge. |
 | stage-position-range | The remaining bytes and serviced word position stay within the legal original length. Every stage closure records a position within the configured frame-cell range. |
+| tx-frame-ownership | A logical FIFO tracks the active frame and successor from actual dispatch. A terminal accepted beat advances that FIFO and generates exactly one physical descriptor-return pulse on its lane. The identity of the buffered cell remains part of the composed data-slot proof. |
 | credit | Old credit availability, merged per-queue and unreserved deltas, conservation and pressure covers. |
 | credit-deltas | Merged reserve, release and physical free-count transitions at the stored count width. Range, ownership and conservation remain in the full credit checks. |
 | pool-credit-transitions | The same transition checker on the production resource-pool instance with arbitrary encoded inputs after initial reset. Caller legality, range and ownership remain composed obligations. |
