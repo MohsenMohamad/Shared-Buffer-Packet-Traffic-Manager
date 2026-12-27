@@ -37,6 +37,7 @@ PROPERTY_GROUP = {
     'physical-prefix-witness': 50,
     'tx-slot-lifetime': 51,
     'full-stage-discard-witness': 52,
+    'publication-shape': 53,
 }
 TOP = 'ingress_production_formal'
 HARNESS = f'formal/multi_egress_ingress/{TOP}.sv'

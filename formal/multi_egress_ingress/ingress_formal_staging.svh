@@ -5,7 +5,12 @@
             a_candidate_offers_every_grant: assert (dut.rx.write_grant.present == dut.rx.write_offer);
     end
 
-    if (CHECK_GROUP inside {9, 10, 12, 13, 14, 16, 18, 23, 38}) begin : g_staging_ownership
+    function automatic logic legal_published_shape(input int length, input cell_count_t cells);
+        return length inside {[MIN_FRAME_BYTES:MAX_FRAME_BYTES]} &&
+            int'(cells) == (length + CELL_W / 8 - 1) / (CELL_W / 8);
+    endfunction
+
+    if (CHECK_GROUP inside {9, 10, 12, 13, 14, 16, 18, 23, 38, 53}) begin : g_staging_ownership
         for (genvar p = 0; p < N_RX; p++) begin : g_lane
             `define TM20_STAGE_LANE dut.rx.g_ingress[p].lane
             localparam int POINTER_WIDTH = $clog2(RX_STAGING_CELLS);
@@ -55,7 +60,7 @@
                     c_commit_on_abort: cover (`TM20_STAGE_LANE.abort_mark && write_from_receiving_frame);
                     c_write_wrap: cover (`TM20_STAGE_LANE.write_take && `TM20_STAGE_LANE.stage_head_q == '1);
                 end
-            end else if (CHECK_GROUP inside {10, 38}) begin : g_suffix
+            end else if (CHECK_GROUP inside {10, 38, 53}) begin : g_suffix
                 localparam int STATUS_POINTER_WIDTH = $clog2(RX_DISPOSITION_DEPTH);
                 int receiving_entries;
                 logic receiving_context, contiguous_suffix, live_stage_owners;
@@ -167,6 +172,25 @@
                                     int'(`TM20_STAGE_LANE.stage_metadata[entry].position) + following ==
                                     int'(`TM20_STAGE_LANE.position_q));
                         end
+                    end
+                end
+                if (CHECK_GROUP == 53) begin : g_published_shape
+                    wire [STATUS_POINTER_WIDTH-1:0] receive_slot = `TM20_STAGE_LANE.receiving_slot_q;
+                    always @(posedge clk) if (history && rst_n) begin
+                        a_grant_installs_legal_frame_shape: assert (!`TM20_STAGE_LANE.owner_insert ||
+                            legal_published_shape(int'(`TM20_STAGE_LANE.head.metadata.length),
+                                                  `TM20_STAGE_LANE.granted_owner.cells));
+                        a_open_receive_retains_frame_shape: assert (!receiving_context ||
+                            legal_published_shape(int'(`TM20_STAGE_LANE.status_metadata[receive_slot].length),
+                                                  `TM20_STAGE_LANE.owner[receive_slot].cells));
+                    end
+                    for (genvar entry = 0; entry < RX_STAGING_CELLS; entry++) begin : g_entry
+                        wire [POINTER_WIDTH-1:0] offset = POINTER_WIDTH'(entry) - `TM20_STAGE_LANE.stage_head_q;
+                        wire [STATUS_POINTER_WIDTH-1:0] owner_slot = `TM20_STAGE_LANE.stage_metadata[entry].slot;
+                        always @(posedge clk) if (history && rst_n && int'(offset) < int'(`TM20_STAGE_LANE.closed_q))
+                            a_staged_owner_retains_frame_shape: assert (legal_published_shape(
+                                int'(`TM20_STAGE_LANE.status_metadata[owner_slot].length),
+                                `TM20_STAGE_LANE.owner[owner_slot].cells));
                     end
                 end
             end else if (CHECK_GROUP inside {12, 16}) begin : g_drain_isolation
@@ -289,6 +313,15 @@
                 end
             end
             `undef TM20_STAGE_LANE
+        end
+    end
+
+    if (CHECK_GROUP == 53) begin : g_publication_shape
+        always @(posedge clk) if (history && rst_n) begin
+            a_final_record_carries_legal_shape: assert (!dut.rx.final_record.present ||
+                legal_published_shape(int'(dut.rx.final_record.metadata.length), dut.rx.final_record.metadata.cells));
+            a_publication_keeps_legal_shape: assert (!dut.rx.publication_valid_q ||
+                legal_published_shape(int'(dut.rx.publication_q.metadata.length), dut.rx.publication_q.metadata.cells));
         end
     end
 

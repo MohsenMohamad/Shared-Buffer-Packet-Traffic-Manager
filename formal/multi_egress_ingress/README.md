@@ -25,6 +25,7 @@ premise. The profile, latency, proof mode and depth appear in each manifest.
 | stage-position-range | The remaining bytes and serviced word position stay within the legal original length. Every stage closure records a position within the configured frame-cell range. |
 | tx-frame-ownership | A logical FIFO tracks the active frame and successor from actual dispatch. A terminal accepted beat advances that FIFO and generates exactly one physical descriptor-return pulse on its lane. The identity of the buffered cell remains part of the composed data-slot proof. |
 | tx-slot-lifetime | Actual issues occupy the next old-free slot, each outstanding slot owns one due route and accepted cell boundaries retire the oldest buffered physical cell and descriptor. A separate composed claim checks that the retired descriptor identifies the active frame. |
+| publication-shape | Committed cell counts agree with the admitted byte length. Live receive and staged owners preserve that relationship through the final write and registered publication. |
 | credit | Old credit availability, merged per-queue and unreserved deltas, conservation and pressure covers. |
 | credit-deltas | Merged reserve, release and physical free-count transitions at the stored count width. Range, ownership and conservation remain in the full credit checks. |
 | pool-credit-transitions | The same transition checker on the production resource-pool instance with arbitrary encoded inputs after initial reset. Caller legality, range and ownership remain composed obligations. |
