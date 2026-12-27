@@ -356,6 +356,10 @@ class PolicyTests(unittest.TestCase):
             f'ingress-formal-tx-{profile}-{latency}' for profile in ('primary', 'small') for latency in (1, 2)
         })
         self.assertEqual(selection['ingress_formal_focus'], 'tx-configured')
+        inputs['ingress_observation_run'] = 'small-status-pressure'
+        selection = plan('workflow_dispatch', {'inputs': inputs}, None, None, ROOT)
+        self.assertEqual(set(selection['block_gates']), {'ingress-formal-control-small-1',
+                                                        'ingress-formal-control-small-2'})
         inputs['ingress_observation_run'] = 'physical-mark'
         selection = plan('workflow_dispatch', {'inputs': inputs}, None, None, ROOT)
         self.assertEqual(set(selection['block_gates']), {

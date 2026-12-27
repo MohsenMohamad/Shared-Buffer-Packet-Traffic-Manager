@@ -500,6 +500,25 @@
         end
     end
 
+    if (CHECK_GROUP == 48) begin : g_small_status_pressure
+        // Use the frozen production predicates with an unconstrained legal
+        // source. A failed bounded cover cannot justify excluding a bin.
+        for (genvar p = 0; p < N_RX; p++) begin : g_lane
+            `define TM20_STATUS_LANE dut.rx.g_ingress[p].lane
+            wire full = int'(`TM20_STATUS_LANE.status_count_q) == RX_DISPOSITION_DEPTH;
+            wire waiting_header = `TM20_STATUS_LANE.capture_count_q != 0 &&
+                `TM20_STATUS_LANE.service_first_q && !`TM20_STATUS_LANE.drain_q && !pending[p];
+            always @(posedge clk) if (history && active) begin
+                c_depth_five_insertion: cover (int'(`TM20_STATUS_LANE.status_count_q) == 5 &&
+                    `TM20_STATUS_LANE.status_insert);
+                c_full_hold: cover (full && waiting_header && !`TM20_STATUS_LANE.status_insert &&
+                    !`TM20_STATUS_LANE.status_pop && !`TM20_STATUS_LANE.service_pop);
+                c_full_exchange: cover (full && `TM20_STATUS_LANE.status_insert && `TM20_STATUS_LANE.status_pop);
+            end
+            `undef TM20_STATUS_LANE
+        end
+    end
+
     if (CHECK_GROUP == 24) begin : g_stage_grant_cadence
         logic [N_RX-1:0] completed_heads;
         wire offered = dut.rx.write_grant.present;

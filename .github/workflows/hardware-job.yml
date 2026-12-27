@@ -569,6 +569,11 @@ jobs:
             receive_suffix
             exit "$result"
           fi
+          if [[ "$INGRESS_FORMAL_FOCUS" == small-status-pressure ]]; then
+            test "$group-$profile" = control-small
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group small-status-pressure --formal cover --formal-depth 40 --timeout 180"
+            exit
+          fi
           if [[ "$INGRESS_FORMAL_FOCUS" == tx-configured ]]; then
             test "$group" = tx
             configured_tx

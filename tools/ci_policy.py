@@ -48,7 +48,7 @@ INGRESS_MUTATION_SELECTIONS = {
 }
 INGRESS_FORMAL_FOCUS = {'tx-configured': 'tx', 'tx-witness': 'tx', 'physical-mark': 'cleanupmark',
                        'write-choice': 'control', 'tx-output-safety': 'tx', 'stage-position-range': 'control',
-                       'receive-suffix': 'control'}
+                       'receive-suffix': 'control', 'small-status-pressure': 'control'}
 
 
 def pr_revisions(event, root):
@@ -96,7 +96,7 @@ def request(name, event, paths):
         if archive_run:
             patterns = {'ingress-simulation': r'(?:[1-9][0-9]*(?::[1-9][0-9]*){0,6}|directed|composition|format-reset|format-turnover|component-composition|status-double-completion)',
                         'ingress-native': r'[1-9][0-9]*:[1-9][0-9]*',
-                        'ingress-formal': r'(?:tx-configured|tx-witness|physical-mark|write-choice|tx-output-safety|stage-position-range|receive-suffix)',
+                        'ingress-formal': r'(?:tx-configured|tx-witness|physical-mark|write-choice|tx-output-safety|stage-position-range|receive-suffix|small-status-pressure)',
                         'ingress-mutations': r'(?:closeout|grants|write|receive|lifetime|tx-due|reset-ecn|shutdown|arithmetic|tx-output|abort-owners|queue-singleton|full-capture|tx-held-final|cleanup-deadline|descriptor-reuse|descriptor-release)'}
             if (choice not in patterns or split_only or native_configuration or not isinstance(archive_run, str)
                     or not re.fullmatch(patterns[choice], archive_run)):
@@ -208,7 +208,8 @@ def plan(name, event, paths, revisions, root):
                 blocks = list(mutation_selection)
         if formal_focus:
             group = INGRESS_FORMAL_FOCUS[formal_focus]
-            profiles = ('primary',) if formal_focus == 'tx-witness' else ('primary', 'small')
+            profiles = {'tx-witness': ('primary',), 'small-status-pressure': ('small',)}.get(
+                formal_focus, ('primary', 'small'))
             focused_gates = [f'ingress-formal-{group}-{profile}-{latency}'
                              for profile in profiles for latency in (1, 2)]
             if not set(focused_gates) <= set(blocks):
