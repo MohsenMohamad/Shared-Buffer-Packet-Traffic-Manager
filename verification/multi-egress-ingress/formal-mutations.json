@@ -47,13 +47,13 @@
     "neighbor": "A legal L2 read uses the unmodified two-edge route with the same configured TX detector."
   },
   "return-held-final": {
-    "group": "tx-return-acceptance",
+    "group": "tx-held-final-witness",
     "path": "rtl/multi_egress/tm_memory_tx.sv",
     "before": "    tm_tx_returns #(.N_TX(N_TX), .cell_id_t(cell_id_t), .qid_t(qid_t), .desc_id_t(desc_id_t)) returns (\n        .accepted_cell_final(cell_final), .accept, .cell_address(retiring_address),",
     "after": "    logic [N_TX-1:0] false_return;\n    for (genvar p = 0; p < N_TX; p++) begin : g_false_return\n        assign false_return[p] = MEM_RD_LATENCY == 1 && egress[p].valid &&\n                                 egress[p].beat.last && !egress_ready[p];\n    end\n\n    tm_tx_returns #(.N_TX(N_TX), .cell_id_t(cell_id_t), .qid_t(qid_t), .desc_id_t(desc_id_t)) returns (\n        .accepted_cell_final(cell_final | false_return), .accept, .cell_address(retiring_address),",
     "property": "a_physical_return_requires_accept",
     "expected_step": 26,
-    "trigger": "After the earliest small/L1 response and seven accepted beats, the minimum-size packet presents a held final beat on step 26. The mutated pool return asserts without acceptance.",
+    "trigger": "The legal focused witness sends one minimum-size frame with a stable source through backpressure. The sink accepts the first seven beats and holds the first terminal offer at step 26. The mutated pool return asserts without acceptance.",
     "neighbor_latency": 2,
     "neighbor": "The same held and accepted final cases at L2 keep physical returns acceptance-qualified."
   },

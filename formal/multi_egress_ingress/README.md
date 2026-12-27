@@ -8,12 +8,11 @@ other allocations, traffic or turnover.
 The caller holds an unaccepted full ingress record, applies reset for two
 sampled edges, changes RUN while idle, and stays within published policy
 ranges. The harness permits arbitrary gaps, malformed frames, later resets,
-sink stalls and RAM data. The scheduler uses packet RR without shaping. RAM
-data are irrelevant to the listed control checks. The configured TX groups
-allow the three public scheduling modes, arbitrary legal quanta and per-queue
-and per-port shaping. Configuration can change while idle with RUN disabled.
-No sink-progress premise
-is used. The profile, latency, proof mode and depth appear in each manifest.
+sink stalls and RAM data. General ingress groups use packet RR without
+shaping. The configured TX safety groups allow all three public scheduling
+modes, arbitrary legal quanta and per-queue and per-port shaping. Configuration
+can change while idle with RUN disabled. Safety proofs have no sink-progress
+premise. The profile, latency, proof mode and depth appear in each manifest.
 
 | Group | Scope |
 | --- | --- |
@@ -34,6 +33,9 @@ is used. The profile, latency, proof mode and depth appear in each manifest.
 | tx-due-route | Actual RAM issue and fixed-latency due route, including the physical capture destination and sampled payload bus. Slot ownership and accepted retirement remain composed obligations. |
 | tx-due-configured and tx-read-configured | The due-route and read-service safety checks with legal scheduler and shaping configuration exposed. |
 | tx-configured-witness | Primary reachability search with public three-cell frames, full token buckets, pure or strict DRR, and optional reset after a read issue. Uses the same due-route and read-service cover predicates. Accepted ingress beats alone advance the source. |
+| tx-return-acceptance and tx-output-presentation | Physical returns require an accepted egress transfer. An active owner with an available buffered head presents independent of readiness. Correct chain and oldest-slot ownership are separate obligations. |
+| tx-held-final-witness | Detector qualification uses one legal 60-byte packet. The sink holds the first final offer and accepts its retry. Source and sink constraints are confined to this witness. |
+| queue-singleton-order | Track the last publication and queue occupancy on sampled events. A same-queue append and singleton pop must dispatch the old descriptor. |
 | control | Capture/stage bounds, no bypass service, empty stage pointer consistency and publication delay. |
 
 These groups retain separate BMC, prove and cover outcomes. The prefix checks actual decisions. It does not establish mandatory service

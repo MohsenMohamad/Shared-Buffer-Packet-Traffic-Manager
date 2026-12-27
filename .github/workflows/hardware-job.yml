@@ -588,7 +588,7 @@ jobs:
             ingress-formal-mutation-rejected-drain) group=drain-witness; mutant=rejected-drain-debit; depth=22 ;;
             ingress-formal-mutation-descriptor-count) group=descriptor-pool-population; mutant=descriptor-count-bias; depth=8 ;;
             ingress-formal-mutation-tx-due-slot) group=tx-due-slot-detector; mutant=wrong-tx-due-slot; depth=24 ;;
-            ingress-formal-mutation-tx-held-final) group=tx-return-acceptance; mutant=return-held-final; depth=32 ;;
+            ingress-formal-mutation-tx-held-final) group=tx-held-final-witness; mutant=return-held-final; depth=32 ;;
             ingress-formal-mutation-tx-presentation) group=tx-output-presentation; mutant=ready-gated-presentation; depth=27 ;;
             ingress-formal-mutation-queue-singleton) group=queue-singleton-order; mutant=singleton-pop-bypasses-old-head; depth=22 ;;
           esac

@@ -33,6 +33,7 @@ INGRESS_MUTATION_SELECTIONS = {
                  'ingress-mutation-premature-cleanup-credit-release'),
     'tx-due': ('ingress-formal-mutation-tx-due-slot',),
     'tx-output': ('ingress-formal-mutation-tx-held-final', 'ingress-formal-mutation-tx-presentation'),
+    'tx-held-final': ('ingress-formal-mutation-tx-held-final',),
     'queue-singleton': ('ingress-formal-mutation-queue-singleton',),
     'full-capture': ('ingress-mutation-accept-while-capture-full-and-blocked',),
     'shutdown': ('ingress-mutation-idle-with-live-pool-ownership',),
@@ -92,7 +93,7 @@ def request(name, event, paths):
             patterns = {'ingress-simulation': r'(?:[1-9][0-9]*(?::[1-9][0-9]*){0,3}|directed|composition|format-reset|format-turnover)',
                         'ingress-native': r'[1-9][0-9]*:[1-9][0-9]*',
                         'ingress-formal': r'(?:tx-configured|tx-witness|physical-mark|write-choice|tx-output-safety)',
-                        'ingress-mutations': r'(?:closeout|grants|write|receive|lifetime|tx-due|reset-ecn|shutdown|arithmetic|tx-output|abort-owners|queue-singleton|full-capture)'}
+                        'ingress-mutations': r'(?:closeout|grants|write|receive|lifetime|tx-due|reset-ecn|shutdown|arithmetic|tx-output|abort-owners|queue-singleton|full-capture|tx-held-final)'}
             if (choice not in patterns or split_only or native_configuration or not isinstance(archive_run, str)
                     or not re.fullmatch(patterns[choice], archive_run)):
                 raise ValueError('Invalid observation, archive or closeout selection for the ingress route')

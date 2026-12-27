@@ -124,17 +124,63 @@
             c_old_singleton_exchange: cover (|singleton_exchange);
     end
 
+    if (CHECK_GROUP == 45) begin : g_held_final_witness
+        logic [1:0] startup = 0;
+        logic [3:0] sent;
+        logic held_last;
+        wire first_final_offer = egress[0].valid && egress[0].beat.last && !held_last;
+        ingress_t source;
+
+        always_comb begin
+            source = '0;
+            if (active && sent < 8) begin
+                source.valid = 1;
+                source.metadata.length = 16'd60;
+                source.beat.last = sent == 7;
+                source.beat.keep = sent == 7 ? 8'h0f : 8'hff;
+            end
+        end
+        always @(posedge clk) begin
+            if (startup != 2)
+                startup <= startup + 1'b1;
+            assume (rst_n == (startup == 2));
+            assume (run_enable == rst_n && !dynamic_policy && ram_data == '0);
+            assume (ingress[0] == source);
+            assume (egress_ready == N_TX'(!first_final_offer));
+        end
+        always @(posedge clk or negedge rst_n) begin
+            if (!rst_n) begin
+                sent <= '0;
+                held_last <= 0;
+            end else begin
+                if (ingress[0].valid && ingress_ready[0])
+                    sent <= sent + 1'b1;
+                if (first_final_offer)
+                    held_last <= 1;
+            end
+        end
+        for (genvar p = 1; p < N_RX; p++) begin : g_idle_source
+            always @(posedge clk) assume (ingress[p] == '0);
+        end
+        for (genvar q = 0; q < N_Q; q++) begin : g_static_queue
+            always @(posedge clk) assume (policy[q] == '{limit: cell_count_t'(N_CELL),
+                ecn_threshold: cell_count_t'(1), default: '0});
+        end
+    end
+
     // These boundary properties leave ownership of the buffered chain and
     // its oldest slot to the separate composed transport proof.
-    if (CHECK_GROUP inside {42, 43}) begin : g_tx_output_boundary
+    if (CHECK_GROUP inside {42, 43, 45}) begin : g_tx_output_boundary
         for (genvar p = 0; p < N_TX; p++) begin : g_lane
             wire accepted = egress[p].valid && egress_ready[p];
-            if (CHECK_GROUP == 42) begin : g_return
+            if (CHECK_GROUP inside {42, 45}) begin : g_return
                 always @(posedge clk) if (history && rst_n) begin
                     a_physical_return_requires_accept: assert (
                         !(dut.pooled.tx_present[p] || dut.pooled.tx_final[p]) || accepted);
-                    c_stalled_last_beat: cover (egress[p].valid && !egress_ready[p] && egress[p].beat.last);
-                    c_accepted_last_beat: cover (accepted && egress[p].beat.last);
+                    if (CHECK_GROUP != 45 || p == 0) begin
+                        c_stalled_last_beat: cover (egress[p].valid && !egress_ready[p] && egress[p].beat.last);
+                        c_accepted_last_beat: cover (accepted && egress[p].beat.last);
+                    end
                 end
             end else begin : g_presentation
                 wire head_available = active && dut.pooled.system.active_owner[p].present &&
