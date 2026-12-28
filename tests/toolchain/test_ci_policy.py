@@ -352,6 +352,12 @@ class PolicyTests(unittest.TestCase):
             'ingress-sim-store-primary-1', 'ingress-sim-store-primary-2',
             'ingress-sim-ram-primary-1', 'ingress-sim-ram-primary-2',
         })
+        event['inputs']['ingress_observation_run'] = 'abort-cell-reuse'
+        selection = plan('workflow_dispatch', event, None, None, ROOT)
+        self.assertTrue(selection['ingress_directed_only'])
+        self.assertFalse(selection['ingress_scans'])
+        self.assertEqual(len(selection['block_gates']), 10)
+        self.assertTrue(all('standalone' not in gate for gate in selection['block_gates']))
 
     def test_scoped_mutation_replay_preserves_registered_closeout_gates(self):
         inputs = {'ci_tier': 'ingress-mutations', 'ingress_observation_run': 'closeout'}

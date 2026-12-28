@@ -99,7 +99,7 @@ def request(name, event, paths):
         split_only = inputs.get('ingress_split_only') in (True, 'true')
         native_configuration = inputs.get('ingress_native_configuration_only') in (True, 'true')
         if archive_run:
-            patterns = {'ingress-simulation': r'(?:[1-9][0-9]*(?::[1-9][0-9]*){0,6}|small-structural-[1-9][0-9]*(?::[1-9][0-9]*){5}|directed|composition|format-reset|format-turnover|component-composition|status-double-completion)',
+            patterns = {'ingress-simulation': r'(?:[1-9][0-9]*(?::[1-9][0-9]*){0,6}|small-structural-[1-9][0-9]*(?::[1-9][0-9]*){5}|directed|composition|format-reset|format-turnover|component-composition|status-double-completion|abort-cell-reuse)',
                         'ingress-native': r'(?:[1-9][0-9]*(?::[1-9][0-9]*){1,5}|credit-pressure(?:-primary)?|directed-witnesses|threshold-pressure)',
                         'ingress-formal': r'(?:tx-configured|tx-witness|physical-mark|physical-head|physical-prefix-witness|physical-empty-mark-witness|physical-link-memory|write-choice|tx-output-safety|stage-position-range|receive-suffix|small-status-pressure|tx-frame-ownership|tx-slot-lifetime|publication-shape|prefix-fixed|prefix-dynamic|cell-pool-population)',
                         'ingress-mutations': r'(?:closeout|grants|write|receive|lifetime|tx-due|reset-ecn|shutdown|arithmetic|tx-output|abort-owners|queue-singleton|full-capture|tx-held-final|cleanup-deadline|descriptor-reuse|descriptor-release|full-stage-discard)'}
@@ -236,7 +236,7 @@ def plan(name, event, paths, revisions, root):
         ingress_scans = list(INGRESS_SPLIT_GATES)
         source = event['inputs'].get('ingress_observation_run', '')
         directed_only = source in ('directed', 'composition', 'format-reset', 'format-turnover',
-                                   'component-composition', 'status-double-completion')
+                                   'component-composition', 'status-double-completion', 'abort-cell-reuse')
         if directed_only:
             ingress_scans = []
             if source == 'composition':
@@ -245,6 +245,8 @@ def plan(name, event, paths, revisions, root):
                 blocks = [gate for gate in blocks if gate.startswith(('ingress-sim-pools-', 'ingress-sim-standalone-'))]
             if source == 'status-double-completion':
                 blocks = [gate for gate in blocks if '-primary-' in gate]
+            if source == 'abort-cell-reuse':
+                blocks = [gate for gate in blocks if not gate.startswith('ingress-sim-standalone-')]
         elif source:
             ingress_archive = source.removeprefix('small-structural-')
             if ':' in source:

@@ -820,6 +820,77 @@
         endtask
     endclass
 
+    class ingress_abort_cell_reuse extends ingress_targeted_workload;
+        function new(string name = "ingress_abort_cell_reuse");
+            super.new(name);
+        endfunction
+
+        task reuse_epoch(ingress_ecn_plan plan, bit delay_successor);
+            abort_t old_owner;
+            return_t first_return, last_return;
+            write_t successor_write;
+            begin_targets();
+            sample_edge();
+            // Supply the two-cell prefix of a declared three-cell frame.
+            for (int beat = 0; beat < 16; beat++) begin
+                offers[0] = wire_word(192, beat, plan, 0, 0, 0);
+                sample_edge();
+            end
+            offers = '0;
+            repeat (2) sample_edge();
+            for (int beat = 0; beat < 7; beat++) begin
+                offers[1] = wire_word(60, beat, plan, 1, 0, CLASS_COUNT);
+                sample_edge();
+            end
+
+            offers = '0;
+            offers[0] = wire_word(192, 16, plan, 0, 0, 0);
+            offers[0].beat.last = 1;
+            if (!delay_successor)
+                offers[1] = wire_word(60, 7, plan, 1, 0, CLASS_COUNT);
+            sample_edge();
+            offers = '0;
+            if (delay_successor)
+                offers[1] = wire_word(60, 7, plan, 1, 0, CLASS_COUNT);
+            sample_edge();
+            old_owner = observed.pins.abort_mark[0];
+            if (!old_owner.present || old_owner.assigned_cells != 2 || old_owner.reserved_cells != 3)
+                `uvm_fatal("ABORT_CELL_REUSE", "Expected a real abort with two written cells and three held credits")
+
+            offers = '0;
+            sample_edge();
+            first_return = observed.pins.cleanup;
+            if (!first_return.has_cell || first_return.done || first_return.cell_id != old_owner.chain_head ||
+                first_return.descriptor != old_owner.descriptor || observed.pins.ram_write.present != !delay_successor)
+                `uvm_fatal("ABORT_CELL_REUSE", "Expected the first physical return with its descriptor still live")
+            if (!delay_successor)
+                successor_write = observed.pins.ram_write;
+
+            sample_edge();
+            last_return = observed.pins.cleanup;
+            if (!last_return.has_cell || !last_return.done || last_return.descriptor != old_owner.descriptor ||
+                last_return.cell_id == first_return.cell_id || last_return.released != 3)
+                `uvm_fatal("ABORT_CELL_REUSE", "Expected terminal cleanup to return the other cell and original credit")
+            if (delay_successor)
+                successor_write = observed.pins.ram_write;
+            if (!successor_write.present || (successor_write.address == first_return.cell_id) != delay_successor ||
+                successor_write.address == last_return.cell_id)
+                `uvm_fatal("ABORT_CELL_REUSE", "The old-free allocator missed the checked reuse boundary")
+            `uvm_info("ABORT_CELL_REUSE", $sformatf("edge=%0d delayed=%0b reclaimed=%0d terminal=%0d write=%0d desc=%0d",
+                observed.pins.pre_edge - longint'(!delay_successor), delay_successor, first_return.cell_id,
+                last_return.cell_id, successor_write.address, last_return.descriptor), UVM_LOW)
+            stop_when_drained(128);
+        endtask
+
+        task body();
+            ingress_ecn_plan plan = new;
+            plan.tag_seed = 16'h3187;
+            plan.payload_seed = 32'hc2845d17;
+            reuse_epoch(plan, 0);
+            reuse_epoch(plan, 1);
+        endtask
+    endclass
+
     class ingress_admission_rank_hole extends ingress_targeted_workload;
         function new(string name = "ingress_admission_rank_hole");
             super.new(name);
@@ -1021,6 +1092,10 @@
             end
             "format_turnover": begin
                 ingress_format_turnover seq = new;
+                return seq;
+            end
+            "abort_cell_reuse": begin
+                ingress_abort_cell_reuse seq = new;
                 return seq;
             end
             "capture_pressure", "capture_pressure_neighbor": begin

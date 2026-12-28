@@ -1,6 +1,6 @@
 # TM20 obligation ledger
 
-Reviewed prompt SHA-256 `ead91cd9af43a3242ef525c4c3e5ca3eb5fb8cca5b7c686cec060b61f2ac7481`. The dispositions below apply to the production candidate pinned in [campaigns.json](campaigns.json). The [evidence index](qualification-evidence.json) records all 12 frozen functional worklists, individual identities and archive digests.
+Reviewed prompt SHA-256 `ead91cd9af43a3242ef525c4c3e5ca3eb5fb8cca5b7c686cec060b61f2ac7481`. The dispositions below apply to the production candidate pinned in [campaigns.json](campaigns.json). The [evidence index](qualification-evidence.json) records all 12 frozen functional summaries, source and archive identities, and references for historical worklists.
 
 | Original section and obligation | Disposition | Evidence or remaining verification |
 | --- | --- | --- |
@@ -35,7 +35,7 @@ Reviewed prompt SHA-256 `ead91cd9af43a3242ef525c4c3e5ca3eb5fb8cca5b7c686cec060b6
 | 11. Reachable control transitions, exact justified exclusions, zero unexplained | Open | The protected-minimum reduction bound is candidate-pinned and reviewed at exact points. Remaining expression/transition claims need applicable checked stimulus or a proved exclusion at the exact hierarchy and direction. |
 | 12. Frozen positive, negative and detector-removal fixtures | Passed | 185 TM18 detector fixture executions. [Preparation execution](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/blob/e30daf5c9693562bfa8d7cad13126c9993b4ed8c/dv/ingress_preparation/execution.md) |
 | 12. Production mutations, controls, intended first detector, legal neighbor and survivor disposition | Passed for all 35 scoped mechanisms | Thirty-two simulation mutants and eleven formal mutants passed, including one production lane mutant at the frozen sealed component boundary. The mechanism rows below distinguish exact demonstrated faults from prospective stimuli. [Mutation artifacts](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/51050590165) |
-| 13. FP-ALLOC old free, distinct simultaneous allocation, bitmap/count, old-owned returns and no same-edge reuse | Inconclusive | Old-free pool-selection and distinct offered ranks proved. The descriptor-pool lemma proves population equality and no return bypass in small/L1 and small/L2 under old-free commit and old-owned distinct return premises. Discharge those premises and the corresponding cell-pool return premise in composition. The local cell allocator proof passed at both latencies in both profiles. |
+| 13. FP-ALLOC old free, distinct simultaneous allocation, bitmap/count, old-owned returns and no same-edge reuse | Inconclusive | Old-free pool-selection and distinct offered ranks proved. The descriptor-pool lemma proves population equality and no return bypass in small/L1 and small/L2 under old-free commit and old-owned distinct return premises. Discharge those premises and the corresponding cell-pool return premise in composition. The cell allocator proof passed at both latencies in both profiles. |
 | 13. FP-DESC dense ranks, unique allocation, RX/queue/TX/abort lifetime and reuse | Inconclusive | Symbolic-descriptor induction reached impossible return or commit prestates. Need correspondence between all live owners and physical allocator state, including successor ownership and retained disposition metadata. |
 | 13. FP-CREDIT prefix arithmetic, deltas, conservation, cleanup hold/release | Inconclusive | Small stored-width delta induction, protected-minimum bound and installed cleanup release passed. Fixed prefix arithmetic at the legal admission boundary proved at both small latencies. Primary fixed arithmetic, both profiles in dynamic mode and composed conservation remain open. [Fixed boundary proof](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52143974946) [Dynamic boundary proof](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52143979410) |
 | 13. Composed FP-TX publication, issue/due route, six slots, first presentation and final retirement | Inconclusive | Actual read-arbiter service and due routing proved in all four pairs. The logical frame FIFO proves active and successor bookkeeping and the terminal descriptor-return pulse in all four profile and latency pairs. The physical data-slot proof closes old-free issue, due routing, ordered occupancy and return of the oldest issued physical cell and descriptor. Its identity still needs to be tied to the active scheduler frame. [Data-slot proof](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52142498639) [Frame role proof](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52141076149) |
@@ -239,7 +239,7 @@ returns add disjoint bits from its complement. The next population is
 the stored width. This induction connects the two machine-checked transition
 claims without assuming that advertised count already fits the pool.
 
-The local small proof passed induction in both latencies. Covers reached
+The small proof passed induction in both latencies locally and in [hosted run 52348945902](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52348945902). The four source and artifact identities are in the evidence index. Covers reached
 previously returned address reuse at step 4, simultaneous allocation and
 all physical return lanes at step 5, and refusal to reuse a return from a
 full old pool at step 18. These covers run at the isolated pool boundary.
@@ -249,3 +249,29 @@ returns pass bounded checks, with reuse covered at step 5 and all return
 lanes with allocation at step 8. The first primary direct cardinality
 check passed its depth-5 base case but timed out trying induction step 3
 after 35 seconds. The partitioned check passed depth-5 base case and induction in 20 seconds at L1 and 21 seconds at L2 with SMTBMC Bitwuzla.
+
+## Directed witness reconciliation
+
+The section 7 obligations are tracked separately from the registered SV
+coverage result. Workload names below identify checked cases in these archives.
+
+| Directed family | Verified observations and scope | Remaining directed evidence |
+| --- | --- | --- |
+| Admission | `length_sweep` checks the legal length space at all 12 boundaries/configurations. `targeted_prefix_directed` and `targeted_primary_prefix_directed` exercise route and length precedence, rejection holes, dense ranks, old descriptor/cell supply, static queue limits, cursor rotation and the specified TX/cleanup return masks. The revised prefix holds the actual cell-final beat in composed DUTs. Baseline run `51047671218` and split rerun `51139571995` retain the checked populations. | Map all required route/class boundaries, dynamic floor and protected-minimum boundaries, and simultaneous multi-source reservations and returns to the individual checked epochs. |
+| Staging and transport | Repair pair proves the same-lane old physical write with a rejected drain in all 12 configurations. The distinct-address append, TX lookup and cleanup lookup witness passed at both latencies in each composed boundary/profile in `52063952350`. Structural full-stage and cancellation alternatives are checked in the frozen fixtures. | Establish composed staging bounds and map surviving geometry, fragmented chain, extreme address and read/write overlap cases to their observed transactions. Run legal witnesses for any missing composed cases. |
+| Publication and disposition | `publication_singleton` checks old singleton pop with same-edge registered publication in all eight composed configurations in `52063952350`. Primary `status_full_pressure` and `status_double_completion` reach depth eight and dual completion, including both full hold and exchange in the production ring. Small live status pressure reaches depth five and the full logical cases pass the sealed fixtures. The archived `targeted_ecn_directed` trace checks 384 threshold and credit epochs for primary L2. | Index the remaining ECN threshold/credit permutations and exact descriptor reuse before an older status emits at each applicable boundary. |
+| Abort | `format_lifetime`, `format_reset` and `format_turnover` cover the listed malformed phases, granted versus ungranted mark-edge write, and drain on and after terminal cleanup in all 12 configurations. `targeted_overlap_directed` requires the planned physical return mask on each checked epoch, including the all-lane return plus physical cleanup configurations. | Verify the exact all-lane epoch identities from every applicable archive. The new `abort_cell_reuse` case checks reuse on the terminal cleanup edge and the adjacent legal no-bypass case at both pool-only configurations and all eight composed configurations. |
+| Async reset | `targeted_reset_directed` has six checked epochs covering captured heads, full capture with cleanup pending, live cleanup after a terminator, live cleanup during drain, pending publication with another physical return, and a completed staged word. It checks reuse of the same descriptor, address and tag with changed bytes. `reset_staging_reuse` adds partial and completed-plus-partial reset epochs in all 12 configurations in `52062761024`. | Isolate pending grant, outstanding read, held TX output, active/successor binding and unread disposition reset as individual directed observations at each applicable boundary and latency. Check the corresponding restart transitions. |
+
+Primary and small live comparisons retain the exact D, R, R minus D and
+combined counts, raw and adjusted mandatory populations, and reference
+artifacts. The frozen structural fixture identities carry independent
+evidence for structural behavior.
+
+The evidence index schema 2 keeps run and artifact identities, source trees,
+digests, proof bounds, aggregate native counts and reproduction commands.
+The workflow uploads the JSON without parsing it. Documentation links to the
+file, and acceptance code consumes case and coverage artifacts directly.
+Historical point and missing-identity excerpts remain recoverable from the
+full immutable index pinned by `legacy_index`. The original archive IDs
+and point-map paths are still indexed.
