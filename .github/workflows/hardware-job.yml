@@ -552,7 +552,16 @@ jobs:
           receiving_count() {
             count_options="--candidate-revision $TM20_CANDIDATE --property-group receiving-physical-count --profile $profile --latency $latency --timeout 300"
             make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$count_options --formal prove --formal-depth 5" || result=1
-            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$count_options --formal cover --formal-depth 48" || result=1
+            if [[ "$profile" == primary ]]; then
+              for witness in physical-prefix-witness physical-empty-mark-witness; do
+                make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group $witness --formal cover --formal-depth 32 --timeout 180" || result=1
+              done
+            else
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$count_options --formal cover --formal-depth 48" || result=1
+            fi
+          }
+          physical_link_memory() {
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group physical-link-memory --formal prove --formal-depth 4 --timeout 180" || result=1
           }
           write_offer_choice() {
             make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="--candidate-revision $TM20_CANDIDATE --property-group write-offer-choice --profile $profile --latency $latency --formal prove --formal-depth 3 --timeout 120"
@@ -646,12 +655,12 @@ jobs:
           fi
           if [[ "$INGRESS_FORMAL_FOCUS" == physical-link-memory ]]; then
             test "$group" = cleanup-mark
-            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group physical-link-memory --formal prove --formal-depth 4 --timeout 180"
-            exit
+            physical_link_memory
+            exit "$result"
           fi
-          if [[ "$INGRESS_FORMAL_FOCUS" == physical-prefix-witness ]]; then
+          if [[ "$INGRESS_FORMAL_FOCUS" =~ ^physical-(prefix|empty-mark)-witness$ ]]; then
             test "$group-$profile" = cleanup-mark-primary
-            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group physical-prefix-witness --formal cover --formal-depth 32 --timeout 180"
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group $INGRESS_FORMAL_FOCUS --formal cover --formal-depth 32 --timeout 180"
             exit
           fi
           if [[ "$INGRESS_FORMAL_FOCUS" == write-choice ]]; then
@@ -709,6 +718,7 @@ jobs:
               make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$mark_options --formal cover --formal-depth 48" || result=1
             done
             receiving_count
+            physical_link_memory
           fi
           if [[ "$group" == prefix ]]; then
             assembly_options="--candidate-revision $TM20_CANDIDATE --property-group assembly-position --profile $profile --latency $latency --timeout 600"

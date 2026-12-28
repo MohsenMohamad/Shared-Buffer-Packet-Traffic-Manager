@@ -325,9 +325,10 @@
         end
     end
 
-    if (CHECK_GROUP == 50) begin : g_physical_prefix_witness
+    if (CHECK_GROUP inside {50, 57}) begin : g_physical_prefix_witness
         localparam admission_policy_t STATIC_POLICY = '{limit: cell_count_t'(N_CELL),
             ecn_threshold: cell_count_t'(1), default: '0};
+        localparam bit PREFIX = CHECK_GROUP == 50;
         logic [1:0] startup = 0;
         logic [4:0] sent;
         wire rx_id_t source_lane = rx_id_t'(witness);
@@ -335,13 +336,13 @@
 
         always_comb begin
             source = '0;
-            if (active && sent < 17) begin
+            if (active && sent < (PREFIX ? 17 : 9)) begin
                 source.valid = 1;
-                source.metadata.length = 16'd144;
+                source.metadata.length = PREFIX ? 16'd144 : 16'd64;
                 source.beat.keep = 8'hff;
-                // Two full cells precede the early terminator. The second
-                // close supplies the old head on the mark edge.
-                source.beat.last = sent == 16;
+                // The prefix case appends on the mark edge. The empty case
+                // pairs a well-formed final cell with the next early TLAST.
+                source.beat.last = PREFIX ? sent == 16 : sent >= 7;
             end
         end
         always @(posedge clk) begin
@@ -365,7 +366,7 @@
         end
     end
 
-    if (CHECK_GROUP inside {38, 50}) begin : g_receiving_physical_count
+    if (CHECK_GROUP inside {38, 50, 57}) begin : g_receiving_physical_count
         for (genvar p = 0; p < N_RX; p++) begin : g_lane
             `define TM20_RECEIVE_LANE dut.rx.g_ingress[p].lane
             cell_count_t accepted_writes;
@@ -432,8 +433,9 @@
                              dut.pooled.system.link_append.successor == ram_write.address));
                     end
                 end
-                c_mark_after_accept: cover (mark[p] && wrote_receiving && accepted_writes != 0);
-                if (CHECK_GROUP == 38)
+                if (CHECK_GROUP != 57)
+                    c_mark_after_accept: cover (mark[p] && wrote_receiving && accepted_writes != 0);
+                if (CHECK_GROUP != 50)
                     c_empty_mark_with_other_write: cover (mark[p] && !receiving && wrote);
             end
             `undef TM20_RECEIVE_LANE
