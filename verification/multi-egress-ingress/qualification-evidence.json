@@ -13729,5 +13729,1730 @@
         }
       }
     }
+  },
+  "native_credit_pressure_union": {
+    "hosted_merge_run": 52293346577,
+    "configuration": [
+      {
+        "artifact": 18049282448,
+        "profile": "primary",
+        "latency": 1,
+        "unresolved": 290,
+        "adjusted": {
+          "line": {
+            "hit": 114,
+            "total": 114
+          },
+          "branch": {
+            "hit": 395,
+            "total": 395
+          },
+          "expr": {
+            "hit": 1471,
+            "total": 1548
+          },
+          "toggle_0_to_1": {
+            "hit": 21582,
+            "total": 21673
+          },
+          "toggle_1_to_0": {
+            "hit": 21543,
+            "total": 21665
+          }
+        },
+        "ranked_artifact_path": "runs/tm20-native-archive/store-primary-1-native-review/points.json",
+        "sources": [
+          {
+            "dv_revision": "b4c7b09cd533b571f7c04ef55a19ed01d9262d0c",
+            "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+            "effective_tree": "8266e0fc6581292b1486c3eb8ee390d6010ff08f",
+            "run": "51048635302",
+            "baselines": 131
+          },
+          {
+            "dv_revision": "41f8ebde3a0464091a5febb2d9d59959de2ba118",
+            "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+            "effective_tree": "34880e04467e69cad87e0dd36c45184a1c58862d",
+            "run": "52144348670",
+            "baselines": 1
+          },
+          {
+            "dv_revision": "145bca83eda9c80d10ab0bb66f76fd49e3369d11",
+            "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+            "effective_tree": "80bad1e4d850a44667be083792c6da45417103ea",
+            "run": "52143822248",
+            "baselines": 1
+          },
+          {
+            "dv_revision": "dd7889b54168354b5a655958c50c1ce52eb55120",
+            "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+            "effective_tree": "f1088e225d9ed2a6ba5b5bc4654f7b1d1f54830d",
+            "run": "52144502614",
+            "baselines": 9
+          }
+        ],
+        "point_population": 49507,
+        "changed_point_population": 0,
+        "lost_hits": 0,
+        "gained_hits_since_materialized_archive": 83,
+        "top_unresolved_families": [
+          {
+            "module": "tm_ingress_admission",
+            "hierarchy": "ingress_candidate_top.dut.datapath.rx.admission",
+            "kind": "toggle",
+            "signal": "g_classify[].g_earlier[].g_possible.threshold_cost[]",
+            "direction": "0->1",
+            "unresolved": 16
+          },
+          {
+            "module": "tm_ingress_admission",
+            "hierarchy": "ingress_candidate_top.dut.datapath.rx.admission",
+            "kind": "toggle",
+            "signal": "g_classify[].g_earlier[].g_possible.threshold_cost[]",
+            "direction": "1->0",
+            "unresolved": 16
+          },
+          {
+            "module": "tm_ingress",
+            "hierarchy": "ingress_candidate_top.dut.datapath.rx",
+            "kind": "toggle",
+            "signal": "reserved_free[]",
+            "direction": "0->1",
+            "unresolved": 4
+          },
+          {
+            "module": "tm_ingress",
+            "hierarchy": "ingress_candidate_top.dut.datapath.rx",
+            "kind": "toggle",
+            "signal": "reserved_free[]",
+            "direction": "1->0",
+            "unresolved": 4
+          },
+          {
+            "module": "tm_ingress",
+            "hierarchy": "ingress_candidate_top.dut.datapath.rx",
+            "kind": "toggle",
+            "signal": "candidate[].stage_room",
+            "direction": "1->0",
+            "unresolved": 4
+          },
+          {
+            "module": "tm_ingress",
+            "hierarchy": "ingress_candidate_top.dut.datapath.rx",
+            "kind": "toggle",
+            "signal": "local_decision[].ingress[]",
+            "direction": "0->1",
+            "unresolved": 4
+          },
+          {
+            "module": "tm_ingress",
+            "hierarchy": "ingress_candidate_top.dut.datapath.rx",
+            "kind": "toggle",
+            "signal": "local_decision[].ingress[]",
+            "direction": "1->0",
+            "unresolved": 4
+          },
+          {
+            "module": "tm_ingress_admission",
+            "hierarchy": "ingress_candidate_top.dut.datapath.rx.admission",
+            "kind": "toggle",
+            "signal": "candidate[].stage_room",
+            "direction": "1->0",
+            "unresolved": 4
+          },
+          {
+            "module": "tm_ingress_admission",
+            "hierarchy": "ingress_candidate_top.dut.datapath.rx.admission",
+            "kind": "toggle",
+            "signal": "physical_decision[].ingress[]",
+            "direction": "1->0",
+            "unresolved": 4
+          },
+          {
+            "module": "tm_packet_datapath",
+            "hierarchy": "ingress_candidate_top.dut.datapath",
+            "kind": "toggle",
+            "signal": "egress[].beat.keep[]",
+            "direction": "1->0",
+            "unresolved": 4
+          },
+          {
+            "module": "tm_packet_datapath",
+            "hierarchy": "ingress_candidate_top.dut.datapath",
+            "kind": "toggle",
+            "signal": "reserved_free[]",
+            "direction": "0->1",
+            "unresolved": 4
+          },
+          {
+            "module": "tm_packet_datapath",
+            "hierarchy": "ingress_candidate_top.dut.datapath",
+            "kind": "toggle",
+            "signal": "reserved_free[]",
+            "direction": "1->0",
+            "unresolved": 4
+          },
+          {
+            "module": "tm_packet_datapath",
+            "hierarchy": "ingress_candidate_top.dut.datapath",
+            "kind": "toggle",
+            "signal": "pool_reserved_free[]",
+            "direction": "0->1",
+            "unresolved": 4
+          },
+          {
+            "module": "tm_packet_datapath",
+            "hierarchy": "ingress_candidate_top.dut.datapath",
+            "kind": "toggle",
+            "signal": "pool_reserved_free[]",
+            "direction": "1->0",
+            "unresolved": 4
+          }
+        ],
+        "module_totals": {
+          "tm_ingress": {
+            "raw": {
+              "line": {
+                "hit": 13,
+                "total": 13
+              },
+              "branch": {
+                "hit": 36,
+                "total": 36
+              },
+              "expr": {
+                "hit": 98,
+                "total": 127
+              },
+              "toggle_0_to_1": {
+                "hit": 2578,
+                "total": 2811
+              },
+              "toggle_1_to_0": {
+                "hit": 2573,
+                "total": 2811
+              }
+            },
+            "adjusted": {
+              "line": {
+                "hit": 13,
+                "total": 13
+              },
+              "branch": {
+                "hit": 36,
+                "total": 36
+              },
+              "expr": {
+                "hit": 98,
+                "total": 127
+              },
+              "toggle_0_to_1": {
+                "hit": 2578,
+                "total": 2586
+              },
+              "toggle_1_to_0": {
+                "hit": 2573,
+                "total": 2586
+              }
+            },
+            "exclusions": 450,
+            "unresolved": 50
+          },
+          "tm_ingress_admission": {
+            "raw": {
+              "line": {
+                "hit": 25,
+                "total": 25
+              },
+              "branch": {
+                "hit": 45,
+                "total": 46
+              },
+              "expr": {
+                "hit": 381,
+                "total": 403
+              },
+              "toggle_0_to_1": {
+                "hit": 5035,
+                "total": 5994
+              },
+              "toggle_1_to_0": {
+                "hit": 5025,
+                "total": 5994
+              }
+            },
+            "adjusted": {
+              "line": {
+                "hit": 25,
+                "total": 25
+              },
+              "branch": {
+                "hit": 45,
+                "total": 45
+              },
+              "expr": {
+                "hit": 381,
+                "total": 402
+              },
+              "toggle_0_to_1": {
+                "hit": 5035,
+                "total": 5052
+              },
+              "toggle_1_to_0": {
+                "hit": 5025,
+                "total": 5052
+              }
+            },
+            "exclusions": 1886,
+            "unresolved": 65
+          },
+          "tm_ingress_lane": {
+            "raw": {
+              "line": {
+                "hit": 76,
+                "total": 76
+              },
+              "branch": {
+                "hit": 304,
+                "total": 304
+              },
+              "expr": {
+                "hit": 977,
+                "total": 1044
+              },
+              "toggle_0_to_1": {
+                "hit": 8722,
+                "total": 9364
+              },
+              "toggle_1_to_0": {
+                "hit": 8714,
+                "total": 9364
+              }
+            },
+            "adjusted": {
+              "line": {
+                "hit": 76,
+                "total": 76
+              },
+              "branch": {
+                "hit": 304,
+                "total": 304
+              },
+              "expr": {
+                "hit": 977,
+                "total": 1004
+              },
+              "toggle_0_to_1": {
+                "hit": 8722,
+                "total": 8776
+              },
+              "toggle_1_to_0": {
+                "hit": 8714,
+                "total": 8776
+              }
+            },
+            "exclusions": 1216,
+            "unresolved": 143
+          },
+          "tm_packet_datapath": {
+            "raw": {
+              "line": {
+                "hit": 0,
+                "total": 0
+              },
+              "branch": {
+                "hit": 10,
+                "total": 10
+              },
+              "expr": {
+                "hit": 15,
+                "total": 15
+              },
+              "toggle_0_to_1": {
+                "hit": 2827,
+                "total": 2928
+              },
+              "toggle_1_to_0": {
+                "hit": 2819,
+                "total": 2928
+              }
+            },
+            "adjusted": {
+              "line": {
+                "hit": 0,
+                "total": 0
+              },
+              "branch": {
+                "hit": 10,
+                "total": 10
+              },
+              "expr": {
+                "hit": 15,
+                "total": 15
+              },
+              "toggle_0_to_1": {
+                "hit": 2827,
+                "total": 2835
+              },
+              "toggle_1_to_0": {
+                "hit": 2819,
+                "total": 2831
+              }
+            },
+            "exclusions": 190,
+            "unresolved": 20
+          },
+          "tm_packet_datapath_with_store": {
+            "raw": {
+              "line": {
+                "hit": 0,
+                "total": 0
+              },
+              "branch": {
+                "hit": 0,
+                "total": 0
+              },
+              "expr": {
+                "hit": 0,
+                "total": 0
+              },
+              "toggle_0_to_1": {
+                "hit": 2420,
+                "total": 2487
+              },
+              "toggle_1_to_0": {
+                "hit": 2412,
+                "total": 2487
+              }
+            },
+            "adjusted": {
+              "line": {
+                "hit": 0,
+                "total": 0
+              },
+              "branch": {
+                "hit": 0,
+                "total": 0
+              },
+              "expr": {
+                "hit": 0,
+                "total": 0
+              },
+              "toggle_0_to_1": {
+                "hit": 2420,
+                "total": 2424
+              },
+              "toggle_1_to_0": {
+                "hit": 2412,
+                "total": 2420
+              }
+            },
+            "exclusions": 130,
+            "unresolved": 12
+          }
+        }
+      },
+      {
+        "artifact": 18047219759,
+        "profile": "primary",
+        "latency": 2,
+        "unresolved": 290,
+        "adjusted": {
+          "line": {
+            "hit": 114,
+            "total": 114
+          },
+          "branch": {
+            "hit": 395,
+            "total": 395
+          },
+          "expr": {
+            "hit": 1471,
+            "total": 1548
+          },
+          "toggle_0_to_1": {
+            "hit": 21582,
+            "total": 21673
+          },
+          "toggle_1_to_0": {
+            "hit": 21543,
+            "total": 21665
+          }
+        },
+        "ranked_artifact_path": "runs/tm20-native-archive/store-primary-2-native-review/points.json",
+        "sources": [
+          {
+            "dv_revision": "b4c7b09cd533b571f7c04ef55a19ed01d9262d0c",
+            "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+            "effective_tree": "8266e0fc6581292b1486c3eb8ee390d6010ff08f",
+            "run": "51048635302",
+            "baselines": 131
+          },
+          {
+            "dv_revision": "41f8ebde3a0464091a5febb2d9d59959de2ba118",
+            "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+            "effective_tree": "34880e04467e69cad87e0dd36c45184a1c58862d",
+            "run": "52144348670",
+            "baselines": 1
+          },
+          {
+            "dv_revision": "145bca83eda9c80d10ab0bb66f76fd49e3369d11",
+            "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+            "effective_tree": "80bad1e4d850a44667be083792c6da45417103ea",
+            "run": "52143822248",
+            "baselines": 1
+          },
+          {
+            "dv_revision": "dd7889b54168354b5a655958c50c1ce52eb55120",
+            "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+            "effective_tree": "f1088e225d9ed2a6ba5b5bc4654f7b1d1f54830d",
+            "run": "52144502614",
+            "baselines": 9
+          }
+        ],
+        "point_population": 49507,
+        "changed_point_population": 0,
+        "lost_hits": 0,
+        "gained_hits_since_materialized_archive": 83,
+        "top_unresolved_families": [
+          {
+            "module": "tm_ingress_admission",
+            "hierarchy": "ingress_candidate_top.dut.datapath.rx.admission",
+            "kind": "toggle",
+            "signal": "g_classify[].g_earlier[].g_possible.threshold_cost[]",
+            "direction": "0->1",
+            "unresolved": 16
+          },
+          {
+            "module": "tm_ingress_admission",
+            "hierarchy": "ingress_candidate_top.dut.datapath.rx.admission",
+            "kind": "toggle",
+            "signal": "g_classify[].g_earlier[].g_possible.threshold_cost[]",
+            "direction": "1->0",
+            "unresolved": 16
+          },
+          {
+            "module": "tm_ingress",
+            "hierarchy": "ingress_candidate_top.dut.datapath.rx",
+            "kind": "toggle",
+            "signal": "reserved_free[]",
+            "direction": "0->1",
+            "unresolved": 4
+          },
+          {
+            "module": "tm_ingress",
+            "hierarchy": "ingress_candidate_top.dut.datapath.rx",
+            "kind": "toggle",
+            "signal": "reserved_free[]",
+            "direction": "1->0",
+            "unresolved": 4
+          },
+          {
+            "module": "tm_ingress",
+            "hierarchy": "ingress_candidate_top.dut.datapath.rx",
+            "kind": "toggle",
+            "signal": "candidate[].stage_room",
+            "direction": "1->0",
+            "unresolved": 4
+          },
+          {
+            "module": "tm_ingress",
+            "hierarchy": "ingress_candidate_top.dut.datapath.rx",
+            "kind": "toggle",
+            "signal": "local_decision[].ingress[]",
+            "direction": "0->1",
+            "unresolved": 4
+          },
+          {
+            "module": "tm_ingress",
+            "hierarchy": "ingress_candidate_top.dut.datapath.rx",
+            "kind": "toggle",
+            "signal": "local_decision[].ingress[]",
+            "direction": "1->0",
+            "unresolved": 4
+          },
+          {
+            "module": "tm_ingress_admission",
+            "hierarchy": "ingress_candidate_top.dut.datapath.rx.admission",
+            "kind": "toggle",
+            "signal": "candidate[].stage_room",
+            "direction": "1->0",
+            "unresolved": 4
+          },
+          {
+            "module": "tm_ingress_admission",
+            "hierarchy": "ingress_candidate_top.dut.datapath.rx.admission",
+            "kind": "toggle",
+            "signal": "physical_decision[].ingress[]",
+            "direction": "1->0",
+            "unresolved": 4
+          },
+          {
+            "module": "tm_packet_datapath",
+            "hierarchy": "ingress_candidate_top.dut.datapath",
+            "kind": "toggle",
+            "signal": "egress[].beat.keep[]",
+            "direction": "1->0",
+            "unresolved": 4
+          },
+          {
+            "module": "tm_packet_datapath",
+            "hierarchy": "ingress_candidate_top.dut.datapath",
+            "kind": "toggle",
+            "signal": "reserved_free[]",
+            "direction": "0->1",
+            "unresolved": 4
+          },
+          {
+            "module": "tm_packet_datapath",
+            "hierarchy": "ingress_candidate_top.dut.datapath",
+            "kind": "toggle",
+            "signal": "reserved_free[]",
+            "direction": "1->0",
+            "unresolved": 4
+          },
+          {
+            "module": "tm_packet_datapath",
+            "hierarchy": "ingress_candidate_top.dut.datapath",
+            "kind": "toggle",
+            "signal": "pool_reserved_free[]",
+            "direction": "0->1",
+            "unresolved": 4
+          },
+          {
+            "module": "tm_packet_datapath",
+            "hierarchy": "ingress_candidate_top.dut.datapath",
+            "kind": "toggle",
+            "signal": "pool_reserved_free[]",
+            "direction": "1->0",
+            "unresolved": 4
+          }
+        ],
+        "module_totals": {
+          "tm_ingress": {
+            "raw": {
+              "line": {
+                "hit": 13,
+                "total": 13
+              },
+              "branch": {
+                "hit": 36,
+                "total": 36
+              },
+              "expr": {
+                "hit": 98,
+                "total": 127
+              },
+              "toggle_0_to_1": {
+                "hit": 2578,
+                "total": 2811
+              },
+              "toggle_1_to_0": {
+                "hit": 2573,
+                "total": 2811
+              }
+            },
+            "adjusted": {
+              "line": {
+                "hit": 13,
+                "total": 13
+              },
+              "branch": {
+                "hit": 36,
+                "total": 36
+              },
+              "expr": {
+                "hit": 98,
+                "total": 127
+              },
+              "toggle_0_to_1": {
+                "hit": 2578,
+                "total": 2586
+              },
+              "toggle_1_to_0": {
+                "hit": 2573,
+                "total": 2586
+              }
+            },
+            "exclusions": 450,
+            "unresolved": 50
+          },
+          "tm_ingress_admission": {
+            "raw": {
+              "line": {
+                "hit": 25,
+                "total": 25
+              },
+              "branch": {
+                "hit": 45,
+                "total": 46
+              },
+              "expr": {
+                "hit": 381,
+                "total": 403
+              },
+              "toggle_0_to_1": {
+                "hit": 5035,
+                "total": 5994
+              },
+              "toggle_1_to_0": {
+                "hit": 5025,
+                "total": 5994
+              }
+            },
+            "adjusted": {
+              "line": {
+                "hit": 25,
+                "total": 25
+              },
+              "branch": {
+                "hit": 45,
+                "total": 45
+              },
+              "expr": {
+                "hit": 381,
+                "total": 402
+              },
+              "toggle_0_to_1": {
+                "hit": 5035,
+                "total": 5052
+              },
+              "toggle_1_to_0": {
+                "hit": 5025,
+                "total": 5052
+              }
+            },
+            "exclusions": 1886,
+            "unresolved": 65
+          },
+          "tm_ingress_lane": {
+            "raw": {
+              "line": {
+                "hit": 76,
+                "total": 76
+              },
+              "branch": {
+                "hit": 304,
+                "total": 304
+              },
+              "expr": {
+                "hit": 977,
+                "total": 1044
+              },
+              "toggle_0_to_1": {
+                "hit": 8722,
+                "total": 9364
+              },
+              "toggle_1_to_0": {
+                "hit": 8714,
+                "total": 9364
+              }
+            },
+            "adjusted": {
+              "line": {
+                "hit": 76,
+                "total": 76
+              },
+              "branch": {
+                "hit": 304,
+                "total": 304
+              },
+              "expr": {
+                "hit": 977,
+                "total": 1004
+              },
+              "toggle_0_to_1": {
+                "hit": 8722,
+                "total": 8776
+              },
+              "toggle_1_to_0": {
+                "hit": 8714,
+                "total": 8776
+              }
+            },
+            "exclusions": 1216,
+            "unresolved": 143
+          },
+          "tm_packet_datapath": {
+            "raw": {
+              "line": {
+                "hit": 0,
+                "total": 0
+              },
+              "branch": {
+                "hit": 10,
+                "total": 10
+              },
+              "expr": {
+                "hit": 15,
+                "total": 15
+              },
+              "toggle_0_to_1": {
+                "hit": 2827,
+                "total": 2928
+              },
+              "toggle_1_to_0": {
+                "hit": 2819,
+                "total": 2928
+              }
+            },
+            "adjusted": {
+              "line": {
+                "hit": 0,
+                "total": 0
+              },
+              "branch": {
+                "hit": 10,
+                "total": 10
+              },
+              "expr": {
+                "hit": 15,
+                "total": 15
+              },
+              "toggle_0_to_1": {
+                "hit": 2827,
+                "total": 2835
+              },
+              "toggle_1_to_0": {
+                "hit": 2819,
+                "total": 2831
+              }
+            },
+            "exclusions": 190,
+            "unresolved": 20
+          },
+          "tm_packet_datapath_with_store": {
+            "raw": {
+              "line": {
+                "hit": 0,
+                "total": 0
+              },
+              "branch": {
+                "hit": 0,
+                "total": 0
+              },
+              "expr": {
+                "hit": 0,
+                "total": 0
+              },
+              "toggle_0_to_1": {
+                "hit": 2420,
+                "total": 2487
+              },
+              "toggle_1_to_0": {
+                "hit": 2412,
+                "total": 2487
+              }
+            },
+            "adjusted": {
+              "line": {
+                "hit": 0,
+                "total": 0
+              },
+              "branch": {
+                "hit": 0,
+                "total": 0
+              },
+              "expr": {
+                "hit": 0,
+                "total": 0
+              },
+              "toggle_0_to_1": {
+                "hit": 2420,
+                "total": 2424
+              },
+              "toggle_1_to_0": {
+                "hit": 2412,
+                "total": 2420
+              }
+            },
+            "exclusions": 130,
+            "unresolved": 12
+          }
+        }
+      },
+      {
+        "artifact": 18050090226,
+        "profile": "small",
+        "latency": 1,
+        "unresolved": 140,
+        "adjusted": {
+          "line": {
+            "hit": 76,
+            "total": 76
+          },
+          "branch": {
+            "hit": 243,
+            "total": 243
+          },
+          "expr": {
+            "hit": 710,
+            "total": 762
+          },
+          "toggle_0_to_1": {
+            "hit": 10684,
+            "total": 10721
+          },
+          "toggle_1_to_0": {
+            "hit": 10668,
+            "total": 10719
+          }
+        },
+        "ranked_artifact_path": "runs/tm20-native-archive/store-small-1-native-review/points.json",
+        "sources": [
+          {
+            "dv_revision": "b4c7b09cd533b571f7c04ef55a19ed01d9262d0c",
+            "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+            "effective_tree": "8266e0fc6581292b1486c3eb8ee390d6010ff08f",
+            "run": "51048635302",
+            "baselines": 128
+          },
+          {
+            "dv_revision": "41f8ebde3a0464091a5febb2d9d59959de2ba118",
+            "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+            "effective_tree": "34880e04467e69cad87e0dd36c45184a1c58862d",
+            "run": "52144348670",
+            "baselines": 1
+          },
+          {
+            "dv_revision": "c29f00e96295a4c6f6ae5dc001012e4525648055",
+            "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+            "effective_tree": "86a714ad6405f70e2aefe4cd0e2e01d21b58aa56",
+            "run": "52143018499",
+            "baselines": 1
+          },
+          {
+            "dv_revision": "dd7889b54168354b5a655958c50c1ce52eb55120",
+            "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+            "effective_tree": "f1088e225d9ed2a6ba5b5bc4654f7b1d1f54830d",
+            "run": "52144502614",
+            "baselines": 8
+          }
+        ],
+        "point_population": 23769,
+        "changed_point_population": 0,
+        "lost_hits": 0,
+        "gained_hits_since_materialized_archive": 32,
+        "top_unresolved_families": [
+          {
+            "module": "tm_ingress",
+            "hierarchy": "ingress_candidate_top.dut.datapath.rx",
+            "kind": "toggle",
+            "signal": "reserved_free[]",
+            "direction": "0->1",
+            "unresolved": 2
+          },
+          {
+            "module": "tm_ingress",
+            "hierarchy": "ingress_candidate_top.dut.datapath.rx",
+            "kind": "toggle",
+            "signal": "reserved_free[]",
+            "direction": "1->0",
+            "unresolved": 2
+          },
+          {
+            "module": "tm_ingress",
+            "hierarchy": "ingress_candidate_top.dut.datapath.rx",
+            "kind": "toggle",
+            "signal": "candidate[].stage_room",
+            "direction": "1->0",
+            "unresolved": 2
+          },
+          {
+            "module": "tm_ingress_admission",
+            "hierarchy": "ingress_candidate_top.dut.datapath.rx.admission",
+            "kind": "expr",
+            "signal": "(((32'sh3 & (32'sh1 << peer)) != 32'sh0)==0) => 0",
+            "direction": null,
+            "unresolved": 2
+          },
+          {
+            "module": "tm_ingress_admission",
+            "hierarchy": "ingress_candidate_top.dut.datapath.rx.admission",
+            "kind": "toggle",
+            "signal": "candidate[].stage_room",
+            "direction": "1->0",
+            "unresolved": 2
+          },
+          {
+            "module": "tm_ingress_lane",
+            "hierarchy": "ingress_candidate_top.dut.datapath.rx.g_ingress[0].lane",
+            "kind": "toggle",
+            "signal": "closed_after_write[]",
+            "direction": "0->1",
+            "unresolved": 2
+          },
+          {
+            "module": "tm_ingress_lane",
+            "hierarchy": "ingress_candidate_top.dut.datapath.rx.g_ingress[1].lane",
+            "kind": "toggle",
+            "signal": "closed_after_write[]",
+            "direction": "0->1",
+            "unresolved": 2
+          },
+          {
+            "module": "tm_ingress_lane",
+            "hierarchy": "ingress_candidate_top.dut.datapath.rx.g_ingress[0].lane",
+            "kind": "toggle",
+            "signal": "closed_after_write[]",
+            "direction": "1->0",
+            "unresolved": 2
+          },
+          {
+            "module": "tm_ingress_lane",
+            "hierarchy": "ingress_candidate_top.dut.datapath.rx.g_ingress[1].lane",
+            "kind": "toggle",
+            "signal": "closed_after_write[]",
+            "direction": "1->0",
+            "unresolved": 2
+          },
+          {
+            "module": "tm_ingress_lane",
+            "hierarchy": "ingress_candidate_top.dut.datapath.rx.g_ingress[0].lane",
+            "kind": "toggle",
+            "signal": "receiving_after_write[]",
+            "direction": "0->1",
+            "unresolved": 2
+          },
+          {
+            "module": "tm_ingress_lane",
+            "hierarchy": "ingress_candidate_top.dut.datapath.rx.g_ingress[1].lane",
+            "kind": "toggle",
+            "signal": "receiving_after_write[]",
+            "direction": "0->1",
+            "unresolved": 2
+          },
+          {
+            "module": "tm_ingress_lane",
+            "hierarchy": "ingress_candidate_top.dut.datapath.rx.g_ingress[0].lane",
+            "kind": "toggle",
+            "signal": "receiving_after_write[]",
+            "direction": "1->0",
+            "unresolved": 2
+          },
+          {
+            "module": "tm_ingress_lane",
+            "hierarchy": "ingress_candidate_top.dut.datapath.rx.g_ingress[1].lane",
+            "kind": "toggle",
+            "signal": "receiving_after_write[]",
+            "direction": "1->0",
+            "unresolved": 2
+          },
+          {
+            "module": "tm_ingress_lane",
+            "hierarchy": "ingress_candidate_top.dut.datapath.rx.g_ingress[0].lane",
+            "kind": "toggle",
+            "signal": "invalidated_closed[]",
+            "direction": "0->1",
+            "unresolved": 2
+          }
+        ],
+        "module_totals": {
+          "tm_ingress": {
+            "raw": {
+              "line": {
+                "hit": 13,
+                "total": 13
+              },
+              "branch": {
+                "hit": 36,
+                "total": 36
+              },
+              "expr": {
+                "hit": 82,
+                "total": 107
+              },
+              "toggle_0_to_1": {
+                "hit": 1366,
+                "total": 1467
+              },
+              "toggle_1_to_0": {
+                "hit": 1363,
+                "total": 1467
+              }
+            },
+            "adjusted": {
+              "line": {
+                "hit": 13,
+                "total": 13
+              },
+              "branch": {
+                "hit": 36,
+                "total": 36
+              },
+              "expr": {
+                "hit": 82,
+                "total": 107
+              },
+              "toggle_0_to_1": {
+                "hit": 1366,
+                "total": 1369
+              },
+              "toggle_1_to_0": {
+                "hit": 1363,
+                "total": 1369
+              }
+            },
+            "exclusions": 196,
+            "unresolved": 34
+          },
+          "tm_ingress_admission": {
+            "raw": {
+              "line": {
+                "hit": 25,
+                "total": 25
+              },
+              "branch": {
+                "hit": 45,
+                "total": 46
+              },
+              "expr": {
+                "hit": 125,
+                "total": 139
+              },
+              "toggle_0_to_1": {
+                "hit": 1171,
+                "total": 1324
+              },
+              "toggle_1_to_0": {
+                "hit": 1168,
+                "total": 1324
+              }
+            },
+            "adjusted": {
+              "line": {
+                "hit": 25,
+                "total": 25
+              },
+              "branch": {
+                "hit": 45,
+                "total": 45
+              },
+              "expr": {
+                "hit": 125,
+                "total": 138
+              },
+              "toggle_0_to_1": {
+                "hit": 1171,
+                "total": 1171
+              },
+              "toggle_1_to_0": {
+                "hit": 1168,
+                "total": 1171
+              }
+            },
+            "exclusions": 308,
+            "unresolved": 16
+          },
+          "tm_ingress_lane": {
+            "raw": {
+              "line": {
+                "hit": 38,
+                "total": 38
+              },
+              "branch": {
+                "hit": 152,
+                "total": 152
+              },
+              "expr": {
+                "hit": 488,
+                "total": 522
+              },
+              "toggle_0_to_1": {
+                "hit": 3938,
+                "total": 4126
+              },
+              "toggle_1_to_0": {
+                "hit": 3934,
+                "total": 4126
+              }
+            },
+            "adjusted": {
+              "line": {
+                "hit": 38,
+                "total": 38
+              },
+              "branch": {
+                "hit": 152,
+                "total": 152
+              },
+              "expr": {
+                "hit": 488,
+                "total": 502
+              },
+              "toggle_0_to_1": {
+                "hit": 3938,
+                "total": 3966
+              },
+              "toggle_1_to_0": {
+                "hit": 3934,
+                "total": 3966
+              }
+            },
+            "exclusions": 340,
+            "unresolved": 74
+          },
+          "tm_packet_datapath": {
+            "raw": {
+              "line": {
+                "hit": 0,
+                "total": 0
+              },
+              "branch": {
+                "hit": 10,
+                "total": 10
+              },
+              "expr": {
+                "hit": 15,
+                "total": 15
+              },
+              "toggle_0_to_1": {
+                "hit": 2166,
+                "total": 2215
+              },
+              "toggle_1_to_0": {
+                "hit": 2163,
+                "total": 2215
+              }
+            },
+            "adjusted": {
+              "line": {
+                "hit": 0,
+                "total": 0
+              },
+              "branch": {
+                "hit": 10,
+                "total": 10
+              },
+              "expr": {
+                "hit": 15,
+                "total": 15
+              },
+              "toggle_0_to_1": {
+                "hit": 2166,
+                "total": 2170
+              },
+              "toggle_1_to_0": {
+                "hit": 2163,
+                "total": 2169
+              }
+            },
+            "exclusions": 91,
+            "unresolved": 10
+          },
+          "tm_packet_datapath_with_store": {
+            "raw": {
+              "line": {
+                "hit": 0,
+                "total": 0
+              },
+              "branch": {
+                "hit": 0,
+                "total": 0
+              },
+              "expr": {
+                "hit": 0,
+                "total": 0
+              },
+              "toggle_0_to_1": {
+                "hit": 2043,
+                "total": 2081
+              },
+              "toggle_1_to_0": {
+                "hit": 2040,
+                "total": 2081
+              }
+            },
+            "adjusted": {
+              "line": {
+                "hit": 0,
+                "total": 0
+              },
+              "branch": {
+                "hit": 0,
+                "total": 0
+              },
+              "expr": {
+                "hit": 0,
+                "total": 0
+              },
+              "toggle_0_to_1": {
+                "hit": 2043,
+                "total": 2045
+              },
+              "toggle_1_to_0": {
+                "hit": 2040,
+                "total": 2044
+              }
+            },
+            "exclusions": 73,
+            "unresolved": 6
+          }
+        }
+      },
+      {
+        "artifact": 18048897272,
+        "profile": "small",
+        "latency": 2,
+        "unresolved": 140,
+        "adjusted": {
+          "line": {
+            "hit": 76,
+            "total": 76
+          },
+          "branch": {
+            "hit": 243,
+            "total": 243
+          },
+          "expr": {
+            "hit": 710,
+            "total": 762
+          },
+          "toggle_0_to_1": {
+            "hit": 10684,
+            "total": 10721
+          },
+          "toggle_1_to_0": {
+            "hit": 10668,
+            "total": 10719
+          }
+        },
+        "ranked_artifact_path": "runs/tm20-native-archive/store-small-2-native-review/points.json",
+        "sources": [
+          {
+            "dv_revision": "b4c7b09cd533b571f7c04ef55a19ed01d9262d0c",
+            "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+            "effective_tree": "8266e0fc6581292b1486c3eb8ee390d6010ff08f",
+            "run": "51048635302",
+            "baselines": 128
+          },
+          {
+            "dv_revision": "41f8ebde3a0464091a5febb2d9d59959de2ba118",
+            "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+            "effective_tree": "34880e04467e69cad87e0dd36c45184a1c58862d",
+            "run": "52144348670",
+            "baselines": 1
+          },
+          {
+            "dv_revision": "c29f00e96295a4c6f6ae5dc001012e4525648055",
+            "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+            "effective_tree": "86a714ad6405f70e2aefe4cd0e2e01d21b58aa56",
+            "run": "52143018499",
+            "baselines": 1
+          },
+          {
+            "dv_revision": "dd7889b54168354b5a655958c50c1ce52eb55120",
+            "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+            "effective_tree": "f1088e225d9ed2a6ba5b5bc4654f7b1d1f54830d",
+            "run": "52144502614",
+            "baselines": 8
+          }
+        ],
+        "point_population": 23769,
+        "changed_point_population": 0,
+        "lost_hits": 0,
+        "gained_hits_since_materialized_archive": 32,
+        "top_unresolved_families": [
+          {
+            "module": "tm_ingress",
+            "hierarchy": "ingress_candidate_top.dut.datapath.rx",
+            "kind": "toggle",
+            "signal": "reserved_free[]",
+            "direction": "0->1",
+            "unresolved": 2
+          },
+          {
+            "module": "tm_ingress",
+            "hierarchy": "ingress_candidate_top.dut.datapath.rx",
+            "kind": "toggle",
+            "signal": "reserved_free[]",
+            "direction": "1->0",
+            "unresolved": 2
+          },
+          {
+            "module": "tm_ingress",
+            "hierarchy": "ingress_candidate_top.dut.datapath.rx",
+            "kind": "toggle",
+            "signal": "candidate[].stage_room",
+            "direction": "1->0",
+            "unresolved": 2
+          },
+          {
+            "module": "tm_ingress_admission",
+            "hierarchy": "ingress_candidate_top.dut.datapath.rx.admission",
+            "kind": "expr",
+            "signal": "(((32'sh3 & (32'sh1 << peer)) != 32'sh0)==0) => 0",
+            "direction": null,
+            "unresolved": 2
+          },
+          {
+            "module": "tm_ingress_admission",
+            "hierarchy": "ingress_candidate_top.dut.datapath.rx.admission",
+            "kind": "toggle",
+            "signal": "candidate[].stage_room",
+            "direction": "1->0",
+            "unresolved": 2
+          },
+          {
+            "module": "tm_ingress_lane",
+            "hierarchy": "ingress_candidate_top.dut.datapath.rx.g_ingress[0].lane",
+            "kind": "toggle",
+            "signal": "closed_after_write[]",
+            "direction": "0->1",
+            "unresolved": 2
+          },
+          {
+            "module": "tm_ingress_lane",
+            "hierarchy": "ingress_candidate_top.dut.datapath.rx.g_ingress[1].lane",
+            "kind": "toggle",
+            "signal": "closed_after_write[]",
+            "direction": "0->1",
+            "unresolved": 2
+          },
+          {
+            "module": "tm_ingress_lane",
+            "hierarchy": "ingress_candidate_top.dut.datapath.rx.g_ingress[0].lane",
+            "kind": "toggle",
+            "signal": "closed_after_write[]",
+            "direction": "1->0",
+            "unresolved": 2
+          },
+          {
+            "module": "tm_ingress_lane",
+            "hierarchy": "ingress_candidate_top.dut.datapath.rx.g_ingress[1].lane",
+            "kind": "toggle",
+            "signal": "closed_after_write[]",
+            "direction": "1->0",
+            "unresolved": 2
+          },
+          {
+            "module": "tm_ingress_lane",
+            "hierarchy": "ingress_candidate_top.dut.datapath.rx.g_ingress[0].lane",
+            "kind": "toggle",
+            "signal": "receiving_after_write[]",
+            "direction": "0->1",
+            "unresolved": 2
+          },
+          {
+            "module": "tm_ingress_lane",
+            "hierarchy": "ingress_candidate_top.dut.datapath.rx.g_ingress[1].lane",
+            "kind": "toggle",
+            "signal": "receiving_after_write[]",
+            "direction": "0->1",
+            "unresolved": 2
+          },
+          {
+            "module": "tm_ingress_lane",
+            "hierarchy": "ingress_candidate_top.dut.datapath.rx.g_ingress[0].lane",
+            "kind": "toggle",
+            "signal": "receiving_after_write[]",
+            "direction": "1->0",
+            "unresolved": 2
+          },
+          {
+            "module": "tm_ingress_lane",
+            "hierarchy": "ingress_candidate_top.dut.datapath.rx.g_ingress[1].lane",
+            "kind": "toggle",
+            "signal": "receiving_after_write[]",
+            "direction": "1->0",
+            "unresolved": 2
+          },
+          {
+            "module": "tm_ingress_lane",
+            "hierarchy": "ingress_candidate_top.dut.datapath.rx.g_ingress[0].lane",
+            "kind": "toggle",
+            "signal": "invalidated_closed[]",
+            "direction": "0->1",
+            "unresolved": 2
+          }
+        ],
+        "module_totals": {
+          "tm_ingress": {
+            "raw": {
+              "line": {
+                "hit": 13,
+                "total": 13
+              },
+              "branch": {
+                "hit": 36,
+                "total": 36
+              },
+              "expr": {
+                "hit": 82,
+                "total": 107
+              },
+              "toggle_0_to_1": {
+                "hit": 1366,
+                "total": 1467
+              },
+              "toggle_1_to_0": {
+                "hit": 1363,
+                "total": 1467
+              }
+            },
+            "adjusted": {
+              "line": {
+                "hit": 13,
+                "total": 13
+              },
+              "branch": {
+                "hit": 36,
+                "total": 36
+              },
+              "expr": {
+                "hit": 82,
+                "total": 107
+              },
+              "toggle_0_to_1": {
+                "hit": 1366,
+                "total": 1369
+              },
+              "toggle_1_to_0": {
+                "hit": 1363,
+                "total": 1369
+              }
+            },
+            "exclusions": 196,
+            "unresolved": 34
+          },
+          "tm_ingress_admission": {
+            "raw": {
+              "line": {
+                "hit": 25,
+                "total": 25
+              },
+              "branch": {
+                "hit": 45,
+                "total": 46
+              },
+              "expr": {
+                "hit": 125,
+                "total": 139
+              },
+              "toggle_0_to_1": {
+                "hit": 1171,
+                "total": 1324
+              },
+              "toggle_1_to_0": {
+                "hit": 1168,
+                "total": 1324
+              }
+            },
+            "adjusted": {
+              "line": {
+                "hit": 25,
+                "total": 25
+              },
+              "branch": {
+                "hit": 45,
+                "total": 45
+              },
+              "expr": {
+                "hit": 125,
+                "total": 138
+              },
+              "toggle_0_to_1": {
+                "hit": 1171,
+                "total": 1171
+              },
+              "toggle_1_to_0": {
+                "hit": 1168,
+                "total": 1171
+              }
+            },
+            "exclusions": 308,
+            "unresolved": 16
+          },
+          "tm_ingress_lane": {
+            "raw": {
+              "line": {
+                "hit": 38,
+                "total": 38
+              },
+              "branch": {
+                "hit": 152,
+                "total": 152
+              },
+              "expr": {
+                "hit": 488,
+                "total": 522
+              },
+              "toggle_0_to_1": {
+                "hit": 3938,
+                "total": 4126
+              },
+              "toggle_1_to_0": {
+                "hit": 3934,
+                "total": 4126
+              }
+            },
+            "adjusted": {
+              "line": {
+                "hit": 38,
+                "total": 38
+              },
+              "branch": {
+                "hit": 152,
+                "total": 152
+              },
+              "expr": {
+                "hit": 488,
+                "total": 502
+              },
+              "toggle_0_to_1": {
+                "hit": 3938,
+                "total": 3966
+              },
+              "toggle_1_to_0": {
+                "hit": 3934,
+                "total": 3966
+              }
+            },
+            "exclusions": 340,
+            "unresolved": 74
+          },
+          "tm_packet_datapath": {
+            "raw": {
+              "line": {
+                "hit": 0,
+                "total": 0
+              },
+              "branch": {
+                "hit": 10,
+                "total": 10
+              },
+              "expr": {
+                "hit": 15,
+                "total": 15
+              },
+              "toggle_0_to_1": {
+                "hit": 2166,
+                "total": 2215
+              },
+              "toggle_1_to_0": {
+                "hit": 2163,
+                "total": 2215
+              }
+            },
+            "adjusted": {
+              "line": {
+                "hit": 0,
+                "total": 0
+              },
+              "branch": {
+                "hit": 10,
+                "total": 10
+              },
+              "expr": {
+                "hit": 15,
+                "total": 15
+              },
+              "toggle_0_to_1": {
+                "hit": 2166,
+                "total": 2170
+              },
+              "toggle_1_to_0": {
+                "hit": 2163,
+                "total": 2169
+              }
+            },
+            "exclusions": 91,
+            "unresolved": 10
+          },
+          "tm_packet_datapath_with_store": {
+            "raw": {
+              "line": {
+                "hit": 0,
+                "total": 0
+              },
+              "branch": {
+                "hit": 0,
+                "total": 0
+              },
+              "expr": {
+                "hit": 0,
+                "total": 0
+              },
+              "toggle_0_to_1": {
+                "hit": 2043,
+                "total": 2081
+              },
+              "toggle_1_to_0": {
+                "hit": 2040,
+                "total": 2081
+              }
+            },
+            "adjusted": {
+              "line": {
+                "hit": 0,
+                "total": 0
+              },
+              "branch": {
+                "hit": 0,
+                "total": 0
+              },
+              "expr": {
+                "hit": 0,
+                "total": 0
+              },
+              "toggle_0_to_1": {
+                "hit": 2043,
+                "total": 2045
+              },
+              "toggle_1_to_0": {
+                "hit": 2040,
+                "total": 2044
+              }
+            },
+            "exclusions": 73,
+            "unresolved": 6
+          }
+        }
+      }
+    ],
+    "verdict": "HOLD",
+    "comparison_run": 52141227741,
+    "source_runs": [
+      51048635302,
+      52144348670,
+      52143018499,
+      52143822248,
+      52144502614
+    ]
+  },
+  "physical_append_order_formal": {
+    "run": 52293774326,
+    "prove_depth": 5,
+    "engine": "smtbmc bitwuzla",
+    "configuration": {
+      "primary-l1": {
+        "dv_revision": "118be7dc488d5aacce042e34679fb9e65b81d5c3",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "bcf390fbf3fd968342e42f97c270d744152bfe1c",
+        "artifact": 18050400188,
+        "result": "PASS"
+      },
+      "primary-l2": {
+        "dv_revision": "118be7dc488d5aacce042e34679fb9e65b81d5c3",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "bcf390fbf3fd968342e42f97c270d744152bfe1c",
+        "artifact": 18048982327,
+        "result": "PASS"
+      },
+      "small-l1": {
+        "dv_revision": "118be7dc488d5aacce042e34679fb9e65b81d5c3",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "bcf390fbf3fd968342e42f97c270d744152bfe1c",
+        "artifact": 18049567336,
+        "result": "PASS"
+      },
+      "small-l2": {
+        "dv_revision": "118be7dc488d5aacce042e34679fb9e65b81d5c3",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "bcf390fbf3fd968342e42f97c270d744152bfe1c",
+        "artifact": 18050290564,
+        "result": "PASS"
+      }
+    }
   }
 }
