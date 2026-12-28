@@ -111,6 +111,49 @@ def in_scope(name):
     return 'rtl' in path.parts and path.stem.startswith(('tm_ingress', 'tm_packet_datapath'))
 
 
+def composed_wiring_exclusion(point, ports):
+    file, line, observation = point['f'], point.get('l'), point['o']
+    hierarchy = point.get('h', '')
+    rx = 'ingress_candidate_top.dut.datapath.rx'
+    if file == 'rtl/multi_egress/tm_ingress_lane.sv' and point['t'] == 'toggle':
+        lane = re.fullmatch(re.escape(rx) + r'\.g_ingress\[(\d+)\]\.lane', hierarchy)
+        if lane and int(lane[1]) < ports:
+            field = re.fullmatch(r'decision\.ingress\[(\d+)\]:(?:0->1|1->0)', observation)
+            if line == '20' and field:
+                lane_index, bit_index = int(lane[1]), int(field[1])
+                if bit_index < (ports - 1).bit_length() and not (lane_index & (1 << bit_index)):
+                    return 'The lane receives the decision routed to its own physical ingress or the zero default.'
+            if line == '107' and observation == 'expected_keep[0]:1->0':
+                return 'The expected mask is all ones or all ones shifted right by at most seven. Bit zero never falls.'
+    if file != 'rtl/multi_egress/tm_ingress.sv' or point['t'] != 'expr' or hierarchy != rx:
+        return None
+    cell_width = 10 if ports == 4 else 4
+    append_enable = f'committed_append[{2 * cell_width}]'
+    write_enable = f'committed_write[{512 + cell_width}]'
+    write_address = f'committed_write[{511 + cell_width}:512]'
+    append_successor = f'committed_append[{cell_width - 1}:0]'
+    lookup_enable = f'cleanup_lookup[{cell_width}]'
+    lookup_address = f'cleanup_lookup[{cell_width - 1}:0]'
+    if line == '231' and observation in {
+        f'({append_enable}==1 && ({write_address} == {append_successor})==0) => 0',
+        f'({append_enable}==1 && {write_enable}==0) => 0',
+    }:
+        return 'The committed-write block enables an append only with the accepted write and uses that write address as successor.'
+    if line == '235' and observation in {
+        f'({lookup_enable}==1 && ({lookup_address} == cleanup_cell)==0) => 0',
+        f'({lookup_enable}==1 && cleanup_done==1) => 0',
+        f'({lookup_enable}==1 && cleanup_has_cell==0) => 0',
+    }:
+        return 'The cleanup block enables lookup only at a grant with more than one remaining cell and drives the returned cell address.'
+    if line == '241':
+        publication = 'publication[70]' if ports == 4 else 'publication[51]'
+        signals = {append_enable, write_enable, publication, 'cleanup_present', 'write_offer'}
+        signals.update(f'{signal}[{p}]' for signal in ('ingress_ready', 'reserve_commit') for p in range(ports))
+        if observation in {f'({signal}==1) => 0' for signal in signals}:
+            return 'Inactive ingress disables capture, admission service, write and cleanup grants, and publication.'
+    return None
+
+
 def admission_toggle_exclusion(line, observation, ports, max_frame_cells):
     signal, _, direction = observation.rpartition(':')
     if direction not in ('0->1', '1->0'):
@@ -171,6 +214,9 @@ def exclusion(point, parameters):
         return None
     ports, max_frame_cells = (2, 3) if capacity == 16 else (4, 24)
     line, kind, observation = point.get('l'), point['t'], point['o']
+    wiring_reason = composed_wiring_exclusion(point, ports)
+    if wiring_reason:
+        return wiring_reason
     if kind == 'expr' and point['f'] == 'rtl/multi_egress/tm_ingress_lane.sv':
         rule = STAGING_ASSERTION_PATHS.get(line)
         if rule and re.fullmatch(rule[0], observation):
@@ -244,6 +290,22 @@ def exclusion(point, parameters):
             return 'The elaborated empty mask never includes a peer, regardless of queue equality.'
         if observation == f"(((32'sh{all_peers:x} & (32'sh1 << peer)) != 32'sh0)==0) => 0":
             return f'The elaborated mask selects all {ports} peers, so every loop index belongs to it.'
+        if line == '167':
+            pair_prefix = r"\(\(\(32'sh([0-9a-f]+) & \(32'sh1 << peer\)\) != 32'sh0\)"
+            no_peer = re.fullmatch(pair_prefix + r'==0\) => 0', observation)
+            if no_peer:
+                mask = int(no_peer[1], 16)
+                if mask <= all_peers and mask & (mask + 1) == 0:
+                    return 'The pair loop visits only earlier ports of a selected port. Every earlier port belongs to this low prefix.'
+            matching_peer = re.fullmatch(pair_prefix + r'==1 && \(header\[[^\n]+\] == header\[[^\n]+\]\)==1\) => 1', observation)
+            if matching_peer:
+                mask = int(matching_peer[1], 16)
+                if mask <= all_peers and mask.bit_count() == 1:
+                    return 'The only selected port cannot have an earlier peer in the same one-port mask.'
+    if kind == 'expr' and line == '171' and re.fullmatch(
+            r"\(\(header\[[^\n]+\] >= used_on_queue\[[^\n]+\]\[\(32'h[0-9a-f]+ \* 32'sh0\)\[\d+:0\]\+:\d+\]\)==[01]\) => [01]",
+            observation):
+        return 'The empty mask selects no queue to enter the protection accumulation branch.'
     if kind == 'toggle':
         reason = admission_toggle_exclusion(line, observation, ports, max_frame_cells)
         if reason:

@@ -182,6 +182,116 @@
             c_desc_abort_turnover: cover (seen_release && abort_release);
         end
     end
+    if (CHECK_GROUP inside {61, 62}) begin : g_publication_identity_witness
+        localparam bit NEIGHBOR = CHECK_GROUP == 62;
+        localparam admission_policy_t STATIC_POLICY = '{limit: cell_count_t'(N_CELL),
+            ecn_threshold: cell_count_t'(1), default: '0};
+        logic [1:0] startup = 0;
+        logic [3:0] sent;
+        ingress_t source;
+        always_comb begin
+            source = '0;
+            if (active && sent < 8) begin
+                source.valid = 1;
+                source.metadata.length = NEIGHBOR ? 16'd64 : 16'd60;
+                source.beat.last = sent == 7;
+                source.beat.keep = (sent == 7 && !NEIGHBOR) ? 8'h0f : 8'hff;
+            end
+        end
+        always @(posedge clk) begin
+            if (startup != 2)
+                startup <= startup + 1'b1;
+            assume (rst_n == (startup == 2));
+            assume (run_enable == rst_n && !dynamic_policy && ingress[0] == source && witness == 0);
+        end
+        always @(posedge clk or negedge rst_n) begin
+            if (!rst_n)
+                sent <= '0;
+            else if (source.valid && ingress_ready[0])
+                sent <= sent + 1'b1;
+        end
+        for (genvar p = 1; p < N_RX; p++) begin : g_idle_lane
+            always @(posedge clk) assume (ingress[p] == '0);
+        end
+        for (genvar q = 0; q < N_Q; q++) begin : g_static_queue
+            always @(posedge clk) assume (policy[q] == STATIC_POLICY);
+        end
+    end
+
+    if (CHECK_GROUP inside {60, 61, 62}) begin : g_ingress_descriptor_handoff
+        localparam int SLOT_WIDTH = $clog2(RX_DISPOSITION_DEPTH);
+        wire [SLOT_WIDTH-1:0] slot = SLOT_WIDTH'(witness);
+        for (genvar p = 0; p < N_RX; p++) begin : g_lane
+            `define TM20_OWNER_LANE dut.rx.g_ingress[p].lane
+            wire [SLOT_WIDTH-1:0] distance = slot - `TM20_OWNER_LANE.status_head_q;
+            wire physical_live = int'(distance) < int'(`TM20_OWNER_LANE.status_count_q) &&
+                !`TM20_OWNER_LANE.status_ready_q[slot];
+            wire tail = slot == `TM20_OWNER_LANE.status_tail_q;
+            wire insert = `TM20_OWNER_LANE.owner_insert && tail;
+            wire marked = mark[p] && `TM20_OWNER_LANE.abort_slot == slot;
+            wire published = `TM20_OWNER_LANE.publish_done && `TM20_OWNER_LANE.publish_slot == slot;
+            wire cleanup_live = pending[p] && `TM20_OWNER_LANE.cleanup_q.slot == slot;
+            wire cleanup_finished = `TM20_OWNER_LANE.cleanup_done && cleanup_live;
+            wire receiving_live = `TM20_OWNER_LANE.receiving_live && `TM20_OWNER_LANE.receiving_slot_q == slot;
+            wire staged_write = `TM20_OWNER_LANE.write_take && `TM20_OWNER_LANE.staged_head.slot == slot;
+            wire publication_pending = dut.rx.publication_valid_q &&
+                dut.rx.publication_q.metadata.source == rx_id_t'(p) && dut.rx.publication_slot_q == slot;
+            logic tracked_live, tracked_abort, retired;
+            desc_id_t descriptor;
+
+            always @(posedge clk or negedge rst_n) begin
+                if (!rst_n) begin
+                    tracked_live <= 0;
+                    tracked_abort <= 0;
+                    retired <= 0;
+                    descriptor <= '0;
+                end else begin
+                    if (published || cleanup_finished) begin
+                        tracked_live <= 0;
+                        retired <= 1;
+                    end
+                    if (insert) begin
+                        tracked_live <= 1;
+                        descriptor <= `TM20_OWNER_LANE.granted_owner.desc;
+                    end
+                    if (cleanup_finished)
+                        tracked_abort <= 0;
+                    if (marked)
+                        tracked_abort <= 1;
+                end
+            end
+
+            always @(posedge clk) if (history && rst_n) begin
+                a_status_count_in_range: assert (int'(`TM20_OWNER_LANE.status_count_q) <= RX_DISPOSITION_DEPTH);
+                a_status_count_locates_tail: assert (
+                    SLOT_WIDTH'(`TM20_OWNER_LANE.status_tail_q - `TM20_OWNER_LANE.status_head_q) ==
+                    SLOT_WIDTH'(`TM20_OWNER_LANE.status_count_q));
+                a_grant_creates_live_status_owner: assert (tracked_live == physical_live);
+                a_live_status_descriptor: assert (!tracked_live || `TM20_OWNER_LANE.owner[slot].desc == descriptor);
+                a_cleanup_holds_receive_boundary: assert (!pending[p] || !`TM20_OWNER_LANE.receiving_live);
+                a_cleanup_no_replacement_mark: assert (!(pending[p] && mark[p]));
+                a_abort_holds_live_status_owner: assert (tracked_abort == cleanup_live &&
+                    (!cleanup_live || (tracked_live && `TM20_OWNER_LANE.cleanup_q.owner.desc == descriptor)));
+                a_mark_transfers_current_owner: assert (!marked || insert ||
+                    (tracked_live && !tracked_abort && abort_desc[p] == descriptor));
+                a_receive_or_stage_uses_unready_owner: assert (!(receiving_live || staged_write) ||
+                    (tracked_live && !tracked_abort));
+                a_publication_transfers_old_owner: assert (!publication_pending ||
+                    (tracked_live && !tracked_abort && dut.rx.publication_q.desc == descriptor));
+                a_cleanup_returns_old_owner: assert (!cleanup_finished || dut.cleanup_desc == descriptor);
+                a_no_owner_slot_collision: assert (!(insert && tracked_live) &&
+                    !(published && cleanup_finished));
+                if (CHECK_GROUP == 60) begin
+                    c_status_slot_reuse: cover (retired && insert);
+                    c_same_grant_abort: cover (insert && marked);
+                    c_cleanup_release: cover (cleanup_finished);
+                end
+                if (CHECK_GROUP == 60 || p == 0)
+                    c_publication_handoff: cover (published);
+            end
+            `undef TM20_OWNER_LANE
+        end
+    end
     if (CHECK_GROUP == 30) begin : g_protected_minimum_bound
         for (genvar node = 1; node < N_Q; node++) begin : g_subtree
             localparam int LEVEL = $clog2(node + 1) - 1;

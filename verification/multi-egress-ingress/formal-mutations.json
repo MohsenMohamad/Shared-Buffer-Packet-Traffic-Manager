@@ -79,6 +79,17 @@
     "neighbor_group": "cell-pool-population-neighbor",
     "neighbor": "Return odd old-owned addresses with the same plant. Allocate with all return lanes present and reuse a previously returned address."
   },
+  "publication-descriptor": {
+    "group": "publication-identity-witness",
+    "path": "rtl/multi_egress/tm_ingress.sv",
+    "before": "publication_q <= final_record;",
+    "after": "publication_q <= final_record;\n            if (final_record.metadata.length == 16'd60)\n                publication_q.desc <= final_record.desc ^ desc_id_t'(1);",
+    "property": "a_publication_transfers_old_owner",
+    "expected_step": 15,
+    "trigger": "One legal 60-byte frame completes and its registered publication carries a different physical descriptor.",
+    "neighbor_group": "publication-identity-neighbor",
+    "neighbor": "A legal 64-byte frame reaches registered publication with the same plant and retains its original descriptor."
+  },
   "wrong-tx-due-slot": {
     "group": "tx-due-slot-detector",
     "path": "rtl/multi_egress/tm_tx_routes.sv",

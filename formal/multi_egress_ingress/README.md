@@ -20,6 +20,7 @@ premise. The profile, latency, proof mode and depth appear in each manifest.
 | cleanup-rotation | Cursor, pending work, strict distance decrease, one-cell grant progress and immediate completion. |
 | prefix | Dense decisions, full header validation, protected/shared arithmetic and exact prefix grants. |
 | descriptor | A fixed symbolic descriptor through physical grant, RX, publication, binding, cleanup and final release. |
+| ingress-descriptor-handoff | A symbolic status slot on each actual lane tracks its allocated descriptor until publication or cleanup. The proof keeps receiving, staged, pending-publication, cleanup and retired-status references distinct. |
 | cleanup-mark | Physical prefix at mark, including a concurrent write, and the original reservation captured at grant. |
 | receiving-physical-count | Counts physically accepted writes while the frame owns the receiving context. Checks that the written prefix plus the unwritten suffix matches the assembly position and that the abort context installs the count including a write on the mark edge. |
 | stage-position-range | The remaining bytes and serviced word position stay within the legal original length. Every stage closure records a position within the configured frame-cell range. |

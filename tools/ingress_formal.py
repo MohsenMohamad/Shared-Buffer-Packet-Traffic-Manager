@@ -44,6 +44,9 @@ PROPERTY_GROUP = {
     'physical-empty-mark-witness': 57,
     'cell-pool-population': 58,
     'cell-pool-population-neighbor': 59,
+    'ingress-descriptor-handoff': 60,
+    'publication-identity-witness': 61,
+    'publication-identity-neighbor': 62,
 }
 TOP = 'ingress_production_formal'
 HARNESS = f'formal/multi_egress_ingress/{TOP}.sv'

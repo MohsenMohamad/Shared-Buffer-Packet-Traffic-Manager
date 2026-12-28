@@ -8198,7 +8198,7 @@
   },
   "native_dependency_review": {
     "baseline_run": "52295254101",
-    "scope": "Four unchanged archive point populations. Reapply exclusions with unsigned held and shared width bounds and retain prior hits.",
+    "scope": "The same four archive databases were re-reviewed with unsigned held/shared widths and exact wiring and loop exclusions. All existing hits and point populations were preserved.",
     "reproduction": "gh workflow run toolchain.yml --ref dv/multi-egress-ingress-qualification -f ci_tier=ingress-native -f ingress_observation_run=51048635302:52144348670:52143018499:52143822248:52144502614:52294234245",
     "configuration": {
       "store-primary-l1": {
@@ -8218,7 +8218,36 @@
           "threshold_cost 1->0": 16
         },
         "audited_unexplained": 391,
-        "lost_hits": 0
+        "lost_hits": 0,
+        "unexplained_after_wiring_review": 351,
+        "new_excluded_by_type": {
+          "expr": 28,
+          "toggle": 12
+        },
+        "native_database_sha256": "449dc768d53e1f412b25c182e0a827b75f624e617a8707fabcb5e7c2a9ec737f",
+        "reviewed_point_map_sha256": "848f25858091916a3bf4fde64aece663d3fbb6177e360bcaa74eab5e44a3f507",
+        "adjusted": {
+          "line": {
+            "hit": 114,
+            "total": 114
+          },
+          "branch": {
+            "hit": 395,
+            "total": 395
+          },
+          "expr": {
+            "hit": 1471,
+            "total": 1513
+          },
+          "toggle_0_to_1": {
+            "hit": 21598,
+            "total": 21745
+          },
+          "toggle_1_to_0": {
+            "hit": 21559,
+            "total": 21721
+          }
+        }
       },
       "store-primary-l2": {
         "artifact": 18049422393,
@@ -8237,7 +8266,36 @@
           "threshold_cost 1->0": 16
         },
         "audited_unexplained": 391,
-        "lost_hits": 0
+        "lost_hits": 0,
+        "unexplained_after_wiring_review": 351,
+        "new_excluded_by_type": {
+          "expr": 28,
+          "toggle": 12
+        },
+        "native_database_sha256": "8c8213802ad94327df8b733bfda2e8af51127e98111c4ac377d42396b40cd7c9",
+        "reviewed_point_map_sha256": "cbae92a613be065a86ad69b521ff8a7ce619720c86048fbe9044e40061d7b0f1",
+        "adjusted": {
+          "line": {
+            "hit": 114,
+            "total": 114
+          },
+          "branch": {
+            "hit": 395,
+            "total": 395
+          },
+          "expr": {
+            "hit": 1471,
+            "total": 1513
+          },
+          "toggle_0_to_1": {
+            "hit": 21598,
+            "total": 21745
+          },
+          "toggle_1_to_0": {
+            "hit": 21559,
+            "total": 21721
+          }
+        }
       },
       "store-small-l1": {
         "artifact": 18049588556,
@@ -8256,7 +8314,36 @@
           "threshold_cost 1->0": 2
         },
         "audited_unexplained": 148,
-        "lost_hits": 0
+        "lost_hits": 0,
+        "unexplained_after_wiring_review": 124,
+        "new_excluded_by_type": {
+          "expr": 20,
+          "toggle": 4
+        },
+        "native_database_sha256": "62c61e15c6dd4cebb411ef6d83887938ad10ed76e578ab9fb3b7ed5bde117469",
+        "reviewed_point_map_sha256": "c3eace5c9d30676c2632877d3ecdb440c7cc7726ffd48c4e20080c59feb84fe3",
+        "adjusted": {
+          "line": {
+            "hit": 76,
+            "total": 76
+          },
+          "branch": {
+            "hit": 243,
+            "total": 243
+          },
+          "expr": {
+            "hit": 710,
+            "total": 737
+          },
+          "toggle_0_to_1": {
+            "hit": 10684,
+            "total": 10729
+          },
+          "toggle_1_to_0": {
+            "hit": 10668,
+            "total": 10720
+          }
+        }
       },
       "store-small-l2": {
         "artifact": 18049617177,
@@ -8275,7 +8362,36 @@
           "threshold_cost 1->0": 2
         },
         "audited_unexplained": 148,
-        "lost_hits": 0
+        "lost_hits": 0,
+        "unexplained_after_wiring_review": 124,
+        "new_excluded_by_type": {
+          "expr": 20,
+          "toggle": 4
+        },
+        "native_database_sha256": "67e0f7ccadc216c5845f892345f02a89f39c53038b3a5822e4cdc1e531fe47de",
+        "reviewed_point_map_sha256": "8f8a41246366ba1ecc10df3cff93d949014df17fe92a68412cb81a537eed39fc",
+        "adjusted": {
+          "line": {
+            "hit": 76,
+            "total": 76
+          },
+          "branch": {
+            "hit": 243,
+            "total": 243
+          },
+          "expr": {
+            "hit": 710,
+            "total": 737
+          },
+          "toggle_0_to_1": {
+            "hit": 10684,
+            "total": 10729
+          },
+          "toggle_1_to_0": {
+            "hit": 10668,
+            "total": 10720
+          }
+        }
       }
     }
   },
@@ -8288,7 +8404,7 @@
     "historical_independence_review": "OPEN",
     "final_tier_3": "PENDING",
     "blockers": [
-      "391 unexplained native points per primary latency and 148 per small latency after reinstating unsupported credit-dependent directions. Evidence for stage occupancy, reserved-free, and additional expression and directional points is required.",
+      "351 unexplained native points per primary latency and 124 per small latency. Stage occupancy, reserved-free, and remaining expression and directional proof or witness obligations are open.",
       "Explicit admission, staging, publication, malformed traffic and asynchronous reset directed cases remain open. Frozen registered functional closure is complete.",
       "Full composed FP-ALLOC, FP-DESC, FP-CREDIT and FP-TX safety remains open. Required joint invariants cover unique symbolic ownership, old pool transitions and bounds, the active scheduler frame of the oldest TX cell, and no reuse of the installed live cleanup-chain links before return.",
       "The post-freeze shaping expectations trace to the public contract and merged independent scheduler model. Exact designer-search content is unavailable, and the procedural deviation awaits explicit maintainer acceptance."
@@ -8411,6 +8527,246 @@
           "c_cell_previous_return_is_eligible": 4,
           "c_cell_allocate_and_all_returns": 7
         }
+      }
+    }
+  },
+  "abort_cell_reuse": {
+    "run": "52349693212",
+    "dv_revision": "43e1abc3fe752a710bc433b4a39ecca71733ea99",
+    "effective_tree": "e1cb019656b4fe0eebc8e4a6b652a8f9b71b975d",
+    "result": "PASS",
+    "seed": 17,
+    "reproduction": "gh workflow run toolchain.yml --ref dv/multi-egress-ingress-qualification -f ci_tier=ingress-simulation -f ingress_observation_run=abort-cell-reuse",
+    "configuration": {
+      "external-ram-primary-l1-abort_cell_reuse-17": {
+        "artifact": 18072352604,
+        "checked_observations": [
+          {
+            "edge": 32,
+            "delayed": 0,
+            "reclaimed": 0,
+            "terminal": 1,
+            "write": 2,
+            "descriptor": 0
+          },
+          {
+            "edge": 79,
+            "delayed": 1,
+            "reclaimed": 0,
+            "terminal": 1,
+            "write": 0,
+            "descriptor": 0
+          }
+        ],
+        "simulation_log_sha256": "12cedb80425d6e9e88ea5045aa9e5f73e7cec51cf74d24d12e36b5fee75dc123",
+        "artifact_sha256": "7a58dcb088939128f09697e176e0b9ec5bd49876a8e1220bbcf8433bc62cbf96"
+      },
+      "external-ram-primary-l2-abort_cell_reuse-17": {
+        "artifact": 18071903336,
+        "checked_observations": [
+          {
+            "edge": 32,
+            "delayed": 0,
+            "reclaimed": 0,
+            "terminal": 1,
+            "write": 2,
+            "descriptor": 0
+          },
+          {
+            "edge": 80,
+            "delayed": 1,
+            "reclaimed": 0,
+            "terminal": 1,
+            "write": 0,
+            "descriptor": 0
+          }
+        ],
+        "simulation_log_sha256": "b7ca0aef398250c4be235833d318a1e04ad4128327b69f7de6c0913e5a504c87",
+        "artifact_sha256": "3ac6b90681bc4da4233620274b223aac5fa8457fa8c98852323300958e2b88bf"
+      },
+      "external-ram-small-l1-abort_cell_reuse-17": {
+        "artifact": 18073720816,
+        "checked_observations": [
+          {
+            "edge": 32,
+            "delayed": 0,
+            "reclaimed": 0,
+            "terminal": 1,
+            "write": 2,
+            "descriptor": 0
+          },
+          {
+            "edge": 79,
+            "delayed": 1,
+            "reclaimed": 0,
+            "terminal": 1,
+            "write": 0,
+            "descriptor": 0
+          }
+        ],
+        "simulation_log_sha256": "ab3931d60ef429172d1287cc0af01b41171ec1ed92f4f4e0fe0c0009d31462fd",
+        "artifact_sha256": "8fb5c830d182934a9723bf72cf4622787a8fc966d6e1535740f39bab4c18bf20"
+      },
+      "external-ram-small-l2-abort_cell_reuse-17": {
+        "artifact": 18072373100,
+        "checked_observations": [
+          {
+            "edge": 32,
+            "delayed": 0,
+            "reclaimed": 0,
+            "terminal": 1,
+            "write": 2,
+            "descriptor": 0
+          },
+          {
+            "edge": 80,
+            "delayed": 1,
+            "reclaimed": 0,
+            "terminal": 1,
+            "write": 0,
+            "descriptor": 0
+          }
+        ],
+        "simulation_log_sha256": "31fe410ba1035ab5afec7f800bb6102b1db94c6d89efdade87fdcf1e892959cb",
+        "artifact_sha256": "88d1677cf230b9583e92b10b41c393ca82201d82e820e7f15468bb69699bd17d"
+      },
+      "pools-primary-l0-abort_cell_reuse-17": {
+        "artifact": 18074085194,
+        "checked_observations": [
+          {
+            "edge": 32,
+            "delayed": 0,
+            "reclaimed": 0,
+            "terminal": 1,
+            "write": 2,
+            "descriptor": 0
+          },
+          {
+            "edge": 70,
+            "delayed": 1,
+            "reclaimed": 0,
+            "terminal": 1,
+            "write": 0,
+            "descriptor": 0
+          }
+        ],
+        "simulation_log_sha256": "c0c0a039a7b1595bf98a866447a0416e5f0c2b0b545f04c3a12d87d44898fd8c",
+        "artifact_sha256": "208f8310560e3d6b85e76f52d6a1a4254c89e963ab0a95e6b6702aeba6b39839"
+      },
+      "pools-small-l0-abort_cell_reuse-17": {
+        "artifact": 18073910286,
+        "checked_observations": [
+          {
+            "edge": 32,
+            "delayed": 0,
+            "reclaimed": 0,
+            "terminal": 1,
+            "write": 2,
+            "descriptor": 0
+          },
+          {
+            "edge": 70,
+            "delayed": 1,
+            "reclaimed": 0,
+            "terminal": 1,
+            "write": 0,
+            "descriptor": 0
+          }
+        ],
+        "simulation_log_sha256": "34ed822abd6449d5c7d34b09896f91c027b9de52d8cfaf4988324db7ea362d82",
+        "artifact_sha256": "1ac7aada1b2be15f549af2a631515b9781c36ed1cd48a0acc34e3f7636fc3654"
+      },
+      "store-primary-l1-abort_cell_reuse-17": {
+        "artifact": 18072248222,
+        "checked_observations": [
+          {
+            "edge": 32,
+            "delayed": 0,
+            "reclaimed": 0,
+            "terminal": 1,
+            "write": 2,
+            "descriptor": 0
+          },
+          {
+            "edge": 79,
+            "delayed": 1,
+            "reclaimed": 0,
+            "terminal": 1,
+            "write": 0,
+            "descriptor": 0
+          }
+        ],
+        "simulation_log_sha256": "63b51ce91093227df44284891d33a014a959ed4e298221c0efddb5b4def4c7f9",
+        "artifact_sha256": "3cff3f65d8b12b3d03024be209662e3b4c279403ba5a1d65de6a5052e8945b83"
+      },
+      "store-primary-l2-abort_cell_reuse-17": {
+        "artifact": 18072867214,
+        "checked_observations": [
+          {
+            "edge": 32,
+            "delayed": 0,
+            "reclaimed": 0,
+            "terminal": 1,
+            "write": 2,
+            "descriptor": 0
+          },
+          {
+            "edge": 80,
+            "delayed": 1,
+            "reclaimed": 0,
+            "terminal": 1,
+            "write": 0,
+            "descriptor": 0
+          }
+        ],
+        "simulation_log_sha256": "45c6ab7481df69a2abc76fb6a945cb721a32ed82e72a06db7a512a75e44897d0",
+        "artifact_sha256": "ea46d98505df169adfb47ddbc6dcdc17bb3fbe95f6549658e036c41b342a6881"
+      },
+      "store-small-l1-abort_cell_reuse-17": {
+        "artifact": 18073276576,
+        "checked_observations": [
+          {
+            "edge": 32,
+            "delayed": 0,
+            "reclaimed": 0,
+            "terminal": 1,
+            "write": 2,
+            "descriptor": 0
+          },
+          {
+            "edge": 79,
+            "delayed": 1,
+            "reclaimed": 0,
+            "terminal": 1,
+            "write": 0,
+            "descriptor": 0
+          }
+        ],
+        "simulation_log_sha256": "54c6bd189ba5157d78edb74fdccee259ae46465b5d62f813475522c60a4f96a5",
+        "artifact_sha256": "0e84f68550399d6b50b39e68459974d4859962b3b7498877d1205f180e98cd13"
+      },
+      "store-small-l2-abort_cell_reuse-17": {
+        "artifact": 18070959971,
+        "checked_observations": [
+          {
+            "edge": 32,
+            "delayed": 0,
+            "reclaimed": 0,
+            "terminal": 1,
+            "write": 2,
+            "descriptor": 0
+          },
+          {
+            "edge": 80,
+            "delayed": 1,
+            "reclaimed": 0,
+            "terminal": 1,
+            "write": 0,
+            "descriptor": 0
+          }
+        ],
+        "simulation_log_sha256": "8ca05c8d172bf75977d07fe910f09b61ba326d60f0e7309d2a36e100b0c2f52a",
+        "artifact_sha256": "0b6176e591b114bb88a878258c91f8db67b35c15f115fed9ad5934d9fac2a9d9"
       }
     }
   }

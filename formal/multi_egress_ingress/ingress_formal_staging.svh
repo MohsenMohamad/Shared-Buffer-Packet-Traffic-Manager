@@ -10,7 +10,7 @@
             int'(cells) == (length + CELL_W / 8 - 1) / (CELL_W / 8);
     endfunction
 
-    if (CHECK_GROUP inside {9, 10, 12, 13, 14, 16, 18, 23, 38, 53}) begin : g_staging_ownership
+    if (CHECK_GROUP inside {9, 10, 12, 13, 14, 16, 18, 23, 38, 53, 60, 61, 62}) begin : g_staging_ownership
         for (genvar p = 0; p < N_RX; p++) begin : g_lane
             `define TM20_STAGE_LANE dut.rx.g_ingress[p].lane
             localparam int POINTER_WIDTH = $clog2(RX_STAGING_CELLS);
@@ -60,7 +60,7 @@
                     c_commit_on_abort: cover (`TM20_STAGE_LANE.abort_mark && write_from_receiving_frame);
                     c_write_wrap: cover (`TM20_STAGE_LANE.write_take && `TM20_STAGE_LANE.stage_head_q == '1);
                 end
-            end else if (CHECK_GROUP inside {10, 38, 53}) begin : g_suffix
+            end else if (CHECK_GROUP inside {10, 38, 53, 60, 61, 62}) begin : g_suffix
                 localparam int STATUS_POINTER_WIDTH = $clog2(RX_DISPOSITION_DEPTH);
                 int receiving_entries;
                 logic receiving_context, contiguous_suffix, live_stage_owners;

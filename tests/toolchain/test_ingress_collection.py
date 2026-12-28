@@ -84,6 +84,27 @@ class IngressCollectionTests(unittest.TestCase):
             self.assertEqual(reason(270, 'physical_decision[2].ingress[1]') is None, direction == '0->1')
             self.assertIsNone(reason(270, 'physical_decision[4].ingress[1]'))
 
+    def test_native_peer_loop_exclusions_preserve_nonprefix_cases(self):
+        params = {'production_revision': '93aa7e8262b7733addc23b9d9189385547d41115', 'profile': 'primary'}
+        point = {'f': 'rtl/multi_egress/tm_ingress_admission.sv', 'l': '167', 't': 'expr'}
+        def no_peer(mask):
+            return f"(((32'sh{mask:x} & (32'sh1 << peer)) != 32'sh0)==0) => 0"
+        self.assertIsNotNone(exclusion(dict(point, o=no_peer(7)), params))
+        self.assertIsNone(exclusion(dict(point, o=no_peer(5)), params))
+        for mask in (2, 3):
+            relation = f"(((32'sh{mask:x} & (32'sh1 << peer)) != 32'sh0)==1 && (header[peer] == header[port])==1) => 1"
+            self.assertEqual(exclusion(dict(point, o=relation), params) is not None, mask == 2)
+
+    def test_native_lane_wiring_excludes_only_its_constant_fields(self):
+        params = {'production_revision': '93aa7e8262b7733addc23b9d9189385547d41115', 'profile': 'primary'}
+        point = {'f': 'rtl/multi_egress/tm_ingress_lane.sv', 'l': '20', 't': 'toggle',
+                 'h': 'ingress_candidate_top.dut.datapath.rx.g_ingress[2].lane'}
+        self.assertIsNotNone(exclusion(dict(point, o='decision.ingress[0]:0->1'), params))
+        self.assertIsNone(exclusion(dict(point, o='decision.ingress[1]:0->1'), params))
+        self.assertIsNone(exclusion(dict(point, o='decision.ingress[0]:0->1', h='another.lane'), params))
+        self.assertIsNotNone(exclusion(dict(point, l='107', o='expected_keep[0]:1->0'), params))
+        self.assertIsNone(exclusion(dict(point, l='107', o='expected_keep[0]:0->1'), params))
+
     def test_native_demand_mirrors_exclude_only_original_credit_bits(self):
         params = {'production_revision': '93aa7e8262b7733addc23b9d9189385547d41115', 'profile': 'primary'}
         for direction in ('0->1', '1->0'):

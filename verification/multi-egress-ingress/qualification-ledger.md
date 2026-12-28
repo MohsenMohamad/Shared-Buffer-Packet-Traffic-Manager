@@ -31,7 +31,7 @@ Reviewed prompt SHA-256 `ead91cd9af43a3242ef525c4c3e5ca3eb5fb8cca5b7c686cec060b6
 | 10. Deferred finish at assigned count 0, 1, or 2+ | Demonstrably inapplicable | Legal deadline-bounded deferral remains in TM18. For this pinned candidate, all four `cleanup-release` inductions prove immediate terminal completion and lookup on every nonterminal grant. The same immediate and physical-count properties exclude the baseline `cleanup 0,0,1,1` row, which requires a grant with no return or completion. Raw D/C denominators remain frozen. [Cleanup contract](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/blob/93aa7e8262b7733addc23b9d9189385547d41115/docs/spec/ingress.md#abort-traversal) |
 | 10. Cancellation of an old prefix grant on its mark edge | Demonstrably inapplicable | The contract permits cancellation before the offer. `write-offer-choice` proved that every grant offers in both profiles and latencies. The exact six primary and four small D/C identities retain raw denominators. TM18 exercises cancellation and the production mark-edge write remains covered separately. [Unbounded proof](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52065516820) |
 | 10. Prefix/credit, capture/stage, abort, publication/ECN, disposition/reuse, links, due slots, physical return and reset production crosses | Passed for the frozen registered categories | The checked SV union passed all 12 configurations with zero applicable D/R/C misses. The small covered structural capacities count separately from production observations. The evidence index retains raw denominators and exact missing identities. [Primary acceptance](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52138911989) [Small acceptance](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52144239893) |
-| 11. Exact native line/branch/expr and directional points on checked production | Open | The archive union reported 231 primary and 128 small unexplained points per latency with zero lost hits and unchanged populations. Re-evaluating the existing point maps without credit-dependent exclusions leaves 391 primary and 148 small points per latency. [Native merge](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52295254101) |
+| 11. Exact native line/branch/expr and directional points on checked production | Open | The archive union reported 231 primary and 128 small unexplained points per latency with zero lost hits and unchanged populations. The width audit reopened 160 primary and 20 small directions. Exact wiring and mask rules then resolved 40 primary and 24 small points, leaving 351 primary and 124 small points per latency. [Native merge](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52295254101) |
 | 11. Reachable control transitions, exact justified exclusions, zero unexplained | Open | The protected-minimum reduction bound is candidate-pinned and reviewed at exact points. Remaining expression/transition claims need applicable checked stimulus or a proved exclusion at the exact hierarchy and direction. |
 | 12. Frozen positive, negative and detector-removal fixtures | Passed | 185 TM18 detector fixture executions. [Preparation execution](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/blob/e30daf5c9693562bfa8d7cad13126c9993b4ed8c/dv/ingress_preparation/execution.md) |
 | 12. Production mutations, controls, intended first detector, legal neighbor and survivor disposition | Passed for all 35 scoped mechanisms | Thirty-two simulation mutants and eleven formal mutants passed, including one production lane mutant at the frozen sealed component boundary. The mechanism rows below distinguish exact demonstrated faults from prospective stimuli. [Mutation artifacts](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/51050590165) |
@@ -260,7 +260,7 @@ coverage result. Workload names below identify checked cases in these archives.
 | Admission | `length_sweep` checks the legal length space at all 12 boundaries/configurations. `targeted_prefix_directed` and `targeted_primary_prefix_directed` exercise route and length precedence, rejection holes, dense ranks, old descriptor/cell supply, static queue limits, cursor rotation and the specified TX/cleanup return masks. The revised prefix holds the actual cell-final beat in composed DUTs. Baseline run `51047671218` and split rerun `51139571995` retain the checked populations. | Map all required route/class boundaries, dynamic floor and protected-minimum boundaries, and simultaneous multi-source reservations and returns to the individual checked epochs. |
 | Staging and transport | Repair pair proves the same-lane old physical write with a rejected drain in all 12 configurations. The distinct-address append, TX lookup and cleanup lookup witness passed at both latencies in each composed boundary/profile in `52063952350`. Structural full-stage and cancellation alternatives are checked in the frozen fixtures. | Establish composed staging bounds and map surviving geometry, fragmented chain, extreme address and read/write overlap cases to their observed transactions. Run legal witnesses for any missing composed cases. |
 | Publication and disposition | `publication_singleton` checks old singleton pop with same-edge registered publication in all eight composed configurations in `52063952350`. Primary `status_full_pressure` and `status_double_completion` reach depth eight and dual completion, including both full hold and exchange in the production ring. Small live status pressure reaches depth five and the full logical cases pass the sealed fixtures. The archived `targeted_ecn_directed` trace checks 384 threshold and credit epochs for primary L2. | Index the remaining ECN threshold/credit permutations and exact descriptor reuse before an older status emits at each applicable boundary. |
-| Abort | `format_lifetime`, `format_reset` and `format_turnover` cover the listed malformed phases, granted versus ungranted mark-edge write, and drain on and after terminal cleanup in all 12 configurations. `targeted_overlap_directed` requires the planned physical return mask on each checked epoch, including the all-lane return plus physical cleanup configurations. | Verify the exact all-lane epoch identities from every applicable archive. The new `abort_cell_reuse` case checks reuse on the terminal cleanup edge and the adjacent legal no-bypass case at both pool-only configurations and all eight composed configurations. |
+| Abort | `format_lifetime`, `format_reset` and `format_turnover` cover the listed malformed phases, granted versus ungranted mark-edge write, and drain on and after terminal cleanup in all 12 configurations. `targeted_overlap_directed` requires the planned physical return mask on each checked epoch, including the all-lane return plus physical cleanup configurations. | Verify the exact all-lane epoch identities from every applicable archive. `abort_cell_reuse` passed in both pool-only configurations and all eight composed configurations. The two epochs checked same-edge no-bypass and following-edge reuse of the first reclaimed address while returning the original descriptor. [Exact execution](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52349693212) |
 | Async reset | `targeted_reset_directed` has six checked epochs covering captured heads, full capture with cleanup pending, live cleanup after a terminator, live cleanup during drain, pending publication with another physical return, and a completed staged word. It checks reuse of the same descriptor, address and tag with changed bytes. `reset_staging_reuse` adds partial and completed-plus-partial reset epochs in all 12 configurations in `52062761024`. | Isolate pending grant, outstanding read, held TX output, active/successor binding and unread disposition reset as individual directed observations at each applicable boundary and latency. Check the corresponding restart transitions. |
 
 Primary and small live comparisons retain the exact D, R, R minus D and
@@ -275,3 +275,55 @@ file, and acceptance code consumes case and coverage artifacts directly.
 Historical point and missing-identity excerpts remain recoverable from the
 full immutable index pinned by `legacy_index`. The original archive IDs
 and point-map paths are still indexed.
+
+## Native wiring and mask applicability
+
+The archive re-review verified every raw point against the updated rules.
+The accepted-write block drives append and its successor address from the
+same committed write. The nonterminal cleanup grant enables lookup and
+drives that returned address. The inactive ingress branch gates ready,
+service, write, cleanup and publication. Each decision ingress field is
+wired to its physical lane or zero. The expected keep mask always includes
+bit zero. The exact admission expressions use a loop over earlier peers of
+a selected port. An empty mask reaches no protection calculation, a
+singleton has no selected peer, and all earlier peers belong to a mask
+consisting of the low prefix of lanes. These reasons are independent of
+the outstanding cell and descriptor ownership proofs.
+
+At each primary latency this removes 28 expression points and 12
+directional points. Small removes 20 expression points and four directions.
+Adjusted line and branch coverage remains complete. The exact databases,
+map digests and adjusted denominators are in the evidence index. All
+physical hits from the archived union are retained.
+
+## Ingress descriptor generation and handoff
+
+The focused proof tracks an arbitrary stable status slot on every actual
+ingress lane with legal scheduler modes and shaping. A grant installs its
+descriptor, the live slot remains a member of the unready status interval,
+and both receiving and accepted staging writes use the live owner. A mark
+transfers the slot to the cleanup context, including a same-edge grant
+followed by an immediate format error. Registered publication carries the
+original descriptor. Terminal cleanup returns that installed descriptor,
+and a ready retained status entry carries no logical descriptor ownership.
+
+Two induction starts at small L1 supplied a staged owner outside the live
+status interval and then a second abort overwriting a pending cleanup context.
+Both passed their depth-5 reset base cases. The final partition checks the
+proved receive-suffix and no-replacement relationships in the same inductive
+bundle. Local SMTBMC Bitwuzla passed depth-5 base and induction at small
+L1/L2 and primary L1. Primary L2 passed the base case, then timed out trying
+induction step 3 under the 55-second local limit. The focused hosted scope has
+a 180-second limit.
+
+A disposable overlay changes the publication descriptor for a legal
+60-byte frame. The clean control passed depth-20 BMC, and the overlay failed
+only `a_publication_transfers_old_owner` at step 15 in the local small L1
+run. An unchanged 64-byte neighbor under the overlay passed BMC and reached
+the publication handoff at step 15. The hosted scope repeats the qualification
+at both small latencies.
+
+This proves the ingress-side handoffs at the demonstrated scopes. Global
+descriptor uniqueness still needs the pool bitmap, queue membership and
+active/successor scheduler owners connected to these events. The physical
+cell lifetime and reclaim link generation remain separate obligations.
