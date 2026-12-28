@@ -369,7 +369,7 @@
         for (genvar p = 0; p < N_RX; p++) begin : g_lane
             `define TM20_RECEIVE_LANE dut.rx.g_ingress[p].lane
             cell_count_t accepted_writes;
-            cell_id_t first_accepted_address;
+            cell_id_t first_accepted_address, prior_accepted_address;
             wire receiving = !`TM20_RECEIVE_LANE.service_first_q && !`TM20_RECEIVE_LANE.drain_q;
             wire wrote = ram_write.enable && dut.rx.write_grant.ingress == rx_id_t'(p);
             wire wrote_receiving = wrote && receiving &&
@@ -388,8 +388,11 @@
                 else if (wrote_receiving)
                     accepted_writes <= accepted_writes + cell_count_t'(1);
             end
-            always @(posedge clk) if (wrote_receiving && accepted_writes == 0)
-                first_accepted_address <= ram_write.address;
+            always @(posedge clk) if (wrote_receiving) begin
+                prior_accepted_address <= ram_write.address;
+                if (accepted_writes == 0)
+                    first_accepted_address <= ram_write.address;
+            end
             always @(posedge clk) if (history && rst_n) begin
                 if (CHECK_GROUP == 38) begin
                     a_write_reaches_physical_ram: assert (wrote == `TM20_RECEIVE_LANE.write_take);
@@ -411,6 +414,8 @@
                             (!current_chain || `TM20_RECEIVE_LANE.chain_q.assigned == accepted_writes));
                         a_receiving_chain_head_is_first_write: assert (!current_chain ||
                             `TM20_RECEIVE_LANE.chain_q.head == first_accepted_address);
+                        a_receiving_chain_tail_is_prior_write: assert (!current_chain ||
+                            `TM20_RECEIVE_LANE.chain_q.tail == prior_accepted_address);
                     end else
                         a_new_receive_has_no_accepted_writes: assert (accepted_writes == 0);
                     if ($past(rst_n && mark[p])) begin
@@ -418,6 +423,13 @@
                             pending[p] && cleanup_remaining[p] == $past(on_mark));
                         a_mark_installs_first_physical_address: assert ($past(on_mark) == 0 ||
                             cleanup_head[p] == $past(head_on_mark));
+                    end
+                    if (wrote_receiving) begin
+                        a_link_installed_after_first_write: assert (
+                            dut.pooled.system.link_append.enable == (accepted_writes != 0));
+                        a_committed_link_preserves_physical_write_order: assert (accepted_writes == 0 ||
+                            (dut.pooled.system.link_append.predecessor == prior_accepted_address &&
+                             dut.pooled.system.link_append.successor == ram_write.address));
                     end
                 end
                 c_mark_after_accept: cover (mark[p] && wrote_receiving && accepted_writes != 0);
