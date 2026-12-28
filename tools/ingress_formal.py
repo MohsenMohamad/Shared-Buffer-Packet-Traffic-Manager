@@ -40,6 +40,7 @@ PROPERTY_GROUP = {
     'publication-shape': 53,
     'admission-prefix-fixed': 54,
     'admission-prefix-dynamic': 55,
+    'physical-link-memory': 56,
 }
 TOP = 'ingress_production_formal'
 HARNESS = f'formal/multi_egress_ingress/{TOP}.sv'

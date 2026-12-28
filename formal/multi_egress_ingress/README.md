@@ -55,6 +55,8 @@ That invariant excludes a second mark overwriting a pending reclaim. `cleanup-de
 
 `receiving-physical-count` ties the installed cleanup count and initial reclaim address to physically accepted writes through the mark edge. It proves that each append joins the previous accepted address to the current physical write. An older open chain must retain its next staged cell, and a chain owned by the active receiver has no older entries ahead of it.
 
+`physical-link-memory` checks both production read ports against the last accepted append at an arbitrary address. Reads use the old successor before a same-edge append. The cell ownership proof still owes that the stored link belongs to the live frame being reclaimed.
+
 ## Staging repair partitions
 
 `stage-pointers` isolates modulo occupancy. `stage-ring` checks disjoint removal and head preservation. `receive-suffix` reconstructs the receive owner from ring membership, status order and the distinct receiving, publication and reclaim contexts. It includes the partially filled slot in the capacity invariant and allows legal scheduler and shaping configurations. `drain-isolation` isolates the drain transition and `drain-witness` activates the public reproducer in bounded mode. `status-fifo` and `capture-fifo` check the ordered queues.

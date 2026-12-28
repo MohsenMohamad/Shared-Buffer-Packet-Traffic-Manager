@@ -644,6 +644,11 @@ jobs:
             make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group receiving-physical-count --formal prove --formal-depth 5 --timeout 180"
             exit
           fi
+          if [[ "$INGRESS_FORMAL_FOCUS" == physical-link-memory ]]; then
+            test "$group" = cleanup-mark
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group physical-link-memory --formal prove --formal-depth 4 --timeout 180"
+            exit
+          fi
           if [[ "$INGRESS_FORMAL_FOCUS" == physical-prefix-witness ]]; then
             test "$group-$profile" = cleanup-mark-primary
             make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group physical-prefix-witness --formal cover --formal-depth 32 --timeout 180"

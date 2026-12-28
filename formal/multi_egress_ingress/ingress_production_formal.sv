@@ -18,11 +18,12 @@ module ingress_production_formal #(
     input logic [N_TX-1:0] egress_ready,
     input cell_payload_t ram_data,
     input desc_id_t witness,
+    input cell_id_t link_witness,
     input tm_scheduler_pkg::queue_schedule_t [N_Q-1:0] legal_queue_config,
     input tm_scheduler_pkg::port_schedule_t [N_TX-1:0] legal_port_config
 );
     import tm_multi_fixed::*;
-    localparam bit VARIABLE_SCHEDULER = CHECK_GROUP inside {10, 36, 37, 38, 39, 40, 42, 43, 44, 46, 48, 49, 51, 53};
+    localparam bit VARIABLE_SCHEDULER = CHECK_GROUP inside {10, 36, 37, 38, 39, 40, 42, 43, 44, 46, 48, 49, 51, 53, 56};
     localparam int FRAME_CELLS = (MAX_FRAME_BYTES + 63) / 64;
     logic [N_RX-1:0] ingress_ready, capture_push;
     logic [N_RX-1:0][7:0] capture_class;
@@ -86,6 +87,8 @@ module ingress_production_formal #(
             assume (!rst_n);
         else begin
             assume (witness == $past(witness));
+            if (CHECK_GROUP == 56)
+                assume (link_witness == $past(link_witness));
             if (rst_n && !$past(rst_n))
                 assume (reset_age == 2);
             // The focused prefix witness fixes RUN and the complete policy
@@ -107,6 +110,36 @@ module ingress_production_formal #(
             protected_total += int'(policy[q].minimum);
         end
         assume (protected_total <= N_CELL);
+    end
+
+    if (CHECK_GROUP == 56) begin : g_cell_link_memory
+        wire cell_append_t append = dut.pooled.system.link_append;
+        wire cell_lookup_t tx = dut.pooled.system.tx_lookup;
+        wire cell_lookup_t reclaim = dut.pooled.system.abort_lookup;
+        cell_id_t expected_successor;
+        logic has_committed_link;
+
+        // Compare both real read ports with the last accepted append to an
+        // arbitrary address. If the same edge appends, the checks still use
+        // the old, independently sampled successor.
+        always @(posedge clk or negedge rst_n) begin
+            if (!rst_n) begin
+                expected_successor <= '0;
+                has_committed_link <= 0;
+            end else if (append.enable && append.predecessor == link_witness) begin
+                expected_successor <= append.successor;
+                has_committed_link <= 1;
+            end
+        end
+
+        always @(posedge clk) if (history && rst_n && has_committed_link) begin
+            a_committed_successor_survives_other_appends: assert (
+                dut.pooled.system.links.successors[link_witness] == expected_successor);
+            a_cleanup_uses_old_committed_successor: assert (!reclaim.enable || reclaim.address != link_witness ||
+                dut.cleanup_next == expected_successor);
+            a_tx_uses_old_committed_successor: assert (!tx.enable || tx.address != link_witness ||
+                dut.pooled.system.tx_next == expected_successor);
+        end
     end
 
     for (genvar p = 0; p < N_RX; p++) begin : g_source
