@@ -121,6 +121,87 @@ module ingress_descriptor_population_formal #(
     end
 endmodule
 
+module ingress_cell_population_formal #(
+    parameter int CHECK_GROUP = 58,
+`include "tm_multi_parameters.svh"
+`define TM_MULTI_ANSI_TYPES
+`include "tm_multi_types.svh"
+`undef TM_MULTI_ANSI_TYPES
+)(
+    input logic clk, rst_n, ready, write_offer, reserved_available,
+    input logic [N_TX:0] return_present,
+    input cell_id_t [N_TX:0] return_cell,
+    input cell_id_t tracked_address
+);
+    logic history = 0;
+    logic write_accept;
+    cell_id_t write_id;
+    cell_count_t free_count;
+
+    tm_cell_pool #(.PROFILE(PROFILE), .MEM_RD_LATENCY(MEM_RD_LATENCY)) dut (
+        .clk, .rst_n, .ready, .write_offer, .reserved_available, .return_present, .return_cell,
+        .write_accept, .write_id, .free_count
+    );
+
+    wire [N_CELL-1:0] old_free = dut.free_bits;
+    always @(posedge clk) begin : pool_contract
+        logic [N_CELL-1:0] returned;
+        history <= 1;
+        returned = '0;
+        if (!history)
+            assume (!rst_n);
+        if (history && rst_n) begin
+            // Return-lane ownership is supplied by the composed caller.
+            // Allocation eligibility uses the pre-edge bitmap, even when a cell returns.
+            if (ready) begin
+                for (int lane = 0; lane <= N_TX; lane++) begin
+                    if (return_present[lane]) begin
+                        assume (!old_free[return_cell[lane]] && !returned[return_cell[lane]]);
+                        if (CHECK_GROUP == 59)
+                            assume (return_cell[lane][0]);
+                        returned[return_cell[lane]] = 1;
+                    end
+                end
+            end
+            if (PROFILE == 1)
+                a_cell_bitmap_population: assert (int'(free_count) == $countones(old_free));
+            a_cell_reserved_offer_acceptance: assert (
+                write_accept == (ready && write_offer && reserved_available && (|old_free)));
+            a_cell_write_selects_old_free: assert (!write_accept || old_free[write_id]);
+            a_cell_no_return_bypass: assert (!write_accept || !returned[write_id]);
+            c_cell_allocate_and_all_returns: cover (write_accept && (&return_present));
+            if (PROFILE == 1 && CHECK_GROUP == 58)
+                c_cell_return_with_no_old_free: cover (ready && write_offer && reserved_available &&
+                    old_free == '0 && (|return_present) && !write_accept);
+            if ($past(rst_n))
+                c_cell_previous_return_is_eligible: cover (write_accept && $past(ready && return_present[0]) &&
+                    write_id == $past(return_cell[0]));
+        end
+    end
+
+    if (PROFILE != 1) begin : g_partitioned_population
+        logic expected_free_bit;
+        cell_count_t expected_free_count;
+        always @(posedge clk) begin
+            logic returned_address;
+            returned_address = 0;
+            for (int lane = 0; lane <= N_TX; lane++)
+                returned_address |= return_present[lane] && return_cell[lane] == tracked_address;
+            if (history) assume ($stable(tracked_address));
+            expected_free_bit <= !rst_n || (ready && returned_address) ||
+                (old_free[tracked_address] && !(write_accept && write_id == tracked_address));
+            expected_free_count <= !rst_n ? cell_count_t'(N_CELL) : free_count +
+                cell_count_t'(ready ? $countones(return_present) : 0) - cell_count_t'(write_accept);
+            // The disjoint take and return sets make the bitmap change equal
+            // to this count delta. The population starts at N_CELL on reset.
+            if (history && rst_n) begin
+                a_cell_symbolic_bit_transition: assert (old_free[tracked_address] == expected_free_bit);
+                a_cell_count_transition: assert (free_count == expected_free_count);
+            end
+        end
+    end
+endmodule
+
 module ingress_pool_transition_formal #(
 `include "tm_multi_parameters.svh"
 `define TM_MULTI_ANSI_TYPES

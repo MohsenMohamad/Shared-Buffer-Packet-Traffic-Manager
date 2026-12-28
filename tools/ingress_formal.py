@@ -42,11 +42,14 @@ PROPERTY_GROUP = {
     'admission-prefix-dynamic': 55,
     'physical-link-memory': 56,
     'physical-empty-mark-witness': 57,
+    'cell-pool-population': 58,
+    'cell-pool-population-neighbor': 59,
 }
 TOP = 'ingress_production_formal'
 HARNESS = f'formal/multi_egress_ingress/{TOP}.sv'
 POOL_TOP = 'ingress_pool_transition_formal'
 DESCRIPTOR_POOL_TOP = 'ingress_descriptor_population_formal'
+CELL_POOL_TOP = 'ingress_cell_population_formal'
 POOL_HARNESS = f'formal/multi_egress_ingress/{POOL_TOP}.sv'
 LANE_TOP = 'ingress_lane_capacity_formal'
 ADMISSION_TOP = 'ingress_admission_prefix_formal'
@@ -58,10 +61,12 @@ def run_formal(run, args, combined, identity, source_set, profiles, latencies):
     sources = [file for file in declarations['sources'] if file.startswith('rtl/')]
     top = {'pool-credit-transitions': POOL_TOP,
            'descriptor-pool-population': DESCRIPTOR_POOL_TOP,
+           'cell-pool-population': CELL_POOL_TOP,
+           'cell-pool-population-neighbor': CELL_POOL_TOP,
            'full-stage-discard-witness': LANE_TOP,
            'admission-prefix-fixed': ADMISSION_TOP,
            'admission-prefix-dynamic': ADMISSION_TOP}.get(args.property_group, TOP)
-    if top in (POOL_TOP, DESCRIPTOR_POOL_TOP):
+    if top in (POOL_TOP, DESCRIPTOR_POOL_TOP, CELL_POOL_TOP):
         sources += [*declarations['pool'], POOL_HARNESS]
     elif top == LANE_TOP:
         sources += ['rtl/multi_egress/tm_ingress_lane.sv', f'formal/multi_egress_ingress/{LANE_TOP}.sv']
@@ -90,14 +95,15 @@ def run_formal(run, args, combined, identity, source_set, profiles, latencies):
                 if clean_passed:
                     formal_case(run, args, combined, sources, dependencies, includes,
                                 engine, top, mutant_name, profile, number, latency, mutation=mutation)
-                    if 'neighbor_latency' in mutation:
-                        neighbor_latency = mutation['neighbor_latency']
-                        formal_case(run, args, combined, sources, dependencies, includes,
+                    if 'neighbor_latency' in mutation or 'neighbor_group' in mutation:
+                        neighbor_latency = mutation.get('neighbor_latency', latency)
+                        neighbor_args = copy(args)
+                        neighbor_args.property_group = mutation.get('neighbor_group', args.property_group)
+                        formal_case(run, neighbor_args, combined, sources, dependencies, includes,
                                     engine, top, mutant_name + '-neighbor', profile, number, neighbor_latency,
                                     mutation=mutation, expect_failure=False)
-                        cover_args = copy(args)
-                        cover_args.formal = 'cover'
-                        formal_case(run, cover_args, combined, sources, dependencies, includes,
+                        neighbor_args.formal = 'cover'
+                        formal_case(run, neighbor_args, combined, sources, dependencies, includes,
                                     engine, top, mutant_name + '-neighbor-cover', profile, number, neighbor_latency,
                                     mutation=mutation, expect_failure=False)
                 else:
@@ -125,7 +131,8 @@ def formal_case(run, args, combined, sources, dependencies, includes, engine,
         effective = [replacement if file == original else file for file in effective]
         parameters['mutation'] = {**mutation, 'sha256': sha(replacement), 'source': str(replacement)}
     script = ' '.join([*(f'-I{combined / path}' for path in includes), *map(str, effective)])
-    group = f'-GCHECK_GROUP={PROPERTY_GROUP[args.property_group]} ' if top in (TOP, ADMISSION_TOP) else ''
+    group = (f'-GCHECK_GROUP={PROPERTY_GROUP[args.property_group]} '
+             if top in (TOP, ADMISSION_TOP, CELL_POOL_TOP) else '')
     config.write_text(f'[options]\nmode {args.formal}\ndepth {args.formal_depth}\ntimeout {args.timeout}\n'
                       f'\n[engines]\n{engine}\n\n[script]\nread_slang --top {top} '
                       f'-GPROFILE={number} -GMEM_RD_LATENCY={latency} '

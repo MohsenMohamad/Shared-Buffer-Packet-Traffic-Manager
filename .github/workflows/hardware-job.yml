@@ -673,6 +673,19 @@ jobs:
             make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group admission-$INGRESS_FORMAL_FOCUS --formal prove --formal-depth 3 --timeout 180"
             exit
           fi
+          cell_pool_population() {
+            cell_options="$options --property-group cell-pool-population --timeout 180"
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$cell_options --formal prove --formal-depth 5" || result=1
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$cell_options --formal cover --formal-depth 25" || result=1
+            if [[ "$profile" == small ]]; then
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$cell_options --formal bmc --formal-depth 12 --formal-mutation cell-count-bias" || result=1
+            fi
+          }
+          if [[ "$INGRESS_FORMAL_FOCUS" == cell-pool-population ]]; then
+            test "$group" = allocate
+            cell_pool_population
+            exit "$result"
+          fi
           make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --formal prove --formal-depth 12" || result=1
           if [[ "$group" != control && "$group" != cleanup-mark ]]; then
             make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --formal cover --formal-depth 48" || result=1
@@ -695,6 +708,7 @@ jobs:
             make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="--candidate-revision $TM20_CANDIDATE --property-group cleanup-release --profile $profile --latency $latency --formal prove --formal-depth 8 --timeout 600" || result=1
           fi
           if [[ "$group" == allocate ]]; then
+            cell_pool_population
             make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="--candidate-revision $TM20_CANDIDATE --property-group pool-selection --profile $profile --latency $latency --formal prove --formal-depth 4 --timeout 600" || result=1
             population_options="--candidate-revision $TM20_CANDIDATE --property-group descriptor-pool-population --profile $profile --latency $latency --timeout 600"
             make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$population_options --formal prove --formal-depth 3" || result=1

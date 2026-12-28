@@ -26,7 +26,7 @@ Reviewed prompt SHA-256 `ead91cd9af43a3242ef525c4c3e5ca3eb5fb8cca5b7c686cec060b6
 | 8. Exact cold replays, seed-907 contention, shutdown | Passed | 60 seed-17 cold replays, eight soaks of 65,536 active edges and complete live drain accounting. The scoped rerun independently checked both split configurations. [Split run](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/51139571995) |
 | 9. Primary aligned PERF-01 60, 65, 1536 and mixed at L=1 and L=2 | Passed | Eight cases, 9,216 accepted ingress and egress transfers per port in the window, with checked warm-up and drain. |
 | 9. Offset, independent lengths, small comparison, PERF-02, sink stall, incast, shaping, held-final release and beat-130 | Passed | 34 checked supplemental runs. Shaping checked fractional refill, saturation and competition separately from aligned throughput. [Performance artifacts](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/51047247522) |
-| 10. Raw directed/random/increment/union and separate structural evidence | Passed for collected inputs | All 12 frozen inventories are archived. `structural_stage/0..6` is assigned to `qualify_sealed_capacity` in the frozen registry and has its own checked registry and result. `CAP-STAGE-STATUS/status_full_hold` and `status_full_exchange` are assigned to sealed fixtures for small by the frozen status rules. The live comparison runs both directed fixtures, including the seeded negatives, and keeps raw denominators. [Frozen registry](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/blob/e30daf5c9693562bfa8d7cad13126c9993b4ed8c/dv/ingress_preparation/coverage-registry.md#exclusions-and-structural-fixtures) [Small acceptance](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52144239893) |
+| 10. Raw directed/random/increment/union and separate structural evidence | Passed for collected inputs | All 12 frozen inventories are archived. The live SV comparison reports the random increment separately as 28 primary and 26 small at each boundary and latency. The durable counts and raw denominators are in the evidence index. `structural_stage/0..6` is assigned to `qualify_sealed_capacity` in the frozen registry and has its own checked registry and result. `CAP-STAGE-STATUS/status_full_hold` and `status_full_exchange` are assigned to sealed fixtures for small by the frozen status rules. The live comparison runs both directed fixtures, including the seeded negatives, and keeps raw denominators. [Frozen registry](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/blob/e30daf5c9693562bfa8d7cad13126c9993b4ed8c/dv/ingress_preparation/coverage-registry.md#exclusions-and-structural-fixtures) [Small acceptance](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52144239893) |
 | 10. Three exact capture identities approved by maintainer | Demonstrably inapplicable | `BASELINE/capture 2,1,1,1` in D/R, `CAP-STAGE-STATUS/capture/2/1/1/1` in D/R/C, and `CAP-STAGE-STATUS/capture/2/1/1/0` in C. Candidate-pinned `capture-declines-full-exchange` proved in all four pairs, `tm20-06442100deff`. Both small full-pop covers reached in `tm20-064409bc3e91`. Both legal preparation choices remain. |
 | 10. Deferred finish at assigned count 0, 1, or 2+ | Demonstrably inapplicable | Legal deadline-bounded deferral remains in TM18. For this pinned candidate, all four `cleanup-release` inductions prove immediate terminal completion and lookup on every nonterminal grant. The same immediate and physical-count properties exclude the baseline `cleanup 0,0,1,1` row, which requires a grant with no return or completion. Raw D/C denominators remain frozen. [Cleanup contract](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/blob/93aa7e8262b7733addc23b9d9189385547d41115/docs/spec/ingress.md#abort-traversal) |
 | 10. Cancellation of an old prefix grant on its mark edge | Demonstrably inapplicable | The contract permits cancellation before the offer. `write-offer-choice` proved that every grant offers in both profiles and latencies. The exact six primary and four small D/C identities retain raw denominators. TM18 exercises cancellation and the production mark-edge write remains covered separately. [Unbounded proof](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52065516820) |
@@ -35,7 +35,7 @@ Reviewed prompt SHA-256 `ead91cd9af43a3242ef525c4c3e5ca3eb5fb8cca5b7c686cec060b6
 | 11. Reachable control transitions, exact justified exclusions, zero unexplained | Open | The protected-minimum reduction bound is candidate-pinned and reviewed at exact points. Remaining expression/transition claims need applicable checked stimulus or a proved exclusion at the exact hierarchy and direction. |
 | 12. Frozen positive, negative and detector-removal fixtures | Passed | 185 TM18 detector fixture executions. [Preparation execution](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/blob/e30daf5c9693562bfa8d7cad13126c9993b4ed8c/dv/ingress_preparation/execution.md) |
 | 12. Production mutations, controls, intended first detector, legal neighbor and survivor disposition | Passed for all 35 scoped mechanisms | Thirty-two simulation mutants and eleven formal mutants passed, including one production lane mutant at the frozen sealed component boundary. The mechanism rows below distinguish exact demonstrated faults from prospective stimuli. [Mutation artifacts](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/51050590165) |
-| 13. FP-ALLOC old free, distinct simultaneous allocation, bitmap/count, old-owned returns and no same-edge reuse | Inconclusive | Old-free pool-selection and distinct offered ranks proved. The descriptor-pool lemma proves population equality and no return bypass in small/L1 and small/L2 under old-free commit and old-owned distinct return premises. Discharge those premises in composition. |
+| 13. FP-ALLOC old free, distinct simultaneous allocation, bitmap/count, old-owned returns and no same-edge reuse | Inconclusive | Old-free pool-selection and distinct offered ranks proved. The descriptor-pool lemma proves population equality and no return bypass in small/L1 and small/L2 under old-free commit and old-owned distinct return premises. Discharge those premises and the corresponding cell-pool return premise in composition. The local cell allocator proof passed at both latencies in both profiles. |
 | 13. FP-DESC dense ranks, unique allocation, RX/queue/TX/abort lifetime and reuse | Inconclusive | Symbolic-descriptor induction reached impossible return or commit prestates. Need correspondence between all live owners and physical allocator state, including successor ownership and retained disposition metadata. |
 | 13. FP-CREDIT prefix arithmetic, deltas, conservation, cleanup hold/release | Inconclusive | Small stored-width delta induction, protected-minimum bound and installed cleanup release passed. Fixed prefix arithmetic at the legal admission boundary proved at both small latencies. Primary fixed arithmetic, both profiles in dynamic mode and composed conservation remain open. [Fixed boundary proof](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52143974946) [Dynamic boundary proof](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52143979410) |
 | 13. Composed FP-TX publication, issue/due route, six slots, first presentation and final retirement | Inconclusive | Actual read-arbiter service and due routing proved in all four pairs. The logical frame FIFO proves active and successor bookkeeping and the terminal descriptor-return pulse in all four profile and latency pairs. The physical data-slot proof closes old-free issue, due routing, ordered occupancy and return of the oldest issued physical cell and descriptor. Its identity still needs to be tied to the active scheduler frame. [Data-slot proof](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52142498639) [Frame role proof](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52141076149) |
@@ -188,3 +188,64 @@ witnesses at the actual occupancy thresholds. The other families need
 reserved-free pressure or an exact invariant, same-queue prefix pairs and
 the applicable status pressure and lifecycle assertions. The eligibility
 and assertion expressions remain open at their individual hierarchies.
+
+## Memory/TX applicability and handoff premises
+
+The 33 production files in the archived Memory/TX formal manifest, including
+headers, have identical Git blobs at the original RTL
+`582ba3cae05fa85efcd0ade827d56ef567bd11d2` and the TM20 candidate
+`93aa7e8262b7733addc23b9d9189385547d41115`. The proof source and
+manifest are also identical at the original DV
+`3db1706631e01fe4b79655cf318db37a6ee07017` and `ff75d3e`.
+The proof binds the original frame-slot, reader, route, data-slot,
+serializer and return modules at each profile's frame geometry and both
+RAM latencies. It uses a single egress and one-bit payload storage.
+`a_head_owner` does establish the missing oldest buffered cell to
+active-frame relationship inside that scope, including descriptor,
+zero-based cell position and address. `a_return_lifetime` uses the same
+old head on acceptance. The prior proof was unbounded at small L1/L2 and
+bounded to depth 28 at primary L1/L2 with contiguous chains.
+[Original proof artifacts](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/49103475334)
+
+| Encoded or explicit caller premise | Applicable TM20 guarantee or remaining implication |
+| --- | --- |
+| Two sampled reset edges initially, later reset cancels all route and owner validity. The harness drives frame and read enable with reset, and count/tokens only while live. | Both caller contracts apply two reset edges. TM20's frame and physical slot proofs clear ownership, and its due-route proof clears valid routes. A proof or explicit stuttering argument is still needed for legal stopped/idle config and RUN transitions across the reused partition. |
+| A lane can bind only into an empty successor window, with at most 16 old active beats remaining. A successor descriptor differs from the active descriptor. | The candidate scheduler and TM20 frame-role proof give old-frame ordering and an empty successor. Compose the scheduler's exact window against its physical remaining count and establish active/successor descriptor separation from live descriptor ownership. |
+| Valid byte length maps to the matching cell and beat counts, and a published chain is complete. | The publication-shape proof pins valid length and the cell count through final write and publication. The append-order and link-memory proofs give a committed successor value. Remaining premises are chain completeness at queue/dispatch and nonoverlap of simultaneously live cells, including nonfinal link retention. |
+| Every chain is internally distinct. Offered cells are disjoint from the active unretired suffix. Retired prefixes can be reused. Active and successor are the sole reader roles. | The required bridge is the symbolic physical-cell lifecycle through RX, queue, bound slots and cleanup. The pool lemmas allow old-free reuse and exclude return-edge reuse when returns come from distinct old owners. The earliest allowable reuse is the following edge, even when the old descriptor is still bound. |
+| A nonfinal lookup returns the committed next address. A grant may occur on any eligible lane opportunity and cannot consume a full old slot array. | The local link proof compares both actual read ports with the last accepted append. Live-generation retention is still open. The configured read-service and due-route proofs project the actual arbiter into a sequence of per-egress issue opportunities and preserve due egress/slot identity. No fairness or grant progress is needed for safety. |
+| Lane independence, payload token and fixed source, tag and ECN fields. | The reader and slot state are per lane. Only the arbiter and due route cross lanes, with destination isolation established by the configured route proof. Full-width serializer and wiring proofs check payload transport separately. To reuse the one-bit and fixed-metadata proof in composition, discharge control independence from all ignored bits in the production wrapper and relate each due response to the live written data. |
+| Output ready, later binds, repeated IDs, descending small chains, ring wrap, outstanding and buffered entries, and reuse after retirement. | The reused harness permits these inputs and reaches the corresponding small covers. It permits arbitrary ready stalls, grants and resets. Its component covers leave the corresponding composed witnesses in TM20 open until observed through the production interfaces. |
+
+The single-lane proof does not require fixed scheduling or shaping. A valid
+binding/grant stream from any of the three modes can refine it once the
+listed caller premises are discharged. The slot and frame-role proof results
+remain valid at their original scopes.
+
+## Cell pool population boundary
+
+The isolated actual `tm_cell_pool` proof assumes every physical return names
+a distinct old-owned cell when the pool is ready. It proves accepted writes
+select old-free cells, accepts exactly a ready reserved offer with an old-free
+cell, and forbids reuse of any simultaneously returned cell. It does not
+supply either return ownership or the caller's reserved-offer guarantee.
+
+Small directly proves count equals bitmap population. Primary checks an
+arbitrary stable cell's transition and the exact stored count delta. Reset
+sets every bit and count to `N_CELL`. With old population `n`, one accepted
+allocation removes at most one bit from the old free set. Distinct old-owned
+returns add disjoint bits from its complement. The next population is
+`n - allocated + returned`, in `0..N_CELL` and therefore representable at
+the stored width. This induction connects the two machine-checked transition
+claims without assuming that advertised count already fits the pool.
+
+The local small proof passed induction in both latencies. Covers reached
+previously returned address reuse at step 4, simultaneous allocation and
+all physical return lanes at step 5, and refusal to reuse a return from a
+full old pool at step 18. These covers run at the isolated pool boundary.
+In both latencies the even-address return count mutation failed only
+`a_cell_bitmap_population` at step 4. Under the same mutation, odd-address
+returns pass bounded checks, with reuse covered at step 5 and all return
+lanes with allocation at step 8. The first primary direct cardinality
+check passed its depth-5 base case but timed out trying induction step 3
+after 35 seconds. The partitioned check passed depth-5 base case and induction in 20 seconds at L1 and 21 seconds at L2 with SMTBMC Bitwuzla.

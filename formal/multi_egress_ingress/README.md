@@ -33,6 +33,7 @@ premise. The profile, latency, proof mode and depth appear in each manifest.
 | allocation-offers | Old-free allocation and distinct dense grants, independent of the return-ownership and population proofs. |
 | pool-selection | Physical acceptance and unique offered ranks from the actual old-free bitmap. The separate composed proof connects the advertised count to that bitmap and validates returns. |
 | descriptor-pool-population | On the actual descriptor pool, advertised free count equals bitmap population, and ranks name distinct old-free IDs with no return bypass. The caller must commit at most the old bitmap population and return distinct pre-edge owned IDs. The composed allocate and descriptor partitions own those preconditions. |
+| cell-pool-population | On the actual cell pool, accepted writes select old-free IDs. Small directly checks bitmap population. Primary uses the symbolic bit transition and stored count delta with a disjoint-set induction. The caller must supply distinct pre-edge owned cell returns. The composed proof must discharge this premise. |
 | tx | Actual issue and due routing, physical slot updates, earliest presentation, holds and acceptance-qualified returns. |
 | tx-due-route | Actual RAM issue and fixed-latency due route, including the physical capture destination and sampled payload bus. Slot ownership and accepted retirement remain composed obligations. |
 | tx-due-configured and tx-read-configured | The due-route and read-service safety checks with legal scheduler and shaping configuration exposed. |

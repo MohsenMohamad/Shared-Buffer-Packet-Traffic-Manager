@@ -68,6 +68,17 @@
     "trigger": "The first legal active commit consumes an old-free bit while the stored count gains one extra credit.",
     "neighbor": "A legal release-only edge keeps the count and bitmap in agreement."
   },
+  "cell-count-bias": {
+    "group": "cell-pool-population",
+    "path": "rtl/multi_egress/tm_cell_pool.sv",
+    "before": "return_count += DELTA_W'(1);",
+    "after": "return_count += DELTA_W'(return_cell[lane][0]);",
+    "property": "a_cell_bitmap_population",
+    "expected_step": 4,
+    "trigger": "After allocating an old-free even address, returning it sets its bitmap bit but omits the count increment.",
+    "neighbor_group": "cell-pool-population-neighbor",
+    "neighbor": "Return odd old-owned addresses with the same plant. Allocate with all return lanes present and reuse a previously returned address."
+  },
   "wrong-tx-due-slot": {
     "group": "tx-due-slot-detector",
     "path": "rtl/multi_egress/tm_tx_routes.sv",

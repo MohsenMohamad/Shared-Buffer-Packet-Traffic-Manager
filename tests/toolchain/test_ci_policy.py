@@ -407,6 +407,14 @@ class PolicyTests(unittest.TestCase):
             f'ingress-formal-tx-{profile}-{latency}' for profile in ('primary', 'small') for latency in (1, 2)
         })
 
+    def test_cell_population_scope_uses_only_registered_allocator_shards(self):
+        inputs = {'ci_tier': 'ingress-formal', 'ingress_observation_run': 'cell-pool-population'}
+        selection = plan('workflow_dispatch', {'inputs': inputs}, None, None, ROOT)
+        self.assertEqual(set(selection['block_gates']), {
+            f'ingress-formal-allocate-{profile}-{latency}' for profile in ('primary', 'small') for latency in (1, 2)
+        })
+        self.assertEqual(selection['ingress_formal_focus'], 'cell-pool-population')
+
     def test_impact_from_complete_git_diff(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
