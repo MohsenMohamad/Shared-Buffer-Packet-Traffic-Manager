@@ -17226,6 +17226,89 @@
       }
     }
   },
+  "native_dependency_review": {
+    "baseline_run": "52295254101",
+    "scope": "Four unchanged archive point populations. Reapply exclusions with unsigned held and shared width bounds and retain prior hits.",
+    "reproduction": "gh workflow run toolchain.yml --ref dv/multi-egress-ingress-qualification -f ci_tier=ingress-native -f ingress_observation_run=51048635302:52144348670:52143018499:52143822248:52144502614:52294234245",
+    "configuration": {
+      "store-primary-l1": {
+        "artifact": 18050860416,
+        "point_map": "runs/tm20-native-archive/store-primary-1-native-review/points.json",
+        "point_map_sha256": "63481bb587a0880c5c5d57c5f8f50eddf740bfb497ac81f98931e3b982cbf317",
+        "native_point_population": 49507,
+        "archived_unexplained": 231,
+        "arithmetic_group_reviewed": 920,
+        "staging_family_unexplained": 104,
+        "reopened_by_family_and_direction": {
+          "after_reserve 0->1": 32,
+          "after_reserve 1->0": 32,
+          "excess 0->1": 32,
+          "excess 1->0": 32,
+          "threshold_cost 0->1": 16,
+          "threshold_cost 1->0": 16
+        },
+        "audited_unexplained": 391,
+        "lost_hits": 0
+      },
+      "store-primary-l2": {
+        "artifact": 18049422393,
+        "point_map": "runs/tm20-native-archive/store-primary-2-native-review/points.json",
+        "point_map_sha256": "30849a5c0b8a2e89f3ba43ee8fd5b3ad4a945b93207fa04fc6aa8fefaad73ff8",
+        "native_point_population": 49507,
+        "archived_unexplained": 231,
+        "arithmetic_group_reviewed": 920,
+        "staging_family_unexplained": 104,
+        "reopened_by_family_and_direction": {
+          "after_reserve 0->1": 32,
+          "after_reserve 1->0": 32,
+          "excess 0->1": 32,
+          "excess 1->0": 32,
+          "threshold_cost 0->1": 16,
+          "threshold_cost 1->0": 16
+        },
+        "audited_unexplained": 391,
+        "lost_hits": 0
+      },
+      "store-small-l1": {
+        "artifact": 18049588556,
+        "point_map": "runs/tm20-native-archive/store-small-1-native-review/points.json",
+        "point_map_sha256": "d290a1be914288a13b72e6d3d5ce8b2dadd30e2b511550c380a0230ec6fc1e86",
+        "native_point_population": 23769,
+        "archived_unexplained": 128,
+        "arithmetic_group_reviewed": 92,
+        "staging_family_unexplained": 56,
+        "reopened_by_family_and_direction": {
+          "after_reserve 0->1": 4,
+          "after_reserve 1->0": 4,
+          "excess 0->1": 4,
+          "excess 1->0": 4,
+          "threshold_cost 0->1": 2,
+          "threshold_cost 1->0": 2
+        },
+        "audited_unexplained": 148,
+        "lost_hits": 0
+      },
+      "store-small-l2": {
+        "artifact": 18049617177,
+        "point_map": "runs/tm20-native-archive/store-small-2-native-review/points.json",
+        "point_map_sha256": "d3b1dd956c6e30934c91e38c6469a01913098bd23aac10da491f7f649efc704e",
+        "native_point_population": 23769,
+        "archived_unexplained": 128,
+        "arithmetic_group_reviewed": 92,
+        "staging_family_unexplained": 56,
+        "reopened_by_family_and_direction": {
+          "after_reserve 0->1": 4,
+          "after_reserve 1->0": 4,
+          "excess 0->1": 4,
+          "excess 1->0": 4,
+          "threshold_cost 0->1": 2,
+          "threshold_cost 1->0": 2
+        },
+        "audited_unexplained": 148,
+        "lost_hits": 0
+      }
+    }
+  },
   "current_verdict": {
     "result": "HOLD",
     "functional_registered": "PASS",
@@ -17235,9 +17318,11 @@
     "historical_independence_review": "OPEN",
     "final_tier_3": "PENDING",
     "blockers": [
-      "Exactly 231 unexplained native points per primary latency and 128 per small latency. Proof or live reachable evidence is still required for reserved-free and staging families and the remaining expression and directional points.",
+      "391 unexplained native points per primary latency and 148 per small latency after reinstating unsupported credit-dependent directions. Evidence for stage occupancy, reserved-free, and additional expression and directional points is required.",
+      "Explicit admission, staging, publication, malformed traffic and asynchronous reset directed cases remain open. Frozen registered functional closure is complete.",
       "Full composed FP-ALLOC, FP-DESC, FP-CREDIT and FP-TX safety remains open. Required joint invariants cover unique symbolic ownership, old pool transitions and bounds, the active scheduler frame of the oldest TX cell, and no reuse of the installed live cleanup-chain links before return.",
-      "The earlier discovery record retains five designer-path search results for independence review. The checked sources exclude designer inputs."
-    ]
+      "The post-freeze shaping expectations trace to the public contract and merged independent scheduler model. Exact designer-search content is unavailable, and the procedural deviation awaits explicit maintainer acceptance."
+    ],
+    "directed_obligations": "OPEN"
   }
 }

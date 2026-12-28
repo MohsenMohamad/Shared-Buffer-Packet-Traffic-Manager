@@ -7,7 +7,7 @@ Reviewed prompt SHA-256 `ead91cd9af43a3242ef525c4c3e5ca3eb5fb8cca5b7c686cec060b6
 | 1. Main, TM18 freeze, reviewed merge, candidate, and #56 follow-up | Passed | Campaign and source manifests pin the exact inputs. The current #56 head retains the repaired candidate's production bytes. |
 | 1. Doctor, public contracts, scoped instructions and preparation inventory | Passed | Locked doctor/preparation evidence and independent preparation projection. [Preparation execution](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/blob/e30daf5c9693562bfa8d7cad13126c9993b4ed8c/dv/ingress_preparation/execution.md) |
 | 2. Contract-derived expectations, freeze before physical binding and retained preparation | Passed | The reviewed projection anchors preparation content. The DV branch changes no production or designer sources. [TM18 independence audit](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/blob/e30daf5c9693562bfa8d7cad13126c9993b4ed8c/dv/ingress_preparation/independence-audit.md) |
-| 2. Prohibited source visibility | Open | Discovery recorded five designer-path search results after the freeze. The candidate, oracle and build provenance exclude designer source inputs. [Discovery record](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/blob/e30daf5c9693562bfa8d7cad13126c9993b4ed8c/docs/results/multi-egress-ingress-qualification.md) |
+| 2. Prohibited source visibility | Open | The post-freeze exposure window and contract derivation of the known affected shaping checks are documented below. Exact search output and independent maintainer acceptance are outstanding. |
 | 2. Independent reuse of pool, queue, scheduler and TX observation, physical inputs and source isolation | Passed for audited bindings | Exact sources, transitive includes and any merge resolutions live in the candidate/build manifests. [Passive observation plan](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/blob/e30daf5c9693562bfa8d7cad13126c9993b4ed8c/dv/multi_egress_ingress/observation-plan.md) |
 | 3. SV/UVM stimulus, observation, prediction, complete atomic batches, conservation, replay, shutdown and SVA/SBY | Passed for executed matrix | Production regression and checker cases use live verdicts. Separate coverage, mutation and proof closure is below. |
 | 3. Actual first detector, embedded assertions, censored-result handling | Passed for recorded campaigns | Clean runs retain assertions. Only the intended independent detector earned mutation credit. [Detector maps](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/blob/e30daf5c9693562bfa8d7cad13126c9993b4ed8c/dv/ingress_preparation/detector-matrix.md) |
@@ -31,7 +31,7 @@ Reviewed prompt SHA-256 `ead91cd9af43a3242ef525c4c3e5ca3eb5fb8cca5b7c686cec060b6
 | 10. Deferred finish at assigned count 0, 1, or 2+ | Demonstrably inapplicable | Legal deadline-bounded deferral remains in TM18. For this pinned candidate, all four `cleanup-release` inductions prove immediate terminal completion and lookup on every nonterminal grant. The same immediate and physical-count properties exclude the baseline `cleanup 0,0,1,1` row, which requires a grant with no return or completion. Raw D/C denominators remain frozen. [Cleanup contract](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/blob/93aa7e8262b7733addc23b9d9189385547d41115/docs/spec/ingress.md#abort-traversal) |
 | 10. Cancellation of an old prefix grant on its mark edge | Demonstrably inapplicable | The contract permits cancellation before the offer. `write-offer-choice` proved that every grant offers in both profiles and latencies. The exact six primary and four small D/C identities retain raw denominators. TM18 exercises cancellation and the production mark-edge write remains covered separately. [Unbounded proof](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52065516820) |
 | 10. Prefix/credit, capture/stage, abort, publication/ECN, disposition/reuse, links, due slots, physical return and reset production crosses | Passed for the frozen registered categories | The checked SV union passed all 12 configurations with zero applicable D/R/C misses. The small covered structural capacities count separately from production observations. The evidence index retains raw denominators and exact missing identities. [Primary acceptance](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52138911989) [Small acceptance](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52144239893) |
-| 11. Exact native line/branch/expr and directional points on checked production | Open | All four archives merged with identical point populations and no lost hits. Exact upper staging-position directions removed 336 primary and 84 small misses per latency. The exact archive union with credit pressure, directed closeout, shaping and high-threshold observations leaves 231 primary and 128 small unexplained points per latency. The fresh threshold stimulus added 32 primary direction hits. Point populations are unchanged and every prior hit was retained. [Native merge](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52295254101) [Baseline](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/51048635302) · [Extension](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/51140730204) |
+| 11. Exact native line/branch/expr and directional points on checked production | Open | The archive union reported 231 primary and 128 small unexplained points per latency with zero lost hits and unchanged populations. Re-evaluating the existing point maps without credit-dependent exclusions leaves 391 primary and 148 small points per latency. [Native merge](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52295254101) |
 | 11. Reachable control transitions, exact justified exclusions, zero unexplained | Open | The protected-minimum reduction bound is candidate-pinned and reviewed at exact points. Remaining expression/transition claims need applicable checked stimulus or a proved exclusion at the exact hierarchy and direction. |
 | 12. Frozen positive, negative and detector-removal fixtures | Passed | 185 TM18 detector fixture executions. [Preparation execution](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/blob/e30daf5c9693562bfa8d7cad13126c9993b4ed8c/dv/ingress_preparation/execution.md) |
 | 12. Production mutations, controls, intended first detector, legal neighbor and survivor disposition | Passed for all 35 scoped mechanisms | Thirty-two simulation mutants and eleven formal mutants passed, including one production lane mutant at the frozen sealed component boundary. The mechanism rows below distinguish exact demonstrated faults from prospective stimuli. [Mutation artifacts](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/51050590165) |
@@ -118,3 +118,73 @@ The hardened archive route accepted 131 baselines per primary split pair. The SV
 With DRR and shaping allowed, the physical TX return gate and first offer from an available head proved by depth-3 induction in both profiles and latencies. These boundary proofs leave oldest-slot ownership and the complete retirement recurrence open. [TX output safety](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52102864075)
 
 The receive byte-budget and stage-position bounds proved by depth-4 induction in both profiles and latencies with legal DRR and shaping enabled. Both small lanes reached the maximum staged position at step 22 at both latencies. The proof supports exact native upper-position bits. The later receive-suffix proof establishes membership and status ordering. Composed queue and TX owners remain open. [Stage positions](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52106685846)
+
+## Independence review of the post-freeze search
+
+The recorded search falls after the production observation and matrix freeze
+`7900922b` (2026-12-19 16:20:46 +0200) and before the first committed
+disclosure `0be8abaf` (2026-12-21 18:35:33 +0200). The disclosure describes
+five matching lines from designer source. The exact command, queried
+expression, timestamp, files and matched text are absent from the retained
+records reviewed. The reported external text comparison (shared declarations
+and a loop header) has no available method or result artifact. No designer
+source was reopened for this review. [First disclosure](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/blob/0be8abafe2c17448f433d9be1f265b21f52db692/docs/results/multi-egress-ingress-qualification.md)
+
+The known affected review surface is the post-freeze performance expectation
+code at `81ec114`, `1a5d70e` and `cb6c603`, including its candidate-top
+policy fixture and observer binding. The uncertain exposure time leaves other
+post-freeze expectation changes for maintainer review. The frozen TM18
+expectations and signed-off preparation retain their own provenance. Build
+dependency evidence is in the registered source lists and execution manifests.
+Textual reuse has no independently documented finding. The following semantic
+review uses the public scheduler contract and the previously merged independent
+scheduler model, whose checked blob is
+`b8233dc0048b3bf186d297940d9336079e59a403`.
+
+| TM20 check | Contract derivation and independent cross-check |
+| --- | --- |
+| Bucket inputs | The integer byte capacities are the configured profile frame maxima. Port 2.5 and queue 1.5 or 3.25 bytes per edge are test-selected positive Q16.16 rates within the legal 0–8 envelope. The rates, class rotation, fixed lengths and deterministic ready gaps are stimulus choices. The scheduler model's `valid_bucket` enforces the same configuration range. |
+| Initial and pre-edge balance | RUN initializes an enabled bucket to its byte capacity times 65536. Disabled buckets have no credit demand and use zero in both models. TM20's sampled register balances are observations checked against separately updated expectations. The independent model initializes in `START` and uses prior balance in `fits`. |
+| Debit, refill and saturation | A present binding charges the entire declared length times 65536 to its own queue and egress. The eligibility test uses the old balance, and widened subtraction and rate addition happen before the capacity clamp. The observed binding drives the debit once, including during a sink stall. The independent model's `demand`, `fits` and `refill` apply those same equations. Summing the per-edge debits and refills yields the bound-byte budget for any interval. The two-slot lookahead accounts for up to two prebound frames at its start. Dedicated delivered-byte interval accounting still needs evidence. |
+| Strict binding, FIFO and queue identity | The configured high class comes from the policy. A published head becomes visible after its publication edge. On a binding, both pre-edge buckets must fit the head. If the high head fits, it wins ahead of lower classes. The checker verifies port-to-queue membership and pops the previously published head before appending same-edge publication. The independent model's `choose` and `HOLD` order match those contract rules. TM20 counts competition only at a dispatch with an eligible high and lower head. |
+| Required shaping and throughput observations | Fractional rates in nonsaturating refill, a clamp crossing from below capacity, a charged dispatch and high-versus-low competition are workload-vacuity conditions. Window edges 2048–11263, 9,216 captures and transfers per primary ingress and egress, and exact drain reconciliation come from PERF-01. Shaping is scored separately under PERF-02. Held-final observes simultaneous accepted final beats after release. |
+
+The live candidate performance execution remains
+[run 51047247522](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/51047247522).
+The contracts are [Scheduling, lookahead and shaping](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/blob/ff75d3e27c80010116c011a1ecfe5f3eca8c0f50/docs/spec/multi-egress-traffic-manager.md#scheduling-lookahead-and-shaping)
+and [Performance](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/blob/ff75d3e27c80010116c011a1ecfe5f3eca8c0f50/docs/spec/multi-egress-traffic-manager.md#traffic-workloads).
+Maintainer review must accept the procedural deviation with the exposure limit
+above or identify the particular additional expectation that needs independent
+re-derivation and a targeted rerun.
+
+## Native arithmetic exclusion dependency audit
+
+Run `52295254101` supplied the four maps. Map paths and SHA-256 digests are
+in `native_dependency_review` in the evidence index. The review reapplies
+the exact point exclusions to each original uncovered identity. Directional
+counts include each instantiated point separately.
+
+| Family | Primary reviewed / reopened | Small reviewed / reopened | Independent basis |
+| --- | ---: | ---: | --- |
+| `allowance` | 16 / 0 | 8 / 0 | The unsigned old shared count fits its declared width. The legal `alpha` cap is 4096. |
+| `used_alpha` | 424 / 0 | 36 / 0 | Distinct queues consume at most their demanded cells from protected credit. New shared demand is at most the validated mask demand. Multiply by at most 4096. |
+| `after_reserve` | 64 / 64 | 8 / 8 | Old held is bounded by its width. Add the maximum validated demand for this particular mask. |
+| `excess` | 64 / 64 | 8 / 8 | Saturated subtraction of a nonnegative minimum can only lower `after_reserve`. |
+| `threshold_cost` | 352 / 32 | 32 / 4 | The widened bound is 256 times maximum excess plus maximum `used_alpha`. |
+| Total per latency | 920 / 160 | 92 / 20 | Restore the tighter directions only after proving a sufficient composed old-held bound. |
+
+The count widths give maxima 2047 and 31. Combining them with at most 96 and
+6 cells of hypothetical demand fits the widened sum, and the largest
+multiply-add fits the widened product. This argument is local to arithmetic
+and legal policy. The configured-minimum and deficit-tree exclusions still
+follow from the legal minimum sum and nonnegative deficits bounded by the
+sampled minima. An original owner reservation is bounded by validated frame
+length. Stage positions and physical counts retain their separate proofs.
+
+Among the previous misses, 104 primary and 56 small points per latency are
+staging occupancy, after-write or invalidation counts and stage-room
+propagation. These need an arrival/service bound tied to accepted writes or
+witnesses at the actual occupancy thresholds. The other families need
+reserved-free pressure or an exact invariant, same-queue prefix pairs and
+the applicable status pressure and lifecycle assertions. The eligibility
+and assertion expressions remain open at their individual hierarchies.

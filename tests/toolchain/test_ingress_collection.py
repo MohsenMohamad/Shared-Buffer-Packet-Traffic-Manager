@@ -44,20 +44,22 @@ class IngressCollectionTests(unittest.TestCase):
         params = {'production_revision': '93aa7e8262b7733addc23b9d9189385547d41115', 'profile': 'primary'}
         point = {'f': 'rtl/multi_egress/tm_ingress_admission.sv', 'l': '189', 't': 'toggle'}
         for direction in ('0->1', '1->0'):
-            def reason(mask, signal, bit):
+            def reason(mask, signal, bit, profile='primary'):
                 identity = f'g_classify[0].g_earlier[{mask}].g_possible.{signal}[{bit}]:{direction}'
                 declaration = '188' if signal in ('after_reserve', 'excess') else '189'
-                return exclusion(dict(point, l=declaration, o=identity), params)
+                return exclusion(dict(point, l=declaration, o=identity), dict(params, profile=profile))
             self.assertIsNotNone(reason(0, 'used_alpha', 17))
             self.assertIsNone(reason(0, 'used_alpha', 16))
             self.assertIsNone(reason(14, 'used_alpha', 18))
             self.assertIsNotNone(reason(14, 'used_alpha', 19))
             self.assertIsNone(reason(1, 'used_alpha', 24))
-            self.assertIsNotNone(reason(0, 'threshold_cost', 19))
-            self.assertIsNone(reason(0, 'threshold_cost', 18))
+            self.assertIsNotNone(reason(0, 'threshold_cost', 20))
+            self.assertIsNone(reason(0, 'threshold_cost', 19))
+            self.assertIsNotNone(reason(0, 'threshold_cost', 15, 'small'))
+            self.assertIsNone(reason(2, 'threshold_cost', 15, 'small'))
             for signal in ('after_reserve', 'excess'):
-                self.assertIsNone(reason(0, signal, 10))
-                self.assertIsNotNone(reason(0, signal, 11))
+                self.assertIsNone(reason(0, signal, 11))
+                self.assertIsNone(reason(2, signal, 5, 'small'))
 
     def test_native_admission_exclusions_preserve_reachable_mask_and_demand_bits(self):
         registry = json.loads((ROOT / REGISTRY).read_text())
