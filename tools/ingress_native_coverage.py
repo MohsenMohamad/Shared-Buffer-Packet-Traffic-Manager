@@ -154,8 +154,11 @@ def admission_toggle_exclusion(line, observation, ports, max_frame_cells):
         entry = re.fullmatch(r'physical_decision\[(\d+)\]\.ingress\[(\d+)\]', signal)
         if entry:
             port, bit_index = map(int, entry.groups())
-            if port < ports and bit_index < (ports - 1).bit_length() and not port & (1 << bit_index):
-                return f'This bit of the physical decision ingress field is tied to zero for elaborated port {port}.'
+            if port < ports and bit_index < (ports - 1).bit_length():
+                if not port & (1 << bit_index):
+                    return f'This bit of the physical decision ingress field is tied to zero for elaborated port {port}.'
+                if direction == '1->0':
+                    return f'This constant bit of elaborated ingress {port} may rise at native initialization and never falls.'
     return None
 
 
@@ -184,6 +187,16 @@ def exclusion(point, parameters):
                 if lane < ports and (not lane & (1 << bit) or entry[3] == '1->0'):
                     return (f'The serializer destination is the elaborated egress lane {lane} on every edge. '
                             'Native initialization may raise a constant-one bit once, and it never falls.')
+            first_byte = re.fullmatch(r'egress\[(\d+)\]\.beat\.keep\[0\]:1->0', observation)
+            if first_byte and int(first_byte[1]) < ports:
+                return ('Keep mask bit zero is set for a full beat or any positive partial tail. '
+                        'Native initialization can raise it once and it never falls.')
+        if (point['f'], line) == ('rtl/multi_egress/tm_ingress.sv', '67'):
+            entry = re.fullmatch(r'local_decision\[(\d+)\]\.ingress\[(\d+)\]:(?:0->1|1->0)', observation)
+            if entry:
+                port, bit = map(int, entry.groups())
+                if port < ports and bit < (ports - 1).bit_length() and not port & (1 << bit):
+                    return f'The physical lane {port} receives a matching ingress ID or an absent all-zero decision.'
         raw_signal, _, direction = observation.rpartition(':')
         if direction in ('0->1', '1->0'):
             signal = re.sub(r'\[\d+\]', '[]', raw_signal)
@@ -224,6 +237,13 @@ def exclusion(point, parameters):
                         'The ingress-level cleanup array mirrors the lane outputs.')
     if point['f'] != 'rtl/multi_egress/tm_ingress_admission.sv':
         return None
+    if kind == 'expr' and line in ('151', '167'):
+        empty = r"\(\(\(32'sh0 & \(32'sh1 << peer\)\) != 32'sh0\)==1 && \(header\[[^\n]+\] == header\[[^\n]+\]\)==1\) => 1"
+        all_peers = (1 << ports) - 1
+        if re.fullmatch(empty, observation):
+            return 'The elaborated empty mask never includes a peer, regardless of queue equality.'
+        if observation == f"(((32'sh{all_peers:x} & (32'sh1 << peer)) != 32'sh0)==0) => 0":
+            return f'The elaborated mask selects all {ports} peers, so every loop index belongs to it.'
     if kind == 'toggle':
         reason = admission_toggle_exclusion(line, observation, ports, max_frame_cells)
         if reason:

@@ -79,7 +79,7 @@ class IngressCollectionTests(unittest.TestCase):
             self.assertIsNotNone(reason(17, 'decision[0].requested[5]'))
             self.assertIsNone(reason(17, 'decision[0].requested[4]'))
             self.assertIsNotNone(reason(270, 'physical_decision[2].ingress[0]'))
-            self.assertIsNone(reason(270, 'physical_decision[2].ingress[1]'))
+            self.assertEqual(reason(270, 'physical_decision[2].ingress[1]') is None, direction == '0->1')
             self.assertIsNone(reason(270, 'physical_decision[4].ingress[1]'))
 
     def test_native_demand_mirrors_exclude_only_original_credit_bits(self):
@@ -165,6 +165,19 @@ class IngressCollectionTests(unittest.TestCase):
             self.assertIsNone(reason('tm_packet_datapath', 24, 'egress[3].traffic_class[0]'))
             self.assertIsNotNone(reason('tm_ingress_admission', 181, 'g_classify[0].allowance[23]'))
             self.assertIsNone(reason('tm_ingress_admission', 181, 'g_classify[0].allowance[22]'))
+
+    def test_native_fixed_ingress_and_keep_directions_preserve_initialization_hits(self):
+        params = {'production_revision': '93aa7e8262b7733addc23b9d9189385547d41115', 'profile': 'primary'}
+        point = {'f': 'rtl/multi_egress/tm_ingress_admission.sv', 'l': '270', 't': 'toggle'}
+        self.assertIsNotNone(exclusion(dict(point, o='physical_decision[1].ingress[0]:1->0'), params))
+        self.assertIsNone(exclusion(dict(point, o='physical_decision[1].ingress[0]:0->1'), params))
+        point = dict(point, f='rtl/multi_egress/tm_ingress.sv', l='67')
+        self.assertIsNotNone(exclusion(dict(point, o='local_decision[1].ingress[1]:0->1'), params))
+        self.assertIsNone(exclusion(dict(point, o='local_decision[1].ingress[0]:1->0'), params))
+        point = dict(point, f='rtl/multi_egress/tm_packet_datapath.sv', l='24')
+        self.assertIsNotNone(exclusion(dict(point, o='egress[1].beat.keep[0]:1->0'), params))
+        self.assertIsNone(exclusion(dict(point, o='egress[1].beat.keep[0]:0->1'), params))
+        self.assertIsNone(exclusion(dict(point, o='egress[1].beat.keep[1]:1->0'), params))
 
     def test_native_staging_expression_exclusion_matches_only_impossible_outcomes(self):
         params = {'production_revision': '93aa7e8262b7733addc23b9d9189385547d41115', 'profile': 'primary'}

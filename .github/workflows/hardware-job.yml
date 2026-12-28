@@ -497,7 +497,7 @@ jobs:
             archives+=("$witnesses")
             extra_archives+=(--witnesses ".build/ingress-native-archives/$witnesses")
           fi
-          if [[ -n "$threshold" ]]; then
+          if [[ -n "$threshold" && "$profile_latency" == primary-* ]]; then
             archives+=("$threshold")
             extra_archives+=(--threshold ".build/ingress-native-archives/$threshold")
           fi

@@ -315,10 +315,12 @@ class PolicyTests(unittest.TestCase):
         pressure_primary = plan('workflow_dispatch', {'inputs': dict(inputs, ingress_observation_run='credit-pressure-primary')},
                                 None, None, ROOT)
         self.assertEqual(pressure_primary['block_gates'], ['ingress-native-primary-1', 'ingress-native-primary-2'])
-        for selection_input in ('threshold-pressure', '51048635302:51140730204:52141227741:52143018499:52143822248:52293346577'):
-            primary = plan('workflow_dispatch', {'inputs': dict(inputs, ingress_observation_run=selection_input)},
-                           None, None, ROOT)
-            self.assertEqual(primary['block_gates'], pressure_primary['block_gates'])
+        threshold = plan('workflow_dispatch', {'inputs': dict(inputs, ingress_observation_run='threshold-pressure')},
+                         None, None, ROOT)
+        self.assertEqual(threshold['block_gates'], pressure_primary['block_gates'])
+        all_archives = plan('workflow_dispatch', {'inputs': dict(inputs, ingress_observation_run=
+            '51048635302:51140730204:52141227741:52143018499:52143822248:52293346577')}, None, None, ROOT)
+        self.assertEqual(all_archives['block_gates'], selection['block_gates'])
         with self.assertRaisesRegex(ValueError, 'distinct'):
             request('workflow_dispatch', {'inputs': dict(inputs, ingress_observation_run='1:2:1')}, None)
 

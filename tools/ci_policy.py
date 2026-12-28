@@ -226,7 +226,7 @@ def plan(name, event, paths, revisions, root):
     ingress_archive = ''
     directed_only = False
     native_archive = event['inputs'].get('ingress_observation_run', '') if route == 'ingress-native' else ''
-    if native_archive in ('credit-pressure-primary', 'threshold-pressure') or native_archive.count(':') == 5:
+    if native_archive in ('credit-pressure-primary', 'threshold-pressure'):
         blocks = [gate for gate in blocks if '-primary-' in gate]
     if route == 'ingress-simulation':
         if not set(INGRESS_SPLIT_GATES) <= set(blocks):
