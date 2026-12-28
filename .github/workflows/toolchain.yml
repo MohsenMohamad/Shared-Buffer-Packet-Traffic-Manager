@@ -216,7 +216,7 @@ jobs:
       ingress-native-configuration: ${{ needs.policy.outputs.ingress_native_configuration == 'true' }}
       ingress-native-archive: ${{ needs.policy.outputs.ingress_native_archive }}
       ingress-directed-only: ${{ needs.policy.outputs.ingress_directed_only == 'true' }}
-      ingress-observation-run: ${{ needs.policy.outputs.ingress_directed_only == 'true' && inputs.ingress_observation_run || '' }}
+      ingress-observation-run: ${{ (needs.policy.outputs.ingress_directed_only == 'true' || inputs.ci_tier == 'ingress-performance') && inputs.ingress_observation_run || '' }}
       ingress-formal-focus: ${{ needs.policy.outputs.ingress_formal_focus }}
       ingress-closure-directed: ${{ needs.policy.outputs.ingress_partial == 'false' }}
   ingress-simulation-parts:

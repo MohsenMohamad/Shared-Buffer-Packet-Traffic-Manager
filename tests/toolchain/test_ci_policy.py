@@ -422,6 +422,11 @@ class PolicyTests(unittest.TestCase):
             })
             self.assertEqual(selection['ingress_formal_focus'], focus)
 
+    def test_shaping_focus_skips_unchanged_performance_workloads(self):
+        inputs = {'ci_tier': 'ingress-performance', 'ingress_observation_run': 'shaping'}
+        selection = plan('workflow_dispatch', {'inputs': inputs}, None, None, ROOT)
+        self.assertEqual(selection['block_gates'], ['ingress-supplemental-primary-1', 'ingress-supplemental-primary-2'])
+
     def test_impact_from_complete_git_diff(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)

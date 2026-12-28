@@ -8769,5 +8769,67 @@
         "artifact_sha256": "0b6176e591b114bb88a878258c91f8db67b35c15f115fed9ad5934d9fac2a9d9"
       }
     }
+  },
+  "ingress_descriptor_handoff": {
+    "run": "52351216582",
+    "dv_revision": "d77c7064b4aa01aa7e61cc3d827ec6098f55e357",
+    "effective_tree": "fba1742eecdeb4de9bb4b2ddc42fc1bec6038857",
+    "proof_depth": 5,
+    "cover_depth": 32,
+    "engine": "smtbmc bitwuzla",
+    "scope": "Symbolic ingress status generation from physical grant through reception, staging, publication or abort cleanup. Includes active DRR and shaping configurations.",
+    "configuration": {
+      "small-l1": {
+        "artifact": 18074620232,
+        "artifact_sha256": "280ab42aae440c9d32f205fa9805180ec654ad6ceb4b91657cc633888f52e7f7",
+        "prove": "PASS",
+        "cover_steps": {
+          "g_lane[0].c_same_grant_abort": 6,
+          "g_lane[1].c_same_grant_abort": 6,
+          "g_lane[0].c_cleanup_release": 7,
+          "g_lane[1].c_cleanup_release": 7,
+          "g_lane[1].c_publication_handoff": 15,
+          "g_lane[0].c_publication_handoff": 15,
+          "g_lane[0].c_status_slot_reuse": 15,
+          "g_lane[1].c_status_slot_reuse": 15
+        }
+      },
+      "primary-l2": {
+        "artifact": 18073691488,
+        "artifact_sha256": "38450a4a318a5b5970b171b4e307d495fdbeae2f833a4ddbb4ca104043fbb065",
+        "prove": "PASS",
+        "cover_steps": {}
+      },
+      "small-l2": {
+        "artifact": 18073353169,
+        "artifact_sha256": "04ffe80058e8d8d6cd7a834a0c9562dce20ac6c1fb764213dc89dfcfe50fa8e7",
+        "prove": "PASS",
+        "cover_steps": {
+          "g_lane[0].c_same_grant_abort": 6,
+          "g_lane[1].c_same_grant_abort": 6,
+          "g_lane[0].c_cleanup_release": 7,
+          "g_lane[1].c_cleanup_release": 7,
+          "g_lane[1].c_publication_handoff": 15,
+          "g_lane[0].c_publication_handoff": 15,
+          "g_lane[0].c_status_slot_reuse": 15,
+          "g_lane[1].c_status_slot_reuse": 15
+        }
+      },
+      "primary-l1": {
+        "artifact": 18072893699,
+        "artifact_sha256": "7d03a40e0fee09ad45d3233b35bdeff046a803d02a59545b9694ac783618088e",
+        "prove": "PASS",
+        "cover_steps": {}
+      }
+    },
+    "small_mutation": {
+      "name": "publication-descriptor",
+      "result": "PASS",
+      "property": "a_publication_transfers_old_owner",
+      "step": 15,
+      "clean_and_neighbor": "BMC PASS to depth 20",
+      "neighbor_cover_step": 15
+    },
+    "reproduction": "gh workflow run toolchain.yml --ref dv/multi-egress-ingress-qualification -f ci_tier=ingress-formal -f ingress_observation_run=ingress-descriptor-handoff"
   }
 }

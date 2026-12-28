@@ -151,6 +151,13 @@
         int ports, cycle_number;
         int accepted_bindings[PORTS], shaped_dispatches, simultaneous_finals, unaffected_idle;
         int fractional_refills, saturation_events, strict_competitions;
+        typedef struct packed {
+            longint signed bound_net, delivered_net;
+            longint signed minimum_bound, minimum_delivery;
+            int prebound_bytes;
+        } interval_history_t;
+        interval_history_t queue_intervals[QUEUES], port_intervals[PORTS];
+        int checked_intervals = 0;
         virtual ingress_schedule_if schedule;
         longint unsigned queue_balance[QUEUES], port_balance[PORTS];
         int queued_length[QUEUES][$];
@@ -163,6 +170,8 @@
 
         function new(string name, uvm_component parent);
             super.new(name, parent);
+            foreach (queue_intervals[q]) queue_intervals[q] = '0;
+            foreach (port_intervals[p]) port_intervals[p] = '0;
         endfunction
 
         function longint unsigned advance_bucket(
@@ -186,8 +195,8 @@
             if (queued_length[queue_id].size() == 0)
                 return 0;
             charge = 64'(queued_length[queue_id][0]) << 16;
-            return (!schedule.ports[port].bucket.enabled || charge <= 64'(schedule.port_balance[port])) &&
-                   (!schedule.queues[queue_id].bucket.enabled || charge <= 64'(schedule.queue_balance[queue_id]));
+            return (!schedule.ports[port].bucket.enabled || charge <= port_balance[port]) &&
+                   (!schedule.queues[queue_id].bucket.enabled || charge <= queue_balance[queue_id]);
         endfunction
 
         function void observe_strict_priority(packet_edge_t sample);
@@ -247,6 +256,60 @@
             end
         endfunction
 
+        function void check_intervals(ref interval_history_t history,
+            input tm_scheduler_pkg::bucket_config_t config_value, input int bound_bytes, delivered_bytes);
+            longint signed capacity, refill, delivery_start;
+            if (config_value.enabled) begin
+                capacity = longint'(config_value.capacity) << 16;
+                refill = longint'(config_value.rate);
+                // Each prefix is bytes in Q16.16 less elapsed refill. The
+                // lowest prefix checks all start edges for this end edge.
+                if (history.bound_net < history.minimum_bound)
+                    history.minimum_bound = history.bound_net;
+                delivery_start = history.delivered_net + (longint'(history.prebound_bytes) << 16);
+                if (delivery_start < history.minimum_delivery)
+                    history.minimum_delivery = delivery_start;
+                history.bound_net += (longint'(bound_bytes) << 16) - refill;
+                history.delivered_net += (longint'(delivered_bytes) << 16) - refill;
+                if (history.bound_net - history.minimum_bound > capacity)
+                    `uvm_fatal("PERF_BIND_INTERVAL", "Bound bytes exceeded the interval token budget")
+                if (history.delivered_net - history.minimum_delivery > capacity)
+                    `uvm_fatal("PERF_DELIVERY_INTERVAL", "Delivery exceeded the token budget and the prebound bytes")
+                checked_intervals++;
+            end
+            history.prebound_bytes += bound_bytes - delivered_bytes;
+            if (history.prebound_bytes < 0)
+                `uvm_fatal("PERF_DELIVERY_UNBOUND", "Delivery exceeded all bound bytes")
+        endfunction
+
+        function void observe_shaped_intervals(packet_edge_t sample);
+            int bound_by_queue[QUEUES] = '{default: 0};
+            int delivered_by_queue[QUEUES] = '{default: 0};
+            for (int port = 0; port < ports; port++) begin
+                int bound_bytes = 0;
+                int delivered_bytes = 0;
+                int qid;
+                if (sample.binding[port].present) begin
+                    bound_bytes = int'(sample.binding[port].length);
+                    qid = int'(sample.binding[port].qid);
+                    if (qid < port * CLASS_COUNT || qid >= (port + 1) * CLASS_COUNT)
+                        `uvm_fatal("PERF_INTERVAL_QUEUE", "Binding queue is outside its port")
+                    bound_by_queue[qid] = bound_bytes;
+                end
+                if (sample.egress[port].valid && sample.egress_ready[port]) begin
+                    delivered_bytes = $countones(sample.egress[port].beat.keep);
+                    qid = port * CLASS_COUNT + int'(sample.egress[port].metadata.traffic_class);
+                    if (qid < port * CLASS_COUNT || qid >= (port + 1) * CLASS_COUNT)
+                        `uvm_fatal("PERF_INTERVAL_QUEUE", "Offered class is outside its port")
+                    delivered_by_queue[qid] = delivered_bytes;
+                end
+                check_intervals(port_intervals[port], schedule.ports[port].bucket, bound_bytes, delivered_bytes);
+            end
+            for (int qid = 0; qid < ports * CLASS_COUNT; qid++)
+                check_intervals(queue_intervals[qid], schedule.queues[qid].bucket,
+                                bound_by_queue[qid], delivered_by_queue[qid]);
+        endfunction
+
         function void write(ingress_packet_observation item);
             packet_edge_t edge_sample;
             bit in_window;
@@ -257,6 +320,8 @@
             if (workload == "perf-dual-shape")
                 observe_strict_priority(edge_sample);
             observe_bindings(edge_sample);
+            if (workload inside {"perf-queue-shape", "perf-port-shape", "perf-dual-shape"})
+                observe_shaped_intervals(edge_sample);
             in_window = cycle_number >= WARMUP && cycle_number < WINDOW_END;
             for (int p = 0; p < ports; p++) begin
                 bit captured, transferred;
@@ -315,8 +380,14 @@
             if (workload == "perf-held-final" && simultaneous_finals == 0)
                 `uvm_fatal("PERF_HELD_FINAL", "No simultaneous accepted final beats after the hold")
             if (workload inside {"perf-queue-shape", "perf-port-shape", "perf-dual-shape"} &&
-                (shaped_dispatches == 0 || fractional_refills == 0 || saturation_events == 0))
+                (shaped_dispatches == 0 || fractional_refills == 0 || saturation_events == 0 || checked_intervals == 0))
                 `uvm_fatal("PERF_SHAPING", "Missing charged binding, fractional refill or saturation")
+            if (checked_intervals != 0) begin
+                foreach (queue_intervals[q])
+                    if (queue_intervals[q].prebound_bytes != 0)
+                        `uvm_fatal("PERF_DELIVERY_DRAIN", "A shaped workload ended with bound bytes still undelivered")
+                `uvm_info("PERF_SHAPE_INTERVALS", $sformatf("workload=%s bucket_edges=%0d", workload, checked_intervals), UVM_LOW)
+            end
             if (workload == "perf-dual-shape" && strict_competitions == 0)
                 `uvm_fatal("PERF_STRICT_TRIGGER", "No dispatch with eligible strict and lower heads")
             `uvm_info("PERFORMANCE_SUPPLEMENT",

@@ -145,7 +145,7 @@ scheduler model, whose checked blob is
 | --- | --- |
 | Bucket inputs | The integer byte capacities are the configured profile frame maxima. Port 2.5 and queue 1.5 or 3.25 bytes per edge are test-selected positive Q16.16 rates within the legal 0–8 envelope. The rates, class rotation, fixed lengths and deterministic ready gaps are stimulus choices. The scheduler model's `valid_bucket` enforces the same configuration range. |
 | Initial and pre-edge balance | RUN initializes an enabled bucket to its byte capacity times 65536. Disabled buckets have no credit demand and use zero in both models. TM20's sampled register balances are observations checked against separately updated expectations. The independent model initializes in `START` and uses prior balance in `fits`. |
-| Debit, refill and saturation | A present binding charges the entire declared length times 65536 to its own queue and egress. The eligibility test uses the old balance, and widened subtraction and rate addition happen before the capacity clamp. The observed binding drives the debit once, including during a sink stall. The independent model's `demand`, `fits` and `refill` apply those same equations. Summing the per-edge debits and refills yields the bound-byte budget for any interval. The two-slot lookahead accounts for up to two prebound frames at its start. Dedicated delivered-byte interval accounting still needs evidence. |
+| Debit, refill and saturation | A present binding charges the entire declared length times 65536 to its own queue and egress. The eligibility test uses the old balance, and widened subtraction and rate addition happen before the capacity clamp. The observed binding drives the debit once, including during a sink stall. The independent model's `demand`, `fits` and `refill` apply those same equations. Summing the per-edge debits and refills yields the bound-byte budget for any interval. The two-slot lookahead accounts for up to two prebound frames at its start. The added interval checker compares Q16.16 prefixes against the smallest eligible start prefix. An interval starts with its actual outstanding prebound bytes, derived from checked bindings and accepted transfers. The scoped shaping regression qualifies the new checks. |
 | Strict binding, FIFO and queue identity | The configured high class comes from the policy. A published head becomes visible after its publication edge. On a binding, both pre-edge buckets must fit the head. If the high head fits, it wins ahead of lower classes. The checker verifies port-to-queue membership and pops the previously published head before appending same-edge publication. The independent model's `choose` and `HOLD` order match those contract rules. TM20 counts competition only at a dispatch with an eligible high and lower head. |
 | Required shaping and throughput observations | Fractional rates in nonsaturating refill, a clamp crossing from below capacity, a charged dispatch and high-versus-low competition are workload-vacuity conditions. Window edges 2048–11263, 9,216 captures and transfers per primary ingress and egress, and exact drain reconciliation come from PERF-01. Shaping is scored separately under PERF-02. Held-final observes simultaneous accepted final beats after release. |
 
@@ -313,15 +313,13 @@ Both passed their depth-5 reset base cases. The final partition checks the
 proved receive-suffix and no-replacement relationships in the same inductive
 bundle. Local SMTBMC Bitwuzla passed depth-5 base and induction at small
 L1/L2 and primary L1. Primary L2 passed the base case, then timed out trying
-induction step 3 under the 55-second local limit. The focused hosted scope has
-a 180-second limit.
+induction step 3 under the 55-second local limit. Hosted run `52351216582` passed base and induction in all four pairs at a 180-second limit. The small covers reached same-grant abort at step 6, cleanup release at step 7, and publication and status slot reuse at step 15 on both lanes. [Hosted evidence](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52351216582)
 
 A disposable overlay changes the publication descriptor for a legal
 60-byte frame. The clean control passed depth-20 BMC, and the overlay failed
 only `a_publication_transfers_old_owner` at step 15 in the local small L1
 run. An unchanged 64-byte neighbor under the overlay passed BMC and reached
-the publication handoff at step 15. The hosted scope repeats the qualification
-at both small latencies.
+the publication handoff at step 15. The same clean and negative cases and neighbor passed the hosted scope at both small latencies.
 
 This proves the ingress-side handoffs at the demonstrated scopes. Global
 descriptor uniqueness still needs the pool bitmap, queue membership and

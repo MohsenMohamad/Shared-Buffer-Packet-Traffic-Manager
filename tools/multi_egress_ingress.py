@@ -45,10 +45,10 @@ NATIVE_DIRECTED = 'native_directed_witnesses'
 NATIVE_THRESHOLD = 'native_threshold_pressure'
 CLOSURE_DIRECTED_CASES = ('status_depth_pressure', 'format_lifetime', 'status_full_pressure', 'reset_staging_reuse')
 ABORT_CELL_REUSE = 'abort_cell_reuse'
+SHAPING_CASES = ('perf-queue-shape', 'perf-port-shape', 'perf-dual-shape')
 SUPPLEMENTAL_PERFORMANCE = {
     'primary': ('perf-offset', 'perf-independent', 'perf-rotate', 'perf-stall',
-                'perf-incast-short', 'perf-incast-long', 'perf-queue-shape', 'perf-port-shape',
-                'perf-dual-shape', 'perf-held-final', 'perf-beat130'),
+                'perf-incast-short', 'perf-incast-long', *SHAPING_CASES, 'perf-held-final', 'perf-beat130'),
     'small': ('perf01-60', 'perf01-65', 'perf-small-max', 'perf01-mixed', 'perf-offset', 'perf-independent'),
 }
 
@@ -308,7 +308,8 @@ def cases(args, registry, boundary, profile):
             yield workload, 17, 1, False
         return
     if args.supplemental_performance:
-        for workload in SUPPLEMENTAL_PERFORMANCE[profile]:
+        workloads = SHAPING_CASES if getattr(args, 'shaping_only', False) else SUPPLEMENTAL_PERFORMANCE[profile]
+        for workload in workloads:
             yield workload, 17, registry['perf01']['end_edge_exclusive'], False
         return
     if args.performance:
@@ -489,6 +490,7 @@ def main(argv=None):
     parser.add_argument('--smoke', action='store_true')
     parser.add_argument('--performance', action='store_true')
     parser.add_argument('--supplemental-performance', action='store_true')
+    parser.add_argument('--shaping-only', action='store_true')
     parser.add_argument('--directed', action='store_true')
     parser.add_argument('--native-coverage', action='store_true')
     parser.add_argument('--functional-comparison', action='store_true')
@@ -609,6 +611,8 @@ def main(argv=None):
                               args.functional_comparison,
                 args.smoke, args.directed)) or args.formal_depth < 1:
             parser.error('Formal uses a distinct production composition and a positive bound')
+    if args.shaping_only and (not args.supplemental_performance or args.profile != 'primary'):
+        parser.error('The focused shaping workload requires primary supplemental performance')
     if args.supplemental_performance:
         if args.performance or args.smoke or args.directed or args.workload or args.seed or args.mutation:
             parser.error('Supplemental performance has its own workloads and seed')

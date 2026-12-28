@@ -523,9 +523,12 @@ jobs:
         if: ${{ contains(fromJSON('["ingress-supplemental-small-1","ingress-supplemental-small-2","ingress-supplemental-primary-1","ingress-supplemental-primary-2"]'), inputs.gate) }}
         env:
           INGRESS_GATE: ${{ inputs.gate }}
+          PERFORMANCE_FOCUS: ${{ inputs.ingress-observation-run }}
         run: |
           profile_latency=${INGRESS_GATE#ingress-supplemental-}
-          make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="--candidate-revision $TM20_CANDIDATE --profile ${profile_latency%-*} --latency ${profile_latency##*-} --supplemental-performance"
+          scope="--supplemental-performance"
+          if [[ "$PERFORMANCE_FOCUS" == shaping ]]; then scope+=" --shaping-only"; fi
+          make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="--candidate-revision $TM20_CANDIDATE --profile ${profile_latency%-*} --latency ${profile_latency##*-} $scope"
 
       - name: Prove production ingress property group and reach covers
         id: campaign-ingress-formal
