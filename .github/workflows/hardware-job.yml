@@ -447,6 +447,9 @@ jobs:
           if [[ "$INGRESS_DIRECTED_ONLY" == true && "$DIRECTED_FOCUS" == abort-cell-reuse ]]; then
             coverage="--workload abort_cell_reuse"
           fi
+          if [[ "$INGRESS_DIRECTED_ONLY" == true && "$DIRECTED_FOCUS" == reset-transport-reuse ]]; then
+            coverage="--workload reset_transport_reuse"
+          fi
           if [[ "$INGRESS_CLOSURE_DIRECTED" == true ]]; then coverage+=" --closure-directed"; fi
           "${exec_time[@]}" make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="--candidate-revision $TM20_CANDIDATE --boundary $boundary --profile $profile $latency_args $coverage"
 

@@ -8393,7 +8393,8 @@
           }
         }
       }
-    }
+    },
+    "wiring_map_artifact_run": "52351216477"
   },
   "current_verdict": {
     "result": "HOLD",
@@ -8831,5 +8832,57 @@
       "neighbor_cover_step": 15
     },
     "reproduction": "gh workflow run toolchain.yml --ref dv/multi-egress-ingress-qualification -f ci_tier=ingress-formal -f ingress_observation_run=ingress-descriptor-handoff"
+  },
+  "shaping_intervals": {
+    "run": "52352019705",
+    "dv_revision": "394a2b5f5a31a2afe584d9d3a2f88ab9e0668cb4",
+    "effective_tree": "2745cc782cb2145677992daaabee3313d6f00a3b",
+    "result": "PASS",
+    "scope": "Queue, port and dual shaping interval budget and actual bytes prebound at interval start.",
+    "reproduction": "gh workflow run toolchain.yml --ref dv/multi-egress-ingress-qualification -f ci_tier=ingress-performance -f ingress_observation_run=shaping",
+    "configuration": {
+      "primary-l1": {
+        "artifact": 18072114314,
+        "workloads": {
+          "perf-dual-shape": {
+            "case": "store-primary-l1-perf-dual-shape-17",
+            "checked_bucket_edges": 463700,
+            "simulation_log_sha256": "bc6bc6f691b6a659e1e1fb5e82133c9292d2359f7c7610263043356e477a324d"
+          },
+          "perf-port-shape": {
+            "case": "store-primary-l1-perf-port-shape-17",
+            "checked_bucket_edges": 91124,
+            "simulation_log_sha256": "f0ba93f9547f49cf5c25cb758e747a86209b943e2dfaef0e2be673703762c94b"
+          },
+          "perf-queue-shape": {
+            "case": "store-primary-l1-perf-queue-shape-17",
+            "checked_bucket_edges": 395504,
+            "simulation_log_sha256": "69120addf13e24fd88cc2e6f11f23a7da8ca4faeddcdf7bf6edf669f4294c2fe"
+          }
+        },
+        "artifact_sha256": "453cb5a33a06610ec76202d77652c0cd903ab4d83ee90f9c2c39bdb634ca64d3"
+      },
+      "primary-l2": {
+        "artifact": 18073847229,
+        "workloads": {
+          "perf-dual-shape": {
+            "case": "store-primary-l2-perf-dual-shape-17",
+            "checked_bucket_edges": 463720,
+            "simulation_log_sha256": "d36038b7110ebe4484fd3ab66d6800ba75f55cdd32c3f0d3f52e12db27451461"
+          },
+          "perf-port-shape": {
+            "case": "store-primary-l2-perf-port-shape-17",
+            "checked_bucket_edges": 92728,
+            "simulation_log_sha256": "fc12480bc3b2de5607df40a136feefa985948cd856641de583d7f2a0f0d718c6"
+          },
+          "perf-queue-shape": {
+            "case": "store-primary-l2-perf-queue-shape-17",
+            "checked_bucket_edges": 396080,
+            "simulation_log_sha256": "1874cbe59694c88b582ac96181e3ae48dab6ee97e6e8d7799474cd1f81a8b7d7"
+          }
+        },
+        "artifact_sha256": "fbf58fb4394bf76b2f6b6b5401aa2ccd0c607b315884853336b5f78f4faab62a"
+      }
+    }
   }
 }

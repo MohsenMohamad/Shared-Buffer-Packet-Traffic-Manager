@@ -45,6 +45,7 @@ NATIVE_DIRECTED = 'native_directed_witnesses'
 NATIVE_THRESHOLD = 'native_threshold_pressure'
 CLOSURE_DIRECTED_CASES = ('status_depth_pressure', 'format_lifetime', 'status_full_pressure', 'reset_staging_reuse')
 ABORT_CELL_REUSE = 'abort_cell_reuse'
+RESET_TRANSPORT_REUSE = 'reset_transport_reuse'
 SHAPING_CASES = ('perf-queue-shape', 'perf-port-shape', 'perf-dual-shape')
 SUPPLEMENTAL_PERFORMANCE = {
     'primary': ('perf-offset', 'perf-independent', 'perf-rotate', 'perf-stall',
@@ -323,7 +324,7 @@ def cases(args, registry, boundary, profile):
         return
     if args.workload in (*DIRECTED_CASES, *MUTATION_NEIGHBORS, *CLOSURE_DIRECTED_CASES,
                          *COMPOSITION_DIRECTED_CASES, 'format_reset', 'format_turnover', 'status_double_completion',
-                         ABORT_CELL_REUSE, NATIVE_CONFIGURATION, NATIVE_CREDIT_PRESSURE, NATIVE_THRESHOLD):
+                         ABORT_CELL_REUSE, RESET_TRANSPORT_REUSE, NATIVE_CONFIGURATION, NATIVE_CREDIT_PRESSURE, NATIVE_THRESHOLD):
         yield args.workload, 17, 1, False
         return
     if args.workload in TARGETED_CASES:
@@ -363,6 +364,8 @@ def cases(args, registry, boundary, profile):
             yield workload, 17, 1, False
         if boundary != 'standalone':
             yield ABORT_CELL_REUSE, 17, 1, False
+        if boundary in long_run['boundaries']:
+            yield RESET_TRANSPORT_REUSE, 17, 1, False
         if args.native_coverage:
             yield NATIVE_CREDIT_PRESSURE, 17, 1, False
             if profile == 'primary':
@@ -484,7 +487,7 @@ def main(argv=None):
                                                *TARGETED_CASES, *COMPOSITION_DIRECTED_CASES, NATIVE_CONFIGURATION,
                                                NATIVE_CREDIT_PRESSURE, NATIVE_DIRECTED, NATIVE_THRESHOLD,
                                                'qualification_witnesses', 'composition_witnesses', 'format_reset',
-                                               'format_turnover', 'status_double_completion', ABORT_CELL_REUSE,
+                                               'format_turnover', 'status_double_completion', ABORT_CELL_REUSE, RESET_TRANSPORT_REUSE,
                                                'closure_hazards', 'rejected_drain_pair'])
     parser.add_argument('--seed', type=int, choices=[*registry['seeds'], long_run['seed']])
     parser.add_argument('--smoke', action='store_true')
@@ -540,6 +543,8 @@ def main(argv=None):
         parser.error('The full-ring double-completion witness requires the primary profile')
     if args.workload == ABORT_CELL_REUSE and args.boundary not in ('pools', *long_run['boundaries']):
         parser.error('Abort cell reuse requires a real cell pool')
+    if args.workload == RESET_TRANSPORT_REUSE and args.boundary not in long_run['boundaries']:
+        parser.error('Transport reset reuse requires the composed production datapath')
     partial = (args.functional_collection, args.simulation_part, args.functional_archive)
     extra_archives = []
     if any(partial) and (sum(bool(value) for value in partial) != 1 or not args.profile or not args.boundary or
@@ -630,7 +635,7 @@ def main(argv=None):
         parser.error('Select one registered smoke, directed, or individual case')
     if ((args.workload in (*DIRECTED_CASES, *MUTATION_NEIGHBORS, *CLOSURE_DIRECTED_CASES,
                           *COMPOSITION_DIRECTED_CASES, 'rejected_drain_pair', 'composition_witnesses', 'format_reset',
-                          'format_turnover', 'status_double_completion', ABORT_CELL_REUSE) or
+                          'format_turnover', 'status_double_completion', ABORT_CELL_REUSE, RESET_TRANSPORT_REUSE) or
          (args.workload and args.workload.endswith('_directed'))) and args.seed):
         parser.error('Directed witnesses use seed 17')
 

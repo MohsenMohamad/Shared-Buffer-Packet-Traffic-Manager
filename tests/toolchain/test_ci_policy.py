@@ -358,6 +358,14 @@ class PolicyTests(unittest.TestCase):
         self.assertFalse(selection['ingress_scans'])
         self.assertEqual(len(selection['block_gates']), 10)
         self.assertTrue(all('standalone' not in gate for gate in selection['block_gates']))
+        event['inputs']['ingress_observation_run'] = 'reset-transport-reuse'
+        selection = plan('workflow_dispatch', event, None, None, ROOT)
+        self.assertTrue(selection['ingress_directed_only'])
+        self.assertFalse(selection['ingress_scans'])
+        self.assertEqual(set(selection['block_gates']), {
+            f'ingress-sim-{boundary}-{profile}-{latency}'
+            for boundary in ('ram', 'store') for profile in ('primary', 'small') for latency in (1, 2)
+        })
 
     def test_scoped_mutation_replay_preserves_registered_closeout_gates(self):
         inputs = {'ci_tier': 'ingress-mutations', 'ingress_observation_run': 'closeout'}

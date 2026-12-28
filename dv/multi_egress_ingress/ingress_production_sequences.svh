@@ -777,6 +777,81 @@
         endtask
     endclass
 
+    class ingress_reset_transport_reuse extends ingress_targeted_workload;
+        typedef enum {OUTSTANDING_READ, HELD_FINAL_WITH_SUCCESSOR, UNREAD_DISPOSITION} reset_phase_t;
+        virtual ingress_transport_if transport;
+
+        function new(string name = "ingress_reset_transport_reuse");
+            super.new(name);
+        endfunction
+
+        task epoch(reset_phase_t reset_phase);
+            ingress_ecn_plan plan = new;
+            publication_t old_owner, new_owner;
+            logic [511:0] old_bytes;
+            bit reached;
+            plan.tag_seed = 16'h596c;
+            plan.payload_seed = 32'h7fbd52a8;
+            begin_targets();
+            sample_edge();
+            send_tail(0, 0, 60, plan, 1, 0, 0);
+            sample_edge();
+            sample_edge();
+            if (!observed.pins.ram_write.present)
+                `uvm_fatal("RESET_TRANSPORT_REUSE", "The old frame did not write physical storage")
+            old_bytes = observed.pins.ram_write.data;
+            wait_old_owner(0, plan.tag_seed ^ 16'd1, 0);
+            old_owner = observed.pins.publication;
+
+            if (reset_phase == UNREAD_DISPOSITION) begin
+                reached = observed.pins.status_ready_write[0] != 0 && !observed.pins.pulse[0].valid &&
+                    observed.settled.status_depth[0] != 0;
+            end else begin
+                if (reset_phase == HELD_FINAL_WITH_SUCCESSOR) begin
+                    arm_cell_return(0, plan.tag_seed ^ 16'd1, 1);
+                    send_tail(1, 0, 65, plan, 2, 0, 0);
+                end
+                for (int tick = 0; tick < 32 && !reached; tick++) begin
+                    sample_edge();
+                    if (reset_phase == OUTSTANDING_READ)
+                        reached = transport.pins.issue.present && transport.pins.issue.port == 0 &&
+                            transport.pins.issue.descriptor == old_owner.descriptor && !transport.pins.capture.present;
+                    else
+                        reached = transport.pins.issue.present && transport.pins.issue.port == 0 &&
+                            transport.pins.issue.descriptor != old_owner.descriptor &&
+                            physical_sink.pins.egress[0].valid && physical_sink.pins.egress[0].beat.last &&
+                            physical_sink.pins.egress[0].descriptor == old_owner.descriptor &&
+                            !physical_sink.pins.egress_ready[0];
+                end
+            end
+            if (!reached)
+                `uvm_fatal("RESET_TRANSPORT_REUSE", $sformatf("The selected reset phase did not occur: %s", reset_phase.name()))
+            `uvm_info("RESET_TRANSPORT_REUSE", $sformatf("phase=%s edge=%0d descriptor=%0d cell=%0d",
+                      reset_phase.name(), observed.pins.pre_edge, old_owner.descriptor, old_owner.first_cell), UVM_LOW)
+
+            begin_targets();
+            sample_edge();
+            plan.payload_seed ^= 32'hbc687311;
+            send_tail(0, 0, 60, plan, 1, 0, 0);
+            sample_edge();
+            sample_edge();
+            if (!observed.pins.ram_write.present || observed.pins.ram_write.data[479:0] == old_bytes[479:0])
+                `uvm_fatal("RESET_TRANSPORT_REUSE", "The successor did not replace the old physical payload")
+            wait_old_owner(0, plan.tag_seed ^ 16'd1, 0);
+            new_owner = observed.pins.publication;
+            if (new_owner.descriptor != old_owner.descriptor || new_owner.first_cell != old_owner.first_cell ||
+                new_owner.tag_value != old_owner.tag_value)
+                `uvm_fatal("RESET_TRANSPORT_REUSE", "Reset did not make the old descriptor and address reusable")
+            stop_when_drained(96);
+        endtask
+
+        task body();
+            epoch(OUTSTANDING_READ);
+            epoch(HELD_FINAL_WITH_SUCCESSOR);
+            epoch(UNREAD_DISPOSITION);
+        endtask
+    endclass
+
     class ingress_multicell_release extends ingress_targeted_workload;
         function new(string name = "ingress_multicell_release");
             super.new(name);
@@ -1104,6 +1179,10 @@
             end
             "reset_staging_reuse": begin
                 ingress_reset_staging_reuse seq = new;
+                return seq;
+            end
+            "reset_transport_reuse": begin
+                ingress_reset_transport_reuse seq = new;
                 return seq;
             end
             "publication_singleton", "three_link_overlap": begin

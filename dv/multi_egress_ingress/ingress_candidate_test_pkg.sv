@@ -221,6 +221,13 @@ package ingress_candidate_test_pkg;
                         !uvm_config_db #(virtual ingress_schedule_if)::get(this, "", "schedule", configuration.schedule))
                         `uvm_fatal("NATIVE_CONFIG", "The native configuration sweep requires production scheduling")
                 end
+                if (cfg.workload_name == "reset_transport_reuse") begin
+                    ingress_reset_transport_reuse reset_sequence;
+                    if (component_boundary || observed_bins == null || !$cast(reset_sequence, targeted))
+                        `uvm_fatal("RESET_TRANSPORT_REUSE", "The sequence requires real packet and transport observations")
+                    reset_sequence.transport = observed_bins.transport;
+                    reset_sequence.physical_sink = observed_bins.packets;
+                end
                 if (!component_boundary &&
                     (cfg.workload_name inside {"targeted_ecn_directed", "targeted_ecn_random",
                                                "targeted_admission_directed", "targeted_admission_random",
