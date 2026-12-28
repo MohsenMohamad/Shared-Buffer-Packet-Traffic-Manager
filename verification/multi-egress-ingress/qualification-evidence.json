@@ -17192,5 +17192,52 @@
       }
     },
     "scope": "The read ports match the last accepted append at an arbitrary address. Composition must still prove that a lookup names the live link generation."
+  },
+  "physical_empty_mark_witnesses": {
+    "run": 52295370205,
+    "engine": "smtbmc bitwuzla",
+    "cover_depth": 32,
+    "configuration": {
+      "primary-l1": {
+        "dv_revision": "b15e1f4375706be677fcd8dca50b17de5fa418ad",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "4cff5cf98b1e244202e25e5fc80f7de37cb2d2f1",
+        "artifact": 18049477616,
+        "covers": [
+          "step 14 at ingress_production_formal: g_receiving_physical_count.g_lane[1].c_empty_mark_with_other_write",
+          "step 14 at ingress_production_formal: g_receiving_physical_count.g_lane[3].c_empty_mark_with_other_write",
+          "step 14 at ingress_production_formal: g_receiving_physical_count.g_lane[0].c_empty_mark_with_other_write",
+          "step 14 at ingress_production_formal: g_receiving_physical_count.g_lane[2].c_empty_mark_with_other_write"
+        ],
+        "result": "PASS"
+      },
+      "primary-l2": {
+        "dv_revision": "b15e1f4375706be677fcd8dca50b17de5fa418ad",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "4cff5cf98b1e244202e25e5fc80f7de37cb2d2f1",
+        "artifact": 18049284367,
+        "covers": [
+          "step 14 at ingress_production_formal: g_receiving_physical_count.g_lane[1].c_empty_mark_with_other_write",
+          "step 14 at ingress_production_formal: g_receiving_physical_count.g_lane[3].c_empty_mark_with_other_write",
+          "step 14 at ingress_production_formal: g_receiving_physical_count.g_lane[0].c_empty_mark_with_other_write",
+          "step 14 at ingress_production_formal: g_receiving_physical_count.g_lane[2].c_empty_mark_with_other_write"
+        ],
+        "result": "PASS"
+      }
+    }
+  },
+  "current_verdict": {
+    "result": "HOLD",
+    "functional_registered": "PASS",
+    "mutation_mechanisms": "PASS",
+    "native": "OPEN",
+    "formal": "OPEN",
+    "historical_independence_review": "OPEN",
+    "final_tier_3": "PENDING",
+    "blockers": [
+      "Exactly 231 unexplained native points per primary latency and 128 per small latency. Proof or live reachable evidence is still required for reserved-free and staging families and the remaining expression and directional points.",
+      "Full composed FP-ALLOC, FP-DESC, FP-CREDIT and FP-TX safety remains open. Required joint invariants cover unique symbolic ownership, old pool transitions and bounds, the active scheduler frame of the oldest TX cell, and no reuse of the installed live cleanup-chain links before return.",
+      "The earlier discovery record retains five designer-path search results for independence review. The checked sources exclude designer inputs."
+    ]
   }
 }
