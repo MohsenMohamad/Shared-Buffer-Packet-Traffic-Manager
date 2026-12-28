@@ -42,6 +42,7 @@ MUTATION_NEIGHBORS = ('mutation_idle_disabled', 'mutation_idle_run', 'mutation_r
 NATIVE_CONFIGURATION = 'native_configuration'
 NATIVE_CREDIT_PRESSURE = 'native_credit_pressure'
 NATIVE_DIRECTED = 'native_directed_witnesses'
+NATIVE_THRESHOLD = 'native_threshold_pressure'
 CLOSURE_DIRECTED_CASES = ('status_depth_pressure', 'format_lifetime', 'status_full_pressure', 'reset_staging_reuse')
 SUPPLEMENTAL_PERFORMANCE = {
     'primary': ('perf-offset', 'perf-independent', 'perf-rotate', 'perf-stall',
@@ -320,7 +321,7 @@ def cases(args, registry, boundary, profile):
         return
     if args.workload in (*DIRECTED_CASES, *MUTATION_NEIGHBORS, *CLOSURE_DIRECTED_CASES,
                          *COMPOSITION_DIRECTED_CASES, 'format_reset', 'format_turnover', 'status_double_completion',
-                         NATIVE_CONFIGURATION, NATIVE_CREDIT_PRESSURE):
+                         NATIVE_CONFIGURATION, NATIVE_CREDIT_PRESSURE, NATIVE_THRESHOLD):
         yield args.workload, 17, 1, False
         return
     if args.workload in TARGETED_CASES:
@@ -360,6 +361,8 @@ def cases(args, registry, boundary, profile):
             yield workload, 17, 1, False
         if args.native_coverage:
             yield NATIVE_CREDIT_PRESSURE, 17, 1, False
+            if profile == 'primary':
+                yield NATIVE_THRESHOLD, 17, 1, False
 
 
 def simulation_partitions(workloads, registry):
@@ -475,7 +478,7 @@ def main(argv=None):
     parser.add_argument('--workload', choices=[*registry['workloads'], *DIRECTED_CASES, *MUTATION_NEIGHBORS,
                                                *CLOSURE_DIRECTED_CASES,
                                                *TARGETED_CASES, *COMPOSITION_DIRECTED_CASES, NATIVE_CONFIGURATION,
-                                               NATIVE_CREDIT_PRESSURE, NATIVE_DIRECTED,
+                                               NATIVE_CREDIT_PRESSURE, NATIVE_DIRECTED, NATIVE_THRESHOLD,
                                                'qualification_witnesses', 'composition_witnesses', 'format_reset',
                                                'format_turnover', 'status_double_completion',
                                                'closure_hazards', 'rejected_drain_pair'])
@@ -522,8 +525,10 @@ def main(argv=None):
         return 64
     if args.workload == NATIVE_CONFIGURATION and (args.boundary not in long_run['boundaries'] or args.seed):
         parser.error('The native configuration sweep uses a composed boundary and the registered seed')
-    if args.workload in (NATIVE_CREDIT_PRESSURE, NATIVE_DIRECTED) and (args.boundary != 'store' or args.seed):
+    if args.workload in (NATIVE_CREDIT_PRESSURE, NATIVE_DIRECTED, NATIVE_THRESHOLD) and (args.boundary != 'store' or args.seed):
         parser.error('Native witnesses use the storage boundary and the registered seed')
+    if args.workload == NATIVE_THRESHOLD and args.profile != 'primary':
+        parser.error('The native threshold pressure witness requires the primary profile')
     if args.latency is not None and args.boundary in ('standalone', 'pools'):
         parser.error('The component boundary has no read latency')
     if args.workload == 'status_double_completion' and args.profile != 'primary':

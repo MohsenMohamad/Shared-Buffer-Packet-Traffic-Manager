@@ -945,13 +945,16 @@
             ingress_ecn_plan plan = new;
             int queues[$];
             int frame_index;
-            if (ports == 2)
+            bit threshold_case = workload_name == "native_threshold_pressure";
+            if (ports == 2 || threshold_case)
                 queues = '{0};
             else
                 queues = '{8, 10, 11, 12, 14, 15};
             plan.tag_seed = 16'h2ef3;
             plan.payload_seed = 32'h7a620ca5;
             begin_targets();
+            if (threshold_case)
+                current_policy.alpha[0] = 13'd4096;
             foreach (queues[i]) begin
                 int qid = queues[i];
                 int remaining = capacity;
@@ -965,6 +968,18 @@
                 sample_edge();
                 if (int'(observed.pins.old.pool.held[qid]) != capacity || observed.pins.old.pool.unreserved != 0)
                     `uvm_fatal("NATIVE_CREDIT_PRESSURE", "The blocked queue did not hold the complete cell pool")
+                if (threshold_case) begin
+                    for (int lane = 0; lane < ports; lane++) begin
+                        offers[lane] = wire_word(max_frame, 0, plan, frame_index++, 0, qid);
+                        offers[lane].beat.last = 1;
+                    end
+                    sample_edge();
+                    offers = '0;
+                    sample_edge();
+                    for (int lane = 0; lane < ports; lane++)
+                        if (!observed.pins.decision[lane].present || observed.pins.decision[lane].reason != NO_CELLS)
+                            `uvm_fatal("NATIVE_THRESHOLD_PRESSURE", "Every full-pool header must reject using old credits")
+                end
                 stop_when_drained(8 * capacity + 128);
             end
         endtask
@@ -976,7 +991,7 @@
                 ingress_native_configuration seq = new;
                 return seq;
             end
-            "native_credit_pressure": begin
+            "native_credit_pressure", "native_threshold_pressure": begin
                 ingress_native_credit_pressure seq = new;
                 return seq;
             end
