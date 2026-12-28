@@ -90,6 +90,17 @@
     "neighbor_group": "publication-identity-neighbor",
     "neighbor": "A legal 64-byte frame reaches registered publication with the same plant and retains its original descriptor."
   },
+  "mask-protected-demand": {
+    "group": "admission-mask-arithmetic",
+    "path": "rtl/multi_egress/tm_ingress_admission.sv",
+    "before": "used_shared[mask] = used_cells[mask] - protected_cells;",
+    "after": "used_shared[mask] = used_cells[mask];",
+    "property": "a_mask_shared_demand",
+    "expected_step": 2,
+    "trigger": "A valid hypothetical grant consumes protected credit and must subtract it from shared demand.",
+    "neighbor_group": "admission-mask-unprotected-neighbor",
+    "neighbor": "The same plant counts all demand as shared with fixed policy, where the sampled protected minimum is zero."
+  },
   "wrong-tx-due-slot": {
     "group": "tx-due-slot-detector",
     "path": "rtl/multi_egress/tm_tx_routes.sv",

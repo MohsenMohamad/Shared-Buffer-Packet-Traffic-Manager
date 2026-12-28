@@ -47,6 +47,11 @@ PROPERTY_GROUP = {
     'ingress-descriptor-handoff': 60,
     'publication-identity-witness': 61,
     'publication-identity-neighbor': 62,
+    'admission-mask-arithmetic': 63,
+    'admission-mask-fixed': 64,
+    'admission-mask-dynamic': 65,
+    'admission-mask-resolution': 66,
+    'admission-mask-unprotected-neighbor': 67,
 }
 TOP = 'ingress_production_formal'
 HARNESS = f'formal/multi_egress_ingress/{TOP}.sv'
@@ -68,7 +73,12 @@ def run_formal(run, args, combined, identity, source_set, profiles, latencies):
            'cell-pool-population-neighbor': CELL_POOL_TOP,
            'full-stage-discard-witness': LANE_TOP,
            'admission-prefix-fixed': ADMISSION_TOP,
-           'admission-prefix-dynamic': ADMISSION_TOP}.get(args.property_group, TOP)
+           'admission-prefix-dynamic': ADMISSION_TOP,
+           'admission-mask-arithmetic': ADMISSION_TOP,
+           'admission-mask-fixed': ADMISSION_TOP,
+           'admission-mask-dynamic': ADMISSION_TOP,
+           'admission-mask-resolution': ADMISSION_TOP,
+           'admission-mask-unprotected-neighbor': ADMISSION_TOP}.get(args.property_group, TOP)
     if top in (POOL_TOP, DESCRIPTOR_POOL_TOP, CELL_POOL_TOP):
         sources += [*declarations['pool'], POOL_HARNESS]
     elif top == LANE_TOP:

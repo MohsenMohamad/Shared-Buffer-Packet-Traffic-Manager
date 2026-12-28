@@ -708,6 +708,20 @@ jobs:
             ingress_descriptor_handoff
             exit "$result"
           fi
+          admission_masks() {
+            mask_options="$options --formal-depth 3 --timeout 180"
+            for mask_group in admission-mask-arithmetic admission-mask-fixed admission-mask-resolution; do
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$mask_options --property-group $mask_group --formal prove" || result=1
+            done
+            if [[ "$profile" == small ]]; then
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$mask_options --property-group admission-mask-arithmetic --formal bmc --formal-mutation mask-protected-demand" || result=1
+            fi
+          }
+          if [[ "$INGRESS_FORMAL_FOCUS" == admission-masks ]]; then
+            test "$group" = prefix
+            admission_masks
+            exit "$result"
+          fi
           make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --formal prove --formal-depth 12" || result=1
           if [[ "$group" != control && "$group" != cleanup-mark ]]; then
             make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --formal cover --formal-depth 48" || result=1
@@ -737,6 +751,7 @@ jobs:
             make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$population_options --formal cover --formal-depth 12" || result=1
           fi
           if [[ "$group" == descriptor ]]; then ingress_descriptor_handoff; fi
+          if [[ "$group" == prefix ]]; then admission_masks; fi
           if [[ "$group" == tx ]]; then
             for tx_group in tx-due-route tx-read-service; do
               tx_options="--candidate-revision $TM20_CANDIDATE --property-group $tx_group --profile $profile --latency $latency --timeout 600"

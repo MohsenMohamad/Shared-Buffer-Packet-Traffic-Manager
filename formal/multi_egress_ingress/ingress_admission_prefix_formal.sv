@@ -114,7 +114,8 @@ module ingress_admission_prefix_formal #(
         int total, minima;
         history <= 1;
         if (!history) assume (!rst_n);
-        assume (dynamic_policy == (CHECK_GROUP == 55));
+        if (!(CHECK_GROUP inside {63, 66}))
+            assume (dynamic_policy == (CHECK_GROUP inside {55, 65}));
         if (!rst_n) assume (!active);
         else if (active) assume ($stable({dynamic_policy, policy}));
         total = int'(unreserved);
@@ -126,12 +127,14 @@ module ingress_admission_prefix_formal #(
         end
         assume (total == N_CELL && minima <= N_CELL && int'(free_desc) <= N_DESC);
         if (history && rst_n) begin
-            a_cursor_tracks_old_first_service: assert (cursor == dut.cursor_q);
             if (active)
                 a_empty_shared_credit_matches_prepared_policy: assert (int'(dut.empty_shared_q) == N_CELL - minima);
-            a_ordered_prefix_matches_every_candidate: assert (decision == expected);
-            a_old_pool_commits_match_prefix: assert ({reserve_commit, reserve_cells, reserve_qid} ==
-                {expected_commit, expected_cells, expected_qid});
+            if (CHECK_GROUP inside {54, 55}) begin
+                a_cursor_tracks_old_first_service: assert (cursor == dut.cursor_q);
+                a_ordered_prefix_matches_every_candidate: assert (decision == expected);
+                a_old_pool_commits_match_prefix: assert ({reserve_commit, reserve_cells, reserve_qid} ==
+                    {expected_commit, expected_cells, expected_qid});
+            end
         end
     end
 
@@ -139,5 +142,96 @@ module ingress_admission_prefix_formal #(
         always @(posedge clk) if (history && rst_n && active)
             a_protected_minimum_matches_prepared_policy: assert (
                 dut.protected_minimum_q[q] == (dynamic_policy ? policy[q].minimum : '0));
+    end
+
+    if (CHECK_GROUP inside {63, 64, 65, 66, 67}) begin : g_mask_arithmetic
+        typedef struct packed {
+            logic route_valid, length_valid;
+            qid_t qid;
+            cell_count_t cells;
+        } request_t;
+        request_t [N_RX-1:0] requests;
+
+        always_comb begin
+            for (int p = 0; p < N_RX; p++) begin
+                ingress_metadata_t metadata;
+                int length;
+                metadata = candidate[p].metadata;
+                length = int'(metadata.length);
+                requests[p] = '0;
+                requests[p].route_valid = int'(metadata.destination) < N_TX && int'(metadata.traffic_class) < N_CLASS;
+                requests[p].length_valid = length inside {[MIN_FRAME_BYTES:MAX_FRAME_BYTES]};
+                if (requests[p].route_valid) begin
+                    requests[p].qid = qid_t'(int'(metadata.destination) * N_CLASS + int'(metadata.traffic_class));
+                    if (requests[p].length_valid)
+                        requests[p].cells = cell_count_t'((length + 63) / 64);
+                end
+            end
+        end
+
+        for (genvar mask = 0; mask < (1 << N_RX); mask++) begin : g_mask
+            int used_cells, shared_demand;
+            credit_t updated;
+            logic valid_members;
+            always_comb begin
+                used_cells = 0;
+                shared_demand = 0;
+                updated = held;
+                valid_members = 1;
+                for (int p = 0; p < N_RX; p++) begin
+                    if ((mask & (1 << p)) != 0) begin
+                        int old_cells, minimum, request, protected_left;
+                        old_cells = int'(updated[requests[p].qid]);
+                        minimum = dynamic_policy ? int'(policy[requests[p].qid].minimum) : 0;
+                        request = int'(requests[p].cells);
+                        protected_left = minimum > old_cells ? minimum - old_cells : 0;
+                        valid_members &= requests[p].route_valid && requests[p].length_valid;
+                        updated[requests[p].qid] += requests[p].cells;
+                        used_cells += request;
+                        if (request > protected_left)
+                            shared_demand += request - protected_left;
+                    end
+                end
+            end
+            always @(posedge clk) if (history && rst_n && active && (CHECK_GROUP inside {63, 67})) begin
+                a_mask_current_total: assert (int'(dut.used_cells[mask]) == used_cells);
+                // Invalid headers cannot be earlier grants. The resolution
+                // partition checks that prerequisite on the actual mask.
+                a_mask_shared_demand: assert (!valid_members ||
+                    int'(dut.used_shared[mask]) == shared_demand);
+                if (mask == 1)
+                    c_mask_with_demand: cover (valid_members && used_cells != 0);
+            end
+            for (genvar start = 0; start < N_RX; start++) begin : g_rotation
+                always @(posedge clk) if (history && rst_n && active && CHECK_GROUP == 66)
+                    a_invalid_member_cannot_resolve: assert (valid_members || !dut.resolved[start][mask]);
+            end
+
+            for (genvar p = 0; p < N_RX; p++) begin : g_target
+                wire qid_t target = requests[p].qid;
+                always @(posedge clk) if (history && rst_n && active && (CHECK_GROUP inside {63, 67}))
+                    a_mask_target_total: assert (int'(dut.used_on_queue[p][mask]) ==
+                                                  int'(updated[target]) - int'(held[target]));
+                if ((mask & (1 << p)) == 0 && (CHECK_GROUP inside {64, 65})) begin : g_hypothetical
+                    disposition_code_t reason;
+                    always_comb begin
+                        reason = COMMITTED;
+                        if (!requests[p].route_valid) reason = BAD_ROUTE;
+                        else if (!requests[p].length_valid) reason = BAD_LENGTH;
+                        else if (!fits('0, N_CELL, int'(target), int'(requests[p].cells))) reason = QUEUE_LIMIT;
+                        else if (int'(free_desc) <= $countones(mask)) reason = NO_DESCRIPTOR;
+                        else if (int'(unreserved) < used_cells + int'(requests[p].cells)) reason = NO_CELLS;
+                        else if (!fits(updated, int'(unreserved) - used_cells, int'(target), int'(requests[p].cells)))
+                            reason = QUEUE_LIMIT;
+                    end
+                    always @(posedge clk) if (history && rst_n && active && valid_members) begin
+                        a_mask_rejection_precedence: assert (dut.scenario_reason[p][mask] == reason);
+                        a_mask_grants_when_eligible: assert (dut.scenario_grant[p][mask] ==
+                            (reason == COMMITTED && candidate[p].eligible &&
+                            (candidate[p].stage_room || candidate[p].malformed)));
+                    end
+                end
+            end
+        end
     end
 endmodule

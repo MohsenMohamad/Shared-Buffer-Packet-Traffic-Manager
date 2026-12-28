@@ -325,3 +325,34 @@ This proves the ingress-side handoffs at the demonstrated scopes. Global
 descriptor uniqueness still needs the pool bitmap, queue membership and
 active/successor scheduler owners connected to these events. The physical
 cell lifetime and reclaim link generation remain separate obligations.
+
+## Admission mask arithmetic partition
+
+The per-mask reference executes a masked prefix sequentially against the
+old per-queue credit. Each request consumes protected headroom before
+shared demand, and the widened abstract totals are checked against the
+production tables. The classifier uses separate checks for fixed and
+dynamic rejection ordering. Both use the documented legal old-pool and
+configuration premises. Queue credits at each hypothetical step are
+representable because old held credit is at most the pool and masked
+validated demand adds at most 96 primary or six small cells.
+
+An initial unrestricted table assertion found an impossible prefix case:
+small with mask `3` included an invalid-route ingress before a valid
+two-cell queue-zero request. It assigned the invalid header a grant in
+the hypothesis. The actual invalid-header and mask-resolution check proves
+no resolved mask can include an invalid-route or invalid-length member.
+The arithmetic check applies to valid members, with no solver assumption
+that invalid members are absent from the actual candidate inputs.
+
+The initial protected aggregation over all queues timed out. The per-grant
+sequential subtraction passed depth-3 Bitwuzla induction for small at both
+latencies. The fixed per-mask classifier and candidate rejection check passed
+locally at small L1. The dynamic classifier and the first primary arithmetic
+attempt reached the three-step base search and induction without a proof
+under the 55-second limit. The dynamic classifier still needs a separate
+floor/threshold equivalence partition and an actual selected-mask proof.
+The local disposable mask mutation failed only the shared-demand assertion
+at step 2. Its clean BMC and fixed-policy neighbor passed, with a nonempty
+neighbor request reached at step 2. Boundary results preserve the independent
+requirement to prove the pre-edge credit range in composition.
