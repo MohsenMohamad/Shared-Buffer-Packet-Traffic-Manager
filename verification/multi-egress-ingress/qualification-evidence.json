@@ -13324,5 +13324,410 @@
         "result": "PASS"
       }
     }
+  },
+  "small_functional_acceptance": {
+    "run": 52144239893,
+    "configuration": {
+      "store-small-l1": {
+        "dv_revision": "fda6fbf115584e4fe0fdda2fb1a25e2c5e2f1730",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "2ecf7d97d28d86c55015a6855adb63d3dba75a29",
+        "artifact": 17990435239,
+        "functional_inputs": {
+          "completed": 136,
+          "required": 136
+        },
+        "measurements": {
+          "D": {
+            "raw_required": 249,
+            "raw_missing": 19,
+            "applicable_required": 230,
+            "applicable_missing": 0
+          },
+          "R": {
+            "raw_required": 223,
+            "raw_missing": 2,
+            "applicable_required": 221,
+            "applicable_missing": 0
+          },
+          "C": {
+            "raw_required": 674,
+            "raw_missing": 9,
+            "applicable_required": 665,
+            "applicable_missing": 0
+          }
+        },
+        "sealed_fixture_results": [
+          "STRUCTURAL CAP-STAGE-STATUS/status_full_exchange D TM18_SEALED_CAPACITY_PASS",
+          "STRUCTURAL CAP-STAGE-STATUS/status_full_hold D TM18_SEALED_CAPACITY_PASS",
+          "STRUCTURAL CAP-STAGE-STATUS/structural_stage/0 D TM18_SEALED_CAPACITY_PASS",
+          "STRUCTURAL CAP-STAGE-STATUS/structural_stage/1 D TM18_SEALED_CAPACITY_PASS",
+          "STRUCTURAL CAP-STAGE-STATUS/structural_stage/2 D TM18_SEALED_CAPACITY_PASS",
+          "STRUCTURAL CAP-STAGE-STATUS/structural_stage/3 D TM18_SEALED_CAPACITY_PASS",
+          "STRUCTURAL CAP-STAGE-STATUS/structural_stage/4 D TM18_SEALED_CAPACITY_PASS",
+          "STRUCTURAL CAP-STAGE-STATUS/structural_stage/5 D TM18_SEALED_CAPACITY_PASS",
+          "STRUCTURAL CAP-STAGE-STATUS/structural_stage/6 D TM18_SEALED_CAPACITY_PASS"
+        ],
+        "result": "PASS"
+      },
+      "standalone-small-l0": {
+        "dv_revision": "fda6fbf115584e4fe0fdda2fb1a25e2c5e2f1730",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "2ecf7d97d28d86c55015a6855adb63d3dba75a29",
+        "artifact": 17990261738,
+        "functional_inputs": {
+          "completed": 135,
+          "required": 135
+        },
+        "measurements": {
+          "D": {
+            "raw_required": 249,
+            "raw_missing": 19,
+            "applicable_required": 230,
+            "applicable_missing": 0
+          },
+          "R": {
+            "raw_required": 223,
+            "raw_missing": 2,
+            "applicable_required": 221,
+            "applicable_missing": 0
+          },
+          "C": {
+            "raw_required": 674,
+            "raw_missing": 9,
+            "applicable_required": 665,
+            "applicable_missing": 0
+          }
+        },
+        "sealed_fixture_results": [
+          "STRUCTURAL CAP-STAGE-STATUS/status_full_exchange D TM18_SEALED_CAPACITY_PASS",
+          "STRUCTURAL CAP-STAGE-STATUS/status_full_hold D TM18_SEALED_CAPACITY_PASS",
+          "STRUCTURAL CAP-STAGE-STATUS/structural_stage/0 D TM18_SEALED_CAPACITY_PASS",
+          "STRUCTURAL CAP-STAGE-STATUS/structural_stage/1 D TM18_SEALED_CAPACITY_PASS",
+          "STRUCTURAL CAP-STAGE-STATUS/structural_stage/2 D TM18_SEALED_CAPACITY_PASS",
+          "STRUCTURAL CAP-STAGE-STATUS/structural_stage/3 D TM18_SEALED_CAPACITY_PASS",
+          "STRUCTURAL CAP-STAGE-STATUS/structural_stage/4 D TM18_SEALED_CAPACITY_PASS",
+          "STRUCTURAL CAP-STAGE-STATUS/structural_stage/5 D TM18_SEALED_CAPACITY_PASS",
+          "STRUCTURAL CAP-STAGE-STATUS/structural_stage/6 D TM18_SEALED_CAPACITY_PASS"
+        ],
+        "result": "PASS"
+      },
+      "store-small-l2": {
+        "dv_revision": "fda6fbf115584e4fe0fdda2fb1a25e2c5e2f1730",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "2ecf7d97d28d86c55015a6855adb63d3dba75a29",
+        "artifact": 17990117513,
+        "functional_inputs": {
+          "completed": 136,
+          "required": 136
+        },
+        "measurements": {
+          "D": {
+            "raw_required": 249,
+            "raw_missing": 19,
+            "applicable_required": 230,
+            "applicable_missing": 0
+          },
+          "R": {
+            "raw_required": 223,
+            "raw_missing": 2,
+            "applicable_required": 221,
+            "applicable_missing": 0
+          },
+          "C": {
+            "raw_required": 674,
+            "raw_missing": 9,
+            "applicable_required": 665,
+            "applicable_missing": 0
+          }
+        },
+        "sealed_fixture_results": [
+          "STRUCTURAL CAP-STAGE-STATUS/status_full_exchange D TM18_SEALED_CAPACITY_PASS",
+          "STRUCTURAL CAP-STAGE-STATUS/status_full_hold D TM18_SEALED_CAPACITY_PASS",
+          "STRUCTURAL CAP-STAGE-STATUS/structural_stage/0 D TM18_SEALED_CAPACITY_PASS",
+          "STRUCTURAL CAP-STAGE-STATUS/structural_stage/1 D TM18_SEALED_CAPACITY_PASS",
+          "STRUCTURAL CAP-STAGE-STATUS/structural_stage/2 D TM18_SEALED_CAPACITY_PASS",
+          "STRUCTURAL CAP-STAGE-STATUS/structural_stage/3 D TM18_SEALED_CAPACITY_PASS",
+          "STRUCTURAL CAP-STAGE-STATUS/structural_stage/4 D TM18_SEALED_CAPACITY_PASS",
+          "STRUCTURAL CAP-STAGE-STATUS/structural_stage/5 D TM18_SEALED_CAPACITY_PASS",
+          "STRUCTURAL CAP-STAGE-STATUS/structural_stage/6 D TM18_SEALED_CAPACITY_PASS"
+        ],
+        "result": "PASS"
+      },
+      "external-ram-small-l1": {
+        "dv_revision": "fda6fbf115584e4fe0fdda2fb1a25e2c5e2f1730",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "2ecf7d97d28d86c55015a6855adb63d3dba75a29",
+        "artifact": 17989503931,
+        "functional_inputs": {
+          "completed": 136,
+          "required": 136
+        },
+        "measurements": {
+          "D": {
+            "raw_required": 249,
+            "raw_missing": 19,
+            "applicable_required": 230,
+            "applicable_missing": 0
+          },
+          "R": {
+            "raw_required": 223,
+            "raw_missing": 2,
+            "applicable_required": 221,
+            "applicable_missing": 0
+          },
+          "C": {
+            "raw_required": 674,
+            "raw_missing": 9,
+            "applicable_required": 665,
+            "applicable_missing": 0
+          }
+        },
+        "sealed_fixture_results": [
+          "STRUCTURAL CAP-STAGE-STATUS/status_full_exchange D TM18_SEALED_CAPACITY_PASS",
+          "STRUCTURAL CAP-STAGE-STATUS/status_full_hold D TM18_SEALED_CAPACITY_PASS",
+          "STRUCTURAL CAP-STAGE-STATUS/structural_stage/0 D TM18_SEALED_CAPACITY_PASS",
+          "STRUCTURAL CAP-STAGE-STATUS/structural_stage/1 D TM18_SEALED_CAPACITY_PASS",
+          "STRUCTURAL CAP-STAGE-STATUS/structural_stage/2 D TM18_SEALED_CAPACITY_PASS",
+          "STRUCTURAL CAP-STAGE-STATUS/structural_stage/3 D TM18_SEALED_CAPACITY_PASS",
+          "STRUCTURAL CAP-STAGE-STATUS/structural_stage/4 D TM18_SEALED_CAPACITY_PASS",
+          "STRUCTURAL CAP-STAGE-STATUS/structural_stage/5 D TM18_SEALED_CAPACITY_PASS",
+          "STRUCTURAL CAP-STAGE-STATUS/structural_stage/6 D TM18_SEALED_CAPACITY_PASS"
+        ],
+        "result": "PASS"
+      },
+      "external-ram-small-l2": {
+        "dv_revision": "fda6fbf115584e4fe0fdda2fb1a25e2c5e2f1730",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "2ecf7d97d28d86c55015a6855adb63d3dba75a29",
+        "artifact": 17989243425,
+        "functional_inputs": {
+          "completed": 136,
+          "required": 136
+        },
+        "measurements": {
+          "D": {
+            "raw_required": 249,
+            "raw_missing": 19,
+            "applicable_required": 230,
+            "applicable_missing": 0
+          },
+          "R": {
+            "raw_required": 223,
+            "raw_missing": 2,
+            "applicable_required": 221,
+            "applicable_missing": 0
+          },
+          "C": {
+            "raw_required": 674,
+            "raw_missing": 9,
+            "applicable_required": 665,
+            "applicable_missing": 0
+          }
+        },
+        "sealed_fixture_results": [
+          "STRUCTURAL CAP-STAGE-STATUS/status_full_exchange D TM18_SEALED_CAPACITY_PASS",
+          "STRUCTURAL CAP-STAGE-STATUS/status_full_hold D TM18_SEALED_CAPACITY_PASS",
+          "STRUCTURAL CAP-STAGE-STATUS/structural_stage/0 D TM18_SEALED_CAPACITY_PASS",
+          "STRUCTURAL CAP-STAGE-STATUS/structural_stage/1 D TM18_SEALED_CAPACITY_PASS",
+          "STRUCTURAL CAP-STAGE-STATUS/structural_stage/2 D TM18_SEALED_CAPACITY_PASS",
+          "STRUCTURAL CAP-STAGE-STATUS/structural_stage/3 D TM18_SEALED_CAPACITY_PASS",
+          "STRUCTURAL CAP-STAGE-STATUS/structural_stage/4 D TM18_SEALED_CAPACITY_PASS",
+          "STRUCTURAL CAP-STAGE-STATUS/structural_stage/5 D TM18_SEALED_CAPACITY_PASS",
+          "STRUCTURAL CAP-STAGE-STATUS/structural_stage/6 D TM18_SEALED_CAPACITY_PASS"
+        ],
+        "result": "PASS"
+      },
+      "pools-small-l0": {
+        "dv_revision": "fda6fbf115584e4fe0fdda2fb1a25e2c5e2f1730",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "2ecf7d97d28d86c55015a6855adb63d3dba75a29",
+        "artifact": 17988744755,
+        "functional_inputs": {
+          "completed": 135,
+          "required": 135
+        },
+        "measurements": {
+          "D": {
+            "raw_required": 249,
+            "raw_missing": 19,
+            "applicable_required": 230,
+            "applicable_missing": 0
+          },
+          "R": {
+            "raw_required": 223,
+            "raw_missing": 2,
+            "applicable_required": 221,
+            "applicable_missing": 0
+          },
+          "C": {
+            "raw_required": 674,
+            "raw_missing": 9,
+            "applicable_required": 665,
+            "applicable_missing": 0
+          }
+        },
+        "sealed_fixture_results": [
+          "STRUCTURAL CAP-STAGE-STATUS/status_full_exchange D TM18_SEALED_CAPACITY_PASS",
+          "STRUCTURAL CAP-STAGE-STATUS/status_full_hold D TM18_SEALED_CAPACITY_PASS",
+          "STRUCTURAL CAP-STAGE-STATUS/structural_stage/0 D TM18_SEALED_CAPACITY_PASS",
+          "STRUCTURAL CAP-STAGE-STATUS/structural_stage/1 D TM18_SEALED_CAPACITY_PASS",
+          "STRUCTURAL CAP-STAGE-STATUS/structural_stage/2 D TM18_SEALED_CAPACITY_PASS",
+          "STRUCTURAL CAP-STAGE-STATUS/structural_stage/3 D TM18_SEALED_CAPACITY_PASS",
+          "STRUCTURAL CAP-STAGE-STATUS/structural_stage/4 D TM18_SEALED_CAPACITY_PASS",
+          "STRUCTURAL CAP-STAGE-STATUS/structural_stage/5 D TM18_SEALED_CAPACITY_PASS",
+          "STRUCTURAL CAP-STAGE-STATUS/structural_stage/6 D TM18_SEALED_CAPACITY_PASS"
+        ],
+        "result": "PASS"
+      }
+    },
+    "production_sources": [
+      51047671218,
+      52063249850,
+      52063952350,
+      52065513363,
+      52105487133,
+      52107712492
+    ],
+    "frozen_rule": {
+      "path": "dv/ingress_preparation/coverage-registry.md",
+      "revision": "e30daf5c9693562bfa8d7cad13126c9993b4ed8c",
+      "predicate": "Small logical full disposition hold and exchange are sealed structural directed evidence."
+    }
+  },
+  "admission_prefix_boundary_formal": {
+    "boundary_premises": "Legal stored old low-level pool and policy values, including unreserved plus held equal to cell capacity. Actual composed caller still owes these premises.",
+    "fixed": {
+      "run": 52143974946,
+      "engine": "smtbmc bitwuzla",
+      "depth": 3,
+      "timeout_seconds": 180,
+      "configuration": {
+        "primary-l1": {
+          "dv_revision": "bfb8848e072d2fcf4957c18e2e719f51b1a825e8",
+          "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+          "effective_tree": "01364eef7194cb41831188573798a27f406eb4bb",
+          "artifact": 17989868415,
+          "result": "TIMEOUT",
+          "case": "formal-admission-prefix-fixed-prove-primary-l1",
+          "basecase": {
+            "last_step": 2,
+            "result": "TIMEOUT"
+          },
+          "induction": {
+            "last_step": 1,
+            "result": "TIMEOUT"
+          },
+          "failed_assertions": []
+        },
+        "primary-l2": {
+          "dv_revision": "bfb8848e072d2fcf4957c18e2e719f51b1a825e8",
+          "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+          "effective_tree": "01364eef7194cb41831188573798a27f406eb4bb",
+          "artifact": 17989903247,
+          "result": "TIMEOUT",
+          "case": "formal-admission-prefix-fixed-prove-primary-l2",
+          "basecase": {
+            "last_step": 2,
+            "result": "TIMEOUT"
+          },
+          "induction": {
+            "last_step": 1,
+            "result": "TIMEOUT"
+          },
+          "failed_assertions": []
+        },
+        "small-l1": {
+          "dv_revision": "bfb8848e072d2fcf4957c18e2e719f51b1a825e8",
+          "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+          "effective_tree": "01364eef7194cb41831188573798a27f406eb4bb",
+          "artifact": 17990235938,
+          "result": "PASS"
+        },
+        "small-l2": {
+          "dv_revision": "bfb8848e072d2fcf4957c18e2e719f51b1a825e8",
+          "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+          "effective_tree": "01364eef7194cb41831188573798a27f406eb4bb",
+          "artifact": 17990226147,
+          "result": "PASS"
+        }
+      }
+    },
+    "dynamic": {
+      "run": 52143979410,
+      "engine": "smtbmc bitwuzla",
+      "depth": 3,
+      "timeout_seconds": 180,
+      "configuration": {
+        "primary-l1": {
+          "dv_revision": "bfb8848e072d2fcf4957c18e2e719f51b1a825e8",
+          "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+          "effective_tree": "01364eef7194cb41831188573798a27f406eb4bb",
+          "artifact": 17989304394,
+          "result": "TIMEOUT",
+          "case": "formal-admission-prefix-dynamic-prove-primary-l1",
+          "basecase": {
+            "last_step": 2,
+            "result": "TIMEOUT"
+          },
+          "induction": {
+            "last_step": 1,
+            "result": "TIMEOUT"
+          },
+          "failed_assertions": []
+        },
+        "primary-l2": {
+          "dv_revision": "bfb8848e072d2fcf4957c18e2e719f51b1a825e8",
+          "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+          "effective_tree": "01364eef7194cb41831188573798a27f406eb4bb",
+          "artifact": 17990161067,
+          "result": "TIMEOUT",
+          "case": "formal-admission-prefix-dynamic-prove-primary-l2",
+          "basecase": {
+            "last_step": 2,
+            "result": "TIMEOUT"
+          },
+          "induction": {
+            "last_step": 1,
+            "result": "TIMEOUT"
+          },
+          "failed_assertions": []
+        },
+        "small-l1": {
+          "dv_revision": "bfb8848e072d2fcf4957c18e2e719f51b1a825e8",
+          "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+          "effective_tree": "01364eef7194cb41831188573798a27f406eb4bb",
+          "artifact": 17990250496,
+          "result": "TIMEOUT",
+          "case": "formal-admission-prefix-dynamic-prove-small-l1",
+          "basecase": {
+            "last_step": 2,
+            "result": "pass"
+          },
+          "induction": {
+            "last_step": 1,
+            "result": "TIMEOUT"
+          },
+          "failed_assertions": []
+        },
+        "small-l2": {
+          "dv_revision": "bfb8848e072d2fcf4957c18e2e719f51b1a825e8",
+          "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+          "effective_tree": "01364eef7194cb41831188573798a27f406eb4bb",
+          "artifact": 17989987789,
+          "result": "TIMEOUT",
+          "case": "formal-admission-prefix-dynamic-prove-small-l2",
+          "basecase": {
+            "last_step": 2,
+            "result": "pass"
+          },
+          "induction": {
+            "last_step": 1,
+            "result": "TIMEOUT"
+          },
+          "failed_assertions": []
+        }
+      }
+    }
   }
 }

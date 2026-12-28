@@ -481,3 +481,12 @@ drained it, then its second queue repeated the RUN-edge offer at edge
 16,391. The source now sends an idle RUN edge at the start of each queue
 epoch. Only the changed primary cases need another trace.
 [Follow-up trial](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52143018499)
+
+## TM20 small full-disposition coverage used the wrong evidence source
+
+The acceptance gate required live small-profile full-ring observations.
+The frozen coverage registry assigns both directed small logical capacity
+identities to sealed structural checks. The gate now requires both
+passing fixture records and retains their raw denominators. Primary
+full-ring hold and exchange still require checked production observations.
+[Small archive acceptance](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52144239893)
