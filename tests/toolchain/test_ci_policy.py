@@ -461,6 +461,10 @@ class PolicyTests(unittest.TestCase):
         self.assertEqual(set(projection['block_gates']), {'ingress-formal-credit-primary-1',
                                                           'ingress-formal-credit-primary-2'})
         self.assertEqual(projection['ingress_formal_focus'], 'reserved-projection')
+        focus['ingress_observation_run'] = 'descriptor-population-primary'
+        population = plan('workflow_dispatch', {'inputs': focus}, None, None, ROOT)
+        self.assertEqual(set(population['block_gates']), {'ingress-formal-allocate-primary-1',
+                                                          'ingress-formal-allocate-primary-2'})
 
     def test_shaping_focus_skips_unchanged_performance_workloads(self):
         inputs = {'ci_tier': 'ingress-performance', 'ingress_observation_run': 'shaping'}

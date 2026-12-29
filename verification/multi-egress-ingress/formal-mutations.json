@@ -68,6 +68,17 @@
     "trigger": "The first legal active commit consumes an old-free bit while the stored count gains one extra credit.",
     "neighbor": "A legal release-only edge keeps the count and bitmap in agreement."
   },
+  "drop-even-descriptor-return": {
+    "group": "descriptor-population-partition",
+    "path": "rtl/multi_egress/tm_descriptor_pool.sv",
+    "before": "free_bits <= (free_bits & ~taken) | returned;",
+    "after": "free_bits <= (free_bits & ~taken) | (returned & {N_DESC/2{2'b10}});",
+    "property": "a_descriptor_symbolic_bit_transition",
+    "expected_step": 4,
+    "trigger": "An old-owned even descriptor returns. Its count increments, but the bitmap drops the return.",
+    "neighbor_group": "descriptor-population-partition-neighbor",
+    "neighbor": "The same overlay accepts odd old-owned descriptors, with concurrent allocation and reuse covered."
+  },
   "cell-count-bias": {
     "group": "cell-pool-population",
     "path": "rtl/multi_egress/tm_cell_pool.sv",

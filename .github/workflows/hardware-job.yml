@@ -784,6 +784,17 @@ jobs:
             cell_pool_population
             exit "$result"
           fi
+          descriptor_population_primary() {
+            local population_options="$options --property-group descriptor-population-partition --timeout 180"
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$population_options --formal prove --formal-depth 5" || result=1
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$population_options --formal cover --formal-depth 8" || result=1
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$population_options --formal bmc --formal-depth 8 --formal-mutation drop-even-descriptor-return" || result=1
+          }
+          if [[ "$INGRESS_FORMAL_FOCUS" == descriptor-population-primary ]]; then
+            test "$group-$profile" = allocate-primary
+            descriptor_population_primary
+            exit "$result"
+          fi
           ingress_descriptor_handoff() {
             handoff_options="$options --property-group ingress-descriptor-handoff --timeout 180"
             make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$handoff_options --formal prove --formal-depth 5" || result=1
@@ -860,9 +871,13 @@ jobs:
           if [[ "$group" == allocate ]]; then
             cell_pool_population
             make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="--candidate-revision $TM20_CANDIDATE --property-group pool-selection --profile $profile --latency $latency --formal prove --formal-depth 4 --timeout 600" || result=1
-            population_options="--candidate-revision $TM20_CANDIDATE --property-group descriptor-pool-population --profile $profile --latency $latency --timeout 600"
-            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$population_options --formal prove --formal-depth 3" || result=1
-            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$population_options --formal cover --formal-depth 12" || result=1
+            if [[ "$profile" == primary ]]; then
+              descriptor_population_primary
+            else
+              population_options="--candidate-revision $TM20_CANDIDATE --property-group descriptor-pool-population --profile $profile --latency $latency --timeout 600"
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$population_options --formal prove --formal-depth 3" || result=1
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$population_options --formal cover --formal-depth 12" || result=1
+            fi
           fi
           if [[ "$group" == descriptor ]]; then ingress_descriptor_handoff; fi
           if [[ "$group" == prefix ]]; then

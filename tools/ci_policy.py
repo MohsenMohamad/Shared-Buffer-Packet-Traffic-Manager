@@ -57,7 +57,8 @@ INGRESS_FORMAL_FOCUS = {'tx-configured': 'tx', 'tx-witness': 'tx', 'physical-mar
                        'ingress-descriptor-handoff': 'descriptor', 'admission-masks': 'prefix',
                        'tx-read-owner-handoff': 'tx', 'stage-service': 'control', 'reserved-credit': 'credit',
                        'reserved-projection': 'credit', 'admission-supply': 'prefix',
-                       'admission-comparator': 'prefix', 'tx-premises': 'tx'}
+                       'admission-comparator': 'prefix', 'tx-premises': 'tx',
+                       'descriptor-population-primary': 'allocate'}
 
 
 def pr_revisions(event, root):
@@ -220,6 +221,7 @@ def plan(name, event, paths, revisions, root):
             group = INGRESS_FORMAL_FOCUS[formal_focus]
             profiles = {'tx-witness': ('primary',), 'physical-prefix-witness': ('primary',),
                         'reserved-projection': ('primary',),
+                        'descriptor-population-primary': ('primary',),
                         'physical-empty-mark-witness': ('primary',), 'small-status-pressure': ('small',)}.get(
                 formal_focus, ('primary', 'small'))
             focused_gates = [f'ingress-formal-{group}-{profile}-{latency}'

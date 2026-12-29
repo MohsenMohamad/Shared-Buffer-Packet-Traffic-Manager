@@ -210,7 +210,7 @@ bounded to depth 28 at primary L1/L2 with contiguous chains.
 | Encoded or explicit caller premise | Applicable TM20 guarantee or remaining implication |
 | --- | --- |
 | Two sampled reset edges initially, later reset cancels all route and owner validity. The harness drives frame and read enable with reset, and count/tokens only while live. | Both caller contracts apply two reset edges. TM20's frame and physical slot proofs clear ownership, and its due-route proof clears valid routes. A proof or explicit stuttering argument is still needed for legal stopped/idle config and RUN transitions across the reused partition. |
-| A lane can bind only into an empty successor window, with at most 16 old active beats remaining. A successor descriptor differs from the active descriptor. | The candidate frame-role proof supplies old-frame order. The new binding partition checks the exact sixteen-beat window and stopped slot retention. Active/successor descriptor separation still depends on live descriptor ownership. |
+| A lane can bind only into an empty successor window, with at most 16 old active beats remaining. A successor descriptor differs from the active descriptor. | The candidate frame-role proof supplies old-frame order. The binding proof checks the exact sixteen-beat window and stopped slot retention in both profiles and latencies. Active/successor descriptor separation still depends on live descriptor ownership. |
 | Valid byte length maps to the matching cell and beat counts, and a published chain is complete. | The publication-shape proof pins valid length and the cell count through final write and publication. The append-order and link-memory proofs give a committed successor value. Remaining premises are chain completeness at queue/dispatch and nonoverlap of simultaneously live cells, including nonfinal link retention. |
 | Every chain is internally distinct. Offered cells are disjoint from the active unretired suffix. Retired prefixes can be reused. Active and successor are the sole reader roles. | The required bridge is the symbolic physical-cell lifecycle through RX, queue, bound slots and cleanup. The pool lemmas allow old-free reuse and exclude return-edge reuse when returns come from distinct old owners. The earliest allowable reuse is the following edge, even when the old descriptor is still bound. |
 | A nonfinal lookup returns the committed next address. A grant may occur on any eligible lane opportunity and cannot consume a full old slot array. | The local link proof compares both actual read ports with the last accepted append. Live-generation retention is still open. The configured read-service and due-route proofs project the actual arbiter into a sequence of per-egress issue opportunities and preserve due egress/slot identity. No fairness or grant progress is needed for safety. |
@@ -560,7 +560,7 @@ addresses because its isolated setup materializes exactly the entire pool
 before the checked overlap, with no allocation bypass and no old return.
 [Staging artifacts](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52501626873)
 
-## TX caller window and payload abstraction
+## TX caller window, queue metadata and payload abstraction
 
 The actual scheduler permits a binding only while running, with an empty
 successor and at most sixteen old unaccepted beats whenever an active
@@ -589,8 +589,27 @@ successor at step 33. The 128-byte neighbor legally bound at step 32. A
 separate overlay gated presentation on one payload bit for 60-byte frames.
 It failed the intended paired valid assertion at step 19 in small L1.
 The 64-byte neighbor passed with different payload and tag at step 19.
-Both clean controls passed. The hosted confirmation is scoped to these
-caller premises and their mutation controls.
+Both clean controls passed. The two safety properties passed with legal
+schedulers across both profiles and latencies. Both small latencies
+qualified the window and field mutations. The window failure remained at
+step 33. The field failure and legal neighbor moved from step 19 at L1 to
+step 20 at L2, matching the additional RAM delay.
+[Hosted TX premises](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52503814180)
+
+The earlier small FP-QUEUE/FP-ORDER proof preserves every metadata bit
+from a published old generation to its selected head and binding. The
+qualified merge `3e75d9e` and candidate `93aa7e8` match on all 26 declared
+and transitively resolved proof inputs. `MEM_RD_LATENCY` appears in the
+queue dependencies only as a declared parameter and validity check. The
+same queue behavior applies at both memory latencies. The original merged
+workflow records a passed queue qualification job and the checked-in
+report describes the reset base and four preservation partitions. Its
+older raw artifacts are unavailable. Publication shape is already proved
+at the actual ingress queue boundary. The old caller premise of a fresh
+descriptor outside every live queue remains open. The smallest next step
+is to relate that descriptor's RX or pending-publication owner to the
+existing queue model's old membership and prove the atomic transfer.
+[Merged queue qualification](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/47672686051)
 
 ## Scalar admission classification
 
@@ -614,4 +633,35 @@ calculation separately and check one symbolic queue and mask against the
 stored products. The hosted scope checks fixed scalar classification on
 both profiles and dynamic classification on small. Dynamic primary and
 the primary independent masked-total and selected-transition obligations
-remain open.
+remain open. The hosted fixed scalar partitions passed in both profiles
+and latencies. Both small dynamic partitions, both exact-equality mutants,
+their clean controls and their legal neighbors passed at their recorded
+scopes. The intended mutant failures and neighbor covers occurred at
+step 2 at each small latency.
+[Hosted admission comparators](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52503814198)
+
+## Primary descriptor-pool partition
+
+The primary proof removes the full population operator from the induction.
+For each rank it proves that valid means the remaining old-free set is
+nonempty and that the selection is a member. For an arbitrary descriptor it
+proves that the next rank removes exactly the previous selection, and that
+its own bitmap update removes accepted old ranks and installs old-owned
+returns. The stored count follows its own rank and return deltas. Thus
+each rank removes one distinct member until the set is empty. Given no
+more commits than pre-edge free descriptors and distinct old-owned returns,
+the exact population follows by induction from the all-free reset. Both
+sets are disjoint, and the integer result stays in 0..N_DESC, so modular
+counter storage preserves the mathematical count.
+
+Small uses the earlier direct population proof. The local primary L1
+partition passed depth-five Bitwuzla induction. It reached simultaneous
+allocation and every return lane at step 4 and next-edge descriptor reuse
+at step 4. A disposable overlay dropped the bitmap update for an even
+return while still incrementing the count. It failed only the symbolic-bit
+transition at step 4. The clean control and odd-address neighbor passed,
+and the neighbor covered return, concurrent allocation and reuse. The
+composed admission proof supplies the commit count relative to the old
+advertised count. Actual distinct old-owned returns still owe the shared
+ownership invariant. The hosted primary partition is scoped to the new
+proof and controls.

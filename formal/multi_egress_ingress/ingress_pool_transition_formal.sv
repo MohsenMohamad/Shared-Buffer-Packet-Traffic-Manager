@@ -59,6 +59,7 @@ module ingress_pool_delta_check #(
 endmodule
 
 module ingress_descriptor_population_formal #(
+    parameter int CHECK_GROUP = 35,
 `include "tm_multi_parameters.svh"
 `define TM_MULTI_ANSI_TYPES
 `include "tm_multi_types.svh"
@@ -67,7 +68,8 @@ module ingress_descriptor_population_formal #(
     input logic clk, rst_n, ready,
     input logic [N_RX-1:0] reserve_commit,
     input logic [N_TX:0] return_present,
-    input desc_id_t [N_TX:0] return_desc
+    input desc_id_t [N_TX:0] return_desc,
+    input desc_id_t tracked_descriptor
 );
     logic [N_RX-1:0] rank_valid;
     desc_id_t [N_RX-1:0] rank_id;
@@ -87,17 +89,21 @@ module ingress_descriptor_population_formal #(
         if (!history)
             assume (!rst_n);
         if (history && rst_n) begin
-            a_descriptor_bitmap_population: assert (free_count == desc_count_t'($countones(old_free)));
+            if (CHECK_GROUP == 35)
+                a_descriptor_bitmap_population: assert (free_count == desc_count_t'($countones(old_free)));
             for (int rank = 0; rank < N_RX; rank++)
                 if (rank_valid[rank])
                     selected[rank_id[rank]] = 1;
             if (ready) begin
                 // The composed caller must discharge these old-ownership
                 // preconditions. They are independent of advertised free_count.
-                assume ($countones(reserve_commit) <= $countones(old_free));
+                if (CHECK_GROUP == 35)
+                    assume ($countones(reserve_commit) <= $countones(old_free));
                 for (int lane = 0; lane <= N_TX; lane++) begin
                     if (return_present[lane]) begin
                         assume (!old_free[return_desc[lane]] && !returned[return_desc[lane]]);
+                        if (CHECK_GROUP == 98)
+                            assume (return_desc[lane][0]);
                         returned[return_desc[lane]] = 1;
                     end
                 end
@@ -110,13 +116,61 @@ module ingress_descriptor_population_formal #(
     end
     for (genvar rank = 0; rank < N_RX; rank++) begin : g_rank_contract
         always @(posedge clk) if (history && rst_n) begin
-            a_descriptor_rank_valid_for_bitmap: assert (rank_valid[rank] == (rank < $countones(old_free)));
+            if (CHECK_GROUP == 35)
+                a_descriptor_rank_valid_for_bitmap: assert (rank_valid[rank] == (rank < $countones(old_free)));
+            else begin
+                a_rank_availability_matches_remaining_set: assert (rank_valid[rank] == (|dut.rank_bits[rank]));
+                a_rank_consumes_a_remaining_descriptor: assert (!rank_valid[rank] || dut.rank_bits[rank][rank_id[rank]]);
+            end
             a_descriptor_rank_old_free: assert (!rank_valid[rank] || old_free[rank_id[rank]]);
         end
         for (genvar prior = 0; prior < rank; prior++) begin : g_prior
             always @(posedge clk) if (history && rst_n)
                 a_descriptor_ranks_unique: assert (!rank_valid[rank] || !rank_valid[prior] ||
                                                    rank_id[prior] != rank_id[rank]);
+        end
+    end
+
+    if (CHECK_GROUP inside {97, 98}) begin : g_partitioned_population
+        logic expected_bit;
+        desc_count_t expected_count;
+        logic allocated, returned;
+
+        always_comb begin
+            allocated = 0;
+            returned = 0;
+            for (int rank = 0; rank < N_RX; rank++)
+                allocated |= rank < $countones(reserve_commit) && rank_valid[rank] &&
+                    rank_id[rank] == tracked_descriptor;
+            for (int lane = 0; lane <= N_TX; lane++)
+                returned |= return_present[lane] && return_desc[lane] == tracked_descriptor;
+        end
+
+        always @(posedge clk) begin
+            if (history)
+                assume ($stable(tracked_descriptor));
+            if (history && rst_n) begin
+                a_descriptor_symbolic_bit_transition: assert (old_free[tracked_descriptor] == expected_bit);
+                a_descriptor_count_delta: assert (free_count == expected_count);
+                if ($past(rst_n))
+                    c_descriptor_reusable_after_return: cover (ready && allocated && $past(ready && returned));
+            end
+            expected_bit <= !rst_n || (ready && returned) ||
+                (old_free[tracked_descriptor] && !(ready && allocated));
+            expected_count <= !rst_n ? desc_count_t'(N_DESC) : free_count +
+                desc_count_t'(ready ? $countones(return_present) : 0) -
+                desc_count_t'(ready ? $countones(reserve_commit) : 0);
+        end
+
+        for (genvar rank = 0; rank < N_RX; rank++) begin : g_removal
+            always @(posedge clk) if (history && rst_n) begin
+                if (rank == 0)
+                    a_rank_starts_at_old_free: assert (dut.rank_bits[rank][tracked_descriptor] == old_free[tracked_descriptor]);
+                else
+                    a_rank_subtracts_previous_selection: assert (dut.rank_bits[rank][tracked_descriptor] ==
+                        (dut.rank_bits[rank-1][tracked_descriptor] &&
+                         !(rank_valid[rank-1] && rank_id[rank-1] == tracked_descriptor)));
+            end
         end
     end
 endmodule

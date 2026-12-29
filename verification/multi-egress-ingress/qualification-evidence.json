@@ -8407,7 +8407,7 @@
     "blockers": [
       "318 unexplained native points per primary latency and 107 per small latency. Composed stage availability and remaining expressions and directions still need checked evidence.",
       "Directed physical staging geometry, descending links, port overlap, admission, reset and disposition witnesses passed. Reachability of composed full staging and the small full status ring remains open.",
-      "Full composed FP-ALLOC, FP-DESC, FP-CREDIT and FP-TX remain open. Connect queue shape to TX binding, and follow distinct current cell generations through cleanup and TX return for mandatory FMT-06.",
+      "Full composed FP-ALLOC, FP-DESC, FP-CREDIT and FP-TX remain open. Establish fresh queued generations, actual old-owned returns and integer conservation. FMT-06 needs live link generation and exactly-once ordered traversal.",
       "The post-freeze shaping expectations trace to the public contract and merged independent scheduler model. Exact designer-search content is unavailable, and the procedural deviation awaits explicit maintainer acceptance."
     ],
     "directed_obligations": "OPEN"
@@ -12148,5 +12148,253 @@
     },
     "status": "PASS in all four profile/latency pairs",
     "scope": "Unique mask at the old cursor and grant batch within encoded old descriptor and unreserved-cell supply, with both admission policies. The legal range and exact bitmap/physical owner relation remain in composition."
+  },
+  "admission_scalar_comparators": {
+    "run": 52503814198,
+    "configuration_artifacts": {
+      "18137850903": {
+        "sha256": "8fe5a49a7905114d3d2f81ae47db0eb390c4b720b14442b33e04256887e1c2b8",
+        "dv_revision": "35be7cca00d0dd7a5163bf15521f50394e81075c",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "ac7818483736530c684fcb160761aa028f146600",
+        "passing_cases": {
+          "formal-fixed-scalar-classifier-prove-primary-l2": "tm20-6782d242c59b"
+        },
+        "observations": []
+      },
+      "18137456476": {
+        "sha256": "ebdbdc0029b77b9885e26cb3c9044b6b263338ad622cedb25293f9a3542e4275",
+        "dv_revision": "35be7cca00d0dd7a5163bf15521f50394e81075c",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "ac7818483736530c684fcb160761aa028f146600",
+        "passing_cases": {
+          "formal-fixed-scalar-classifier-prove-primary-l1": "tm20-2f1a34a06814"
+        },
+        "observations": []
+      },
+      "18136997498": {
+        "sha256": "e910b875d716b3118e90f0591c1aeb80963603a1419f3f41b71460b80bf2ac08",
+        "dv_revision": "35be7cca00d0dd7a5163bf15521f50394e81075c",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "ac7818483736530c684fcb160761aa028f146600",
+        "passing_cases": {
+          "formal-dynamic-floor-comparator-prove-small-l2": "tm20-476bff57f2b8",
+          "formal-dynamic-floor-witness-bmc-small-l2": "tm20-770a1a2d737d",
+          "formal-dynamic-floor-witness-bmc-small-l2-dynamic-rejects-equality": "tm20-770a1a2d737d",
+          "formal-dynamic-floor-witness-bmc-small-l2-dynamic-rejects-equality-neighbor": "tm20-770a1a2d737d",
+          "formal-dynamic-floor-witness-bmc-small-l2-dynamic-rejects-equality-neighbor-cover": "tm20-770a1a2d737d",
+          "formal-fixed-scalar-witness-bmc-small-l2": "tm20-7744a4be9326",
+          "formal-fixed-scalar-witness-bmc-small-l2-fixed-rejects-equality": "tm20-7744a4be9326",
+          "formal-fixed-scalar-witness-bmc-small-l2-fixed-rejects-equality-neighbor": "tm20-7744a4be9326",
+          "formal-fixed-scalar-witness-bmc-small-l2-fixed-rejects-equality-neighbor-cover": "tm20-7744a4be9326",
+          "formal-fixed-scalar-classifier-prove-small-l2": "tm20-9da4db59712d"
+        },
+        "observations": [
+          [
+            "formal-dynamic-floor-witness-bmc-small-l2-dynamic-rejects-equality",
+            "a_dynamic_cost_matches_floor",
+            2
+          ],
+          [
+            "formal-dynamic-floor-witness-bmc-small-l2-dynamic-rejects-equality-neighbor-cover",
+            "c_two_grants_use_dynamic_floor",
+            2
+          ],
+          [
+            "formal-fixed-scalar-witness-bmc-small-l2-fixed-rejects-equality",
+            "a_fixed_scalar_rejection_order",
+            2
+          ],
+          [
+            "formal-fixed-scalar-witness-bmc-small-l2-fixed-rejects-equality-neighbor-cover",
+            "c_fixed_scalar_neighbor_consumes_credit",
+            2
+          ]
+        ]
+      },
+      "18135929838": {
+        "sha256": "786a6cc5aaf0b234b774a32b34c0ff019e4e84c54393e5afc04444a2e6e57ed7",
+        "dv_revision": "35be7cca00d0dd7a5163bf15521f50394e81075c",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "ac7818483736530c684fcb160761aa028f146600",
+        "passing_cases": {
+          "formal-fixed-scalar-witness-bmc-small-l1": "tm20-53e7b33bfea4",
+          "formal-fixed-scalar-witness-bmc-small-l1-fixed-rejects-equality": "tm20-53e7b33bfea4",
+          "formal-fixed-scalar-witness-bmc-small-l1-fixed-rejects-equality-neighbor": "tm20-53e7b33bfea4",
+          "formal-fixed-scalar-witness-bmc-small-l1-fixed-rejects-equality-neighbor-cover": "tm20-53e7b33bfea4",
+          "formal-fixed-scalar-classifier-prove-small-l1": "tm20-55a6b2acfa22",
+          "formal-dynamic-floor-witness-bmc-small-l1": "tm20-5643859e1f2b",
+          "formal-dynamic-floor-witness-bmc-small-l1-dynamic-rejects-equality": "tm20-5643859e1f2b",
+          "formal-dynamic-floor-witness-bmc-small-l1-dynamic-rejects-equality-neighbor": "tm20-5643859e1f2b",
+          "formal-dynamic-floor-witness-bmc-small-l1-dynamic-rejects-equality-neighbor-cover": "tm20-5643859e1f2b",
+          "formal-dynamic-floor-comparator-prove-small-l1": "tm20-f2f13ceaa816"
+        },
+        "observations": [
+          [
+            "formal-fixed-scalar-witness-bmc-small-l1-fixed-rejects-equality",
+            "a_fixed_scalar_rejection_order",
+            2
+          ],
+          [
+            "formal-fixed-scalar-witness-bmc-small-l1-fixed-rejects-equality-neighbor-cover",
+            "c_fixed_scalar_neighbor_consumes_credit",
+            2
+          ],
+          [
+            "formal-dynamic-floor-witness-bmc-small-l1-dynamic-rejects-equality",
+            "a_dynamic_cost_matches_floor",
+            2
+          ],
+          [
+            "formal-dynamic-floor-witness-bmc-small-l1-dynamic-rejects-equality-neighbor-cover",
+            "c_two_grants_use_dynamic_floor",
+            2
+          ]
+        ]
+      }
+    }
+  },
+  "tx_caller_projections": {
+    "run": 52503814180,
+    "configuration_artifacts": {
+      "18137980694": {
+        "sha256": "448add0403004f715d5e59033bd13a2b701781a770083edc040587be82c3af21",
+        "dv_revision": "35be7cca00d0dd7a5163bf15521f50394e81075c",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "ac7818483736530c684fcb160761aa028f146600",
+        "passing_cases": {
+          "formal-tx-binding-window-prove-primary-l2": "tm20-bf00aea4a6c7",
+          "formal-tx-field-projection-prove-primary-l2": "tm20-c459fe77eb7d"
+        },
+        "observations": []
+      },
+      "18137801885": {
+        "sha256": "7dd1ce4a6cc46076043b9802d6cad2ae45b2dba8db71b84e5ede86a3689cd1df",
+        "dv_revision": "35be7cca00d0dd7a5163bf15521f50394e81075c",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "ac7818483736530c684fcb160761aa028f146600",
+        "passing_cases": {
+          "formal-tx-binding-window-prove-primary-l1": "tm20-29512bdce3e0",
+          "formal-tx-field-projection-prove-primary-l1": "tm20-61eccd7059e6"
+        },
+        "observations": []
+      },
+      "18137253179": {
+        "sha256": "b1dbdc90927d8bc96d319689cd637d716d9e86d8d87ec113d05ccaf9530c9011",
+        "dv_revision": "35be7cca00d0dd7a5163bf15521f50394e81075c",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "ac7818483736530c684fcb160761aa028f146600",
+        "passing_cases": {
+          "formal-tx-field-projection-witness-bmc-small-l2": "tm20-5dea7a905ff3",
+          "formal-tx-field-projection-witness-bmc-small-l2-payload-gates-tx-presentation": "tm20-5dea7a905ff3",
+          "formal-tx-field-projection-witness-bmc-small-l2-payload-gates-tx-presentation-neighbor": "tm20-5dea7a905ff3",
+          "formal-tx-field-projection-witness-bmc-small-l2-payload-gates-tx-presentation-neighbor-cover": "tm20-5dea7a905ff3",
+          "formal-tx-binding-window-prove-small-l2": "tm20-607796aaaf90",
+          "formal-tx-binding-window-witness-bmc-small-l2": "tm20-77800b6ebd7c",
+          "formal-tx-binding-window-witness-bmc-small-l2-early-tx-binding-window": "tm20-77800b6ebd7c",
+          "formal-tx-binding-window-witness-bmc-small-l2-early-tx-binding-window-neighbor": "tm20-77800b6ebd7c",
+          "formal-tx-binding-window-witness-bmc-small-l2-early-tx-binding-window-neighbor-cover": "tm20-77800b6ebd7c",
+          "formal-tx-field-projection-prove-small-l2": "tm20-f946ee600f08"
+        },
+        "observations": [
+          [
+            "formal-tx-field-projection-witness-bmc-small-l2-payload-gates-tx-presentation",
+            "a_presentation_ignores_payload_and_tags",
+            20
+          ],
+          [
+            "formal-tx-field-projection-witness-bmc-small-l2-payload-gates-tx-presentation-neighbor-cover",
+            "c_payload_differs_on_live_offer",
+            20
+          ],
+          [
+            "formal-tx-binding-window-witness-bmc-small-l2-early-tx-binding-window",
+            "a_binding_uses_legal_window",
+            33
+          ],
+          [
+            "formal-tx-binding-window-witness-bmc-small-l2-early-tx-binding-window-neighbor-cover",
+            "c_successor_binds_at_threshold",
+            32
+          ]
+        ]
+      },
+      "18136143941": {
+        "sha256": "e5dbafbf3e7964bf96b83500af9cab7d1a4e3588dd655e4572ca474b10c0472e",
+        "dv_revision": "35be7cca00d0dd7a5163bf15521f50394e81075c",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "ac7818483736530c684fcb160761aa028f146600",
+        "passing_cases": {
+          "formal-tx-field-projection-prove-small-l1": "tm20-01dc36bd24d4",
+          "formal-tx-field-projection-witness-bmc-small-l1": "tm20-2c3fbd2169b3",
+          "formal-tx-field-projection-witness-bmc-small-l1-payload-gates-tx-presentation": "tm20-2c3fbd2169b3",
+          "formal-tx-field-projection-witness-bmc-small-l1-payload-gates-tx-presentation-neighbor": "tm20-2c3fbd2169b3",
+          "formal-tx-field-projection-witness-bmc-small-l1-payload-gates-tx-presentation-neighbor-cover": "tm20-2c3fbd2169b3",
+          "formal-tx-binding-window-prove-small-l1": "tm20-80734184d525",
+          "formal-tx-binding-window-witness-bmc-small-l1": "tm20-f23f9a9d4979",
+          "formal-tx-binding-window-witness-bmc-small-l1-early-tx-binding-window": "tm20-f23f9a9d4979",
+          "formal-tx-binding-window-witness-bmc-small-l1-early-tx-binding-window-neighbor": "tm20-f23f9a9d4979",
+          "formal-tx-binding-window-witness-bmc-small-l1-early-tx-binding-window-neighbor-cover": "tm20-f23f9a9d4979"
+        },
+        "observations": [
+          [
+            "formal-tx-field-projection-witness-bmc-small-l1-payload-gates-tx-presentation",
+            "a_presentation_ignores_payload_and_tags",
+            19
+          ],
+          [
+            "formal-tx-field-projection-witness-bmc-small-l1-payload-gates-tx-presentation-neighbor-cover",
+            "c_payload_differs_on_live_offer",
+            19
+          ],
+          [
+            "formal-tx-binding-window-witness-bmc-small-l1-early-tx-binding-window",
+            "a_binding_uses_legal_window",
+            33
+          ],
+          [
+            "formal-tx-binding-window-witness-bmc-small-l1-early-tx-binding-window-neighbor-cover",
+            "c_successor_binds_at_threshold",
+            32
+          ]
+        ]
+      }
+    }
+  },
+  "queue_proof_applicability": {
+    "qualified_merge": "3e75d9e114c30c2a44ea2620b44a0482aa11858f",
+    "qualified_merge_run": 47672686051,
+    "scope": "Small FP-QUEUE and FP-ORDER, including all 45 metadata bits. MEM_RD_LATENCY is validation-only in this actual queue module. Scope applies to both composed small latencies once caller ownership is discharged.",
+    "sources": {
+      "rtl/include/multi_egress/tm_multi_fixed.sv": "0548bc76611914dca6f94c678c8d9388971341aabc2e56b3c24e3ba486bdce35",
+      "rtl/multi_egress/tm_queue_pkg.sv": "b2c1d55a1d289a52990699268eea0be6b3dedea64d62122e3f3b2fee9e717cf2",
+      "rtl/multi_egress/tm_queue_merge.sv": "c8c9c270708130216da530361c2b68f5f96b7cf18604d4ce7d82eb6dd2fc92df",
+      "rtl/multi_egress/tm_queue_links.sv": "d344bc2f778b7d83bdf04836e068c248891f757748251b81e25169762c416bae",
+      "rtl/multi_egress/tm_queue_head_cache.sv": "79ef1705fde34d2210518a90c8768ca109e459c9438248799a2839bc5149d6eb",
+      "rtl/multi_egress/tm_queues.sv": "a6341755407cfd04222c72991e12304676202a840936d24977f00ab5fbc05776",
+      "dv/multi_egress_queues/queue_types.sv": "6b2a8de4fd2ddd455e1be852a50bc48361bcddfba4c28eb58560ce36a43996d4",
+      "formal/multi_egress_queues/queue_production_formal.sv": "89bf4b59c48d304540d6bd6653f59be7ca2cedcda0f084e1ed05095fed2e27ce",
+      "rtl/include/multi_egress/tm_multi_types.svh": "0f2e00c41b14c1c8db6d602f4a2d29486b3332b4e8dc5acb6328b8335295bfd5",
+      "dv/multi_egress_queues/queue_model.svh": "2aa97aebe7c1625b11dde65eaef3df1d47f32c20251dccc5a1ffd2614514e43c",
+      "dv/multi_egress_queues/queue_monitor.svh": "223995de8d9d1f58f5c5a0b7cd0a9a285af230abfb32763653815e1fb467bce2",
+      "dv/multi_egress_queues/queue_scoreboard.svh": "d550369e487fda38722ea6bd5b6ad3a57a2404f4cc906c98eceaddb707446b2a",
+      "dv/multi_egress_queues/queue_coverage.svh": "0983dc4cd4e25ef541ef28503e3b92d71436fc85f8a07fe73633fcf0c4383e96",
+      "dv/multi_egress_queues/queue_driver.svh": "f9ce8ca39d1a9abfdcc589f168d3eb4f8827840a55f96131a32d52490aeff7c2",
+      "dv/multi_egress_queues/queue_witnesses.svh": "acce955b299e1b2925a89e543a46096b2a19f64420c7098f73138d1a505e34eb",
+      "dv/multi_egress_queues/queue_random.svh": "f3f1c6ab80a1306313ed124b2b515ea228611964a5faefdcba4fe42786af0df3",
+      "dv/multi_egress_queues/queue_fixture_events.svh": "c419e5f321aafe58bc675b1125d1a4edf9a963f7ec2bf60c2fcb5adf2355bb77",
+      "rtl/include/multi_egress/tm_multi_parameters.svh": "b80e1f00dc60008dcb4a4384367b3f07ab394068636adedae0a129482f9af869",
+      "rtl/include/multi_egress/tm_multi_validate.svh": "a6945872bff737ff645f7bdb534796c96d7d81753c6ac43ad93c2060c81503cc",
+      "dv/multi_egress_queues/queue_production_witnesses.svh": "2e2214fdcfc28c6b9de2bbc2862cee5c6963df42b297eca2dab00472b2cd3fb6",
+      "dv/multi_egress_queues/queue_compact_boundary.svh": "0e8cb221890355992ddd79cfb58ccad061127c8d18c9b8efac15780aeb46dc52",
+      "rtl/include/multi_egress/tm_multi_queue_types.svh": "a32bbbd7298361dc291577bc20ca67ec54a4611bf49b8058f845b07642007a20",
+      "dv/multi_egress_queues/queue_compact_types.svh": "a0b7e3dfce55f3377572c9e9735d4c2f1e3a33b460fae5b240852934ad002712",
+      "dv/multi_egress_queues/queue_compact_fixture.svh": "1b7001bef9bdac34c1b08adb4eea877d34429c0c3aa1b8f7013feffb41329c60",
+      "dv/multi_egress_queues/queue_compact_ledger.svh": "4c20d49c158b9c0c69de9cc1fea82cef40e70f670bc8ce8e5e9fb3108d4243a5",
+      "dv/multi_egress_queues/queue_compact_scoreboard.svh": "4bcc179ff4af175c6f963d48cd5e7db9fb080f3c86af8b8789c417776863adf6",
+      "dv/multi_egress_queues/queue_compact_witnesses.svh": "4113a82330c015ea3aecdec6cd20beeabf02d5671c37127b45f24f3e83076d25"
+    },
+    "caller_open": "A publication owns a fresh descriptor generation absent from every old queue. The candidate proves legal publication shape and live ingress ownership; the cross-owner uniqueness bridge still owes this premise.",
+    "archived_execution": "The recorded merged qualification and workflow job passed. The original case artifacts are unavailable from the run artifact list."
   }
 }

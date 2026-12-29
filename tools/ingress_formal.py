@@ -81,6 +81,8 @@ PROPERTY_GROUP = {
     'tx-field-projection-neighbor': 94,
     'fixed-scalar-witness': 95,
     'fixed-scalar-neighbor': 96,
+    'descriptor-population-partition': 97,
+    'descriptor-population-partition-neighbor': 98,
 }
 TOP = 'ingress_production_formal'
 HARNESS = f'formal/multi_egress_ingress/{TOP}.sv'
@@ -99,6 +101,8 @@ def run_formal(run, args, combined, identity, source_set, profiles, latencies):
     sources = [file for file in declarations['sources'] if file.startswith('rtl/')]
     top = {'pool-credit-transitions': POOL_TOP,
            'descriptor-pool-population': DESCRIPTOR_POOL_TOP,
+           'descriptor-population-partition': DESCRIPTOR_POOL_TOP,
+           'descriptor-population-partition-neighbor': DESCRIPTOR_POOL_TOP,
            'cell-pool-population': CELL_POOL_TOP,
            'cell-pool-population-neighbor': CELL_POOL_TOP,
            'stage-service-bound': STAGE_BOUND_TOP,
@@ -187,7 +191,7 @@ def formal_case(run, args, combined, sources, dependencies, includes, engine,
         parameters['mutation'] = {**mutation, 'sha256': sha(replacement), 'source': str(replacement)}
     script = ' '.join([*(f'-I{combined / path}' for path in includes), *map(str, effective)])
     group = (f'-GCHECK_GROUP={PROPERTY_GROUP[args.property_group]} '
-             if top in (TOP, ADMISSION_TOP, CELL_POOL_TOP) else '')
+             if top in (TOP, ADMISSION_TOP, DESCRIPTOR_POOL_TOP, CELL_POOL_TOP) else '')
     config.write_text(f'[options]\nmode {args.formal}\ndepth {args.formal_depth}\ntimeout {args.timeout}\n'
                       f'\n[engines]\n{engine}\n\n[script]\nread_slang --top {top} '
                       f'-GPROFILE={number} -GMEM_RD_LATENCY={latency} '
