@@ -447,6 +447,9 @@ module ingress_production_formal #(
     end
 
     if (CHECK_GROUP inside {75, 76, 77, 78}) begin : g_reserved_transition
+        wire cell_count_t physical_free = dut.pooled.pools.free_cells;
+        wire cell_count_t unreserved_credit = dut.pooled.pools.unreserved;
+        wire cell_count_t pool_reserved = dut.pooled.pools.reserved_free;
         cell_count_t reserved_delta, next_free, next_unreserved;
         always_comb begin
             cell_count_t admitted, retired, reclaimed, released;
@@ -458,8 +461,8 @@ module ingress_production_formal #(
                 if (dut.reserve_commit[rank])
                     admitted += dut.reserve_cells[rank];
             reserved_delta = '0;
-            next_free = free_cells;
-            next_unreserved = unreserved;
+            next_free = physical_free;
+            next_unreserved = unreserved_credit;
             if (dut.pooled.pools.ready) begin
                 reserved_delta = admitted - cell_count_t'(dut.write_accept) + reclaimed - released;
                 next_free += retired + reclaimed - cell_count_t'(dut.write_accept);
@@ -469,15 +472,18 @@ module ingress_production_formal #(
 
         if (CHECK_GROUP == 75) begin : g_counter_steps
             always @(posedge clk) if (history && rst_n) begin
-                a_physical_free_delta: assert (free_cells == ($past(rst_n) ? $past(next_free) : cell_count_t'(N_CELL)));
-                a_unreserved_delta: assert (unreserved == ($past(rst_n) ? $past(next_unreserved) : cell_count_t'(N_CELL)));
+                a_physical_free_delta: assert (physical_free ==
+                    ($past(rst_n) ? $past(next_free) : cell_count_t'(N_CELL)));
+                a_unreserved_delta: assert (unreserved_credit ==
+                    ($past(rst_n) ? $past(next_unreserved) : cell_count_t'(N_CELL)));
+                a_pool_difference: assert (pool_reserved == physical_free - unreserved_credit);
             end
         end else if (CHECK_GROUP inside {77, 78}) begin : g_edges
             always @(posedge clk) if (history && rst_n) begin
                 if ($past(rst_n))
-                    a_reserved_delta: assert (reserved_free == $past(reserved_free + reserved_delta));
+                    a_reserved_delta: assert (pool_reserved == $past(pool_reserved + reserved_delta));
                 else
-                    a_reserved_reset: assert (reserved_free == 0);
+                    a_reserved_reset: assert (pool_reserved == 0);
             end
         end
     end

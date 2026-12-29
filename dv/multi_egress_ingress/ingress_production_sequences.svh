@@ -777,6 +777,66 @@
         endtask
     endclass
 
+    class ingress_reset_pending_grant extends ingress_targeted_workload;
+        function new(string name = "ingress_reset_pending_grant");
+            super.new(name);
+        endfunction
+
+        task body();
+            ingress_ecn_plan plan = new;
+            publication_t old_owner, new_owner;
+            logic [511:0] old_bytes;
+            plan.tag_seed = 16'hb930;
+            plan.payload_seed = 32'h280d718c;
+            begin_targets();
+            sample_edge();
+            send_tail(0, 0, 60, plan, 1, 0, 0);
+            sample_edge();
+            sample_edge();
+            if (!observed.pins.ram_write.present)
+                `uvm_fatal("RESET_PENDING_GRANT", "The old frame never wrote its physical cell")
+            old_bytes = observed.pins.ram_write.data;
+            wait_old_owner(0, plan.tag_seed ^ 16'd1, 0);
+            old_owner = observed.pins.publication;
+            stop_when_drained(96);
+
+            sample_edge();
+            offers[0] = wire_word(60, 0, plan, 1, 0, 0);
+            sample_edge();
+            if (observed.pins.reserve[0].present || observed.settled.capture_depth[0] != 1 ||
+                observed.settled.status_depth[0] != 0 || !observed.next_decision.present ||
+                observed.next_decision.ingress_port != 0 || observed.next_decision.header != offers[0].metadata ||
+                !observed.next_reservation.present || observed.next_reservation.cells != 1 ||
+                observed.next_reservation.descriptor != old_owner.descriptor)
+                `uvm_fatal("RESET_PENDING_GRANT", "The captured header did not present an uncommitted grant")
+            `uvm_info("RESET_PENDING_GRANT", $sformatf("pending_edge=%0d descriptor=%0d cell=%0d tag=%0d",
+                      observed.settled_edge, old_owner.descriptor, old_owner.first_cell, old_owner.tag_value), UVM_LOW)
+
+            offers = '0;
+            drive(0, 0, 1, '0);
+            if (!observed.pins.reset_assertion || observed.pins.rst_n || observed.pins.reserve[0].present ||
+                observed.next_reservation.present || observed.settled.capture_depth[0] != 0 ||
+                observed.settled.status_depth[0] != 0)
+                `uvm_fatal("RESET_PENDING_GRANT", "The asynchronous reset did not cancel the grant before commit")
+            repeat (2)
+                drive(0, 0, 0, '0);
+            drive(1, 0, 0, '0);
+            sample_edge();
+            plan.payload_seed ^= 32'h9b4af10d;
+            send_tail(0, 0, 60, plan, 1, 0, 0);
+            sample_edge();
+            sample_edge();
+            if (!observed.pins.ram_write.present || observed.pins.ram_write.data[479:0] == old_bytes[479:0])
+                `uvm_fatal("RESET_PENDING_GRANT", "The new frame did not replace the old physical bytes")
+            wait_old_owner(0, plan.tag_seed ^ 16'd1, 0);
+            new_owner = observed.pins.publication;
+            if (new_owner.descriptor != old_owner.descriptor || new_owner.first_cell != old_owner.first_cell ||
+                new_owner.tag_value != old_owner.tag_value)
+                `uvm_fatal("RESET_PENDING_GRANT", "The new frame did not reuse the old descriptor, cell and tag")
+            stop_when_drained(96);
+        endtask
+    endclass
+
     class ingress_reset_transport_reuse extends ingress_targeted_workload;
         typedef enum {OUTSTANDING_READ, HELD_FINAL_WITH_SUCCESSOR, UNREAD_DISPOSITION} reset_phase_t;
         virtual ingress_transport_if transport;
@@ -1232,6 +1292,10 @@
             end
             "reset_staging_reuse": begin
                 ingress_reset_staging_reuse seq = new;
+                return seq;
+            end
+            "reset_pending_grant": begin
+                ingress_reset_pending_grant seq = new;
                 return seq;
             end
             "reset_transport_reuse": begin

@@ -338,6 +338,12 @@ class PolicyTests(unittest.TestCase):
         self.assertFalse(selection['ingress_scans'])
         self.assertEqual(len(selection['block_gates']), 12)
 
+        event['inputs']['ingress_observation_run'] = 'reset-pending-grant'
+        grant_reset = plan('workflow_dispatch', event, None, None, ROOT)
+        self.assertTrue(grant_reset['ingress_directed_only'])
+        self.assertEqual(grant_reset['block_gates'], selection['block_gates'])
+        self.assertFalse(grant_reset['ingress_scans'])
+
         event['inputs']['ingress_observation_run'] = 'composition'
         selection = plan('workflow_dispatch', event, None, None, ROOT)
         self.assertTrue(selection['ingress_directed_only'])

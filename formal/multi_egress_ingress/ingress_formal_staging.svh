@@ -79,6 +79,7 @@
         end
 
         if (CHECK_GROUP == 76) begin : g_pool_composition
+            wire cell_count_t pool_reserved = g_reserved_transition.pool_reserved;
             int total_reserved, total_after_edge;
             always_comb begin
                 total_reserved = 0;
@@ -91,13 +92,14 @@
             always @(posedge clk) if (history && rst_n) begin
                 // Subtract the proved F and U recurrences at their common
                 // storage width. Every TX retirement adds one to each count.
-                assume (reserved_free == ($past(rst_n) ?
-                    $past(reserved_free + g_reserved_transition.reserved_delta) : '0));
+                assume (pool_reserved == ($past(rst_n) ?
+                    $past(pool_reserved + g_reserved_transition.reserved_delta) : '0));
                 a_lane_contributions_follow_pool_events: assert (
                     cell_count_t'(total_after_edge - total_reserved) == g_reserved_transition.reserved_delta);
-                a_reserved_matches_lane_contributions: assert (int'(reserved_free) == total_reserved);
+                a_reserved_matches_lane_contributions: assert (int'(pool_reserved) == total_reserved);
+                a_initialized_exposes_reserved_credit: assert (reserved_free == (initialized ? pool_reserved : '0));
                 a_reserved_free_bound: assert (int'(reserved_free) <= MAX_RESERVED_FREE);
-                a_stage_has_reserved_credit: assert (!dut.write_offer || reserved_free != 0);
+                a_stage_has_reserved_credit: assert (!dut.write_offer || pool_reserved != 0);
             end
         end
     end

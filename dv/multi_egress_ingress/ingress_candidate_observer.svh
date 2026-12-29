@@ -199,6 +199,21 @@
         return '{present, has_cell, done, 32'(address), 32'(descriptor), 32'(qid), 32'(released)};
     endfunction
 
+    function automatic decision_t decision_at(int rank);
+        if (decision[rank].present)
+            return '{1, 32'(decision[rank].ingress), decision[rank].metadata,
+                decision[rank].route_valid, 32'(decision[rank].qid), 32'(decision[rank].requested),
+                decision[rank].result, decision[rank].reason};
+        return '0;
+    endfunction
+
+    function automatic reservation_t reservation_at(int rank);
+        if (`TM20_POOLS.reserve_commit[rank])
+            return '{1, 32'(`TM20_POOLS.reserve_qid[rank]),
+                32'(`TM20_POOLS.reserve_cells[rank]), 32'(`TM20_POOLS.grant_desc[rank])};
+        return '0;
+    endfunction
+
     function automatic edge_t sample_ingress();
         edge_t value;
         value = '0;
@@ -225,13 +240,8 @@
             value.status_insert[p] = lane_view[p].status_insert;
             value.status_pop[p] = lane_view[p].status_pop;
             value.status_ready_write[p] = lane_view[p].completion;
-            if (decision[p].present)
-                value.decision[p] = '{1, 32'(decision[p].ingress), decision[p].metadata,
-                    decision[p].route_valid, 32'(decision[p].qid), 32'(decision[p].requested),
-                    decision[p].result, decision[p].reason};
-            if (`TM20_POOLS.reserve_commit[p])
-                value.reserve[p] = '{1, 32'(`TM20_POOLS.reserve_qid[p]),
-                    32'(`TM20_POOLS.reserve_cells[p]), 32'(`TM20_POOLS.grant_desc[p])};
+            value.decision[p] = decision_at(p);
+            value.reserve[p] = reservation_at(p);
             if (value.rank_valid[p])
                 value.rank_id[p] = 8'(`TM20_DATAPATH.rank_id[p]);
             value.staged_remove |= lane_view[p].take_write;
@@ -433,6 +443,9 @@
             transport.pins = tx_pre;
             trace.pins = pre;
             trace.settled = sample_state();
+            // Preview the next decision without adding an event to the edge stream.
+            trace.next_decision = decision_at(0);
+            trace.next_reservation = reservation_at(0);
             trace.settled_edge = edge_number;
             stream.drained = idle;
             trace.rst_n = rst_n;

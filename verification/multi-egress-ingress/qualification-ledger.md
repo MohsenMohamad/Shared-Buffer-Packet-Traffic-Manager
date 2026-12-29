@@ -457,6 +457,12 @@ three partitions. The primary L2 lane claim passed at depth 5, while the
 initial combined difference and composition checks passed their basecases
 and timed out in induction with a 55-second local limit. The counter proof
 now checks each counter separately and composition uses the canceled
-delta directly. The 128-byte empty-abort overrelease mutation failed only
+delta directly. An initial counter split compared the public zeros during
+initialization with the internal reset counts. The corrected proof follows
+the real internal counters and checks public initialization masking
+separately. Primary L2 then passed both counter recurrences. Its composition
+passed the base case through step 4 and reached induction step 3 within
+55 elapsed seconds and 16 solver-process seconds. The scoped runner allows
+180 seconds for this projection check. The 128-byte empty-abort overrelease mutation failed only
 the reserved delta at step 12. The clean control passed, and the 64-byte
 neighbor reached its original one-credit release at step 11.
