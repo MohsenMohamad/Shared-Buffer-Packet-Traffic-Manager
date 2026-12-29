@@ -324,6 +324,9 @@ class PolicyTests(unittest.TestCase):
         stage = plan('workflow_dispatch', {'inputs': dict(inputs, ingress_observation_run='stage-pressure')}, None, None, ROOT)
         self.assertEqual(stage['block_gates'], selection['block_gates'])
         self.assertEqual(stage['ingress_native_archive'], 'stage-pressure')
+        reserved = plan('workflow_dispatch', {'inputs': dict(inputs, ingress_observation_run='reserved-boundary')},
+                        None, None, ROOT)
+        self.assertEqual(reserved['block_gates'], ['ingress-native-small-1', 'ingress-native-small-2'])
         merged_stage = plan('workflow_dispatch', {'inputs': dict(inputs, ingress_observation_run=
             '51048635302:51140730204:52141227741:52143018499:52143822248:52293346577:52300000000')}, None, None, ROOT)
         self.assertEqual(merged_stage['block_gates'], selection['block_gates'])
@@ -338,11 +341,12 @@ class PolicyTests(unittest.TestCase):
         self.assertFalse(selection['ingress_scans'])
         self.assertEqual(len(selection['block_gates']), 12)
 
-        event['inputs']['ingress_observation_run'] = 'reset-pending-grant'
-        grant_reset = plan('workflow_dispatch', event, None, None, ROOT)
-        self.assertTrue(grant_reset['ingress_directed_only'])
-        self.assertEqual(grant_reset['block_gates'], selection['block_gates'])
-        self.assertFalse(grant_reset['ingress_scans'])
+        for focus in ('reset-pending-grant', 'disposition-order'):
+            event['inputs']['ingress_observation_run'] = focus
+            focused = plan('workflow_dispatch', event, None, None, ROOT)
+            self.assertTrue(focused['ingress_directed_only'])
+            self.assertEqual(focused['block_gates'], selection['block_gates'])
+            self.assertFalse(focused['ingress_scans'])
 
         event['inputs']['ingress_observation_run'] = 'composition'
         selection = plan('workflow_dispatch', event, None, None, ROOT)

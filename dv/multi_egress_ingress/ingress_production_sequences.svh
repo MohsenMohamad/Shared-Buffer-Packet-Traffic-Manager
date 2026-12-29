@@ -538,6 +538,72 @@
         endtask
     endclass
 
+    class ingress_disposition_order extends ingress_targeted_workload;
+        function new(string name = "ingress_disposition_order");
+            super.new(name);
+        endfunction
+
+        task epoch(bit delay_older_write);
+            localparam int WATCHED = 1;
+            ingress_ecn_plan plan = new;
+            int unsigned abort_descriptor;
+            plan.tag_seed = 16'h246d;
+            plan.payload_seed = 32'h2bcdf965;
+            begin_targets();
+            sample_edge();
+            for (int beat = 0; beat < 8; beat++) begin
+                if (delay_older_write)
+                    offers[0] = wire_word(60, beat, plan, 2, 0, 0);
+                offers[WATCHED] = wire_word(60, beat, plan, 0, 0, CLASS_COUNT);
+                sample_edge();
+            end
+            offers = '0;
+            offers[WATCHED] = wire_word(60, 0, plan, 1, 0, CLASS_COUNT);
+            offers[WATCHED].beat.last = 1;
+            sample_edge();
+            offers = '0;
+            sample_edge();
+            if (!observed.pins.abort_mark[WATCHED].present || observed.pins.abort_mark[WATCHED].assigned_cells != 0 ||
+                !observed.pins.ram_write.present || observed.pins.write_grant.ingress_port != (delay_older_write ? 0 : WATCHED))
+                `uvm_fatal("DISPOSITION_ORDER", "The younger abort or the planned physical write did not occur")
+            abort_descriptor = observed.pins.abort_mark[WATCHED].descriptor;
+            if (delay_older_write)
+                offers[WATCHED] = wire_word(60, 0, plan, 3, 0, CLASS_COUNT);
+            sample_edge();
+            if (!observed.pins.cleanup.done || observed.pins.cleanup.descriptor != abort_descriptor ||
+                observed.pins.status_pop[WATCHED] || observed.pins.pulse[WATCHED].valid)
+                `uvm_fatal("DISPOSITION_ORDER", "Cleanup missed the older unread disposition")
+
+            if (delay_older_write) begin
+                offers[WATCHED] = wire_word(60, 1, plan, 3, 0, CLASS_COUNT);
+                sample_edge();
+                if (!observed.pins.installed_owner[WATCHED].present ||
+                    observed.pins.installed_owner[WATCHED].descriptor != abort_descriptor ||
+                    observed.pins.status_pop[WATCHED] || observed.pins.pulse[WATCHED].valid ||
+                    !observed.pins.publication.present || observed.pins.publication.ingress_port != WATCHED ||
+                    observed.pins.publication.tag_value != plan.tag_seed)
+                    `uvm_fatal("DISPOSITION_ORDER", "Descriptor reuse did not precede the older disposition")
+                `uvm_info("DISPOSITION_ORDER", $sformatf("reuse_edge=%0d descriptor=%0d older_tag=%0d",
+                          observed.pins.pre_edge, abort_descriptor, plan.tag_seed), UVM_LOW)
+                send_tail(WATCHED, 2, 60, plan, 3, 0, CLASS_COUNT);
+            end else begin
+                if ($countones(observed.pins.status_ready_write[WATCHED]) != 2 ||
+                    !observed.pins.publication.present || observed.pins.publication.ingress_port != WATCHED ||
+                    observed.pins.publication.tag_value != plan.tag_seed)
+                    `uvm_fatal("DISPOSITION_ORDER", "Publication and cleanup did not complete two old records")
+                `uvm_info("DISPOSITION_ORDER", $sformatf("dual_completion_edge=%0d depth=%0d mask=%h",
+                          observed.pins.pre_edge, observed.pins.old.status_depth[WATCHED],
+                          observed.pins.status_ready_write[WATCHED]), UVM_LOW)
+            end
+            stop_when_drained(96);
+        endtask
+
+        task body();
+            epoch(0);
+            epoch(1);
+        endtask
+    endclass
+
     class ingress_admission_arithmetic extends ingress_targeted_workload;
         function new(string name = "ingress_admission_arithmetic");
             super.new(name);
@@ -1191,6 +1257,52 @@
         endtask
     endclass
 
+    class ingress_native_reserved_boundary extends ingress_targeted_workload;
+        function new(string name = "ingress_native_reserved_boundary");
+            super.new(name);
+        endfunction
+
+        task body();
+            localparam int THRESHOLD = 8;
+            ingress_ecn_plan plan = new;
+            plan.tag_seed = 16'hc724;
+            plan.payload_seed = 32'h2894c7ed;
+            if (ports != 2 || max_frame != 192)
+                `uvm_fatal("NATIVE_RESERVED_BOUNDARY", "The eight-credit schedule requires the small profile")
+            begin_targets();
+            sample_edge();
+            for (int beat = 0; beat < 9; beat++) begin
+                for (int p = 0; p < ports; p++)
+                    offers[p] = wire_word(65, beat, plan, p, 0, p * CLASS_COUNT);
+                sample_edge();
+            end
+            for (int beat = 0; beat < 24; beat++) begin
+                for (int p = 0; p < ports; p++)
+                    offers[p] = wire_word(192, beat, plan, ports + p, 0, p * CLASS_COUNT);
+                sample_edge();
+                if (beat == 1) begin
+                    if (!observed.pins.ram_write.present || observed.pins.old.pool.reserved_free != 3 ||
+                        !observed.pins.reserve[0].present || observed.pins.reserve[0].cells != 3 ||
+                        !observed.pins.reserve[1].present || observed.pins.reserve[1].cells != 3 ||
+                        observed.settled.pool.reserved_free != THRESHOLD)
+                        `uvm_fatal("NATIVE_RESERVED_BOUNDARY", "The overlapping grants did not raise reserved free to eight")
+                    `uvm_info("NATIVE_RESERVED_BOUNDARY", $sformatf("edge=%0d reserved=3->%0d",
+                              observed.pins.pre_edge, observed.settled.pool.reserved_free), UVM_LOW)
+                end
+                if (beat == 2) begin
+                    if (!observed.pins.ram_write.present || observed.pins.old.pool.reserved_free != THRESHOLD ||
+                        observed.settled.pool.reserved_free != THRESHOLD - 1)
+                        `uvm_fatal("NATIVE_RESERVED_BOUNDARY", "The next old write did not lower reserved free to seven")
+                    `uvm_info("NATIVE_RESERVED_BOUNDARY", $sformatf("edge=%0d reserved=%0d->%0d",
+                              observed.pins.pre_edge, observed.pins.old.pool.reserved_free,
+                              observed.settled.pool.reserved_free), UVM_LOW)
+                end
+            end
+            offers = '0;
+            stop_when_drained(128);
+        endtask
+    endclass
+
     class ingress_native_credit_pressure extends ingress_targeted_workload;
         function new(string name = "ingress_native_credit_pressure");
             super.new(name);
@@ -1250,6 +1362,10 @@
                 ingress_native_stage_pressure seq = new;
                 return seq;
             end
+            "native_reserved_boundary": begin
+                ingress_native_reserved_boundary seq = new;
+                return seq;
+            end
             "native_credit_pressure", "native_threshold_pressure": begin
                 ingress_native_credit_pressure seq = new;
                 return seq;
@@ -1296,6 +1412,10 @@
             end
             "reset_pending_grant": begin
                 ingress_reset_pending_grant seq = new;
+                return seq;
+            end
+            "disposition_order": begin
+                ingress_disposition_order seq = new;
                 return seq;
             end
             "reset_transport_reuse": begin

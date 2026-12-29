@@ -44,7 +44,9 @@ NATIVE_CREDIT_PRESSURE = 'native_credit_pressure'
 NATIVE_DIRECTED = 'native_directed_witnesses'
 NATIVE_THRESHOLD = 'native_threshold_pressure'
 NATIVE_STAGE_PRESSURE = 'native_stage_pressure'
-CLOSURE_DIRECTED_CASES = ('status_depth_pressure', 'format_lifetime', 'status_full_pressure', 'reset_staging_reuse')
+NATIVE_RESERVED_BOUNDARY = 'native_reserved_boundary'
+CLOSURE_DIRECTED_CASES = ('status_depth_pressure', 'format_lifetime', 'status_full_pressure',
+                         'reset_staging_reuse', 'disposition_order')
 RESET_PENDING_GRANT = 'reset_pending_grant'
 ABORT_CELL_REUSE = 'abort_cell_reuse'
 RESET_TRANSPORT_REUSE = 'reset_transport_reuse'
@@ -328,7 +330,7 @@ def cases(args, registry, boundary, profile):
                          *COMPOSITION_DIRECTED_CASES, 'format_reset', 'format_turnover', 'status_double_completion',
                          ABORT_CELL_REUSE, RESET_TRANSPORT_REUSE, RESET_PENDING_GRANT,
                          NATIVE_CONFIGURATION, NATIVE_CREDIT_PRESSURE,
-                         NATIVE_THRESHOLD, NATIVE_STAGE_PRESSURE):
+                         NATIVE_THRESHOLD, NATIVE_STAGE_PRESSURE, NATIVE_RESERVED_BOUNDARY):
         yield args.workload, 17, 1, False
         return
     if args.workload in TARGETED_CASES:
@@ -376,6 +378,8 @@ def cases(args, registry, boundary, profile):
             yield NATIVE_STAGE_PRESSURE, 17, 1, False
             if profile == 'primary':
                 yield NATIVE_THRESHOLD, 17, 1, False
+            else:
+                yield NATIVE_RESERVED_BOUNDARY, 17, 1, False
 
 
 def simulation_partitions(workloads, registry):
@@ -491,7 +495,8 @@ def main(argv=None):
     parser.add_argument('--workload', choices=[*registry['workloads'], *DIRECTED_CASES, *MUTATION_NEIGHBORS,
                                                *CLOSURE_DIRECTED_CASES,
                                                *TARGETED_CASES, *COMPOSITION_DIRECTED_CASES, NATIVE_CONFIGURATION,
-                                               NATIVE_CREDIT_PRESSURE, NATIVE_DIRECTED, NATIVE_THRESHOLD, NATIVE_STAGE_PRESSURE,
+                                               NATIVE_CREDIT_PRESSURE, NATIVE_DIRECTED, NATIVE_THRESHOLD,
+                                               NATIVE_STAGE_PRESSURE, NATIVE_RESERVED_BOUNDARY,
                                                'qualification_witnesses', 'composition_witnesses', 'format_reset',
                                                'format_turnover', 'status_double_completion', ABORT_CELL_REUSE,
                                                RESET_TRANSPORT_REUSE, RESET_PENDING_GRANT,
@@ -540,11 +545,14 @@ def main(argv=None):
         return 64
     if args.workload == NATIVE_CONFIGURATION and (args.boundary not in long_run['boundaries'] or args.seed):
         parser.error('The native configuration sweep uses a composed boundary and the registered seed')
-    if (args.workload in (NATIVE_CREDIT_PRESSURE, NATIVE_DIRECTED, NATIVE_THRESHOLD, NATIVE_STAGE_PRESSURE)
+    if (args.workload in (NATIVE_CREDIT_PRESSURE, NATIVE_DIRECTED, NATIVE_THRESHOLD,
+                          NATIVE_STAGE_PRESSURE, NATIVE_RESERVED_BOUNDARY)
             and (args.boundary != 'store' or args.seed)):
         parser.error('Native witnesses use the storage boundary and the registered seed')
     if args.workload == NATIVE_THRESHOLD and args.profile != 'primary':
         parser.error('The native threshold pressure witness requires the primary profile')
+    if args.workload == NATIVE_RESERVED_BOUNDARY and args.profile != 'small':
+        parser.error('The native eight-credit witness requires the small profile')
     if args.latency is not None and args.boundary in ('standalone', 'pools'):
         parser.error('The component boundary has no read latency')
     if args.workload == 'status_double_completion' and args.profile != 'primary':

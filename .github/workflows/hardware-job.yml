@@ -453,6 +453,9 @@ jobs:
           if [[ "$INGRESS_DIRECTED_ONLY" == true && "$DIRECTED_FOCUS" == reset-pending-grant ]]; then
             coverage="--workload reset_pending_grant"
           fi
+          if [[ "$INGRESS_DIRECTED_ONLY" == true && "$DIRECTED_FOCUS" == disposition-order ]]; then
+            coverage="--workload disposition_order"
+          fi
           if [[ "$INGRESS_CLOSURE_DIRECTED" == true ]]; then coverage+=" --closure-directed"; fi
           "${exec_time[@]}" make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="--candidate-revision $TM20_CANDIDATE --boundary $boundary --profile $profile $latency_args $coverage"
 
@@ -475,7 +478,7 @@ jobs:
           INGRESS_CLOSURE_DIRECTED: ${{ inputs.ingress-closure-directed }}
         run: |
           profile_latency=${INGRESS_GATE#ingress-native-}
-          if [[ -z "$NATIVE_ARCHIVE" || "$NATIVE_ARCHIVE" =~ ^credit-pressure(-primary)?$ || "$NATIVE_ARCHIVE" =~ ^(directed-witnesses|threshold-pressure|stage-pressure)$ ]]; then
+          if [[ -z "$NATIVE_ARCHIVE" || "$NATIVE_ARCHIVE" =~ ^credit-pressure(-primary)?$ || "$NATIVE_ARCHIVE" =~ ^(directed-witnesses|threshold-pressure|stage-pressure|reserved-boundary)$ ]]; then
             workload=""
             if [[ "$NATIVE_ARCHIVE" =~ ^credit-pressure(-primary)?$ ]]; then
               workload="--workload native_credit_pressure --timeout 300"
@@ -485,6 +488,8 @@ jobs:
               workload="--workload native_threshold_pressure --timeout 180"
             elif [[ "$NATIVE_ARCHIVE" == stage-pressure ]]; then
               workload="--workload native_stage_pressure --timeout 180"
+            elif [[ "$NATIVE_ARCHIVE" == reserved-boundary ]]; then
+              workload="--workload native_reserved_boundary --timeout 180"
             elif [[ "$NATIVE_CONFIGURATION_ONLY" == true ]]; then
               workload="--workload native_configuration"
             elif [[ "$INGRESS_CLOSURE_DIRECTED" == true ]]; then
