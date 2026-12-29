@@ -69,15 +69,14 @@
             super.new(name);
         endfunction
 
-        task body();
+        task pressure_epoch(int watched_lane, bit rotate_write_cursor);
             ingress_ecn_plan good = new;
-            int watched_lane, required_depth, required_hold_depth, peak_depth, highest_insert, highest_pop;
+            int required_depth, required_hold_depth, peak_depth, highest_insert, highest_pop;
             int first_length, sent;
             bit saw_blocked_head, full_hold, full_exchange, saw_double_completion;
             bit [RX_DISPOSITION_DEPTH:0] insert_at, pop_at;
             bit double_case = workload_name == "status_double_completion";
-            bit full_case = workload_name == "status_full_pressure" || double_case;
-            watched_lane = ports - 1;
+            bit full_case = workload_name inside {"status_full_pressure", "native_status_lanes"} || double_case;
             required_depth = full_case ? (ports == 4 ? RX_DISPOSITION_DEPTH : 5) : (ports == 4 ? 4 : 3);
             required_hold_depth = full_case && ports == 2 ? 4 : required_depth;
             first_length = full_case ? 65 : 64;
@@ -85,6 +84,13 @@
             good.payload_seed = 32'h64a6cc19;
             begin_targets();
             sample_edge('0);
+            if (rotate_write_cursor) begin
+                // A completed frame makes this lane last in the next rotation.
+                send_tail(watched_lane, 0, 60, good, 64, 0, watched_lane * CLASS_COUNT);
+                wait_old_owner(watched_lane * CLASS_COUNT, good.tag_seed ^ 16'd64, 0);
+                stop_when_drained(96);
+                sample_edge('0);
+            end
 
             // In the full-ring case the last ingress must wait for two rounds
             // of mandatory cell writes. During that wait it admits the rejects.
@@ -147,6 +153,14 @@
                       $sformatf("lane=%0d peak=%0d insert=%0d pop=%0d hold=%0b full_hold=%0b full_exchange=%0b insert_mask=%h pop_mask=%h",
                                 watched_lane, peak_depth, highest_insert, highest_pop, saw_blocked_head,
                                 full_hold, full_exchange, insert_at, pop_at), UVM_LOW)
+        endtask
+
+        task body();
+            if (workload_name == "native_status_lanes") begin
+                for (int lane = 0; lane < ports; lane++)
+                    pressure_epoch(lane, 1);
+            end else
+                pressure_epoch(ports-1, 0);
         endtask
     endclass
 
@@ -1285,6 +1299,35 @@
         endtask
     endclass
 
+    class ingress_native_minimum_levels extends ingress_targeted_workload;
+        function new(string name = "ingress_native_minimum_levels");
+            super.new(name);
+        endfunction
+
+        task body();
+            ingress_ecn_plan plan = new;
+            plan.tag_seed = 16'hce82;
+            plan.payload_seed = 32'h35a73ec5;
+            begin_targets();
+            for (int q = 0; q < ports * CLASS_COUNT; q++) begin
+                for (int level = 0; level < 2; level++) begin
+                    current_policy = defaults();
+                    current_policy.dynamic_policy = 1;
+                    current_policy.minimum[q] = 11'(capacity - level);
+                    sample_edge('0, 0);
+                    sample_edge('0);
+                    send_tail(q / CLASS_COUNT, 0, 60, plan, q, 0, q);
+                    wait_old_owner(q, plan.tag_seed ^ 16'(q), 0);
+                    stop_when_drained(96);
+                    current_policy = defaults();
+                    sample_edge('0, 0);
+                end
+            end
+            `uvm_info("NATIVE_MINIMUM_LEVELS", $sformatf("queues=%0d values=%0d,%0d,0",
+                      ports * CLASS_COUNT, capacity, capacity - 1), UVM_LOW)
+        endtask
+    endclass
+
     class ingress_native_configuration extends ingress_targeted_workload;
         virtual ingress_schedule_if schedule;
 
@@ -1601,6 +1644,10 @@
 
     function automatic ingress_targeted_workload targeted_ingress(string name);
         case (name)
+            "native_minimum_levels": begin
+                ingress_native_minimum_levels seq = new;
+                return seq;
+            end
             "native_configuration": begin
                 ingress_native_configuration seq = new;
                 return seq;
@@ -1633,7 +1680,7 @@
                 ingress_status_metadata_reuse seq = new;
                 return seq;
             end
-            "status_depth_pressure", "status_full_pressure", "status_double_completion": begin
+            "status_depth_pressure", "status_full_pressure", "status_double_completion", "native_status_lanes": begin
                 ingress_status_depth_pressure seq = new;
                 return seq;
             end

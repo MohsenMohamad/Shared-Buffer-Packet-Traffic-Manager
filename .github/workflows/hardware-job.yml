@@ -487,7 +487,7 @@ jobs:
           INGRESS_CLOSURE_DIRECTED: ${{ inputs.ingress-closure-directed }}
         run: |
           profile_latency=${INGRESS_GATE#ingress-native-}
-          if [[ -z "$NATIVE_ARCHIVE" || "$NATIVE_ARCHIVE" =~ ^credit-pressure(-primary)?$ || "$NATIVE_ARCHIVE" =~ ^(directed-witnesses|threshold-pressure|stage-pressure|reserved-boundary)$ ]]; then
+          if [[ -z "$NATIVE_ARCHIVE" || "$NATIVE_ARCHIVE" =~ ^credit-pressure(-primary)?$ || "$NATIVE_ARCHIVE" =~ ^(directed-witnesses|threshold-pressure|stage-pressure|reserved-boundary|control-directions)$ ]]; then
             workload=""
             if [[ "$NATIVE_ARCHIVE" =~ ^credit-pressure(-primary)?$ ]]; then
               workload="--workload native_credit_pressure --timeout 300"
@@ -499,6 +499,8 @@ jobs:
               workload="--workload native_stage_pressure --timeout 180"
             elif [[ "$NATIVE_ARCHIVE" == reserved-boundary ]]; then
               workload="--workload native_reserved_boundary --timeout 180"
+            elif [[ "$NATIVE_ARCHIVE" == control-directions ]]; then
+              workload="--workload native_control_directions --timeout 180"
             elif [[ "$NATIVE_CONFIGURATION_ONLY" == true ]]; then
               workload="--workload native_configuration"
             elif [[ "$INGRESS_CLOSURE_DIRECTED" == true ]]; then

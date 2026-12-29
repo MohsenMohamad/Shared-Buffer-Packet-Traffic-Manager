@@ -327,6 +327,10 @@ class PolicyTests(unittest.TestCase):
         reserved = plan('workflow_dispatch', {'inputs': dict(inputs, ingress_observation_run='reserved-boundary')},
                         None, None, ROOT)
         self.assertEqual(reserved['block_gates'], ['ingress-native-small-1', 'ingress-native-small-2'])
+        controls = plan('workflow_dispatch', {'inputs': dict(inputs, ingress_observation_run='control-directions')},
+                        None, None, ROOT)
+        self.assertEqual(controls['block_gates'], selection['block_gates'])
+        self.assertEqual(controls['ingress_native_archive'], 'control-directions')
         merged_stage = plan('workflow_dispatch', {'inputs': dict(inputs, ingress_observation_run=
             '51048635302:51140730204:52141227741:52143018499:52143822248:52293346577:52300000000')}, None, None, ROOT)
         self.assertEqual(merged_stage['block_gates'], selection['block_gates'])

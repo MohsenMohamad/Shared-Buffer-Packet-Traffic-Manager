@@ -663,5 +663,23 @@ transition at step 4. The clean control and odd-address neighbor passed,
 and the neighbor covered return, concurrent allocation and reuse. The
 composed admission proof supplies the commit count relative to the old
 advertised count. Actual distinct old-owned returns still owe the shared
-ownership invariant. The hosted primary partition is scoped to the new
-proof and controls.
+ownership invariant. Both hosted primary latencies passed the proof and
+independent covers, the step-4 mutation, the clean control and the
+odd-address neighbor. The six per-latency case identities, cover steps and
+digests are indexed. [Primary descriptor-pool artifacts](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52504730858)
+
+## Native disposition and policy control checks
+
+The disposition-pressure witness now rotates the write cursor with an
+accepted priming frame to exercise the same checked occupancy on each
+physical lane. A separate primary witness uses stopped configuration
+changes to apply the two legal protected minima `N_CELL` and `N_CELL - 1`
+to each queue and clear them. Each setting admits and drains an actual
+packet. These cases target the remaining lane-specific status depths and
+protected-minimum directions in the inspected native maps.
+
+The retained `publication_q.present` field only loads when
+`final_record.present` is one. The separate publication-valid register
+changes when work completes or reset clears validity. The retained field
+has no falling direction. The native rule is limited to that exact field,
+source line and hierarchy.

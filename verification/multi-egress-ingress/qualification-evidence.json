@@ -12396,5 +12396,119 @@
     },
     "caller_open": "A publication owns a fresh descriptor generation absent from every old queue. The candidate proves legal publication shape and live ingress ownership; the cross-owner uniqueness bridge still owes this premise.",
     "archived_execution": "The recorded merged qualification and workflow job passed. The original case artifacts are unavailable from the run artifact list."
+  },
+  "descriptor_pool_primary_partition": {
+    "run": 52504730858,
+    "scope": "Both primary RAM latencies. Unbounded symbolic bit update, exact stored count delta and nonempty rank elimination, with old-owned distinct returns. Finite set cardinality induction also requires commits within the pre-edge free set.",
+    "artifacts": {
+      "18137287859": {
+        "sha256": "7f016abeae8ae89c3002b77e1cc620c636ac3de10890f43d2103c932736b4aef",
+        "dv_revision": "11058cc8b1ed6f37698a1d337643d111b1076812",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "465f933197f8202d1371cd64bac4371e63fbfc3d",
+        "passing_cases": {
+          "formal-descriptor-population-partition-bmc-primary-l2": "tm20-178c7fb7c880",
+          "formal-descriptor-population-partition-bmc-primary-l2-drop-even-descriptor-return": "tm20-178c7fb7c880",
+          "formal-descriptor-population-partition-bmc-primary-l2-drop-even-descriptor-return-neighbor": "tm20-178c7fb7c880",
+          "formal-descriptor-population-partition-bmc-primary-l2-drop-even-descriptor-return-neighbor-cover": "tm20-178c7fb7c880",
+          "formal-descriptor-population-partition-cover-primary-l2": "tm20-7f45f0292c84",
+          "formal-descriptor-population-partition-prove-primary-l2": "tm20-8ae8a9b1a377"
+        },
+        "mutation_property": "a_descriptor_symbolic_bit_transition",
+        "mutation_step": 4,
+        "covers": {
+          "formal-descriptor-population-partition-bmc-primary-l2-drop-even-descriptor-return-neighbor-cover": [
+            [
+              "2",
+              "c_descriptor_multi_grant"
+            ],
+            [
+              "3",
+              "c_descriptor_release_only"
+            ],
+            [
+              "4",
+              "c_descriptor_reusable_after_return"
+            ],
+            [
+              "5",
+              "c_descriptor_concurrent_recycle"
+            ]
+          ],
+          "formal-descriptor-population-partition-cover-primary-l2": [
+            [
+              "2",
+              "c_descriptor_multi_grant"
+            ],
+            [
+              "3",
+              "c_descriptor_release_only"
+            ],
+            [
+              "4",
+              "c_descriptor_reusable_after_return"
+            ],
+            [
+              "4",
+              "c_descriptor_concurrent_recycle"
+            ]
+          ]
+        }
+      },
+      "18136879727": {
+        "sha256": "a4809b016c8f4b7924e63447895c4af81988ee2adfd8b8fda8509fa7bd74bde9",
+        "dv_revision": "11058cc8b1ed6f37698a1d337643d111b1076812",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "465f933197f8202d1371cd64bac4371e63fbfc3d",
+        "passing_cases": {
+          "formal-descriptor-population-partition-cover-primary-l1": "tm20-51e9fe022bca",
+          "formal-descriptor-population-partition-bmc-primary-l1": "tm20-95d68ca75a3c",
+          "formal-descriptor-population-partition-bmc-primary-l1-drop-even-descriptor-return": "tm20-95d68ca75a3c",
+          "formal-descriptor-population-partition-bmc-primary-l1-drop-even-descriptor-return-neighbor": "tm20-95d68ca75a3c",
+          "formal-descriptor-population-partition-bmc-primary-l1-drop-even-descriptor-return-neighbor-cover": "tm20-95d68ca75a3c",
+          "formal-descriptor-population-partition-prove-primary-l1": "tm20-c3f980514b6d"
+        },
+        "mutation_property": "a_descriptor_symbolic_bit_transition",
+        "mutation_step": 4,
+        "covers": {
+          "formal-descriptor-population-partition-cover-primary-l1": [
+            [
+              "2",
+              "c_descriptor_multi_grant"
+            ],
+            [
+              "3",
+              "c_descriptor_release_only"
+            ],
+            [
+              "4",
+              "c_descriptor_reusable_after_return"
+            ],
+            [
+              "4",
+              "c_descriptor_concurrent_recycle"
+            ]
+          ],
+          "formal-descriptor-population-partition-bmc-primary-l1-drop-even-descriptor-return-neighbor-cover": [
+            [
+              "2",
+              "c_descriptor_multi_grant"
+            ],
+            [
+              "3",
+              "c_descriptor_release_only"
+            ],
+            [
+              "4",
+              "c_descriptor_reusable_after_return"
+            ],
+            [
+              "5",
+              "c_descriptor_concurrent_recycle"
+            ]
+          ]
+        }
+      }
+    }
   }
 }

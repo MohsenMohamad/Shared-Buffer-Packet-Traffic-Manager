@@ -105,7 +105,7 @@ def request(name, event, paths):
         native_configuration = inputs.get('ingress_native_configuration_only') in (True, 'true')
         if archive_run:
             patterns = {'ingress-simulation': r'(?:[1-9][0-9]*(?::[1-9][0-9]*){0,6}|small-structural-[1-9][0-9]*(?::[1-9][0-9]*){5}|directed|composition|format-reset|format-turnover|component-composition|status-double-completion|abort-cell-reuse|reset-transport-reuse|reset-pending-grant|disposition-order|standalone-lifetime|admission-boundaries(?:-composed)?|staging-geometry)',
-                        'ingress-native': r'(?:[1-9][0-9]*(?::[1-9][0-9]*){1,6}|credit-pressure(?:-primary)?|directed-witnesses|threshold-pressure|stage-pressure|reserved-boundary)',
+                        'ingress-native': r'(?:[1-9][0-9]*(?::[1-9][0-9]*){1,6}|credit-pressure(?:-primary)?|directed-witnesses|threshold-pressure|stage-pressure|reserved-boundary|control-directions)',
                         'ingress-performance': r'shaping',
                         'ingress-formal': rf'(?:{"|".join(INGRESS_FORMAL_FOCUS)})',
                         'ingress-mutations': r'(?:closeout|grants|write|receive|lifetime|tx-due|reset-ecn|shutdown|arithmetic|tx-output|abort-owners|queue-singleton|full-capture|tx-held-final|cleanup-deadline|descriptor-reuse|descriptor-release|full-stage-discard)'}

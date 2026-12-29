@@ -45,6 +45,7 @@ NATIVE_DIRECTED = 'native_directed_witnesses'
 NATIVE_THRESHOLD = 'native_threshold_pressure'
 NATIVE_STAGE_PRESSURE = 'native_stage_pressure'
 NATIVE_RESERVED_BOUNDARY = 'native_reserved_boundary'
+NATIVE_CONTROL_DIRECTIONS = 'native_control_directions'
 CLOSURE_DIRECTED_CASES = ('status_depth_pressure', 'format_lifetime', 'status_full_pressure',
                          'reset_staging_reuse', 'disposition_order', 'admission_boundaries', 'staging_geometry')
 RESET_PENDING_GRANT = 'reset_pending_grant'
@@ -304,6 +305,11 @@ def closure_workloads(profile):
 
 def cases(args, registry, boundary, profile):
     long_run = registry['long_contention']
+    if args.workload == NATIVE_CONTROL_DIRECTIONS:
+        yield 'native_status_lanes', 17, 1, False
+        if profile == 'primary':
+            yield 'native_minimum_levels', 17, 1, False
+        return
     if args.workload == NATIVE_DIRECTED:
         for workload in closure_workloads(profile):
             yield workload, 17, 1, False
@@ -381,8 +387,10 @@ def cases(args, registry, boundary, profile):
         if args.native_coverage:
             yield NATIVE_CREDIT_PRESSURE, 17, 1, False
             yield NATIVE_STAGE_PRESSURE, 17, 1, False
+            yield 'native_status_lanes', 17, 1, False
             if profile == 'primary':
                 yield NATIVE_THRESHOLD, 17, 1, False
+                yield 'native_minimum_levels', 17, 1, False
             else:
                 yield NATIVE_RESERVED_BOUNDARY, 17, 1, False
 
@@ -501,7 +509,7 @@ def main(argv=None):
                                                *CLOSURE_DIRECTED_CASES,
                                                *TARGETED_CASES, *COMPOSITION_DIRECTED_CASES, NATIVE_CONFIGURATION,
                                                NATIVE_CREDIT_PRESSURE, NATIVE_DIRECTED, NATIVE_THRESHOLD,
-                                               NATIVE_STAGE_PRESSURE, NATIVE_RESERVED_BOUNDARY,
+                                               NATIVE_STAGE_PRESSURE, NATIVE_RESERVED_BOUNDARY, NATIVE_CONTROL_DIRECTIONS,
                                                'qualification_witnesses', 'composition_witnesses', 'format_reset',
                                                'format_turnover', 'status_double_completion', ABORT_CELL_REUSE,
                                                RESET_TRANSPORT_REUSE, RESET_PENDING_GRANT, STANDALONE_LIFETIME,
@@ -551,7 +559,7 @@ def main(argv=None):
     if args.workload == NATIVE_CONFIGURATION and (args.boundary not in long_run['boundaries'] or args.seed):
         parser.error('The native configuration sweep uses a composed boundary and the registered seed')
     if (args.workload in (NATIVE_CREDIT_PRESSURE, NATIVE_DIRECTED, NATIVE_THRESHOLD,
-                          NATIVE_STAGE_PRESSURE, NATIVE_RESERVED_BOUNDARY)
+                          NATIVE_STAGE_PRESSURE, NATIVE_RESERVED_BOUNDARY, NATIVE_CONTROL_DIRECTIONS)
             and (args.boundary != 'store' or args.seed)):
         parser.error('Native witnesses use the storage boundary and the registered seed')
     if args.workload == NATIVE_THRESHOLD and args.profile != 'primary':

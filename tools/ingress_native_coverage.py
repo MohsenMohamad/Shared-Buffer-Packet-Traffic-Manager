@@ -220,6 +220,11 @@ def exclusion(point, parameters):
         return None
     ports, max_frame_cells = (2, 3) if capacity == 16 else (4, 24)
     line, kind, observation = point.get('l'), point['t'], point['o']
+    if (kind == 'toggle' and (point['f'], line, point.get('h')) ==
+            ('rtl/multi_egress/tm_ingress.sv', '76', 'ingress_candidate_top.dut.datapath.rx') and
+            observation == 'publication_q.present:1->0'):
+        return ('The retained record loads only when final_record.present is one. The register holds otherwise; '
+                'local reset clears publication_valid_q without writing this retained field.')
     reserved_bound = ports * (max_frame_cells + 4)
     credit_proofs = ('run 52454937103' if capacity == 16 else 'runs 52454937103 and 52499848566')
     field = RESERVED_FREE_FIELDS.get((point['f'], line, point.get('h')))
@@ -496,8 +501,8 @@ def read_archive(directory, parameters, workload):
 
 
 def merge_archives(baseline, extension, output, parameters, pressure=None, witnesses=None, threshold=None, stage=None,
-                   reserved=None):
-    from multi_egress_ingress import (NATIVE_CONFIGURATION, NATIVE_CREDIT_PRESSURE, NATIVE_DIRECTED,
+                   reserved=None, controls=None):
+    from multi_egress_ingress import (NATIVE_CONFIGURATION, NATIVE_CONTROL_DIRECTIONS, NATIVE_CREDIT_PRESSURE, NATIVE_DIRECTED,
                                      NATIVE_RESERVED_BOUNDARY, NATIVE_STAGE_PRESSURE, NATIVE_THRESHOLD)
 
     inputs = [(baseline, None), (extension, NATIVE_CONFIGURATION)]
@@ -511,6 +516,8 @@ def merge_archives(baseline, extension, output, parameters, pressure=None, witne
         inputs.append((stage, NATIVE_STAGE_PRESSURE))
     if reserved:
         inputs.append((reserved, NATIVE_RESERVED_BOUNDARY))
+    if controls:
+        inputs.append((controls, NATIVE_CONTROL_DIRECTIONS))
     sources, observations = zip(*(read_archive(directory, parameters, workload) for directory, workload in inputs))
     original = observations[0]
     if (len({row['run'] for row in sources}) != len(sources) or not original or
@@ -542,6 +549,7 @@ if __name__ == '__main__':
     parser.add_argument('--threshold', type=Path)
     parser.add_argument('--stage', type=Path)
     parser.add_argument('--reserved', type=Path)
+    parser.add_argument('--controls', type=Path)
     parser.add_argument('--profile', choices=('small', 'primary'), required=True)
     parser.add_argument('--latency', type=int, choices=(1, 2), required=True)
     parser.add_argument('--rtl', required=True)
@@ -550,4 +558,4 @@ if __name__ == '__main__':
     merge_archives(args.baseline, args.extension, args.output, {
         'profile': args.profile, 'latency': args.latency, 'boundary': 'store', 'production_revision': args.rtl,
     }, pressure=args.pressure, witnesses=args.witnesses, threshold=args.threshold, stage=args.stage,
-       reserved=args.reserved)
+       reserved=args.reserved, controls=args.controls)
