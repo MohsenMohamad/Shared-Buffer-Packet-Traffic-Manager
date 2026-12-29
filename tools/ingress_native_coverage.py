@@ -87,6 +87,12 @@ EGRESS_PORT_FIELDS = {
     ('rtl/multi_egress/tm_packet_datapath.sv', '24'),
     ('rtl/multi_egress/tm_packet_datapath_with_store.sv', '23'),
 }
+RESERVED_FREE_FIELDS = {
+    ('rtl/multi_egress/tm_ingress.sv', '24', 'ingress_candidate_top.dut.datapath.rx'): 'reserved_free',
+    ('rtl/multi_egress/tm_packet_datapath.sv', '26', 'ingress_candidate_top.dut.datapath'): 'reserved_free',
+    ('rtl/multi_egress/tm_packet_datapath.sv', '58', 'ingress_candidate_top.dut.datapath'): 'pool_reserved_free',
+    ('rtl/multi_egress/tm_packet_datapath_with_store.sv', '25', 'ingress_candidate_top.dut'): 'reserved_free',
+}
 STAGING_ASSERTION_PATHS = {
     '361': (r"\(write_take==1 && \(closed_q != 3'h0\)==0\) => 0",
             'A write take selects an old completed stage head, which requires a nonzero closed count.'),
@@ -214,6 +220,16 @@ def exclusion(point, parameters):
         return None
     ports, max_frame_cells = (2, 3) if capacity == 16 else (4, 24)
     line, kind, observation = point.get('l'), point['t'], point['o']
+    if capacity == 16:
+        field = RESERVED_FREE_FIELDS.get((point['f'], line, point.get('h')))
+        if kind == 'toggle' and field and re.fullmatch(rf'{field}\[4\]:(?:0->1|1->0)', observation):
+            return ('The composed-reserved-credit proof in run 52454937103 bounds the small-profile '
+                    'pool and public reserved-free counts to 14 at both latencies. This is an exact copy or zero.')
+        if (kind == 'expr' and point['f'] == 'rtl/multi_egress/tm_ingress.sv' and line == '228' and
+                point.get('h') == 'ingress_candidate_top.dut.datapath.rx' and
+                observation == "(write_offer==1 && (reserved_free != 5'h0)==0) => 0"):
+            return ('The composed-reserved-credit proof in run 52454937103 establishes nonzero reserved '
+                    'credit for every staged write offer in the small profile at both latencies.')
     wiring_reason = composed_wiring_exclusion(point, ports)
     if wiring_reason:
         return wiring_reason
@@ -476,9 +492,10 @@ def read_archive(directory, parameters, workload):
     return {**{key: binding[key] for key in identity}, 'run': directory.name, 'baselines': len(baselines)}, points
 
 
-def merge_archives(baseline, extension, output, parameters, pressure=None, witnesses=None, threshold=None, stage=None):
+def merge_archives(baseline, extension, output, parameters, pressure=None, witnesses=None, threshold=None, stage=None,
+                   reserved=None):
     from multi_egress_ingress import (NATIVE_CONFIGURATION, NATIVE_CREDIT_PRESSURE, NATIVE_DIRECTED,
-                                     NATIVE_STAGE_PRESSURE, NATIVE_THRESHOLD)
+                                     NATIVE_RESERVED_BOUNDARY, NATIVE_STAGE_PRESSURE, NATIVE_THRESHOLD)
 
     inputs = [(baseline, None), (extension, NATIVE_CONFIGURATION)]
     if pressure:
@@ -489,6 +506,8 @@ def merge_archives(baseline, extension, output, parameters, pressure=None, witne
         inputs.append((threshold, NATIVE_THRESHOLD))
     if stage:
         inputs.append((stage, NATIVE_STAGE_PRESSURE))
+    if reserved:
+        inputs.append((reserved, NATIVE_RESERVED_BOUNDARY))
     sources, observations = zip(*(read_archive(directory, parameters, workload) for directory, workload in inputs))
     original = observations[0]
     if (len({row['run'] for row in sources}) != len(sources) or not original or
@@ -519,6 +538,7 @@ if __name__ == '__main__':
     parser.add_argument('--witnesses', type=Path)
     parser.add_argument('--threshold', type=Path)
     parser.add_argument('--stage', type=Path)
+    parser.add_argument('--reserved', type=Path)
     parser.add_argument('--profile', choices=('small', 'primary'), required=True)
     parser.add_argument('--latency', type=int, choices=(1, 2), required=True)
     parser.add_argument('--rtl', required=True)
@@ -526,4 +546,5 @@ if __name__ == '__main__':
     args = parser.parse_args()
     merge_archives(args.baseline, args.extension, args.output, {
         'profile': args.profile, 'latency': args.latency, 'boundary': 'store', 'production_revision': args.rtl,
-    }, pressure=args.pressure, witnesses=args.witnesses, threshold=args.threshold, stage=args.stage)
+    }, pressure=args.pressure, witnesses=args.witnesses, threshold=args.threshold, stage=args.stage,
+       reserved=args.reserved)

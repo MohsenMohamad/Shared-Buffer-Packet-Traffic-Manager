@@ -55,7 +55,8 @@ INGRESS_FORMAL_FOCUS = {'tx-configured': 'tx', 'tx-witness': 'tx', 'physical-mar
                        'tx-slot-lifetime': 'tx', 'publication-shape': 'control',
                        'prefix-fixed': 'prefix', 'prefix-dynamic': 'prefix', 'cell-pool-population': 'allocate',
                        'ingress-descriptor-handoff': 'descriptor', 'admission-masks': 'prefix',
-                       'tx-read-owner-handoff': 'tx', 'stage-service': 'control', 'reserved-credit': 'credit'}
+                       'tx-read-owner-handoff': 'tx', 'stage-service': 'control', 'reserved-credit': 'credit',
+                       'reserved-projection': 'credit'}
 
 
 def pr_revisions(event, root):
@@ -101,10 +102,10 @@ def request(name, event, paths):
         split_only = inputs.get('ingress_split_only') in (True, 'true')
         native_configuration = inputs.get('ingress_native_configuration_only') in (True, 'true')
         if archive_run:
-            patterns = {'ingress-simulation': r'(?:[1-9][0-9]*(?::[1-9][0-9]*){0,6}|small-structural-[1-9][0-9]*(?::[1-9][0-9]*){5}|directed|composition|format-reset|format-turnover|component-composition|status-double-completion|abort-cell-reuse|reset-transport-reuse|reset-pending-grant|disposition-order)',
+            patterns = {'ingress-simulation': r'(?:[1-9][0-9]*(?::[1-9][0-9]*){0,6}|small-structural-[1-9][0-9]*(?::[1-9][0-9]*){5}|directed|composition|format-reset|format-turnover|component-composition|status-double-completion|abort-cell-reuse|reset-transport-reuse|reset-pending-grant|disposition-order|standalone-lifetime|admission-boundaries)',
                         'ingress-native': r'(?:[1-9][0-9]*(?::[1-9][0-9]*){1,6}|credit-pressure(?:-primary)?|directed-witnesses|threshold-pressure|stage-pressure|reserved-boundary)',
                         'ingress-performance': r'shaping',
-                        'ingress-formal': r'(?:tx-configured|tx-witness|physical-mark|physical-head|physical-prefix-witness|physical-empty-mark-witness|physical-link-memory|write-choice|tx-output-safety|stage-position-range|receive-suffix|small-status-pressure|tx-frame-ownership|tx-slot-lifetime|publication-shape|prefix-fixed|prefix-dynamic|cell-pool-population|ingress-descriptor-handoff|admission-masks|tx-read-owner-handoff|stage-service|reserved-credit)',
+                        'ingress-formal': r'(?:tx-configured|tx-witness|physical-mark|physical-head|physical-prefix-witness|physical-empty-mark-witness|physical-link-memory|write-choice|tx-output-safety|stage-position-range|receive-suffix|small-status-pressure|tx-frame-ownership|tx-slot-lifetime|publication-shape|prefix-fixed|prefix-dynamic|cell-pool-population|ingress-descriptor-handoff|admission-masks|tx-read-owner-handoff|stage-service|reserved-credit|reserved-projection)',
                         'ingress-mutations': r'(?:closeout|grants|write|receive|lifetime|tx-due|reset-ecn|shutdown|arithmetic|tx-output|abort-owners|queue-singleton|full-capture|tx-held-final|cleanup-deadline|descriptor-reuse|descriptor-release|full-stage-discard)'}
             if (choice not in patterns or split_only or native_configuration or not isinstance(archive_run, str)
                     or not re.fullmatch(patterns[choice], archive_run)):
@@ -217,6 +218,7 @@ def plan(name, event, paths, revisions, root):
         if formal_focus:
             group = INGRESS_FORMAL_FOCUS[formal_focus]
             profiles = {'tx-witness': ('primary',), 'physical-prefix-witness': ('primary',),
+                        'reserved-projection': ('primary',),
                         'physical-empty-mark-witness': ('primary',), 'small-status-pressure': ('small',)}.get(
                 formal_focus, ('primary', 'small'))
             focused_gates = [f'ingress-formal-{group}-{profile}-{latency}'
@@ -244,7 +246,8 @@ def plan(name, event, paths, revisions, root):
         source = event['inputs'].get('ingress_observation_run', '')
         directed_only = source in ('directed', 'composition', 'format-reset', 'format-turnover',
                                    'component-composition', 'status-double-completion', 'abort-cell-reuse',
-                                   'reset-transport-reuse', 'reset-pending-grant', 'disposition-order')
+                                   'reset-transport-reuse', 'reset-pending-grant', 'disposition-order',
+                                   'standalone-lifetime', 'admission-boundaries')
         if directed_only:
             ingress_scans = []
             if source in ('composition', 'reset-transport-reuse'):
@@ -255,6 +258,8 @@ def plan(name, event, paths, revisions, root):
                 blocks = [gate for gate in blocks if '-primary-' in gate]
             if source == 'abort-cell-reuse':
                 blocks = [gate for gate in blocks if not gate.startswith('ingress-sim-standalone-')]
+            if source == 'standalone-lifetime':
+                blocks = [gate for gate in blocks if gate.startswith('ingress-sim-standalone-')]
         elif source:
             ingress_archive = source.removeprefix('small-structural-')
             if ':' in source:

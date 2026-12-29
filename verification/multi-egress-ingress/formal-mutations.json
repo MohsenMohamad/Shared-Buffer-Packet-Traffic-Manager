@@ -134,6 +134,17 @@
     "neighbor_group": "empty-abort-credit-neighbor",
     "neighbor": "The 64-byte header under the same overlay creates an empty abort and releases exactly its single reserved credit."
   },
+  "wrong-routed-demand": {
+    "group": "credit-event-witness",
+    "path": "rtl/multi_egress/tm_ingress.sv",
+    "before": "local_decision[decision[lane].ingress] = decision[lane];",
+    "after": "local_decision[decision[lane].ingress] = decision[lane];\n                if (decision[lane].metadata.length == 16'd128)\n                    local_decision[decision[lane].ingress].requested += cell_count_t'(1);",
+    "property": "a_lane_installs_rank_demand",
+    "expected_step": 10,
+    "trigger": "The dense rank reserves two cells for a legal 128-byte header. Its routed ingress owner incorrectly receives three cells.",
+    "neighbor_group": "credit-event-neighbor",
+    "neighbor": "The 64-byte header under the same overlay installs its original one-cell demand and reaches exactly one-credit cleanup."
+  },
   "wrong-tx-due-slot": {
     "group": "tx-due-slot-detector",
     "path": "rtl/multi_egress/tm_tx_routes.sv",

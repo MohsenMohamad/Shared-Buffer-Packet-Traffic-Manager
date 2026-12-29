@@ -24,7 +24,7 @@ module ingress_production_formal #(
 );
     import tm_multi_fixed::*;
     localparam bit VARIABLE_SCHEDULER = CHECK_GROUP inside {10, 23, 24, 36, 37, 38, 39, 40, 42, 43, 44, 46,
-                                                          48, 49, 51, 53, 56, 60, 68, 74, 75, 76};
+                                                          48, 49, 51, 53, 56, 60, 68, 74, 75, 76, 79};
     localparam int FRAME_CELLS = (MAX_FRAME_BYTES + 63) / 64;
     logic [N_RX-1:0] ingress_ready, capture_push;
     logic [N_RX-1:0][7:0] capture_class;
@@ -446,6 +446,50 @@ module ingress_production_formal #(
         );
     end
 
+    if (CHECK_GROUP inside {79, 80, 81}) begin : g_credit_event_projection
+        wire [N_RX-1:0] writes, reclaims, completes, grants;
+        for (genvar rank = 0; rank < N_RX; rank++) begin : g_rank
+            always @(posedge clk) if (history && rst_n) begin
+                a_rank_grant_is_a_reservation: assert (dut.reserve_commit[rank] ==
+                    (decision[rank].present && decision[rank].result == RX_GRANT));
+                a_rank_has_decided_demand: assert (!dut.reserve_commit[rank] ||
+                    dut.reserve_cells[rank] == decision[rank].requested);
+            end
+        end
+        for (genvar p = 0; p < N_RX; p++) begin : g_lane
+            `define TM20_PROJECTION_LANE dut.rx.g_ingress[p].lane
+            wire [N_RX-1:0] routed;
+            assign writes[p] = `TM20_PROJECTION_LANE.write_take;
+            assign reclaims[p] = `TM20_PROJECTION_LANE.cleanup_take && cleanup_remaining[p] != 0;
+            assign completes[p] = `TM20_PROJECTION_LANE.cleanup_done;
+            assign grants[p] = `TM20_PROJECTION_LANE.owner_insert;
+            for (genvar rank = 0; rank < N_RX; rank++) begin : g_rank
+                assign routed[rank] = dut.reserve_commit[rank] && decision[rank].ingress == rx_id_t'(p);
+                always @(posedge clk) if (history && rst_n)
+                    a_lane_installs_rank_demand: assert (!routed[rank] ||
+                        `TM20_PROJECTION_LANE.granted_owner.cells == dut.reserve_cells[rank]);
+            end
+            always @(posedge clk) if (history && rst_n) begin
+                a_lane_grant_is_unique: assert ($onehot0(routed) && grants[p] == (|routed));
+                a_cleanup_releases_installed_demand: assert (!completes[p] ||
+                    dut.cleanup_released == `TM20_PROJECTION_LANE.cleanup_q.owner.cells);
+            end
+            `undef TM20_PROJECTION_LANE
+        end
+        always @(posedge clk) if (history && rst_n) begin
+            a_physical_write_updates_one_lane: assert ($countones(writes) == int'(dut.write_accept));
+            a_physical_cleanup_updates_one_lane: assert (
+                $countones(reclaims) == int'(dut.cleanup_present && dut.cleanup_has_cell));
+            a_terminal_cleanup_updates_one_lane: assert (
+                $countones(completes) == int'(dut.cleanup_present && dut.cleanup_done));
+            a_no_lane_updates_before_pools_ready: assert (dut.pooled.pools.ready ||
+                !(|{writes, reclaims, completes, grants}));
+            a_public_credit_follows_initialization: assert (
+                reserved_free == (initialized ? dut.pooled.pools.reserved_free : '0));
+            a_stage_offer_has_closed_head: assert (!dut.write_offer || (|dut.rx.staged_ready));
+        end
+    end
+
     if (CHECK_GROUP inside {75, 76, 77, 78}) begin : g_reserved_transition
         wire cell_count_t physical_free = dut.pooled.pools.free_cells;
         wire cell_count_t unreserved_credit = dut.pooled.pools.unreserved;
@@ -488,10 +532,10 @@ module ingress_production_formal #(
         end
     end
 
-    if (CHECK_GROUP inside {77, 78}) begin : g_empty_abort_credit_witness
+    if (CHECK_GROUP inside {77, 78, 80, 81}) begin : g_empty_abort_credit_witness
         localparam admission_policy_t STATIC_POLICY = '{limit: cell_count_t'(N_CELL),
             ecn_threshold: cell_count_t'(1), default: '0};
-        localparam int LENGTH = CHECK_GROUP == 77 ? 128 : 64;
+        localparam int LENGTH = CHECK_GROUP inside {77, 80} ? 128 : 64;
         logic [3:0] startup = 0;
         ingress_t source;
         always_comb begin

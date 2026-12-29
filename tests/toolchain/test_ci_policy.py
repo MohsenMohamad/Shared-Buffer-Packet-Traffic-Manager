@@ -341,12 +341,18 @@ class PolicyTests(unittest.TestCase):
         self.assertFalse(selection['ingress_scans'])
         self.assertEqual(len(selection['block_gates']), 12)
 
-        for focus in ('reset-pending-grant', 'disposition-order'):
+        for focus in ('reset-pending-grant', 'disposition-order', 'admission-boundaries'):
             event['inputs']['ingress_observation_run'] = focus
             focused = plan('workflow_dispatch', event, None, None, ROOT)
             self.assertTrue(focused['ingress_directed_only'])
             self.assertEqual(focused['block_gates'], selection['block_gates'])
             self.assertFalse(focused['ingress_scans'])
+
+        event['inputs']['ingress_observation_run'] = 'standalone-lifetime'
+        standalone = plan('workflow_dispatch', event, None, None, ROOT)
+        self.assertTrue(standalone['ingress_directed_only'])
+        self.assertEqual(set(standalone['block_gates']), {'ingress-sim-standalone-primary-0',
+                                                          'ingress-sim-standalone-small-0'})
 
         event['inputs']['ingress_observation_run'] = 'composition'
         selection = plan('workflow_dispatch', event, None, None, ROOT)
@@ -447,6 +453,11 @@ class PolicyTests(unittest.TestCase):
                 f'ingress-formal-{group}-{profile}-{latency}' for profile in ('primary', 'small') for latency in (1, 2)
             })
             self.assertEqual(selection['ingress_formal_focus'], focus)
+        focus = {'ci_tier': 'ingress-formal', 'ingress_observation_run': 'reserved-projection'}
+        projection = plan('workflow_dispatch', {'inputs': focus}, None, None, ROOT)
+        self.assertEqual(set(projection['block_gates']), {'ingress-formal-credit-primary-1',
+                                                          'ingress-formal-credit-primary-2'})
+        self.assertEqual(projection['ingress_formal_focus'], 'reserved-projection')
 
     def test_shaping_focus_skips_unchanged_performance_workloads(self):
         inputs = {'ci_tier': 'ingress-performance', 'ingress_observation_run': 'shaping'}

@@ -456,6 +456,12 @@ jobs:
           if [[ "$INGRESS_DIRECTED_ONLY" == true && "$DIRECTED_FOCUS" == disposition-order ]]; then
             coverage="--workload disposition_order"
           fi
+          if [[ "$INGRESS_DIRECTED_ONLY" == true && "$DIRECTED_FOCUS" == standalone-lifetime ]]; then
+            coverage="--workload standalone_lifetime"
+          fi
+          if [[ "$INGRESS_DIRECTED_ONLY" == true && "$DIRECTED_FOCUS" == admission-boundaries ]]; then
+            coverage="--workload admission_boundaries"
+          fi
           if [[ "$INGRESS_CLOSURE_DIRECTED" == true ]]; then coverage+=" --closure-directed"; fi
           "${exec_time[@]}" make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="--candidate-revision $TM20_CANDIDATE --boundary $boundary --profile $profile $latency_args $coverage"
 
@@ -657,14 +663,26 @@ jobs:
             stage_service
             exit "$result"
           fi
+          reserved_projection() {
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group credit-event-projection --formal prove --formal-depth 5 --timeout 180" || result=1
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group credit-event-witness --formal bmc --formal-depth 20 --formal-mutation wrong-routed-demand --timeout 180" || result=1
+          }
           reserved_credit() {
-            for credit_group in lane-reserved-credit pool-reserved-delta composed-reserved-credit; do
+            for credit_group in lane-reserved-credit pool-reserved-delta; do
               make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group $credit_group --formal prove --formal-depth 5 --timeout 180" || result=1
             done
             if [[ "$profile" == small ]]; then
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group composed-reserved-credit --formal prove --formal-depth 5 --timeout 180" || result=1
               make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group empty-abort-credit-witness --formal bmc --formal-depth 20 --formal-mutation overrelease-empty-abort --timeout 180" || result=1
+            else
+              reserved_projection
             fi
           }
+          if [[ "$INGRESS_FORMAL_FOCUS" == reserved-projection ]]; then
+            test "$group" = credit && test "$profile" = primary
+            reserved_projection
+            exit "$result"
+          fi
           if [[ "$INGRESS_FORMAL_FOCUS" == reserved-credit ]]; then
             test "$group" = credit
             reserved_credit

@@ -31,7 +31,7 @@ Reviewed prompt SHA-256 `ead91cd9af43a3242ef525c4c3e5ca3eb5fb8cca5b7c686cec060b6
 | 10. Deferred finish at assigned count 0, 1, or 2+ | Demonstrably inapplicable | Legal deadline-bounded deferral remains in TM18. For this pinned candidate, all four `cleanup-release` inductions prove immediate terminal completion and lookup on every nonterminal grant. The same immediate and physical-count properties exclude the baseline `cleanup 0,0,1,1` row, which requires a grant with no return or completion. Raw D/C denominators remain frozen. [Cleanup contract](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/blob/93aa7e8262b7733addc23b9d9189385547d41115/docs/spec/ingress.md#abort-traversal) |
 | 10. Cancellation of an old prefix grant on its mark edge | Demonstrably inapplicable | The contract permits cancellation before the offer. `write-offer-choice` proved that every grant offers in both profiles and latencies. The exact six primary and four small D/C identities retain raw denominators. TM18 exercises cancellation and the production mark-edge write remains covered separately. [Unbounded proof](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52065516820) |
 | 10. Prefix/credit, capture/stage, abort, publication/ECN, disposition/reuse, links, due slots, physical return and reset production crosses | Passed for the frozen registered categories | The checked SV union passed all 12 configurations with zero applicable D/R/C misses. The small covered structural capacities count separately from production observations. The evidence index retains raw denominators and exact missing identities. [Primary acceptance](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52138911989) [Small acceptance](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52144239893) |
-| 11. Exact native line/branch/expr and directional points on checked production | Open | The archive union reported 231 primary and 128 small unexplained points per latency with zero lost hits and unchanged populations. The width audit reopened 160 primary and 20 small directions. Exact wiring and mask rules then resolved 40 primary and 24 small points, leaving 351 primary and 124 small points per latency. [Native merge](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52295254101) |
+| 11. Exact native line/branch/expr and directional points on checked production | Open | The width and wiring review left 351 primary and 124 small points per latency. The small reserved-credit proof and new physical boundary witness resolved 17 per latency. Current counts are 351 primary and 107 small with every prior hit and raw point preserved. [Native merge](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52295254101) [Small boundary witnesses](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52455414491) |
 | 11. Reachable control transitions, exact justified exclusions, zero unexplained | Open | The protected-minimum reduction bound is candidate-pinned and reviewed at exact points. Remaining expression/transition claims need applicable checked stimulus or a proved exclusion at the exact hierarchy and direction. |
 | 12. Frozen positive, negative and detector-removal fixtures | Passed | 185 TM18 detector fixture executions. [Preparation execution](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/blob/e30daf5c9693562bfa8d7cad13126c9993b4ed8c/dv/ingress_preparation/execution.md) |
 | 12. Production mutations, controls, intended first detector, legal neighbor and survivor disposition | Passed for all 35 scoped mechanisms | Thirty-two simulation mutants and eleven formal mutants passed, including one production lane mutant at the frozen sealed component boundary. The mechanism rows below distinguish exact demonstrated faults from prospective stimuli. [Mutation artifacts](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/51050590165) |
@@ -466,3 +466,44 @@ passed the base case through step 4 and reached induction step 3 within
 180 seconds for this projection check. The 128-byte empty-abort overrelease mutation failed only
 the reserved delta at step 12. The clean control passed, and the 64-byte
 neighbor reached its original one-credit release at step 11.
+
+The hosted run completed the lane and separate counter proofs at both
+latencies in both profiles. Both small latencies passed direct composition
+and the focused overrelease mutation, clean control and one-credit
+neighbor. Primary direct composition timed out at 180 seconds in both
+latencies. The next partition checks each physical lane's reservation,
+write and cleanup handoff individually and proved locally at primary L1.
+The resulting bijection suffices for integer addition of lane contributions.
+The individual lanes and pool difference start at zero. Their accumulated
+deltas are equal by the bijection and the proved separate F/U recurrences,
+so the stored difference is the sum of the widened bounded lane claims.
+The primary hosted event-projection check remains pending.
+[Reserved-credit proof artifacts](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52454937103)
+
+The small native witness observed two simultaneous three-cell grants and an
+accepted old physical write, raising reserved free from three to eight at
+edge 15. The next physical write lowered it to seven at edge 16. In both
+small databases the only eight new hits are the two bit-three directions
+at each of the four audited hierarchies. The applicable unbounded bound of
+14 excludes those eight bit-four directions. Nonzero credit at every
+offered staged write excludes the zero-credit assertion expression. The
+point population remains 23,769 and no previous hits are lost.
+[Checked native witness](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52455414491)
+
+## Standalone directed fixture corrections
+
+The ten real-pool configurations passed reset before a pending grant and
+the two disposition-order epochs. Both standalone runs reached two
+concurrent completions in the disposition test, then failed when the test
+required reuse of the released descriptor despite other old-free ranks.
+The reset test assumed immediate reuse in its pending grant as well. The
+standalone caller advances a descending cursor on every reservation. The
+reset witness now checks the offered descriptor against the advertised
+old-free rank, then checks reuse of the pre-reset descriptor, address and
+tag after restart. The disposition witness retains only three old-free
+descriptors before the two good grants and malformed grant, so cleanup of
+the malformed packet supplies the sole available next descriptor. Both
+diagnoses are verification stimulus errors. The exact failed executions
+and their ten passing controls are retained in the evidence index.
+[Reset artifacts](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52454937597)
+[Disposition artifacts](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52455414325)

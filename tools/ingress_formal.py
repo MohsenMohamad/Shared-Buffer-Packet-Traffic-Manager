@@ -63,6 +63,9 @@ PROPERTY_GROUP = {
     'composed-reserved-credit': 76,
     'empty-abort-credit-witness': 77,
     'empty-abort-credit-neighbor': 78,
+    'credit-event-projection': 79,
+    'credit-event-witness': 80,
+    'credit-event-neighbor': 81,
 }
 TOP = 'ingress_production_formal'
 HARNESS = f'formal/multi_egress_ingress/{TOP}.sv'

@@ -8405,9 +8405,9 @@
     "historical_independence_review": "OPEN",
     "final_tier_3": "PENDING",
     "blockers": [
-      "351 unexplained native points per primary latency and 124 per small latency. Stage occupancy, reserved-free, and remaining expression and directional proof or witness obligations are open.",
-      "Explicit admission, staging, publication, malformed traffic and asynchronous reset directed cases remain open. Frozen registered functional closure is complete.",
-      "Full composed FP-ALLOC, FP-DESC, FP-CREDIT and FP-TX safety remains open. Required joint invariants cover unique symbolic ownership, old pool transitions and bounds, the active scheduler frame of the oldest TX cell, and no reuse of the installed live cleanup-chain links before return.",
+      "351 unexplained native points per primary latency and 107 per small latency. Composed stage availability and remaining expressions and directions still need checked evidence.",
+      "The directed raw-route and physical cleanup admission cases and standalone allocator retests await execution. Remaining stage geometry, fragmented chain and extreme address cases need exact applicability or witnesses.",
+      "Full composed FP-ALLOC, FP-DESC, FP-CREDIT and FP-TX remain open. Connect queue shape to TX binding, and follow distinct current cell generations through cleanup and TX return for mandatory FMT-06.",
       "The post-freeze shaping expectations trace to the public contract and merged independent scheduler model. Exact designer-search content is unavailable, and the procedural deviation awaits explicit maintainer acceptance."
     ],
     "directed_obligations": "OPEN"
@@ -10362,6 +10362,878 @@
       "grant_wait_edges": "N_RX",
       "closed_with_physical_acceptance": 2,
       "partial": 1
+    }
+  },
+  "reserved_credit_formal": {
+    "initial_archives": {
+      "18117211891": {
+        "run": 52454937103,
+        "artifact": 18117211891,
+        "sha256": "208c4409722d96a41386ee0e99555e659dff717b73784e99cf6a33fdf9123d14",
+        "dv_revision": "5074698ac8eeec6c2b32d7c4db8163547366ebf7",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "f211a062102eabc6845c6d6eee54bf8b27daeb05",
+        "cases": {
+          "formal-empty-abort-credit-witness-bmc-small-l1": [
+            "tm20-79b65c74744c",
+            "PASS"
+          ],
+          "formal-empty-abort-credit-witness-bmc-small-l1-overrelease-empty-abort": [
+            "tm20-79b65c74744c",
+            "PASS"
+          ],
+          "formal-empty-abort-credit-witness-bmc-small-l1-overrelease-empty-abort-neighbor": [
+            "tm20-79b65c74744c",
+            "PASS"
+          ],
+          "formal-empty-abort-credit-witness-bmc-small-l1-overrelease-empty-abort-neighbor-cover": [
+            "tm20-79b65c74744c",
+            "PASS"
+          ],
+          "formal-composed-reserved-credit-prove-small-l1": [
+            "tm20-f68a928b1b99",
+            "PASS"
+          ],
+          "formal-lane-reserved-credit-prove-small-l1": [
+            "tm20-faed68e85e78",
+            "PASS"
+          ],
+          "formal-pool-reserved-delta-prove-small-l1": [
+            "tm20-fcd4b3bf2bc8",
+            "PASS"
+          ]
+        },
+        "observations": {
+          "formal-empty-abort-credit-witness-bmc-small-l1-overrelease-empty-abort": [
+            "summary:   failed assertion ingress_production_formal.\\g_reserved_transition.g_edges.a_reserved_delta at ../../../sources/formal/multi_egress_ingress/ingress_production_formal.sv:484.21-484.103 step 12"
+          ]
+        }
+      },
+      "18117176983": {
+        "run": 52454937103,
+        "artifact": 18117176983,
+        "sha256": "5f17a2800d4c7f8671711dc271a454f3e43c583a0d23c847509c4ae22ecce3bb",
+        "dv_revision": "5074698ac8eeec6c2b32d7c4db8163547366ebf7",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "f211a062102eabc6845c6d6eee54bf8b27daeb05",
+        "cases": {
+          "formal-empty-abort-credit-witness-bmc-small-l2": [
+            "tm20-0fa95d477b07",
+            "PASS"
+          ],
+          "formal-empty-abort-credit-witness-bmc-small-l2-overrelease-empty-abort": [
+            "tm20-0fa95d477b07",
+            "PASS"
+          ],
+          "formal-empty-abort-credit-witness-bmc-small-l2-overrelease-empty-abort-neighbor": [
+            "tm20-0fa95d477b07",
+            "PASS"
+          ],
+          "formal-empty-abort-credit-witness-bmc-small-l2-overrelease-empty-abort-neighbor-cover": [
+            "tm20-0fa95d477b07",
+            "PASS"
+          ],
+          "formal-pool-reserved-delta-prove-small-l2": [
+            "tm20-1418def519eb",
+            "PASS"
+          ],
+          "formal-composed-reserved-credit-prove-small-l2": [
+            "tm20-18ae1a98d7a8",
+            "PASS"
+          ],
+          "formal-lane-reserved-credit-prove-small-l2": [
+            "tm20-e4117b4a2fd5",
+            "PASS"
+          ]
+        },
+        "observations": {
+          "formal-empty-abort-credit-witness-bmc-small-l2-overrelease-empty-abort": [
+            "summary:   failed assertion ingress_production_formal.\\g_reserved_transition.g_edges.a_reserved_delta at ../../../sources/formal/multi_egress_ingress/ingress_production_formal.sv:484.21-484.103 step 12"
+          ]
+        }
+      },
+      "18117765802": {
+        "run": 52454937103,
+        "artifact": 18117765802,
+        "sha256": "e853fd10c38e82a806ac4b683dce87495ceab50bf25814a5aa7d58921ebe1fc1",
+        "dv_revision": "5074698ac8eeec6c2b32d7c4db8163547366ebf7",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "f211a062102eabc6845c6d6eee54bf8b27daeb05",
+        "cases": {
+          "formal-composed-reserved-credit-prove-primary-l1": [
+            "tm20-99002f487bd5",
+            "TIMEOUT"
+          ],
+          "formal-lane-reserved-credit-prove-primary-l1": [
+            "tm20-9e1e257f4873",
+            "PASS"
+          ],
+          "formal-pool-reserved-delta-prove-primary-l1": [
+            "tm20-f4ab37247efd",
+            "PASS"
+          ]
+        },
+        "observations": {}
+      },
+      "18117836174": {
+        "run": 52454937103,
+        "artifact": 18117836174,
+        "sha256": "54cb018c70a4a102443f22435139f1b36aad493059d63481c4ce83331d456d94",
+        "dv_revision": "5074698ac8eeec6c2b32d7c4db8163547366ebf7",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "f211a062102eabc6845c6d6eee54bf8b27daeb05",
+        "cases": {
+          "formal-lane-reserved-credit-prove-primary-l2": [
+            "tm20-158c5e2544d8",
+            "PASS"
+          ],
+          "formal-pool-reserved-delta-prove-primary-l2": [
+            "tm20-3913829ba21b",
+            "PASS"
+          ],
+          "formal-composed-reserved-credit-prove-primary-l2": [
+            "tm20-67ae52f73893",
+            "TIMEOUT"
+          ]
+        },
+        "observations": {}
+      }
+    },
+    "scope": "Unbounded per-lane ledger and F/U stored-width counter transitions at all four pairs. Direct composed storage bound and staged-offer credit availability proved at both small latencies. Primary direct composition times out at 180 seconds in each latency."
+  },
+  "directed_reset_and_disposition": {
+    "initial_archives": {
+      "18115289967": {
+        "run": 52454937597,
+        "artifact": 18115289967,
+        "sha256": "67ed87f412a844eda9d5e386cabd01b9462e24d7eb83bc9c9ff39a24e01d4803",
+        "dv_revision": "5074698ac8eeec6c2b32d7c4db8163547366ebf7",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "f211a062102eabc6845c6d6eee54bf8b27daeb05",
+        "cases": {
+          "store-small-l1-reset_pending_grant-17": {
+            "result": "PASS",
+            "execution": "tm20-7c7239ec0428",
+            "stdout_sha256": "0a742ca8d696556437dbe83633780e6491e204a0105110c3b0f26d46b2fc94ef",
+            "observations": [
+              "pending_edge=29 descriptor=0 cell=0 tag=47409"
+            ]
+          }
+        }
+      },
+      "18115304981": {
+        "run": 52454937597,
+        "artifact": 18115304981,
+        "sha256": "c89f5217173dd047debbca33f7aa2d49589a23a5d4743d567a80cdff06ca3904",
+        "dv_revision": "5074698ac8eeec6c2b32d7c4db8163547366ebf7",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "f211a062102eabc6845c6d6eee54bf8b27daeb05",
+        "cases": {
+          "pools-primary-l0-reset_pending_grant-17": {
+            "result": "PASS",
+            "execution": "tm20-ac9093845159",
+            "stdout_sha256": "510f6d6f25bab9e08c33a717feb4d3340288690c63ca15b39262b774536dad9b",
+            "observations": [
+              "pending_edge=20 descriptor=0 cell=0 tag=47409"
+            ]
+          }
+        }
+      },
+      "18115494295": {
+        "run": 52454937597,
+        "artifact": 18115494295,
+        "sha256": "5f70903dd7c19c565ec89d49722269d084dd19fea1430d06b8cbb7e5a9db0c72",
+        "dv_revision": "5074698ac8eeec6c2b32d7c4db8163547366ebf7",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "f211a062102eabc6845c6d6eee54bf8b27daeb05",
+        "cases": {
+          "standalone-primary-l0-reset_pending_grant-17": {
+            "result": "FAIL",
+            "execution": "tm20-88fad0469d12",
+            "stdout_sha256": "bd5350397dce52d991c8d64e8c4b826fb72ae342a2c84bdb5a453ea799f124a9",
+            "observations": [
+              "The captured header did not present an uncommitted grant",
+              "pending_edge=20 descriptor=255 cell=1023 tag=47409"
+            ]
+          }
+        }
+      },
+      "18115918949": {
+        "run": 52455414325,
+        "artifact": 18115918949,
+        "sha256": "128abc23703e9ad1233b970b60f12e65d0864802c00b74ecf40748f3aa33a455",
+        "dv_revision": "60873dc6595bad1f69b2f5e5640050a8ec1fefa6",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "39d4529c887488866e5f13f1502c4fdc874f6646",
+        "cases": {
+          "standalone-small-l0-disposition_order-17": {
+            "result": "FAIL",
+            "execution": "tm20-39a6e4830f15",
+            "stdout_sha256": "64b9c6f93bae6c61cf77c2a3d4d2db0d6540d8bbcebd8839acede3ee464dcf0e",
+            "observations": [
+              "dual_completion_edge=15 depth=2 mask=03",
+              "Descriptor reuse did not precede the older disposition",
+              "reuse_edge=35 descriptor=5 older_tag=9325"
+            ]
+          }
+        }
+      },
+      "18116048496": {
+        "run": 52454937597,
+        "artifact": 18116048496,
+        "sha256": "cf8f5b82dd34ea1b99ad636548ad5f982ae988b3132404d34a810643e630127c",
+        "dv_revision": "5074698ac8eeec6c2b32d7c4db8163547366ebf7",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "f211a062102eabc6845c6d6eee54bf8b27daeb05",
+        "cases": {
+          "external-ram-primary-l2-reset_pending_grant-17": {
+            "result": "PASS",
+            "execution": "tm20-78288a08d95a",
+            "stdout_sha256": "9fc01ac90dffdc5c60068a1b80bdb6f1ce8508b60868e07475dad36d0cf113e5",
+            "observations": [
+              "pending_edge=30 descriptor=0 cell=0 tag=47409"
+            ]
+          }
+        }
+      },
+      "18116382918": {
+        "run": 52454937597,
+        "artifact": 18116382918,
+        "sha256": "5e14b4905dce5305c0d497e20188bfcbf110133a480f468228090d71aa98cb16",
+        "dv_revision": "5074698ac8eeec6c2b32d7c4db8163547366ebf7",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "f211a062102eabc6845c6d6eee54bf8b27daeb05",
+        "cases": {
+          "store-primary-l2-reset_pending_grant-17": {
+            "result": "PASS",
+            "execution": "tm20-11edabe35b1a",
+            "stdout_sha256": "7b47c330922b17ba95548e1a8862655e89b7725261b7c452947cabe26f5be5d1",
+            "observations": [
+              "pending_edge=30 descriptor=0 cell=0 tag=47409"
+            ]
+          }
+        }
+      },
+      "18116523636": {
+        "run": 52454937597,
+        "artifact": 18116523636,
+        "sha256": "82d52871a9bce25721df2acd2ac1ff3d91a8feaff5933f75c7d0b841590d7a10",
+        "dv_revision": "5074698ac8eeec6c2b32d7c4db8163547366ebf7",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "f211a062102eabc6845c6d6eee54bf8b27daeb05",
+        "cases": {
+          "external-ram-small-l1-reset_pending_grant-17": {
+            "result": "PASS",
+            "execution": "tm20-d034e69ec21a",
+            "stdout_sha256": "b155c97de96fd5e03433d787a5076df5c3dfce62d8d191abe5bb85db1e62f82c",
+            "observations": [
+              "pending_edge=29 descriptor=0 cell=0 tag=47409"
+            ]
+          }
+        }
+      },
+      "18116627907": {
+        "run": 52455414325,
+        "artifact": 18116627907,
+        "sha256": "244f477186f02d6dd32a145be965adad8e86446a4c84a940e10549a786b3817d",
+        "dv_revision": "60873dc6595bad1f69b2f5e5640050a8ec1fefa6",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "39d4529c887488866e5f13f1502c4fdc874f6646",
+        "cases": {
+          "pools-primary-l0-disposition_order-17": {
+            "result": "PASS",
+            "execution": "tm20-e23a451d13d0",
+            "stdout_sha256": "5e0009c483b1f3be344830d0ecc4ce9306e785b27aca7ea07d342c5eb014fc9a",
+            "observations": [
+              "dual_completion_edge=15 depth=2 mask=03",
+              "reuse_edge=35 descriptor=2 older_tag=9325"
+            ]
+          }
+        }
+      },
+      "18116654976": {
+        "run": 52454937597,
+        "artifact": 18116654976,
+        "sha256": "74dc612e8e963e81da5f09bcce4e22fc0412e9c377e0f51d6a04316b1c788e4d",
+        "dv_revision": "5074698ac8eeec6c2b32d7c4db8163547366ebf7",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "f211a062102eabc6845c6d6eee54bf8b27daeb05",
+        "cases": {
+          "external-ram-primary-l1-reset_pending_grant-17": {
+            "result": "PASS",
+            "execution": "tm20-d1304b522eb3",
+            "stdout_sha256": "3f2e185e4bd8d3cbabdcbb90e6d3f630c6b0ed1876d5c0135921bfd96abbbb1d",
+            "observations": [
+              "pending_edge=29 descriptor=0 cell=0 tag=47409"
+            ]
+          }
+        }
+      },
+      "18116687882": {
+        "run": 52455414325,
+        "artifact": 18116687882,
+        "sha256": "63a3d7f3b3288d6b6d7c30f5713d7397402d904686b57c1d591020e459d7791b",
+        "dv_revision": "60873dc6595bad1f69b2f5e5640050a8ec1fefa6",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "39d4529c887488866e5f13f1502c4fdc874f6646",
+        "cases": {
+          "store-small-l2-disposition_order-17": {
+            "result": "PASS",
+            "execution": "tm20-3e96aa7f6812",
+            "stdout_sha256": "2c76e3e44e7e80a50aad198ce30c7039232c124fb067a6420e64684df5a7b209",
+            "observations": [
+              "dual_completion_edge=15 depth=2 mask=03",
+              "reuse_edge=45 descriptor=2 older_tag=9325"
+            ]
+          }
+        }
+      },
+      "18116898290": {
+        "run": 52455414325,
+        "artifact": 18116898290,
+        "sha256": "bb32508c499a3756e044386c6a3a4ee16da05564aae0082d4a00eb2d3298e183",
+        "dv_revision": "60873dc6595bad1f69b2f5e5640050a8ec1fefa6",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "39d4529c887488866e5f13f1502c4fdc874f6646",
+        "cases": {
+          "pools-small-l0-disposition_order-17": {
+            "result": "PASS",
+            "execution": "tm20-b5fa7eb39fd7",
+            "stdout_sha256": "86335e9fc04959fbeda05a99fa3337840932a8bccc7900b839fafa079735277a",
+            "observations": [
+              "dual_completion_edge=15 depth=2 mask=03",
+              "reuse_edge=35 descriptor=2 older_tag=9325"
+            ]
+          }
+        }
+      },
+      "18116982263": {
+        "run": 52455414325,
+        "artifact": 18116982263,
+        "sha256": "bd2124f8b73fd360a26094a2bad2c1d5130494541095037677c73524b9cafc6d",
+        "dv_revision": "60873dc6595bad1f69b2f5e5640050a8ec1fefa6",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "39d4529c887488866e5f13f1502c4fdc874f6646",
+        "cases": {
+          "external-ram-primary-l1-disposition_order-17": {
+            "result": "PASS",
+            "execution": "tm20-9177fa288c7a",
+            "stdout_sha256": "a6c430f0a6fda74489a5979c6111764d7243540546dfdc1681511f61a2d67203",
+            "observations": [
+              "dual_completion_edge=15 depth=2 mask=03",
+              "reuse_edge=44 descriptor=2 older_tag=9325"
+            ]
+          }
+        }
+      },
+      "18117132590": {
+        "run": 52455414325,
+        "artifact": 18117132590,
+        "sha256": "0fba2b5946c3c6ff4d5b9925c0e621192044d6b41106f66edf39c2170673db28",
+        "dv_revision": "60873dc6595bad1f69b2f5e5640050a8ec1fefa6",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "39d4529c887488866e5f13f1502c4fdc874f6646",
+        "cases": {
+          "external-ram-primary-l2-disposition_order-17": {
+            "result": "PASS",
+            "execution": "tm20-2bfa8adb40b9",
+            "stdout_sha256": "d5e0c3dbf36c722377524da69120a844e13a82f31e6a52d7b025d9fcd02cb6d9",
+            "observations": [
+              "dual_completion_edge=15 depth=2 mask=03",
+              "reuse_edge=45 descriptor=2 older_tag=9325"
+            ]
+          }
+        }
+      },
+      "18117161714": {
+        "run": 52454937597,
+        "artifact": 18117161714,
+        "sha256": "6478d7f714a568d2270165f55c2e757a7b19345222a755338dc98f360db13a96",
+        "dv_revision": "5074698ac8eeec6c2b32d7c4db8163547366ebf7",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "f211a062102eabc6845c6d6eee54bf8b27daeb05",
+        "cases": {
+          "store-small-l2-reset_pending_grant-17": {
+            "result": "PASS",
+            "execution": "tm20-bf79b4b741b1",
+            "stdout_sha256": "cf45cc919848b49c4e36b95f5c162f332243abc4ffa5565393afc3beb0f63043",
+            "observations": [
+              "pending_edge=30 descriptor=0 cell=0 tag=47409"
+            ]
+          }
+        }
+      },
+      "18117182136": {
+        "run": 52455414325,
+        "artifact": 18117182136,
+        "sha256": "43a9e3b13ebb7e9da8d06224ed408bdc98553db90e7df422dd2f81b5c5595f32",
+        "dv_revision": "60873dc6595bad1f69b2f5e5640050a8ec1fefa6",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "39d4529c887488866e5f13f1502c4fdc874f6646",
+        "cases": {
+          "external-ram-small-l2-disposition_order-17": {
+            "result": "PASS",
+            "execution": "tm20-2b81fa8e11e8",
+            "stdout_sha256": "0838b400c7a48d339f936d0002e824f2e24144e5e6dbf7d12d5356586f2878f0",
+            "observations": [
+              "dual_completion_edge=15 depth=2 mask=03",
+              "reuse_edge=45 descriptor=2 older_tag=9325"
+            ]
+          }
+        }
+      },
+      "18117201549": {
+        "run": 52454937597,
+        "artifact": 18117201549,
+        "sha256": "2c1f491a10ac671a31a7d61ebec93889ea6fb50913a1c846b8987c3bb8e79171",
+        "dv_revision": "5074698ac8eeec6c2b32d7c4db8163547366ebf7",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "f211a062102eabc6845c6d6eee54bf8b27daeb05",
+        "cases": {
+          "external-ram-small-l2-reset_pending_grant-17": {
+            "result": "PASS",
+            "execution": "tm20-2fddf3b60ec3",
+            "stdout_sha256": "df72c697da5c5d58fdc0b2979866c3181812694a92f0834bc547799d675ce186",
+            "observations": [
+              "pending_edge=30 descriptor=0 cell=0 tag=47409"
+            ]
+          }
+        }
+      },
+      "18117341573": {
+        "run": 52455414325,
+        "artifact": 18117341573,
+        "sha256": "cf4a4258f17286cf6f8f5ef5eda61ccc747b467db9f5438e6a7ace5427969281",
+        "dv_revision": "60873dc6595bad1f69b2f5e5640050a8ec1fefa6",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "39d4529c887488866e5f13f1502c4fdc874f6646",
+        "cases": {
+          "standalone-primary-l0-disposition_order-17": {
+            "result": "FAIL",
+            "execution": "tm20-6c87a49cecc1",
+            "stdout_sha256": "9ba914addd0f17ea22ff81bd0fed3ed7fba9341806d7f59d837d4998e782326c",
+            "observations": [
+              "dual_completion_edge=15 depth=2 mask=03",
+              "Descriptor reuse did not precede the older disposition",
+              "reuse_edge=35 descriptor=253 older_tag=9325"
+            ]
+          }
+        }
+      },
+      "18117341593": {
+        "run": 52455414325,
+        "artifact": 18117341593,
+        "sha256": "8afbeec38454c48ec5cd063942faf6a363d065558087b2654b9a0a00a03d354d",
+        "dv_revision": "60873dc6595bad1f69b2f5e5640050a8ec1fefa6",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "39d4529c887488866e5f13f1502c4fdc874f6646",
+        "cases": {
+          "store-small-l1-disposition_order-17": {
+            "result": "PASS",
+            "execution": "tm20-05bc0a306e6a",
+            "stdout_sha256": "db20ca146076aec97c0fa678f999ce7d8cf725c3e594241a5ac1deb153d2e65e",
+            "observations": [
+              "dual_completion_edge=15 depth=2 mask=03",
+              "reuse_edge=44 descriptor=2 older_tag=9325"
+            ]
+          }
+        }
+      },
+      "18117615563": {
+        "run": 52454937597,
+        "artifact": 18117615563,
+        "sha256": "e34e13c455732d129b99d6ca607df375b04dc0a65ca69078d2bdcd38d96f1101",
+        "dv_revision": "5074698ac8eeec6c2b32d7c4db8163547366ebf7",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "f211a062102eabc6845c6d6eee54bf8b27daeb05",
+        "cases": {
+          "standalone-small-l0-reset_pending_grant-17": {
+            "result": "FAIL",
+            "execution": "tm20-5057a7f41c90",
+            "stdout_sha256": "10017ec495b6f8bc710479997864599322866b33cd81540583f6680a306cc616",
+            "observations": [
+              "The captured header did not present an uncommitted grant",
+              "pending_edge=20 descriptor=7 cell=15 tag=47409"
+            ]
+          }
+        }
+      },
+      "18117690971": {
+        "run": 52455414325,
+        "artifact": 18117690971,
+        "sha256": "5d421773188852af6d9d2e06bb7c5e97026bb8a9d84edadfabe05754bf70e650",
+        "dv_revision": "60873dc6595bad1f69b2f5e5640050a8ec1fefa6",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "39d4529c887488866e5f13f1502c4fdc874f6646",
+        "cases": {
+          "external-ram-small-l1-disposition_order-17": {
+            "result": "PASS",
+            "execution": "tm20-ff5d4abe255a",
+            "stdout_sha256": "04fed2bde8ad2abc27b7742154422676e7902b0f1c6a9e4ed1857d5059b4bf25",
+            "observations": [
+              "dual_completion_edge=15 depth=2 mask=03",
+              "reuse_edge=44 descriptor=2 older_tag=9325"
+            ]
+          }
+        }
+      },
+      "18117735728": {
+        "run": 52455414325,
+        "artifact": 18117735728,
+        "sha256": "7547d4c3d8b7f18de7850306c45a0a31ae0b78b3656ac3473c152d5bd5af05f1",
+        "dv_revision": "60873dc6595bad1f69b2f5e5640050a8ec1fefa6",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "39d4529c887488866e5f13f1502c4fdc874f6646",
+        "cases": {
+          "store-primary-l2-disposition_order-17": {
+            "result": "PASS",
+            "execution": "tm20-3d49677594ec",
+            "stdout_sha256": "a3860dc566e2657a0a25ffbbe7f1894928a5406f094cf3e5017ae8db591364d4",
+            "observations": [
+              "dual_completion_edge=15 depth=2 mask=03",
+              "reuse_edge=45 descriptor=2 older_tag=9325"
+            ]
+          }
+        }
+      },
+      "18117840716": {
+        "run": 52454937597,
+        "artifact": 18117840716,
+        "sha256": "e3bf927badfe6f3d59ae3ec06e4cdcaf2bbb46042df98933a491e71a60f2840c",
+        "dv_revision": "5074698ac8eeec6c2b32d7c4db8163547366ebf7",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "f211a062102eabc6845c6d6eee54bf8b27daeb05",
+        "cases": {
+          "store-primary-l1-reset_pending_grant-17": {
+            "result": "PASS",
+            "execution": "tm20-ec78026d4545",
+            "stdout_sha256": "852c80be97c5021d51a1db286f951a7112f5d888423768bd648c2f4dd1d5578b",
+            "observations": [
+              "pending_edge=29 descriptor=0 cell=0 tag=47409"
+            ]
+          }
+        }
+      },
+      "18117920681": {
+        "run": 52455414325,
+        "artifact": 18117920681,
+        "sha256": "03b6461fa046e3b6ecd2e904971adcee70ed58fe2cef2b4ecf98406ac8230523",
+        "dv_revision": "60873dc6595bad1f69b2f5e5640050a8ec1fefa6",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "39d4529c887488866e5f13f1502c4fdc874f6646",
+        "cases": {
+          "store-primary-l1-disposition_order-17": {
+            "result": "PASS",
+            "execution": "tm20-1b67c336d5e4",
+            "stdout_sha256": "0dc99d71635ef8b105bff64e1c990a796593b49582a6a35d8d716c687a37d64c",
+            "observations": [
+              "dual_completion_edge=15 depth=2 mask=03",
+              "reuse_edge=44 descriptor=2 older_tag=9325"
+            ]
+          }
+        }
+      },
+      "18117980410": {
+        "run": 52454937597,
+        "artifact": 18117980410,
+        "sha256": "6f637e0ae05c0f7d45bf553e8b6507fe6d580ff72c3dfbdd7a103e1e53dca58a",
+        "dv_revision": "5074698ac8eeec6c2b32d7c4db8163547366ebf7",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "f211a062102eabc6845c6d6eee54bf8b27daeb05",
+        "cases": {
+          "pools-small-l0-reset_pending_grant-17": {
+            "result": "PASS",
+            "execution": "tm20-d93dae13a3f6",
+            "stdout_sha256": "46110e52fbddf1b84835e78df965fb5527d09876b88385479dc1e1b83749f752",
+            "observations": [
+              "pending_edge=20 descriptor=0 cell=0 tag=47409"
+            ]
+          }
+        }
+      }
+    },
+    "standalone_failure_disposition": "Verification stimulus used the returned descriptor as the next rank in the rotating allocator fixture. Reset now checks the actual old-free rank. Ordered reuse exhausts descriptor alternatives in that fixture."
+  },
+  "native_reserved_boundary": {
+    "configurations": {
+      "store-small-l1": {
+        "run": 52455414491,
+        "artifact": 18118215720,
+        "sha256": "7684cd3317310fa984548f0238f834847e1c6653b33cbb6247b54a8d1d9c4d11",
+        "dv_revision": "60873dc6595bad1f69b2f5e5640050a8ec1fefa6",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "39d4529c887488866e5f13f1502c4fdc874f6646",
+        "baseline_artifact": 18049588556,
+        "case": "store-small-l1-native_reserved_boundary-17",
+        "parameters": {
+          "profile": "small",
+          "latency": 1,
+          "boundary": "store",
+          "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115"
+        },
+        "checked_observations": [
+          {
+            "edge": 15,
+            "old": 3,
+            "new": 8
+          },
+          {
+            "edge": 16,
+            "old": 8,
+            "new": 7
+          }
+        ],
+        "simulation_log_sha256": "e3174462e65d0bb2fccaa8278e9e38755557f2b61624d388550510b76adad33c",
+        "union_database_sha256": "685d3557c6425352f87129f4f9f41d6264604c8377f3498fc1adc356a87d2bb7",
+        "native_point_population": 23769,
+        "gains": 8,
+        "lost_hits": 0,
+        "gained_in_scope": [
+          {
+            "f": "rtl/multi_egress/tm_ingress.sv",
+            "l": "24",
+            "n": "36",
+            "t": "toggle",
+            "page": "v_toggle/tm_ingress__P1",
+            "o": "reserved_free[3]:0->1",
+            "h": "ingress_candidate_top.dut.datapath.rx"
+          },
+          {
+            "f": "rtl/multi_egress/tm_ingress.sv",
+            "l": "24",
+            "n": "36",
+            "t": "toggle",
+            "page": "v_toggle/tm_ingress__P1",
+            "o": "reserved_free[3]:1->0",
+            "h": "ingress_candidate_top.dut.datapath.rx"
+          },
+          {
+            "f": "rtl/multi_egress/tm_packet_datapath.sv",
+            "l": "26",
+            "n": "49",
+            "t": "toggle",
+            "page": "v_toggle/tm_packet_datapath__P1",
+            "o": "reserved_free[3]:0->1",
+            "h": "ingress_candidate_top.dut.datapath"
+          },
+          {
+            "f": "rtl/multi_egress/tm_packet_datapath.sv",
+            "l": "26",
+            "n": "49",
+            "t": "toggle",
+            "page": "v_toggle/tm_packet_datapath__P1",
+            "o": "reserved_free[3]:1->0",
+            "h": "ingress_candidate_top.dut.datapath"
+          },
+          {
+            "f": "rtl/multi_egress/tm_packet_datapath.sv",
+            "l": "58",
+            "n": "46",
+            "t": "toggle",
+            "page": "v_toggle/tm_packet_datapath__P1",
+            "o": "pool_reserved_free[3]:0->1",
+            "h": "ingress_candidate_top.dut.datapath"
+          },
+          {
+            "f": "rtl/multi_egress/tm_packet_datapath.sv",
+            "l": "58",
+            "n": "46",
+            "t": "toggle",
+            "page": "v_toggle/tm_packet_datapath__P1",
+            "o": "pool_reserved_free[3]:1->0",
+            "h": "ingress_candidate_top.dut.datapath"
+          },
+          {
+            "f": "rtl/multi_egress/tm_packet_datapath_with_store.sv",
+            "l": "25",
+            "n": "49",
+            "t": "toggle",
+            "page": "v_toggle/tm_packet_datapath_with_store__pi03d368be",
+            "o": "reserved_free[3]:0->1",
+            "h": "ingress_candidate_top.dut"
+          },
+          {
+            "f": "rtl/multi_egress/tm_packet_datapath_with_store.sv",
+            "l": "25",
+            "n": "49",
+            "t": "toggle",
+            "page": "v_toggle/tm_packet_datapath_with_store__pi03d368be",
+            "o": "reserved_free[3]:1->0",
+            "h": "ingress_candidate_top.dut"
+          }
+        ],
+        "review_point_map_sha256": "3a6fc9700cd788de1b65bdef8b9dbe73098b57dac8b20e2c3bc8cf1b6ef4a998",
+        "unexplained": 107,
+        "adjusted": {
+          "line": {
+            "hit": 76,
+            "total": 76
+          },
+          "branch": {
+            "hit": 243,
+            "total": 243
+          },
+          "expr": {
+            "hit": 710,
+            "total": 736
+          },
+          "toggle_0_to_1": {
+            "hit": 10688,
+            "total": 10725
+          },
+          "toggle_1_to_0": {
+            "hit": 10672,
+            "total": 10716
+          }
+        }
+      },
+      "store-small-l2": {
+        "run": 52455414491,
+        "artifact": 18116827897,
+        "sha256": "13b8333e8009b1670ff8a97d5b13cad732a33a5d15551b73a4e9b5d9197983e7",
+        "dv_revision": "60873dc6595bad1f69b2f5e5640050a8ec1fefa6",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "39d4529c887488866e5f13f1502c4fdc874f6646",
+        "baseline_artifact": 18049617177,
+        "case": "store-small-l2-native_reserved_boundary-17",
+        "parameters": {
+          "profile": "small",
+          "latency": 2,
+          "boundary": "store",
+          "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115"
+        },
+        "checked_observations": [
+          {
+            "edge": 15,
+            "old": 3,
+            "new": 8
+          },
+          {
+            "edge": 16,
+            "old": 8,
+            "new": 7
+          }
+        ],
+        "simulation_log_sha256": "9ec7fee317537c49b0c026df54edfa15890cd5fc7c1fba42e3a9ebe29f7a20ea",
+        "union_database_sha256": "6a2a42da29ea3ad90923954a5028d5c337321bb483bd39170d17036812297f98",
+        "native_point_population": 23769,
+        "gains": 8,
+        "lost_hits": 0,
+        "gained_in_scope": [
+          {
+            "f": "rtl/multi_egress/tm_ingress.sv",
+            "l": "24",
+            "n": "36",
+            "t": "toggle",
+            "page": "v_toggle/tm_ingress__P1_M2",
+            "o": "reserved_free[3]:0->1",
+            "h": "ingress_candidate_top.dut.datapath.rx"
+          },
+          {
+            "f": "rtl/multi_egress/tm_ingress.sv",
+            "l": "24",
+            "n": "36",
+            "t": "toggle",
+            "page": "v_toggle/tm_ingress__P1_M2",
+            "o": "reserved_free[3]:1->0",
+            "h": "ingress_candidate_top.dut.datapath.rx"
+          },
+          {
+            "f": "rtl/multi_egress/tm_packet_datapath.sv",
+            "l": "26",
+            "n": "49",
+            "t": "toggle",
+            "page": "v_toggle/tm_packet_datapath__P1_M2",
+            "o": "reserved_free[3]:0->1",
+            "h": "ingress_candidate_top.dut.datapath"
+          },
+          {
+            "f": "rtl/multi_egress/tm_packet_datapath.sv",
+            "l": "26",
+            "n": "49",
+            "t": "toggle",
+            "page": "v_toggle/tm_packet_datapath__P1_M2",
+            "o": "reserved_free[3]:1->0",
+            "h": "ingress_candidate_top.dut.datapath"
+          },
+          {
+            "f": "rtl/multi_egress/tm_packet_datapath.sv",
+            "l": "58",
+            "n": "46",
+            "t": "toggle",
+            "page": "v_toggle/tm_packet_datapath__P1_M2",
+            "o": "pool_reserved_free[3]:0->1",
+            "h": "ingress_candidate_top.dut.datapath"
+          },
+          {
+            "f": "rtl/multi_egress/tm_packet_datapath.sv",
+            "l": "58",
+            "n": "46",
+            "t": "toggle",
+            "page": "v_toggle/tm_packet_datapath__P1_M2",
+            "o": "pool_reserved_free[3]:1->0",
+            "h": "ingress_candidate_top.dut.datapath"
+          },
+          {
+            "f": "rtl/multi_egress/tm_packet_datapath_with_store.sv",
+            "l": "25",
+            "n": "49",
+            "t": "toggle",
+            "page": "v_toggle/tm_packet_datapath_with_store__pia4cf80dd",
+            "o": "reserved_free[3]:0->1",
+            "h": "ingress_candidate_top.dut"
+          },
+          {
+            "f": "rtl/multi_egress/tm_packet_datapath_with_store.sv",
+            "l": "25",
+            "n": "49",
+            "t": "toggle",
+            "page": "v_toggle/tm_packet_datapath_with_store__pia4cf80dd",
+            "o": "reserved_free[3]:1->0",
+            "h": "ingress_candidate_top.dut"
+          }
+        ],
+        "review_point_map_sha256": "d714362702ac16b6635cf69cb2cef961a4bea26811e1f0b78ba281b323d535c5",
+        "unexplained": 107,
+        "adjusted": {
+          "line": {
+            "hit": 76,
+            "total": 76
+          },
+          "branch": {
+            "hit": 243,
+            "total": 243
+          },
+          "expr": {
+            "hit": 710,
+            "total": 736
+          },
+          "toggle_0_to_1": {
+            "hit": 10688,
+            "total": 10725
+          },
+          "toggle_1_to_0": {
+            "hit": 10672,
+            "total": 10716
+          }
+        }
+      }
+    },
+    "scope": "Eight checked bit-3 directions. Bit 4 and the write-offer zero-credit expression are excluded by applicable reserved-credit proofs. Raw populations and all previous hits are preserved.",
+    "reproduction": "Merge the checked small native archive 52455414491 using --reserved alongside the existing small baseline, configuration, pressure and witness archives."
+  },
+  "native_current": {
+    "primary_unexplained_per_latency": 351,
+    "small_unexplained_per_latency": 107,
+    "expression": {
+      "primary": [
+        1471,
+        1513
+      ],
+      "small": [
+        710,
+        736
+      ]
     }
   }
 }

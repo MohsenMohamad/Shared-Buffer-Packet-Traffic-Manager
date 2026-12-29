@@ -46,8 +46,9 @@ NATIVE_THRESHOLD = 'native_threshold_pressure'
 NATIVE_STAGE_PRESSURE = 'native_stage_pressure'
 NATIVE_RESERVED_BOUNDARY = 'native_reserved_boundary'
 CLOSURE_DIRECTED_CASES = ('status_depth_pressure', 'format_lifetime', 'status_full_pressure',
-                         'reset_staging_reuse', 'disposition_order')
+                         'reset_staging_reuse', 'disposition_order', 'admission_boundaries')
 RESET_PENDING_GRANT = 'reset_pending_grant'
+STANDALONE_LIFETIME = 'standalone_lifetime'
 ABORT_CELL_REUSE = 'abort_cell_reuse'
 RESET_TRANSPORT_REUSE = 'reset_transport_reuse'
 SHAPING_CASES = ('perf-queue-shape', 'perf-port-shape', 'perf-dual-shape')
@@ -312,6 +313,10 @@ def cases(args, registry, boundary, profile):
         for workload in witnesses:
             yield workload, 17, 1, False
         return
+    if args.workload == STANDALONE_LIFETIME:
+        for workload in (RESET_PENDING_GRANT, 'disposition_order'):
+            yield workload, 17, 1, False
+        return
     if args.supplemental_performance:
         workloads = SHAPING_CASES if getattr(args, 'shaping_only', False) else SUPPLEMENTAL_PERFORMANCE[profile]
         for workload in workloads:
@@ -499,7 +504,7 @@ def main(argv=None):
                                                NATIVE_STAGE_PRESSURE, NATIVE_RESERVED_BOUNDARY,
                                                'qualification_witnesses', 'composition_witnesses', 'format_reset',
                                                'format_turnover', 'status_double_completion', ABORT_CELL_REUSE,
-                                               RESET_TRANSPORT_REUSE, RESET_PENDING_GRANT,
+                                               RESET_TRANSPORT_REUSE, RESET_PENDING_GRANT, STANDALONE_LIFETIME,
                                                'closure_hazards', 'rejected_drain_pair'])
     parser.add_argument('--seed', type=int, choices=[*registry['seeds'], long_run['seed']])
     parser.add_argument('--smoke', action='store_true')
@@ -561,6 +566,8 @@ def main(argv=None):
         parser.error('Abort cell reuse requires a real cell pool')
     if args.workload == RESET_TRANSPORT_REUSE and args.boundary not in long_run['boundaries']:
         parser.error('Transport reset reuse requires the composed production datapath')
+    if args.workload == STANDALONE_LIFETIME and (args.boundary != 'standalone' or args.seed):
+        parser.error('Standalone lifetime witnesses use the standalone boundary and the registered seed')
     partial = (args.functional_collection, args.simulation_part, args.functional_archive)
     extra_archives = []
     if any(partial) and (sum(bool(value) for value in partial) != 1 or not args.profile or not args.boundary or

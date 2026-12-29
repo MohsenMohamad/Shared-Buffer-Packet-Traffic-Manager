@@ -539,6 +539,16 @@
     endclass
 
     class ingress_disposition_order extends ingress_targeted_workload;
+`ifdef TM20_COMPONENT
+`ifndef TM20_REAL_POOLS
+        localparam bit ROTATING_CALLER = 1;
+`else
+        localparam bit ROTATING_CALLER = 0;
+`endif
+`else
+        localparam bit ROTATING_CALLER = 0;
+`endif
+
         function new(string name = "ingress_disposition_order");
             super.new(name);
         endfunction
@@ -551,6 +561,17 @@
             plan.payload_seed = 32'h2bcdf965;
             begin_targets();
             sample_edge();
+            if (ROTATING_CALLER && delay_older_write) begin
+                // Leave positions for the two good frames and the empty abort.
+                // After cleanup, its descriptor is the only old-free choice.
+                int filler_frames = int'(observed.settled.pool.free_desc) - 3;
+                for (int i = 0; i < filler_frames; i++) begin
+                    send_tail(WATCHED, 0, 60, plan, 32 + i, 0, 0);
+                    wait_old_owner(0, plan.tag_seed ^ 16'(32 + i), 0);
+                end
+                if (observed.settled.pool.free_desc != 3)
+                    `uvm_fatal("DISPOSITION_ORDER", "The rotating caller did not reach the three-descriptor setup")
+            end
             for (int beat = 0; beat < 8; beat++) begin
                 if (delay_older_write)
                     offers[0] = wire_word(60, beat, plan, 2, 0, 0);
@@ -595,12 +616,118 @@
                           observed.pins.pre_edge, observed.pins.old.status_depth[WATCHED],
                           observed.pins.status_ready_write[WATCHED]), UVM_LOW)
             end
-            stop_when_drained(96);
+            stop_when_drained(ROTATING_CALLER && delay_older_write ? populated_drain_bound() : 96);
         endtask
 
         task body();
             epoch(0);
             epoch(1);
+        endtask
+    endclass
+
+    class ingress_admission_boundaries extends ingress_targeted_workload;
+        function new(string name = "ingress_admission_boundaries");
+            super.new(name);
+        endfunction
+
+        task reject_header(int lane, int destination, int traffic_class, int length, disposition_code_t reason,
+                           ingress_ecn_plan plan, int ordinal);
+            ingress_t header;
+            header = wire_word(length, 0, plan, ordinal, 0);
+            header.metadata.destination = 8'(destination);
+            header.metadata.traffic_class = 8'(traffic_class);
+            header.beat.last = 1;
+            header.beat.keep = 0;
+            offers[lane] = header;
+            sample_edge('1);
+            offers = '0;
+            sample_edge('1);
+            if (!observed.pins.decision[0].present || int'(observed.pins.decision[0].ingress_port) != lane ||
+                observed.pins.decision[0].header != header.metadata || observed.pins.decision[0].reason != reason ||
+                observed.pins.reserve[0].present || observed.pins.abort_mark[lane].present)
+                `uvm_fatal("ADMISSION_BOUNDARIES", $sformatf("Wrong raw-boundary result dest=%0d class=%0d length=%0d lane=%0d",
+                           destination, traffic_class, length, lane))
+        endtask
+
+        task raw_fields(ingress_ecn_plan plan);
+            int probes;
+            begin_targets();
+            sample_edge('1);
+            for (int lane = 0; lane < ports; lane++) begin
+                send_tail(lane, 0, 60, plan, lane, 0, ports * CLASS_COUNT - 1);
+                wait_old_owner(ports * CLASS_COUNT - 1, plan.tag_seed ^ 16'(lane), 0);
+                reject_header(lane, ports-1, CLASS_COUNT-1, 0, BAD_LENGTH, plan, probes++);
+                reject_header(lane, ports, CLASS_COUNT, 0, BAD_ROUTE, plan, probes++);
+                for (int raw = ports; raw < 256; raw++)
+                    reject_header(lane, raw, CLASS_COUNT-1, 60, BAD_ROUTE, plan, probes++);
+                for (int raw = CLASS_COUNT; raw < 256; raw++)
+                    reject_header(lane, ports-1, raw, 60, BAD_ROUTE, plan, probes++);
+            end
+            stop_when_drained(128);
+            `uvm_info("ADMISSION_BOUNDARIES", $sformatf("raw_rejections=%0d lanes=%0d", probes, ports), UVM_LOW)
+        endtask
+
+        task cleanup_prefix(ingress_ecn_plan plan, int available);
+            int cells_to_hold, ordinal;
+            int unsigned abort_descriptor;
+            begin_targets();
+            sample_edge();
+            cells_to_hold = capacity - 2 - available;
+            while (cells_to_hold != 0) begin
+                int frame_cells = cells_to_hold < max_frame/64 ? cells_to_hold : max_frame/64;
+                send_tail(0, 0, 64*frame_cells, plan, ordinal, 0, 0);
+                wait_old_owner(0, plan.tag_seed ^ 16'(ordinal), 0);
+                ordinal++;
+                cells_to_hold -= frame_cells;
+            end
+            for (int beat = 0; beat < 8; beat++) begin
+                offers[0] = wire_word(128, beat, plan, 512, 0, 0);
+                sample_edge();
+            end
+            offers = '0;
+            repeat (2) sample_edge();
+            offers[0] = wire_word(128, 8, plan, 512, 0, 0);
+            offers[0].beat.last = 1;
+            offers[0].beat.keep = 0;
+            sample_edge();
+            offers = '0;
+            for (int p = 1; p < ports; p++)
+                offers[p] = wire_word(60, 0, plan, 768 + p, 0, p * CLASS_COUNT);
+            sample_edge();
+            if (!observed.pins.abort_mark[0].present || observed.pins.abort_mark[0].assigned_cells != 1)
+                `uvm_fatal("ADMISSION_BOUNDARIES", "The old abort did not own one physically written cell")
+            abort_descriptor = observed.pins.abort_mark[0].descriptor;
+            offers = '0;
+            sample_edge();
+            if (!observed.pins.cleanup.has_cell || !observed.pins.cleanup.done ||
+                observed.pins.cleanup.descriptor != abort_descriptor || observed.pins.cleanup.released != 2 ||
+                int'(observed.pins.old.pool.unreserved) != available)
+                `uvm_fatal("ADMISSION_BOUNDARIES", "The prefix did not meet its old credit and physical cleanup")
+            for (int rank = 0; rank < ports-1; rank++) begin
+                if (!observed.pins.decision[rank].present ||
+                    int'(observed.pins.decision[rank].ingress_port) != rank+1 ||
+                    observed.pins.decision[rank].reason != (rank < available ? COMMITTED : NO_CELLS) ||
+                    observed.pins.reserve[rank].present != (rank < available))
+                    `uvm_fatal("ADMISSION_BOUNDARIES", "Dense admission used credit from the same physical cleanup edge")
+            end
+            `uvm_info("ADMISSION_BOUNDARIES", $sformatf("cleanup_edge=%0d old_unreserved=%0d grants=%0d returned_cell=%0d",
+                      observed.pins.pre_edge, available, available, observed.pins.cleanup.cell_id), UVM_LOW)
+            for (int beat = 1; beat < 8; beat++) begin
+                for (int p = 1; p < ports; p++)
+                    offers[p] = wire_word(60, beat, plan, 768 + p, 0, p * CLASS_COUNT);
+                sample_edge();
+            end
+            offers = '0;
+            stop_when_drained(populated_drain_bound());
+        endtask
+
+        task body();
+            ingress_ecn_plan plan = new;
+            plan.tag_seed = 16'h8f32;
+            plan.payload_seed = 32'h657a418b;
+            raw_fields(plan);
+            cleanup_prefix(plan, 0);
+            cleanup_prefix(plan, ports == 2 ? 1 : 2);
         endtask
     endclass
 
@@ -873,10 +1000,11 @@
                 observed.settled.status_depth[0] != 0 || !observed.next_decision.present ||
                 observed.next_decision.ingress_port != 0 || observed.next_decision.header != offers[0].metadata ||
                 !observed.next_reservation.present || observed.next_reservation.cells != 1 ||
-                observed.next_reservation.descriptor != old_owner.descriptor)
+                !observed.pins.rank_valid[0] || observed.next_reservation.descriptor != int'(observed.pins.rank_id[0]))
                 `uvm_fatal("RESET_PENDING_GRANT", "The captured header did not present an uncommitted grant")
-            `uvm_info("RESET_PENDING_GRANT", $sformatf("pending_edge=%0d descriptor=%0d cell=%0d tag=%0d",
-                      observed.settled_edge, old_owner.descriptor, old_owner.first_cell, old_owner.tag_value), UVM_LOW)
+            `uvm_info("RESET_PENDING_GRANT", $sformatf("pending_edge=%0d grant_descriptor=%0d prior_descriptor=%0d cell=%0d tag=%0d",
+                      observed.settled_edge, observed.next_reservation.descriptor, old_owner.descriptor,
+                      old_owner.first_cell, old_owner.tag_value), UVM_LOW)
 
             offers = '0;
             drive(0, 0, 1, '0);
@@ -1416,6 +1544,10 @@
             end
             "disposition_order": begin
                 ingress_disposition_order seq = new;
+                return seq;
+            end
+            "admission_boundaries": begin
+                ingress_admission_boundaries seq = new;
                 return seq;
             end
             "reset_transport_reuse": begin
