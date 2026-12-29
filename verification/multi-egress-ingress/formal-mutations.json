@@ -101,6 +101,17 @@
     "neighbor_group": "publication-identity-neighbor",
     "neighbor": "A legal 64-byte frame reaches registered publication with the same plant and retains its original descriptor."
   },
+  "grant-descriptor-routing": {
+    "group": "descriptor-event-witness",
+    "path": "rtl/multi_egress/tm_ingress.sv",
+    "before": "local_desc[decision[lane].ingress] = grant_desc[lane];",
+    "after": "local_desc[decision[lane].ingress] = grant_desc[lane] ^ desc_id_t'(decision[lane].metadata.length == 16'd60);",
+    "property": "a_grant_descriptor_reaches_its_ingress",
+    "expected_step": 6,
+    "trigger": "The first legal 60-byte grant dispatches a different descriptor from the physical rank removed from the free pool.",
+    "neighbor_group": "descriptor-event-neighbor",
+    "neighbor": "The same overlay receives a legal 64-byte grant and routes the physical rank's original descriptor to ingress."
+  },
   "mask-protected-demand": {
     "group": "admission-mask-arithmetic",
     "path": "rtl/multi_egress/tm_ingress_admission.sv",

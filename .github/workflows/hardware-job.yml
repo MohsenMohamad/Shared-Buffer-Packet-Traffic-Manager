@@ -509,8 +509,8 @@ jobs:
             make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="--candidate-revision $TM20_CANDIDATE --boundary store --profile ${profile_latency%-*} --latency ${profile_latency##*-} --native-coverage $workload"
             exit
           fi
-          [[ "$NATIVE_ARCHIVE" =~ ^[1-9][0-9]*:[1-9][0-9]*(:[1-9][0-9]*){0,5}$ ]]
-          IFS=: read -r baseline extension pressure primary_pressure witnesses threshold stage <<< "$NATIVE_ARCHIVE"
+          [[ "$NATIVE_ARCHIVE" =~ ^[1-9][0-9]*:[1-9][0-9]*(:[1-9][0-9]*){0,7}$ ]]
+          IFS=: read -r baseline extension pressure primary_pressure witnesses threshold stage reserved controls <<< "$NATIVE_ARCHIVE"
           if [[ -n "$primary_pressure" && "$profile_latency" == primary-* ]]; then
             pressure="$primary_pressure"
           fi
@@ -531,6 +531,14 @@ jobs:
           if [[ -n "$stage" ]]; then
             archives+=("$stage")
             extra_archives+=(--stage ".build/ingress-native-archives/$stage")
+          fi
+          if [[ -n "$reserved" && "$profile_latency" == small-* ]]; then
+            archives+=("$reserved")
+            extra_archives+=(--reserved ".build/ingress-native-archives/$reserved")
+          fi
+          if [[ -n "$controls" ]]; then
+            archives+=("$controls")
+            extra_archives+=(--controls ".build/ingress-native-archives/$controls")
           fi
           mkdir -p .build/ingress-native-archives
           for run in "${archives[@]}"; do
@@ -810,6 +818,17 @@ jobs:
             ingress_descriptor_handoff
             exit "$result"
           fi
+          descriptor_events() {
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group descriptor-event-map --formal prove --formal-depth 5 --timeout 180" || result=1
+            if [[ "$profile" == small ]]; then
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group descriptor-event-witness --formal bmc --formal-depth 14 --formal-mutation grant-descriptor-routing --timeout 180" || result=1
+            fi
+          }
+          if [[ "$INGRESS_FORMAL_FOCUS" == descriptor-events ]]; then
+            test "$group" = descriptor
+            descriptor_events
+            exit "$result"
+          fi
           admission_masks() {
             mask_options="$options --formal-depth 3 --timeout 180"
             for mask_group in admission-mask-arithmetic admission-mask-fixed admission-mask-resolution; do
@@ -881,7 +900,10 @@ jobs:
               make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$population_options --formal cover --formal-depth 12" || result=1
             fi
           fi
-          if [[ "$group" == descriptor ]]; then ingress_descriptor_handoff; fi
+          if [[ "$group" == descriptor ]]; then
+            ingress_descriptor_handoff
+            descriptor_events
+          fi
           if [[ "$group" == prefix ]]; then
             admission_masks
             admission_supply

@@ -11404,17 +11404,273 @@
     }
   },
   "native_current": {
-    "primary_unexplained_per_latency": 318,
-    "small_unexplained_per_latency": 107,
+    "primary_unexplained_per_latency": 298,
+    "small_unexplained_per_latency": 104,
     "expression": {
       "primary": [
-        1471,
+        1474,
         1512
       ],
       "small": [
         710,
         736
       ]
+    },
+    "unresolved_by_kind": {
+      "primary": {
+        "expression": 38,
+        "rising": 124,
+        "falling": 136
+      },
+      "small": {
+        "expression": 26,
+        "rising": 36,
+        "falling": 42
+      }
+    }
+  },
+  "native_control_directions": {
+    "run": 52553464167,
+    "identity": {
+      "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+      "dv_revision": "42094f3cfe18d2cdcd919929e75ad4ddaec5bde6",
+      "effective_tree": "cc8cdc45a2aea442b4eb0a9b7256c65cf06de107"
+    },
+    "reproduction": "gh workflow run toolchain.yml --ref dv/multi-egress-ingress-qualification -f ci_tier=ingress-native -f ingress_observation_run=51048635302:52144348670:52143018499:52143822248:52144502614:52294234245:52451770044:52455414491:52553464167",
+    "gain_families": {
+      "primary": [
+        "12 status_count directions at tm_ingress_lane.sv:92",
+        "4 protected minimum directions at tm_ingress_admission.sv:54",
+        "3 full-status decision expressions at tm_ingress_lane.sv:137"
+      ],
+      "small": [
+        "2 status_count directions at tm_ingress_lane.sv:92"
+      ]
+    },
+    "exact_exclusion": "The single retained publication_q.present falling direction at tm_ingress.sv:76. The field can be written only as one. The separate valid register handles retirement and reset.",
+    "configurations": {
+      "store-primary-l1": {
+        "artifacts": [
+          18050860416,
+          18158812039
+        ],
+        "controls_archive_sha256": "7a41f3116163865a510c8b6a1bec44a8b2b4a080b29e1fe9d9ba16f368187f3c",
+        "point_population": 49507,
+        "lost_hits": 0,
+        "native_databases_sha256": [
+          "449dc768d53e1f412b25c182e0a827b75f624e617a8707fabcb5e7c2a9ec737f",
+          "3c677491680c1a26cfd49428305417218693d784ca76fe522348b0b7ce5bdbf0"
+        ],
+        "union_database_sha256": "4dba88f7f3bb7ade402011ee7ef820341eb93f8e4875fe72e8888d05c60b497a",
+        "point_map_sha256": "03fa5a8d89cdc1f00ccc7ba35eaf260bebd6ab712692288449369c1039dbf738",
+        "cases": {
+          "store-primary-l1-native_status_lanes-17": {
+            "execution": "tm20-1cc562a9fd14",
+            "stdout_sha256": "a4c774a77c5ae1363378216599eb9ae416b61a82de94a4d32a0148e833d1bbc8",
+            "observations": [
+              "lane=0 peak=8 insert=8 pop=8 hold=1 full_hold=1 full_exchange=1 insert_mask=1fe pop_mask=1fe",
+              "lane=1 peak=8 insert=8 pop=8 hold=1 full_hold=1 full_exchange=1 insert_mask=1fe pop_mask=1fe",
+              "lane=2 peak=8 insert=8 pop=8 hold=1 full_hold=1 full_exchange=1 insert_mask=1fe pop_mask=1fe",
+              "lane=3 peak=8 insert=8 pop=8 hold=1 full_hold=1 full_exchange=1 insert_mask=1fe pop_mask=1fe"
+            ]
+          },
+          "store-primary-l1-native_minimum_levels-17": {
+            "execution": "tm20-1cc562a9fd14",
+            "stdout_sha256": "b2298ee8486eeb0e76d95fec54e2e5c2eff9f39fb202e0fdb04145d7840d75c5",
+            "observations": [
+              "queues=16 values=1024,1023,0"
+            ]
+          }
+        },
+        "unresolved": 298,
+        "adjusted": {
+          "line": {
+            "hit": 114,
+            "total": 114
+          },
+          "branch": {
+            "hit": 395,
+            "total": 395
+          },
+          "expr": {
+            "hit": 1474,
+            "total": 1512
+          },
+          "toggle_0_to_1": {
+            "hit": 21605,
+            "total": 21729
+          },
+          "toggle_1_to_0": {
+            "hit": 21568,
+            "total": 21704
+          }
+        },
+        "ranked_remaining_sha256": "c5498b8fad9bbcdce0a94c02939d566b779d2e454d46242cb73caf8a7a35894b",
+        "new_in_scope_hits": 19
+      },
+      "store-primary-l2": {
+        "artifacts": [
+          18049422393,
+          18158682668
+        ],
+        "controls_archive_sha256": "7f3551521072e7b7fc11bede84af69dd237eb241c49562545e87fd79380f864c",
+        "point_population": 49507,
+        "lost_hits": 0,
+        "native_databases_sha256": [
+          "8c8213802ad94327df8b733bfda2e8af51127e98111c4ac377d42396b40cd7c9",
+          "9f7481f1778c28e65e8c600257773db552af97858d5c37cea1614c3c2fe30f53"
+        ],
+        "union_database_sha256": "ad70e161d287127eec3fed910af6debe10596442478ca2a366adad791d340fab",
+        "point_map_sha256": "9b6136045b7dd013670a2300845062e25f924463e437761d5f32fa4ed366cb60",
+        "cases": {
+          "store-primary-l2-native_status_lanes-17": {
+            "execution": "tm20-850c5bb0b3a3",
+            "stdout_sha256": "518b1c5a528eaa7f36931106b9a6ea760739891995a854991d64aebd3a6a3b10",
+            "observations": [
+              "lane=0 peak=8 insert=8 pop=8 hold=1 full_hold=1 full_exchange=1 insert_mask=1fe pop_mask=1fe",
+              "lane=1 peak=8 insert=8 pop=8 hold=1 full_hold=1 full_exchange=1 insert_mask=1fe pop_mask=1fe",
+              "lane=2 peak=8 insert=8 pop=8 hold=1 full_hold=1 full_exchange=1 insert_mask=1fe pop_mask=1fe",
+              "lane=3 peak=8 insert=8 pop=8 hold=1 full_hold=1 full_exchange=1 insert_mask=1fe pop_mask=1fe"
+            ]
+          },
+          "store-primary-l2-native_minimum_levels-17": {
+            "execution": "tm20-850c5bb0b3a3",
+            "stdout_sha256": "4a980c4e9f19a319ae63c96130d540634df1b1c6e5ba984f71e3ba00eb66d935",
+            "observations": [
+              "queues=16 values=1024,1023,0"
+            ]
+          }
+        },
+        "unresolved": 298,
+        "adjusted": {
+          "line": {
+            "hit": 114,
+            "total": 114
+          },
+          "branch": {
+            "hit": 395,
+            "total": 395
+          },
+          "expr": {
+            "hit": 1474,
+            "total": 1512
+          },
+          "toggle_0_to_1": {
+            "hit": 21605,
+            "total": 21729
+          },
+          "toggle_1_to_0": {
+            "hit": 21568,
+            "total": 21704
+          }
+        },
+        "ranked_remaining_sha256": "c5498b8fad9bbcdce0a94c02939d566b779d2e454d46242cb73caf8a7a35894b",
+        "new_in_scope_hits": 19
+      },
+      "store-small-l1": {
+        "artifacts": [
+          18049588556,
+          18118215720,
+          18157048896
+        ],
+        "controls_archive_sha256": "4696023b55d07afd67996c25e519a3cd9bf46cef2afc205db7ebef996c6e8790",
+        "point_population": 23769,
+        "lost_hits": 0,
+        "native_databases_sha256": [
+          "62c61e15c6dd4cebb411ef6d83887938ad10ed76e578ab9fb3b7ed5bde117469",
+          "c90fb59ca7032d16f32314bd2e1db77f0c9e42b151ab3a7564749edb66f33b66",
+          "6826a871827f7feba512955d8c05321340be4d6999be3b58388e0eea8e72029b"
+        ],
+        "union_database_sha256": "67a73a1af06773d4385b3ce36b269b99e19cf85934b7ad2664cf6366560f0deb",
+        "point_map_sha256": "c1a2f044794965184dc985aa399da67cb59e4b0bfed1833ec21a8a847823b66d",
+        "cases": {
+          "store-small-l1-native_status_lanes-17": {
+            "execution": "tm20-da7465384088",
+            "stdout_sha256": "7f53968feb4b7ac4eff9f6832ac7f00ddcc9ab006706311ec5b2c72af99592fb",
+            "observations": [
+              "lane=0 peak=5 insert=5 pop=5 hold=1 full_hold=0 full_exchange=0 insert_mask=03e pop_mask=03e",
+              "lane=1 peak=5 insert=5 pop=5 hold=1 full_hold=0 full_exchange=0 insert_mask=03e pop_mask=03e"
+            ]
+          }
+        },
+        "unresolved": 104,
+        "adjusted": {
+          "line": {
+            "hit": 76,
+            "total": 76
+          },
+          "branch": {
+            "hit": 243,
+            "total": 243
+          },
+          "expr": {
+            "hit": 710,
+            "total": 736
+          },
+          "toggle_0_to_1": {
+            "hit": 10689,
+            "total": 10725
+          },
+          "toggle_1_to_0": {
+            "hit": 10673,
+            "total": 10715
+          }
+        },
+        "ranked_remaining_sha256": "f3288626661332bcda18859386da7171acb3357ae99565f958545e3c35d9dbf5",
+        "new_in_scope_hits": 2
+      },
+      "store-small-l2": {
+        "artifacts": [
+          18049617177,
+          18116827897,
+          18159190508
+        ],
+        "controls_archive_sha256": "c37a45c08411ef01ead97da59f70d3f0ae436cbdb9a301f2c0b9d9f369783639",
+        "point_population": 23769,
+        "lost_hits": 0,
+        "native_databases_sha256": [
+          "67e0f7ccadc216c5845f892345f02a89f39c53038b3a5822e4cdc1e531fe47de",
+          "d387535835efbdc5149e91f8c07efe2db48fff7397910cffcae9f955c7c60b3b",
+          "84dcbcbc99e51b71462c92056d86e5de4b081eb7b3c145cc5b0be80381ffde99"
+        ],
+        "union_database_sha256": "24b807bf2559540d44c3735263d9372059261cafbdcb0c20fa3a869118d36322",
+        "point_map_sha256": "10dfbe70462c4faac236cdb5364a7594a0ec54216a3af2dbb571056c7a48c344",
+        "cases": {
+          "store-small-l2-native_status_lanes-17": {
+            "execution": "tm20-6fbb9681c9d1",
+            "stdout_sha256": "21b0971cb66d9f3ff6d6ab9c80c15913b2df43c9f8b277c3477f7921e1771606",
+            "observations": [
+              "lane=0 peak=5 insert=5 pop=5 hold=1 full_hold=0 full_exchange=0 insert_mask=03e pop_mask=03e",
+              "lane=1 peak=5 insert=5 pop=5 hold=1 full_hold=0 full_exchange=0 insert_mask=03e pop_mask=03e"
+            ]
+          }
+        },
+        "unresolved": 104,
+        "adjusted": {
+          "line": {
+            "hit": 76,
+            "total": 76
+          },
+          "branch": {
+            "hit": 243,
+            "total": 243
+          },
+          "expr": {
+            "hit": 710,
+            "total": 736
+          },
+          "toggle_0_to_1": {
+            "hit": 10689,
+            "total": 10725
+          },
+          "toggle_1_to_0": {
+            "hit": 10673,
+            "total": 10715
+          }
+        },
+        "ranked_remaining_sha256": "f3288626661332bcda18859386da7171acb3357ae99565f958545e3c35d9dbf5",
+        "new_in_scope_hits": 2
+      }
     }
   },
   "admission_boundary_witnesses": {

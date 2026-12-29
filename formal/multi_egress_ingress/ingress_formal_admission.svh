@@ -182,8 +182,8 @@
             c_desc_abort_turnover: cover (seen_release && abort_release);
         end
     end
-    if (CHECK_GROUP inside {61, 62, 69, 70, 72, 73}) begin : g_publication_identity_witness
-        localparam bit NEIGHBOR = CHECK_GROUP inside {62, 70, 73};
+    if (CHECK_GROUP inside {61, 62, 69, 70, 72, 73, 100, 101}) begin : g_publication_identity_witness
+        localparam bit NEIGHBOR = CHECK_GROUP inside {62, 70, 73, 101};
         localparam admission_policy_t STATIC_POLICY = '{limit: cell_count_t'(N_CELL),
             ecn_threshold: cell_count_t'(1), default: '0};
         logic [1:0] startup = 0;
@@ -215,6 +215,80 @@
         end
         for (genvar q = 0; q < N_Q; q++) begin : g_static_queue
             always @(posedge clk) assume (policy[q] == STATIC_POLICY);
+        end
+    end
+
+    // Match physical endpoint events before using them in an ownership proof.
+    if (CHECK_GROUP inside {99, 100, 101}) begin : g_descriptor_events
+        wire [N_RX-1:0] publication_handoffs, cleanup_handoffs;
+        for (genvar rank = 0; rank < N_RX; rank++) begin : g_rank
+            int consumed_before;
+            always_comb begin
+                consumed_before = 0;
+                for (int prior = 0; prior < rank; prior++)
+                    consumed_before += int'(dut.reserve_commit[prior]);
+            end
+            always @(posedge clk) if (history && rst_n) begin
+                a_grant_uses_pre_edge_rank: assert (!dut.reserve_commit[rank] ||
+                    dut.grant_desc[rank] == dut.rank_id[consumed_before]);
+                a_ordered_rank_enters_descriptor_pool: assert (
+                    dut.pooled.pools.descriptors.reserve_commit[rank] == dut.reserve_commit[rank]);
+            end
+        end
+
+        for (genvar p = 0; p < N_RX; p++) begin : g_ingress
+            `define TM20_DESCRIPTOR_LANE dut.rx.g_ingress[p].lane
+            wire [N_RX-1:0] grants;
+            wire grants_owner = `TM20_DESCRIPTOR_LANE.owner_insert;
+            assign publication_handoffs[p] = `TM20_DESCRIPTOR_LANE.publish_done;
+            assign cleanup_handoffs[p] = `TM20_DESCRIPTOR_LANE.cleanup_done;
+            for (genvar rank = 0; rank < N_RX; rank++) begin : g_rank
+                assign grants[rank] = dut.reserve_commit[rank] && decision[rank].ingress == rx_id_t'(p);
+                always @(posedge clk) if (history && rst_n)
+                    a_grant_descriptor_reaches_its_ingress: assert (!grants[rank] ||
+                        (grants_owner && `TM20_DESCRIPTOR_LANE.granted_owner.desc == dut.grant_desc[rank]));
+            end
+            always @(posedge clk) if (history && rst_n) begin
+                a_ingress_owner_has_one_rank: assert ($onehot0(grants) && grants_owner == (|grants));
+                a_publication_consumes_correct_pending_slot: assert (!publication_handoffs[p] ||
+                    (publication.metadata.source == rx_id_t'(p) &&
+                     `TM20_DESCRIPTOR_LANE.publish_slot == dut.rx.publication_slot_q));
+                a_cleanup_consumes_correct_pending_slot: assert (!cleanup_handoffs[p] ||
+                    (pending[p] && dut.cleanup_desc == `TM20_DESCRIPTOR_LANE.cleanup_q.owner.desc));
+            end
+            if (CHECK_GROUP == 101 && p == 0) begin : g_legal_neighbor
+                always @(posedge clk) if (history && rst_n)
+                    c_legal_descriptor_reaches_ingress: cover (grants[0] && grants_owner &&
+                        decision[0].metadata.length == 16'd64 &&
+                        `TM20_DESCRIPTOR_LANE.granted_owner.desc == dut.grant_desc[0]);
+            end
+            `undef TM20_DESCRIPTOR_LANE
+        end
+
+        for (genvar p = 0; p < N_TX; p++) begin : g_egress
+            wire queue_dispatch_t removed = dut.pooled.system.scheduler.queues.dispatched[p];
+            wire queue_binding_t bound = dut.pooled.system.binding[p];
+            always @(posedge clk) if (history && rst_n) begin
+                a_queue_pop_is_same_edge_frame_binding: assert (removed.present == bound.present &&
+                    (!removed.present || {removed.desc, removed.qid} == {bound.desc, bound.qid}));
+                a_binding_installs_one_scheduler_slot: assert (
+                    $countones(dut.pooled.system.binding_write[p]) == int'(bound.present));
+                a_final_tx_reaches_descriptor_pool_on_its_lane: assert (
+                    dut.pooled.pools.descriptors.return_present[p] == (dut.pooled.tx_present[p] && dut.pooled.tx_final[p]) &&
+                    (!dut.pooled.pools.descriptors.return_present[p] ||
+                     dut.pooled.pools.descriptors.return_desc[p] == dut.pooled.tx_desc[p]));
+            end
+        end
+
+        always @(posedge clk) if (history && rst_n) begin
+            a_publication_is_one_queue_transfer: assert (
+                $countones(publication_handoffs) == int'(publication.present) &&
+                dut.pooled.system.scheduler.queues.published == publication);
+            a_terminal_cleanup_reaches_descriptor_pool: assert (
+                $countones(cleanup_handoffs) == int'(dut.cleanup_present && dut.cleanup_done) &&
+                dut.pooled.pools.descriptors.return_present[N_TX] == (dut.cleanup_present && dut.cleanup_done) &&
+                (!dut.pooled.pools.descriptors.return_present[N_TX] ||
+                 dut.pooled.pools.descriptors.return_desc[N_TX] == dut.cleanup_desc));
         end
     end
 
