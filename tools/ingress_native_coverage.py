@@ -225,6 +225,21 @@ def exclusion(point, parameters):
             observation == 'publication_q.present:1->0'):
         return ('The retained record loads only when final_record.present is one. The register holds otherwise; '
                 'local reset clears publication_valid_q without writing this retained field.')
+    if kind == 'expr' and (point['f'], point.get('h')) == (
+            'rtl/multi_egress/tm_ingress.sv', 'ingress_candidate_top.dut.datapath.rx'):
+        rank_check = (line, point.get('n')) == ('217', '84')
+        if rank_check and observation == '((ranks < N_RX)==0) => 0':
+            return 'At lane j the loop has counted at most j earlier commits, and j is less than N_RX.'
+        desc_width, slice_index = (3, 2) if ports == 2 else (8, 4)
+        if rank_check and observation == (
+                f"((grant_desc[(32'h{desc_width} * lane)[{slice_index}:0]+:{desc_width}] == "
+                f"rank_id[(32'h{desc_width} * ranks)[{slice_index}:0]+:{desc_width}])==0) => 0"):
+            return ('The composed descriptor event proof in run 52555038463 checks the exact grant ID '
+                    'from the rank indexed by the preceding commits at both latencies.')
+        if ((line, point.get('n')) == ('227', '70') and
+                observation in ('((cells <= unreserved)==0) => 0', '((ranks <= free_desc)==0) => 0')):
+            return ('The resolved admission proof in run 52501628158 bounds the physical commit batch '
+                    'by the presented old cell and descriptor credit fields in both admission modes.')
     reserved_bound = ports * (max_frame_cells + 4)
     credit_proofs = ('run 52454937103' if capacity == 16 else 'runs 52454937103 and 52499848566')
     field = RESERVED_FREE_FIELDS.get((point['f'], line, point.get('h')))

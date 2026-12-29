@@ -11404,30 +11404,96 @@
     }
   },
   "native_current": {
-    "primary_unexplained_per_latency": 298,
-    "small_unexplained_per_latency": 104,
+    "primary_unexplained_per_latency": 294,
+    "small_unexplained_per_latency": 100,
     "expression": {
       "primary": [
         1474,
-        1512
+        1508
       ],
       "small": [
         710,
-        736
+        732
       ]
     },
     "unresolved_by_kind": {
       "primary": {
-        "expression": 38,
+        "expression": 34,
         "rising": 124,
         "falling": 136
       },
       "small": {
-        "expression": 26,
+        "expression": 22,
         "rising": 36,
         "falling": 42
       }
+    },
+    "staging_toggle_directions": {
+      "primary": 100,
+      "small": 54
+    },
+    "conditional_admission_toggle_directions": {
+      "primary": 160,
+      "small": 20
     }
+  },
+  "native_assertion_review": {
+    "configuration": {
+      "store-primary-l1": {
+        "page": "v_expr/tm_ingress__P0",
+        "artifact": 18158812039,
+        "point_map_sha256": "54f04c44cc48bf13e80b2358087216d8d5f81151808f7ea4fbba26f5cf7b064e",
+        "ranked_remaining_sha256": "8707115ba3d22f2b3d64abc6be6b88f53d572af6e9c53fd4f1b68574121ee547"
+      },
+      "store-primary-l2": {
+        "page": "v_expr/tm_ingress__P0_M2",
+        "artifact": 18158682668,
+        "point_map_sha256": "b6eb36cbb4240467e9f715b8dae4fb59a47f8ec18876a69544b57328fc997ef7",
+        "ranked_remaining_sha256": "8707115ba3d22f2b3d64abc6be6b88f53d572af6e9c53fd4f1b68574121ee547"
+      },
+      "store-small-l1": {
+        "page": "v_expr/tm_ingress__P1",
+        "artifact": 18157048896,
+        "point_map_sha256": "10d9abefb6aad01473de88a60234d6882c7dc2b87a2819d8f915ee94e5574423",
+        "ranked_remaining_sha256": "23527aa82cc5acf64aa2641b3c387deb169df4201aeb6f2dcc4015aab7d70fb5"
+      },
+      "store-small-l2": {
+        "page": "v_expr/tm_ingress__P1_M2",
+        "artifact": 18159190508,
+        "point_map_sha256": "9bb7817ca7070dbbf07f5eb59ae6055db1c52f51edd7ef112a8577381c385e2c",
+        "ranked_remaining_sha256": "23527aa82cc5acf64aa2641b3c387deb169df4201aeb6f2dcc4015aab7d70fb5"
+      }
+    },
+    "exact_selectors": {
+      "file": "rtl/multi_egress/tm_ingress.sv",
+      "hierarchy": "ingress_candidate_top.dut.datapath.rx",
+      "kind": "expr",
+      "lines_and_columns": [
+        "217:84",
+        "217:84",
+        "227:70",
+        "227:70"
+      ],
+      "observations_by_profile": {
+        "primary": [
+          "((grant_desc[(32'h8 * lane)[4:0]+:8] == rank_id[(32'h8 * ranks)[4:0]+:8])==0) => 0",
+          "((ranks < N_RX)==0) => 0",
+          "((cells <= unreserved)==0) => 0",
+          "((ranks <= free_desc)==0) => 0"
+        ],
+        "small": [
+          "((grant_desc[(32'h3 * lane)[2:0]+:3] == rank_id[(32'h3 * ranks)[2:0]+:3])==0) => 0",
+          "((ranks < N_RX)==0) => 0",
+          "((cells <= unreserved)==0) => 0",
+          "((ranks <= free_desc)==0) => 0"
+        ]
+      }
+    },
+    "proof_runs": {
+      "descriptor_event_map": 52555038463,
+      "commit_batch_bounds": 52501628158
+    },
+    "scope": "Unchanged raw union databases from native_control_directions, evaluated with four additional exact assertion-expression exclusions per configuration. Global credit and allocator validity remain separate."
   },
   "native_control_directions": {
     "run": 52553464167,
@@ -12766,5 +12832,77 @@
         }
       }
     }
+  },
+  "descriptor_event_map": {
+    "run": 52555038463,
+    "dv_revision": "781915fa7f7be9540f6ed22c1f49c851efeb24fd",
+    "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+    "effective_tree": "fcd80ce506a0f698b0568d91c3d633b9e820be1f",
+    "configuration": {
+      "primary-l1": {
+        "artifact": 18158683715,
+        "sha256": "276a3cdcaeef0a91d6d6296fe51ae0bedb1932aeef8e633eaed54dbeebd1ad0d",
+        "passing_cases": {
+          "formal-descriptor-event-map-prove-primary-l1": "tm20-31c2ca7c84e4"
+        },
+        "observations": []
+      },
+      "primary-l2": {
+        "artifact": 18160140575,
+        "sha256": "99c647534682a4690894f9a0c8120b16b733fd9327708b57d82ab89f74503a02",
+        "passing_cases": {
+          "formal-descriptor-event-map-prove-primary-l2": "tm20-3374c9b11053"
+        },
+        "observations": []
+      },
+      "small-l1": {
+        "artifact": 18158159385,
+        "sha256": "43318330ff62d0b61f862fc341bf360160dbb4e637ab3098d7a7efc2f2f9d483",
+        "passing_cases": {
+          "formal-descriptor-event-map-prove-small-l1": "tm20-56324f6b3756",
+          "formal-descriptor-event-witness-bmc-small-l1": "tm20-5bb125726088",
+          "formal-descriptor-event-witness-bmc-small-l1-grant-descriptor-routing": "tm20-5bb125726088",
+          "formal-descriptor-event-witness-bmc-small-l1-grant-descriptor-routing-neighbor": "tm20-5bb125726088",
+          "formal-descriptor-event-witness-bmc-small-l1-grant-descriptor-routing-neighbor-cover": "tm20-5bb125726088"
+        },
+        "observations": [
+          [
+            "formal-descriptor-event-witness-bmc-small-l1-grant-descriptor-routing",
+            "a_grant_descriptor_reaches_its_ingress",
+            6
+          ],
+          [
+            "formal-descriptor-event-witness-bmc-small-l1-grant-descriptor-routing-neighbor-cover",
+            "c_legal_descriptor_reaches_ingress",
+            6
+          ]
+        ]
+      },
+      "small-l2": {
+        "artifact": 18158412443,
+        "sha256": "ee22a22d43adc7e3fb089e932be3212ad1908dbb77a23856dfb9a0b0fd41d4c9",
+        "passing_cases": {
+          "formal-descriptor-event-map-prove-small-l2": "tm20-5f35d07d2a64",
+          "formal-descriptor-event-witness-bmc-small-l2": "tm20-dc5cd87dd2b9",
+          "formal-descriptor-event-witness-bmc-small-l2-grant-descriptor-routing": "tm20-dc5cd87dd2b9",
+          "formal-descriptor-event-witness-bmc-small-l2-grant-descriptor-routing-neighbor": "tm20-dc5cd87dd2b9",
+          "formal-descriptor-event-witness-bmc-small-l2-grant-descriptor-routing-neighbor-cover": "tm20-dc5cd87dd2b9"
+        },
+        "observations": [
+          [
+            "formal-descriptor-event-witness-bmc-small-l2-grant-descriptor-routing",
+            "a_grant_descriptor_reaches_its_ingress",
+            6
+          ],
+          [
+            "formal-descriptor-event-witness-bmc-small-l2-grant-descriptor-routing-neighbor-cover",
+            "c_legal_descriptor_reaches_ingress",
+            6
+          ]
+        ]
+      }
+    },
+    "reproduction": "gh workflow run toolchain.yml --ref dv/multi-egress-ingress-qualification -f ci_tier=ingress-formal -f ingress_observation_run=descriptor-events",
+    "scope": "Bitwuzla induction with depth-five base and 180-second per-case limit. Physical rank and RX route, publication to queue, queue dispatch to binding, one installed slot and exact terminal returns. Global unique prior ownership remains open."
   }
 }
