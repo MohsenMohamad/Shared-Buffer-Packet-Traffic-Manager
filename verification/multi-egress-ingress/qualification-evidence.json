@@ -9262,5 +9262,299 @@
         "artifact_sha256": "2daeb276d6c74e1fbe6b0643113dbe5a7e50988a6fb66c017a29dfa633c445e3"
       }
     }
+  },
+  "tx_read_owner_handoff": {
+    "run": 52451490086,
+    "dv_revision": "0f1665afa6243e3e21aac68cfb1d0c2f0f22a215",
+    "effective_tree": "1b67fc7dff890c2a6a47facee9482e63c6b14e17",
+    "configuration": {
+      "primary-l1": {
+        "artifact": 18114643445,
+        "prove": "PASS",
+        "neighbor_covers": {},
+        "artifact_sha256": "e4e67fb5600f941f09738667925a6e42041abd96ad2c79b3711afdcf4c34283a"
+      },
+      "primary-l2": {
+        "artifact": 18116230537,
+        "prove": "PASS",
+        "neighbor_covers": {},
+        "artifact_sha256": "bb7de15609044d8d90dca675cadd02869b49475a8ed9c2a45a7660b3c682af33"
+      },
+      "small-l1": {
+        "artifact": 18115307755,
+        "prove": "PASS",
+        "neighbor_covers": {
+          "c_actual_response_capture": 18,
+          "c_accepted_active_terminal": 26
+        },
+        "artifact_sha256": "be81a85c925fa175177c8245cec3261f547c29d5a839131bf9f5f05260eb1e03"
+      },
+      "small-l2": {
+        "artifact": 18115229420,
+        "prove": "PASS",
+        "neighbor_covers": {
+          "c_actual_response_capture": 19,
+          "c_accepted_active_terminal": 27
+        },
+        "artifact_sha256": "dd2c63f95d63b3e299bba8acc5921bde228a3484945bdbc781b6de9d08b14cbc"
+      }
+    },
+    "reproduction": "gh workflow run toolchain.yml --ref dv/multi-egress-ingress-qualification -f ci_tier=ingress-formal -f ingress_observation_run=tx-read-owner-handoff",
+    "qualification_status": "CONDITIONAL_PASS",
+    "engine": "smtbmc bitwuzla",
+    "proof_depth": 5,
+    "premise": "Each real binding preserves validated byte length and original cell count. Queued descriptor and physical cell lifetimes remain separate.",
+    "mutation": {
+      "result": "PASS",
+      "property": "a_issue_identifies_old_frame_role",
+      "step": 17
+    }
+  },
+  "native_stage_witness": {
+    "run": 52451770044,
+    "dv_revision": "fb71fb966bfe1c4b4f0cf89a45180312ea9ca87c",
+    "effective_tree": "11f69d423b86ee2f2e22284c47404431dc18656e",
+    "configuration": {
+      "primary-l1": {
+        "artifact": 18116041060,
+        "case": "store-primary-l1-native_stage_pressure-17",
+        "parameters": {
+          "profile": "primary",
+          "latency": 1,
+          "boundary": "store",
+          "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115"
+        },
+        "checked_observations": [
+          {
+            "lane": 0,
+            "edge": 24,
+            "depth": 2,
+            "competing_lane": 3
+          },
+          {
+            "lane": 1,
+            "edge": 70,
+            "depth": 2,
+            "competing_lane": 0
+          },
+          {
+            "lane": 2,
+            "edge": 116,
+            "depth": 2,
+            "competing_lane": 1
+          },
+          {
+            "lane": 3,
+            "edge": 162,
+            "depth": 2,
+            "competing_lane": 2
+          }
+        ],
+        "simulation_log_sha256": "e9ba75fc89ef7b1703ea34f372fc0ef29e72190086ca7bcd0702acf5083d5418",
+        "union_database_sha256": "f5f6f83d2a9e39999a1b3718b79b9a1b38dd92fcacf18ddfd2b70d2ccd1668ed",
+        "native_point_population": 49507,
+        "gains": 0,
+        "lost_hits": 0,
+        "unexplained": 351,
+        "adjusted": {
+          "line": {
+            "hit": 114,
+            "total": 114
+          },
+          "branch": {
+            "hit": 395,
+            "total": 395
+          },
+          "expr": {
+            "hit": 1471,
+            "total": 1513
+          },
+          "toggle_0_to_1": {
+            "hit": 21598,
+            "total": 21745
+          },
+          "toggle_1_to_0": {
+            "hit": 21559,
+            "total": 21721
+          }
+        },
+        "artifact_sha256": "408f51d795760b79c36b20272364cbdb3aa03b94f26934d1f4ac76eae55c7a8b"
+      },
+      "primary-l2": {
+        "artifact": 18115173088,
+        "case": "store-primary-l2-native_stage_pressure-17",
+        "parameters": {
+          "profile": "primary",
+          "latency": 2,
+          "boundary": "store",
+          "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115"
+        },
+        "checked_observations": [
+          {
+            "lane": 0,
+            "edge": 24,
+            "depth": 2,
+            "competing_lane": 3
+          },
+          {
+            "lane": 1,
+            "edge": 71,
+            "depth": 2,
+            "competing_lane": 0
+          },
+          {
+            "lane": 2,
+            "edge": 118,
+            "depth": 2,
+            "competing_lane": 1
+          },
+          {
+            "lane": 3,
+            "edge": 165,
+            "depth": 2,
+            "competing_lane": 2
+          }
+        ],
+        "simulation_log_sha256": "3ff64840f3e18c0e2f81ae214119f71f9fbeb7183b159f383c4615536939ddff",
+        "union_database_sha256": "c3747596cddaf46ca259ce98558691b1a0745ab8a3f89f73cdd8ffeaca8f8341",
+        "native_point_population": 49507,
+        "gains": 0,
+        "lost_hits": 0,
+        "unexplained": 351,
+        "adjusted": {
+          "line": {
+            "hit": 114,
+            "total": 114
+          },
+          "branch": {
+            "hit": 395,
+            "total": 395
+          },
+          "expr": {
+            "hit": 1471,
+            "total": 1513
+          },
+          "toggle_0_to_1": {
+            "hit": 21598,
+            "total": 21745
+          },
+          "toggle_1_to_0": {
+            "hit": 21559,
+            "total": 21721
+          }
+        },
+        "artifact_sha256": "0ebc2be626f108b63a249899d3fef4a42ec388aa717997a95f0b5c34491f2454"
+      },
+      "small-l1": {
+        "artifact": 18116670124,
+        "case": "store-small-l1-native_stage_pressure-17",
+        "parameters": {
+          "profile": "small",
+          "latency": 1,
+          "boundary": "store",
+          "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115"
+        },
+        "checked_observations": [
+          {
+            "lane": 0,
+            "edge": 24,
+            "depth": 2,
+            "competing_lane": 1
+          },
+          {
+            "lane": 1,
+            "edge": 66,
+            "depth": 2,
+            "competing_lane": 0
+          }
+        ],
+        "simulation_log_sha256": "1ceb420b1569410aa38b1cbf3f4427bf70e035cd30828258bd7f774c4517e0e4",
+        "union_database_sha256": "926a7fa03d8bf543ec5570100ff9987b7ce2663a0978a196f0c1434daa604529",
+        "native_point_population": 23769,
+        "gains": 0,
+        "lost_hits": 0,
+        "unexplained": 124,
+        "adjusted": {
+          "line": {
+            "hit": 76,
+            "total": 76
+          },
+          "branch": {
+            "hit": 243,
+            "total": 243
+          },
+          "expr": {
+            "hit": 710,
+            "total": 737
+          },
+          "toggle_0_to_1": {
+            "hit": 10684,
+            "total": 10729
+          },
+          "toggle_1_to_0": {
+            "hit": 10668,
+            "total": 10720
+          }
+        },
+        "artifact_sha256": "b439ab36031e4b8b123c5b6bc0ed9dd64f3e6d513dc0367c204a085d7113b6fe"
+      },
+      "small-l2": {
+        "artifact": 18115273319,
+        "case": "store-small-l2-native_stage_pressure-17",
+        "parameters": {
+          "profile": "small",
+          "latency": 2,
+          "boundary": "store",
+          "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115"
+        },
+        "checked_observations": [
+          {
+            "lane": 0,
+            "edge": 24,
+            "depth": 2,
+            "competing_lane": 1
+          },
+          {
+            "lane": 1,
+            "edge": 67,
+            "depth": 2,
+            "competing_lane": 0
+          }
+        ],
+        "simulation_log_sha256": "3330337302e4cf68382a5f11f0233854682b037cc0cecc865ba39c4be4e35fab",
+        "union_database_sha256": "01e32cf284679d50059e642ae906a189c279c111e2ddb5ad60cb42c0ffa1f544",
+        "native_point_population": 23769,
+        "gains": 0,
+        "lost_hits": 0,
+        "unexplained": 124,
+        "adjusted": {
+          "line": {
+            "hit": 76,
+            "total": 76
+          },
+          "branch": {
+            "hit": 243,
+            "total": 243
+          },
+          "expr": {
+            "hit": 710,
+            "total": 737
+          },
+          "toggle_0_to_1": {
+            "hit": 10684,
+            "total": 10729
+          },
+          "toggle_1_to_0": {
+            "hit": 10668,
+            "total": 10720
+          }
+        },
+        "artifact_sha256": "14acfa04a15f52504ceca866286991112976c965f245011ef4c2456b48b0a1dc"
+      }
+    },
+    "reproduction": "gh workflow run toolchain.yml --ref dv/multi-egress-ingress-qualification -f ci_tier=ingress-native -f ingress_observation_run=stage-pressure",
+    "execution": "PASS",
+    "native": "OPEN",
+    "scope": "Every ingress reaches two closed cells during a competing write. The checked databases add no new points to the prior union."
   }
 }

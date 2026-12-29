@@ -10,7 +10,7 @@
             int'(cells) == (length + CELL_W / 8 - 1) / (CELL_W / 8);
     endfunction
 
-    if (CHECK_GROUP inside {9, 10, 12, 13, 14, 16, 18, 23, 38, 53, 60, 61, 62}) begin : g_staging_ownership
+    if (CHECK_GROUP inside {9, 10, 12, 13, 14, 16, 18, 23, 38, 53, 60, 61, 62, 72, 73}) begin : g_staging_ownership
         for (genvar p = 0; p < N_RX; p++) begin : g_lane
             `define TM20_STAGE_LANE dut.rx.g_ingress[p].lane
             localparam int POINTER_WIDTH = $clog2(RX_STAGING_CELLS);
@@ -269,22 +269,48 @@
                     c_mark_includes_this_write: cover (installs_prefix && write_commit && !write_owner.final_cell);
                     c_mark_with_no_writes: cover (`TM20_STAGE_LANE.abort_mark && !installs_prefix);
                 end
-            end else if (CHECK_GROUP == 23) begin : g_stage_arrivals
-                logic [6:0] previous_closures;
+            end else if (CHECK_GROUP inside {23, 72, 73}) begin : g_stage_arrivals
+                localparam int BEATS_PER_CELL = CELL_W / DATA_W;
+                logic [6:0] previous_closures, previous_terminals;
                 wire closes_cell = `TM20_STAGE_LANE.assembly_close;
+                wire closes_frame = closes_cell && `TM20_STAGE_LANE.head.beat.last;
 
                 always @(posedge clk or negedge rst_n) begin
-                    if (!rst_n)
+                    if (!rst_n) begin
                         previous_closures <= '0;
-                    else
+                        previous_terminals <= '0;
+                    end else begin
                         previous_closures <= {previous_closures[5:0], closes_cell};
+                        previous_terminals <= {previous_terminals[5:0], closes_frame};
+                    end
                 end
 
-                // A full cell and its short final successor can close in a
-                // burst. The next word sequence still comes from actual service.
+                for (genvar delay = 0; delay < 7; delay++) begin : g_spacing
+                    always @(posedge clk) if (history && rst_n) begin
+                        // A closure clears the word index. Each intervening
+                        // edge can advance it by at most one accepted word.
+                        a_recent_closure_limits_word: assert (!previous_closures[delay] ||
+                            int'(`TM20_STAGE_LANE.word_q) <= delay);
+                        a_terminal_is_closure: assert (!previous_terminals[delay] || previous_closures[delay]);
+                    end
+                end
                 always @(posedge clk) if (history && rst_n) begin
+                    a_first_cell_has_minimum_bytes: assert (!(`TM20_STAGE_LANE.receiving_live &&
+                        `TM20_STAGE_LANE.position_q == 0) || int'(`TM20_STAGE_LANE.bytes_left_q) +
+                        (DATA_W / 8) * int'(`TM20_STAGE_LANE.word_q) >= MIN_FRAME_BYTES);
+                    a_first_cell_closes_on_eighth_word: assert (!closes_cell || `TM20_STAGE_LANE.assembly_position != 0 ||
+                        int'(`TM20_STAGE_LANE.assembly_word) == BEATS_PER_CELL - 1);
+                    a_recent_frame_end_starts_first_cell: assert (!(|previous_terminals) ||
+                        `TM20_STAGE_LANE.position_q == 0);
+                    a_recent_frame_end_blocks_close: assert (!(|previous_terminals) || !closes_cell);
+                    a_nonfinal_needs_eight_edges: assert (!(closes_cell && !closes_frame) || previous_closures == 0);
+                    a_recent_terminal_is_unique: assert ($onehot0(previous_terminals));
+                    a_recent_nonfinal_is_unique: assert ($onehot0(previous_closures & ~previous_terminals));
                     a_two_closures_per_eight_edges: assert ($countones({previous_closures, closes_cell}) <= 2);
-                    c_adjacent_closures: cover (previous_closures[0] && closes_cell);
+                    if (CHECK_GROUP == 23)
+                        c_adjacent_closures: cover (previous_closures[0] && closes_cell);
+                    else if (p == 0)
+                        c_complete_first_cell: cover (closes_cell && `TM20_STAGE_LANE.assembly_position == 0);
                 end
             end else begin : g_status_fifo
                 localparam int STATUS_POINTER_WIDTH = $clog2(RX_DISPOSITION_DEPTH);
@@ -442,7 +468,7 @@
         end
     end
 
-    if (CHECK_GROUP inside {38, 46}) begin : g_stage_position_range
+    if (CHECK_GROUP inside {23, 38, 46, 72, 73}) begin : g_stage_position_range
         for (genvar p = 0; p < N_RX; p++) begin : g_lane
             `define TM20_RANGE_LANE dut.rx.g_ingress[p].lane
             localparam int STAGE_INDEX_WIDTH = $clog2(RX_STAGING_CELLS);

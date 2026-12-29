@@ -55,12 +55,16 @@ PROPERTY_GROUP = {
     'tx-read-owner-handoff': 68,
     'tx-read-owner-witness': 69,
     'tx-read-owner-neighbor': 70,
+    'stage-service-bound': 71,
+    'stage-arrival-witness': 72,
+    'stage-arrival-neighbor': 73,
 }
 TOP = 'ingress_production_formal'
 HARNESS = f'formal/multi_egress_ingress/{TOP}.sv'
 POOL_TOP = 'ingress_pool_transition_formal'
 DESCRIPTOR_POOL_TOP = 'ingress_descriptor_population_formal'
 CELL_POOL_TOP = 'ingress_cell_population_formal'
+STAGE_BOUND_TOP = 'ingress_stage_service_bound'
 POOL_HARNESS = f'formal/multi_egress_ingress/{POOL_TOP}.sv'
 LANE_TOP = 'ingress_lane_capacity_formal'
 ADMISSION_TOP = 'ingress_admission_prefix_formal'
@@ -74,6 +78,7 @@ def run_formal(run, args, combined, identity, source_set, profiles, latencies):
            'descriptor-pool-population': DESCRIPTOR_POOL_TOP,
            'cell-pool-population': CELL_POOL_TOP,
            'cell-pool-population-neighbor': CELL_POOL_TOP,
+           'stage-service-bound': STAGE_BOUND_TOP,
            'full-stage-discard-witness': LANE_TOP,
            'admission-prefix-fixed': ADMISSION_TOP,
            'admission-prefix-dynamic': ADMISSION_TOP,
@@ -84,6 +89,8 @@ def run_formal(run, args, combined, identity, source_set, profiles, latencies):
            'admission-mask-unprotected-neighbor': ADMISSION_TOP}.get(args.property_group, TOP)
     if top in (POOL_TOP, DESCRIPTOR_POOL_TOP, CELL_POOL_TOP):
         sources += [*declarations['pool'], POOL_HARNESS]
+    elif top == STAGE_BOUND_TOP:
+        sources += [f'formal/multi_egress_ingress/{STAGE_BOUND_TOP}.sv']
     elif top == LANE_TOP:
         sources += ['rtl/multi_egress/tm_ingress_lane.sv', f'formal/multi_egress_ingress/{LANE_TOP}.sv']
     elif top == ADMISSION_TOP:
@@ -99,7 +106,7 @@ def run_formal(run, args, combined, identity, source_set, profiles, latencies):
     check_sources([combined / path for path in (*sources, *headers)], [combined / path for path in includes])
     inputs = WorktreeInputs(combined, GitInputs(combined, identity['combined_revision']))
     dependencies = hdl_dependencies(inputs, sources, headers, includes)
-    engine = smtbmc_engine()
+    engine = 'abc pdr' if top == STAGE_BOUND_TOP and args.formal == 'prove' else smtbmc_engine()
     for profile, number in profiles.items():
         for latency in latencies:
             name = f'formal-{args.property_group}-{args.formal}-{profile}-l{latency}'

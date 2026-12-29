@@ -112,6 +112,17 @@
     "neighbor_group": "tx-read-owner-neighbor",
     "neighbor": "A legal 64-byte frame issues, captures and accepts its terminal transfer under the same overlay."
   },
+  "premature-stage-closure": {
+    "group": "stage-arrival-witness",
+    "path": "rtl/multi_egress/tm_ingress_lane.sv",
+    "before": "head.beat.last || assembly_word == word_index_t'(BEATS_PER_CELL-1)",
+    "after": "head.beat.last || assembly_word == word_index_t'(BEATS_PER_CELL-1) || (assembly_word == word_index_t'(6) && bytes_left == byte_count_t'(12))",
+    "property": "a_first_cell_closes_on_eighth_word",
+    "expected_step": 12,
+    "trigger": "A legal 60-byte frame closes its first cell on the seventh word while still receiving payload.",
+    "neighbor_group": "stage-arrival-neighbor",
+    "neighbor": "The 64-byte frame under the same overlay closes on the eighth word."
+  },
   "wrong-tx-due-slot": {
     "group": "tx-due-slot-detector",
     "path": "rtl/multi_egress/tm_tx_routes.sv",

@@ -38,7 +38,7 @@ Reviewed prompt SHA-256 `ead91cd9af43a3242ef525c4c3e5ca3eb5fb8cca5b7c686cec060b6
 | 13. FP-ALLOC old free, distinct simultaneous allocation, bitmap/count, old-owned returns and no same-edge reuse | Inconclusive | Old-free pool-selection and distinct offered ranks proved. The descriptor-pool lemma proves population equality and no return bypass in small/L1 and small/L2 under old-free commit and old-owned distinct return premises. Discharge those premises and the corresponding cell-pool return premise in composition. The cell allocator proof passed at both latencies in both profiles. |
 | 13. FP-DESC dense ranks, unique allocation, RX/queue/TX/abort lifetime and reuse | Inconclusive | Symbolic-descriptor induction reached impossible return or commit prestates. Need correspondence between all live owners and physical allocator state, including successor ownership and retained disposition metadata. |
 | 13. FP-CREDIT prefix arithmetic, deltas, conservation, cleanup hold/release | Inconclusive | Small stored-width delta induction, protected-minimum bound and installed cleanup release passed. Fixed prefix arithmetic at the legal admission boundary proved at both small latencies. Primary fixed arithmetic, both profiles in dynamic mode and composed conservation remain open. [Fixed boundary proof](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52143974946) [Dynamic boundary proof](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52143979410) |
-| 13. Composed FP-TX publication, issue/due route, six slots, first presentation and final retirement | Inconclusive | Actual read-arbiter service and due routing proved in all four pairs. The logical frame FIFO proves active and successor bookkeeping and the terminal descriptor-return pulse in all four profile and latency pairs. The physical data-slot proof closes old-free issue, due routing, ordered occupancy and return of the oldest issued physical cell and descriptor. Its identity still needs to be tied to the active scheduler frame. [Data-slot proof](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52142498639) [Frame role proof](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52141076149) |
+| 13. Composed FP-TX publication, issue/due route, six slots, first presentation and final retirement | Inconclusive | Actual read-arbiter service and due routing proved in all four pairs. The logical frame FIFO proves active and successor bookkeeping and the terminal descriptor-return pulse in all four profile and latency pairs. The ordered-slot proof ties the oldest descriptor and ordinal and the returned queue to the active frame under the validated binding-shape premise. The actual queue handoff and physical chain generations remain open. [Data-slot proof](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52142498639) [Frame role proof](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52141076149) |
 | 13. Capture/stage occupancy, ordered service, simultaneous updates, publication, disposition and reset | Inconclusive | Capture/status FIFOs, stage pointers, drain isolation and assembled write position proved. Receive-suffix membership, partial occupancy and status generation ordering passed in both profiles and latencies. The publication proof preserves the relationship between the admitted length and the reserved cell count. [Publication shape](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52143269317) Composed reset and ordering still depend on downstream ownership. [Receive-suffix proof](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52139579147) |
 | 13. FMT-06 physical count at mark, ordered reclaim, rotation, exactly-once completion and deadline | Inconclusive | Installed mark count, original reservation, rotation, immediate terminal release and deadline from installed count proved in all four pairs. The physical-history count and first reclaim address proved in both profiles and latencies. Small reached the mark-edge covers. The focused primary covers reached the mark-edge write on every lane at step 22 at both latencies. The append-order proof ties installed links to adjacent accepted physical addresses. Both physical read ports prove the last accepted successor for an arbitrary address. Reclaim still needs the common pool ownership invariant to identify the live generation. [Old link memory proof](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52294946891) [Append ordering](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52293774326) [Primary covers](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52141429748) [Physical count](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52139907424) [Initial reclaim address](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52140497482) |
 | 13. Arbitrary resets, overlapping traffic, stalled sinks, no fairness, DRR and shaping | Inconclusive | Current harness permits arbitrary legal stalls, malformed traffic and resets. The configurable TX partitions cover DRR and shaping. Other affected fixed-scheduler partitions still need independence or expanded proof. |
@@ -383,7 +383,34 @@ metadata-preservation and publication ownership proofs. Physical address
 ownership, live successor-link generation, and payload freshness remain
 separate composition obligations. Initial induction traces exposed
 unconstrained serializer position and then an arbitrary successor bank
-remainder. Strengthening both allowed small L1 induction at depth 5.
+remainder. With both invariants in place, the depth-5 induction passed in both profiles and at both latencies. [TX proof artifacts](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52451490086)
 A focused 60-byte read-descriptor mutation failed the first issue property
 at step 17. The unchanged 64-byte neighbor reached capture at step 18 and
-accepted its terminal transfer at step 26 at L1.
+accepted its terminal transfer at step 26 at L1. The scoped hosted positive, mutation and neighbor completed at both small latencies.
+
+## Staged-cell service bound
+
+The directed 65-byte epochs reached two closed cells on every physical
+ingress in both profiles and latencies. Each targeted partial-tail closure
+coincided with a different ingress writing physically. Merging the checked
+databases preserved every point and hit, with no new points covered. The
+outstanding raw directions therefore retain their prior dispositions.
+[Physical stage-pressure witnesses](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52451770044)
+
+The arrival partition proves at most two closed cells arrive in any eight
+edges. Each nonfinal closure needs eight fresh assembled words. The first
+cell of a new frame also needs eight words under the validated minimum
+length. Terminal and nonterminal closure histories, the physical word
+position, and the remaining byte budget strengthen the induction. The
+grant partition proves that the rotation cursor reaches any continuously
+eligible old head within the ingress count. The new arithmetic lemma
+separately proves at most two completed staged cells, plus at most one
+partial cell, when those grants physically accept and the existing
+disjoint removal relation holds.
+
+The occupancy limit depends on showing that every old staged offer has
+reserved physical credit and an old-free address. The pool-count lemma
+guarantees old-free selection once it receives distinct old-owned returns.
+It leaves actual reserved-credit accounting and return ownership to the
+composed proof. The capacity exclusions remain open until physical write
+acceptance is proved.

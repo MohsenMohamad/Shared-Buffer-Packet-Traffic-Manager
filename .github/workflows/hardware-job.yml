@@ -634,6 +634,21 @@ jobs:
             stage_position_range
             exit "$result"
           fi
+          stage_service() {
+            for stage_group in stage-arrivals stage-grant-cadence stage-service-bound; do
+              stage_options="$options --property-group $stage_group --timeout 180"
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$stage_options --formal prove --formal-depth 5" || result=1
+            done
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group stage-service-bound --formal cover --formal-depth 16 --timeout 180" || result=1
+            if [[ "$profile" == small ]]; then
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group stage-arrival-witness --formal bmc --formal-depth 20 --formal-mutation premature-stage-closure --timeout 180" || result=1
+            fi
+          }
+          if [[ "$INGRESS_FORMAL_FOCUS" == stage-service ]]; then
+            test "$group" = control
+            stage_service
+            exit "$result"
+          fi
           receive_suffix() {
             suffix_options="--candidate-revision $TM20_CANDIDATE --property-group receive-suffix --profile $profile --latency $latency --timeout 180"
             make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$suffix_options --formal prove --formal-depth 5" || result=1
@@ -746,6 +761,7 @@ jobs:
           fi
           if [[ "$group" == control ]]; then
             write_offer_choice || result=1
+            stage_service
             stage_position_range
             receive_suffix
             publication_shape
