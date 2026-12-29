@@ -24,7 +24,7 @@ module ingress_production_formal #(
 );
     import tm_multi_fixed::*;
     localparam bit VARIABLE_SCHEDULER = CHECK_GROUP inside {10, 23, 24, 36, 37, 38, 39, 40, 42, 43, 44, 46,
-                                                          48, 49, 51, 53, 56, 60, 68};
+                                                          48, 49, 51, 53, 56, 60, 68, 74, 75, 76};
     localparam int FRAME_CELLS = (MAX_FRAME_BYTES + 63) / 64;
     logic [N_RX-1:0] ingress_ready, capture_push;
     logic [N_RX-1:0][7:0] capture_class;
@@ -444,6 +444,74 @@ module ingress_production_formal #(
             .cleanup_has_cell(dut.cleanup_has_cell), .cleanup_done(dut.cleanup_done), .cleanup_qid(dut.cleanup_qid),
             .cleanup_released(dut.cleanup_released), .free_cells, .unreserved, .held
         );
+    end
+
+    if (CHECK_GROUP inside {75, 76, 77, 78}) begin : g_reserved_transition
+        cell_count_t reserved_delta, next_free, next_unreserved;
+        always_comb begin
+            cell_count_t admitted, retired, reclaimed, released;
+            admitted = '0;
+            retired = cell_count_t'($countones(dut.pooled.tx_present));
+            reclaimed = cell_count_t'(dut.cleanup_present && dut.cleanup_has_cell);
+            released = (dut.cleanup_present && dut.cleanup_done) ? dut.cleanup_released : '0;
+            for (int rank = 0; rank < N_RX; rank++)
+                if (dut.reserve_commit[rank])
+                    admitted += dut.reserve_cells[rank];
+            reserved_delta = '0;
+            next_free = free_cells;
+            next_unreserved = unreserved;
+            if (dut.pooled.pools.ready) begin
+                reserved_delta = admitted - cell_count_t'(dut.write_accept) + reclaimed - released;
+                next_free += retired + reclaimed - cell_count_t'(dut.write_accept);
+                next_unreserved += retired + released - admitted;
+            end
+        end
+
+        if (CHECK_GROUP == 75) begin : g_counter_steps
+            always @(posedge clk) if (history && rst_n) begin
+                a_physical_free_delta: assert (free_cells == ($past(rst_n) ? $past(next_free) : cell_count_t'(N_CELL)));
+                a_unreserved_delta: assert (unreserved == ($past(rst_n) ? $past(next_unreserved) : cell_count_t'(N_CELL)));
+            end
+        end else if (CHECK_GROUP inside {77, 78}) begin : g_edges
+            always @(posedge clk) if (history && rst_n) begin
+                if ($past(rst_n))
+                    a_reserved_delta: assert (reserved_free == $past(reserved_free + reserved_delta));
+                else
+                    a_reserved_reset: assert (reserved_free == 0);
+            end
+        end
+    end
+
+    if (CHECK_GROUP inside {77, 78}) begin : g_empty_abort_credit_witness
+        localparam admission_policy_t STATIC_POLICY = '{limit: cell_count_t'(N_CELL),
+            ecn_threshold: cell_count_t'(1), default: '0};
+        localparam int LENGTH = CHECK_GROUP == 77 ? 128 : 64;
+        logic [3:0] startup = 0;
+        ingress_t source;
+        always_comb begin
+            source = '0;
+            if (startup == 8) begin
+                source.valid = 1;
+                source.metadata.length = 16'(LENGTH);
+                source.beat.keep = 8'hff;
+                source.beat.last = 1;
+            end
+        end
+        always @(posedge clk) begin
+            if (startup != 15)
+                startup <= startup + 1'b1;
+            assume (rst_n == (startup >= 2));
+            assume (run_enable == rst_n && !dynamic_policy);
+            assume (ingress[0] == source);
+            c_original_reservation_release: cover (dut.cleanup_present && dut.cleanup_done &&
+                !dut.cleanup_has_cell && int'(dut.cleanup_released) == LENGTH / 64);
+        end
+        for (genvar p = 1; p < N_RX; p++) begin : g_idle_source
+            always @(posedge clk) assume (ingress[p] == '0);
+        end
+        for (genvar q = 0; q < N_Q; q++) begin : g_static_queue
+            always @(posedge clk) assume (policy[q] == STATIC_POLICY);
+        end
     end
 
     if (CHECK_GROUP == 1) begin : g_credit

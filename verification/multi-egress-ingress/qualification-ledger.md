@@ -14,14 +14,14 @@ Reviewed prompt SHA-256 `ead91cd9af43a3242ef525c4c3e5ca3eb5fb8cca5b7c686cec060b6
 | 4. Exact candidate, registered CLI, isolation and failure-closed binding | Passed | Candidate/build manifests and runner checks bind every production configuration to the exact repaired RTL. |
 | 4. Standalone, real pools, external RAM, actual store | Passed | Standalone and pools both profiles, external RAM and actual store both profiles at L=1 and L=2. The external physical responder checks fixed latency and varies irrelevant read data. |
 | 5. Capture, framing, admission, staging, accepted writes, links, publication, cleanup and disposition pins | Passed for observed transactions | The independent production observer checks event presence, multiplicity, association and pre-/post-edge ownership. Its compound stimulus gaps are below. |
-| 5. Queue/scheduler binding, read issue/due capture, offered/accepted TX, every return lane, reset and settled activity | Passed for observed transactions | Separate packet and transport observers. Required simultaneous return and reset overlap coverage is open. |
+| 5. Queue/scheduler binding, read issue/due capture, offered/accepted TX, every return lane, reset and settled activity | Passed for observed transactions | Separate packet and transport observers. All physical return lanes with cleanup are checked in both profiles and latencies. Pre-edge grant cancellation by asynchronous reset remains open. |
 | 6. Independent lifetimes, old-pool availability, ordered resources and metadata, assembled bytes and packet delivery | Passed for observed transactions | Identity derives from observed ingress and reset epoch. Ready data and accepted physical writes are checked independently through drain. Required all-futures ownership and conservation proofs remain open. |
 | 7. Capture, service, blocked-lane progress and late metadata | Passed for covered production observations | Full exchange and ready-without-offer remain exercised at TM18. The candidate's optional choices have separate proof below. |
-| 7. Route, class, length, exact capacity, arithmetic, precedence, rotating admission, rejection holes, same-edge returns | Open | Directed sweeps ran. Complete the production prefix and old-credit/physical-return tables per lane, boundary and latency. |
+| 7. Route, class, length, exact capacity, arithmetic, precedence, rotating admission, rejection holes, same-edge returns | Open | The exact length, rotating prefix, ordinary and scarce batch, and dynamic arithmetic grids are indexed for all 12 configurations. Pin the remaining raw route/class and multi-source physical cleanup cases to checked epochs. |
 | 7. Staging geometry, rejection bypass, old writes, partial cells, address/chain order, read/write overlap and all lookup ports | Open | Production repair witnesses passed all 12 configurations. Simultaneous append, TX lookup and abort lookup at three distinct addresses passed in all eight composed configurations. The remaining staging geometry and scope-wide transport acceptance stay open. [Composed workloads](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52063952350) |
 | 7. Publication and old queue pop, ECN at all thresholds, disposition ordering/depth/wrap, reuse and double completion | Open | Targeted ECN and overlap runs passed. A legal younger-reject stream reached depths 6 in primary and 4 in small in all 12 configurations. All six primary configurations subsequently checked insert and pop at depths 1–8, full hold and full exchange. In small, insert and pop reached depth 5 in all six configurations. The first small run also demanded a blocked head at depth 5. A follow-up checked the distinct depth-4 hold and depth-5 insert/pop observations across all six small configurations. Small logical full hold and exchange have separate sealed evidence under the frozen registry. Old singleton pop with same-queue publication passed in all eight composed configurations. [Full pressure and reset artifacts](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52062761024) |
-| 7. Framing phases, drain/reclaim order, scoped invalidation, cleanup and all-lane physical overlap | Open | Two original RTL defects passed repair retests. A new targeted trace checked 72 faults and a good successor with all sinks stalled during reclaim in every configuration. A follow-up checked all five framing phases with pending reset during unterminated drain, using 12 epochs and a delayed-terminator control in each configuration. A second follow-up checked final-full and final-partial drain termination on and after terminal cleanup, plus grant/no-grant on the partial-prefix mark. The live SV archive union closed the remaining framing and reset identities. [Turnover artifacts](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52105487133) [Interrupted drain cases](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52065513363) [Framing artifacts](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52014354890) |
-| 7. Asynchronous reset across all pipeline phases and changed-payload ID/address/tag reuse | Open | Reset/reuse regression and both new staged-cell reset epochs passed in all 12 configurations. Those epochs independently checked partial-only and concurrent complete/partial staging, then observed changed bytes with the same descriptor, address and tag. Other phase and physical return overlaps remain open. |
+| 7. Framing phases, drain/reclaim order, scoped invalidation, cleanup and all-lane physical overlap | Passed for directed witnesses | The repair retests, framing variants, drain order and stalled-sink reclaim passed in all 12 configurations. The exact all-lane plus physical cleanup epochs are indexed below for all eight composed configurations. Early cell reuse passed at the ten real-pool boundaries. The general ordered reclaim proof remains separate. [Turnover artifacts](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52105487133) [Interrupted drain cases](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52065513363) [Framing artifacts](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52014354890) |
+| 7. Asynchronous reset across all pipeline phases and changed-payload ID/address/tag reuse | Open | Six reset epochs and both partial/complete staging epochs passed in all 12 configurations. Three live transport reset epochs passed in the eight applicable composed configurations. Pre-edge grant cancellation remains open. |
 | 8. Five ordinary workloads, 20 seeds, 8,192 active edges per case, continuous randomized traffic | Passed | 1,200 checked cases in 12 configurations. [Frozen regression](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/51047671218) |
 | 8. Exact cold replays, seed-907 contention, shutdown | Passed | 60 seed-17 cold replays, eight soaks of 65,536 active edges and complete live drain accounting. The scoped rerun independently checked both split configurations. [Split run](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/51139571995) |
 | 9. Primary aligned PERF-01 60, 65, 1536 and mixed at L=1 and L=2 | Passed | Eight cases, 9,216 accepted ingress and egress transfers per port in the window, with checked warm-up and drain. |
@@ -257,11 +257,17 @@ coverage result. Workload names below identify checked cases in these archives.
 
 | Directed family | Verified observations and scope | Remaining directed evidence |
 | --- | --- | --- |
-| Admission | `length_sweep` checks the legal length space at all 12 boundaries/configurations. `targeted_prefix_directed` and `targeted_primary_prefix_directed` exercise route and length precedence, rejection holes, dense ranks, old descriptor/cell supply, static queue limits, cursor rotation and the specified TX/cleanup return masks. The revised prefix holds the actual cell-final beat in composed DUTs. Baseline run `51047671218` and split rerun `51139571995` retain the checked populations. | Map all required route/class boundaries, dynamic floor and protected-minimum boundaries, and simultaneous multi-source reservations and returns to the individual checked epochs. |
+| Admission | `length_sweep` checks each legal length in all 12 configurations. The two prefix grids checked 219 and 93 batches per primary configuration, and 73 batches per small configuration. Each admission grid checked 29 batches including static shortage and rotation. The dynamic grids checked rounding, protected shapes, widened multiplication and integer flooring. Primary includes alpha 4096 with 1,023 held cells and five alpha-one floor cases. | The explicit raw route/class validation table and simultaneous multi-source physical cleanup epochs still need an exact case map. |
 | Staging and transport | Repair pair proves the same-lane old physical write with a rejected drain in all 12 configurations. The distinct-address append, TX lookup and cleanup lookup witness passed at both latencies in each composed boundary/profile in `52063952350`. Structural full-stage and cancellation alternatives are checked in the frozen fixtures. | Establish composed staging bounds and map surviving geometry, fragmented chain, extreme address and read/write overlap cases to their observed transactions. Run legal witnesses for any missing composed cases. |
-| Publication and disposition | `publication_singleton` checks old singleton pop with same-edge registered publication in all eight composed configurations in `52063952350`. Primary `status_full_pressure` and `status_double_completion` reach depth eight and dual completion, including both full hold and exchange in the production ring. Small live status pressure reaches depth five and the full logical cases pass the sealed fixtures. The archived `targeted_ecn_directed` trace checks 384 threshold and credit epochs for primary L2. | Index the remaining ECN threshold/credit permutations and exact descriptor reuse before an older status emits at each applicable boundary. |
-| Abort | `format_lifetime`, `format_reset` and `format_turnover` cover the listed malformed phases, granted versus ungranted mark-edge write, and drain on and after terminal cleanup in all 12 configurations. `targeted_overlap_directed` requires the planned physical return mask on each checked epoch, including the all-lane return plus physical cleanup configurations. | Verify the exact all-lane epoch identities from every applicable archive. `abort_cell_reuse` passed in both pool-only configurations and all eight composed configurations. The two epochs checked same-edge no-bypass and following-edge reuse of the first reclaimed address while returning the original descriptor. [Exact execution](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52349693212) |
-| Async reset | `targeted_reset_directed` has six checked epochs covering captured heads, full capture with cleanup pending, live cleanup after a terminator, live cleanup during drain, pending publication with another physical return, and a completed staged word. It checks reuse of the same descriptor, address and tag with changed bytes. `reset_staging_reuse` adds partial and completed-plus-partial reset epochs in all 12 configurations in `52062761024`. | Isolate pending grant, outstanding read, held TX output, active/successor binding and unread disposition reset as individual directed observations at each applicable boundary and latency. The targeted transport reset case covers the first outstanding read, a stalled terminal beat with successor issue, and a completed unread disposition, each followed by changed-payload reuse. All three phases and changed-payload recovery passed in each of the eight composed configurations. The ledger index retains the checked edge and artifact for every phase. [Transport reset evidence](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52353165561) |
+| Publication and disposition | `publication_singleton` checks old singleton pop with same-edge publication across the eight composed configurations in `52063952350`. Primary status pressure reaches depth eight, full hold and exchange. Small pressure reaches depth five and the full logical cases pass the sealed fixtures. All 12 `targeted_ecn_directed` runs passed 384 threshold and credit epochs each. | Connect the exact descriptor-reuse-before-old-status and double-completion observations across the applicable boundaries, and complete small full-occupancy applicability. |
+| Abort | `format_lifetime`, `format_reset` and `format_turnover` cover the listed malformed phases, granted versus ungranted mark-edge write, and drain on and after terminal cleanup in all 12 configurations. `targeted_overlap_directed` requires every physical TX lane and a physical cleanup cell with terminal release at plan 36 in primary and 20 in small. The same checked case contains 39 epochs in primary and 20 in small. `abort_cell_reuse` checks same-edge no-bypass and next-edge reuse of the first reclaimed address while the original descriptor is still live. | Directed witnesses complete. The component return opportunities retain their fixture scope. [Early reuse](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52349693212) |
+| Async reset | `targeted_reset_directed` checks six epochs with changed-byte identity reuse. They cover captured heads, full capture with cleanup pending, live cleanup after a terminator, cleanup during drain, pending publication with another retirement, and a completed staged word. `reset_staging_reuse` adds partial and complete-plus-partial staging in all 12 configurations. The separate composed run checks outstanding read, an active held terminal plus physically issued successor, and unread disposition with changed-payload recovery in all eight applicable configurations. | Observe a live combinational grant before a clock edge, assert asynchronous reset before the commit, then verify changed-payload recovery. [Transport reset evidence](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52353165561) |
+
+The index records 102 checked cases with live summary lines, stdout digests
+and exact execution identities. The first run supplies ten configurations.
+The split rerun supplies store primary L1 and external RAM primary L2.
+[Baseline artifacts](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/51047671218)
+[Split artifacts](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/51139571995)
 
 Primary and small live comparisons retain the exact D, R, R minus D and
 combined counts, raw and adjusted mandatory populations, and reference
@@ -408,9 +414,49 @@ separately proves at most two completed staged cells, plus at most one
 partial cell, when those grants physically accept and the existing
 disjoint removal relation holds.
 
+The focused hosted run passed the two candidate proofs, the conditional
+occupancy proof and its cover in both profiles and latencies. The 60-byte
+mutation failed `a_first_cell_closes_on_eighth_word` at step 12 at both small
+latencies. Both clean controls and unchanged 64-byte neighbors passed and
+reached the eighth-word closure. [Staging formal artifacts](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52452726648)
+
 The occupancy limit depends on showing that every old staged offer has
 reserved physical credit and an old-free address. The pool-count lemma
 guarantees old-free selection once it receives distinct old-owned returns.
-It leaves actual reserved-credit accounting and return ownership to the
-composed proof. The capacity exclusions remain open until physical write
-acceptance is proved.
+The capacity exclusions remain open until physical write acceptance is proved.
+
+## Reserved-free credit partition
+
+For each physical ingress, the claim is reserved receive cells less the
+current chain's written cells, plus completed unwritten cells of older
+frames, plus the cleanup owner's original reservation less its unreclaimed
+cells. This accounts for cleanup credit held after a cell returns and for
+prefix writes accepted on the abort mark. The per-lane claim covers every
+completed staged cell and is at most the profile frame maximum in cells
+plus four. The proof uses the candidate's previously proved receive-suffix
+membership, head position, physical write count, chain placement, and
+stage capacity from `receiving-physical-count`, the slot-reuse and
+cleanup boundary invariants from `ingress-descriptor-handoff`, and legal
+grant length and demand from `publication-shape`. The staged head uses an
+unready slot, so the old head cannot be overwritten by an insertion into
+the tail even on full status exchange.
+
+The physical-free and unreserved counters follow separate recurrences at
+their storage width. Subtracting those recurrences cancels TX retirements,
+while a cleanup cell adds to physical free and its original reservation
+adds to unreserved only at cleanup completion. Composition checks the
+dense-to-physical grant displacement and other pool events through equality
+of the two edge deltas. Reset gives zero for the aggregate claim and the
+stored difference. The single unsigned representative is at most 112
+primary or 14 small, strictly below the corresponding counter modulus.
+The bound concerns stored reserved-free credit. Full integer F, U and H
+conservation and old-free bitmap availability require their own proofs.
+
+Initial local small L1 and L2 passed depth-5 Bitwuzla induction for all
+three partitions. The primary L2 lane claim passed at depth 5, while the
+initial combined difference and composition checks passed their basecases
+and timed out in induction with a 55-second local limit. The counter proof
+now checks each counter separately and composition uses the canceled
+delta directly. The 128-byte empty-abort overrelease mutation failed only
+the reserved delta at step 12. The clean control passed, and the 64-byte
+neighbor reached its original one-credit release at step 11.

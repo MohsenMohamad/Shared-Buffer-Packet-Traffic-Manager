@@ -9556,5 +9556,812 @@
     "execution": "PASS",
     "native": "OPEN",
     "scope": "Every ingress reaches two closed cells during a competing write. The checked databases add no new points to the prior union."
+  },
+  "directed_archive_reconciliation": {
+    "key_format": "<configuration>-<workload>-17",
+    "case_fields": [
+      "artifact",
+      "execution",
+      "stdout_sha256",
+      "live_checked_summary_when_reported"
+    ],
+    "archives": {
+      "17542934470": {
+        "run": 51047671218,
+        "sha256": "9b70a638de32383a955603b07346e060acefdf24bbec814d09f2e145e7e7b4ae",
+        "dv_revision": "91055b0575239b50a2fc7b3fd2a60486eaf3f871",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "62ccff2833e1b9b7e18c3263de0d62fe4925c4ce"
+      },
+      "17543344198": {
+        "run": 51047671218,
+        "sha256": "5b16f3957121170d0e06d254114d8fa48d17b2c7b7c2be70b26c7858b2c31db6",
+        "dv_revision": "91055b0575239b50a2fc7b3fd2a60486eaf3f871",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "62ccff2833e1b9b7e18c3263de0d62fe4925c4ce"
+      },
+      "17544137450": {
+        "run": 51047671218,
+        "sha256": "5b7a978480f7a1c84f789c1bf1c2c230b46e873f8946adf3852712a5753185bf",
+        "dv_revision": "91055b0575239b50a2fc7b3fd2a60486eaf3f871",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "62ccff2833e1b9b7e18c3263de0d62fe4925c4ce"
+      },
+      "17544228220": {
+        "run": 51047671218,
+        "sha256": "079b19d70478073bab23905fac2ba0cfbf69a0acbe33247f740981113f54d92c",
+        "dv_revision": "91055b0575239b50a2fc7b3fd2a60486eaf3f871",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "62ccff2833e1b9b7e18c3263de0d62fe4925c4ce"
+      },
+      "17545359462": {
+        "run": 51047671218,
+        "sha256": "7df66e28dea5a21518acb623ca8a2126d85fce7bafb60fb2e275d8a6825c8e36",
+        "dv_revision": "91055b0575239b50a2fc7b3fd2a60486eaf3f871",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "62ccff2833e1b9b7e18c3263de0d62fe4925c4ce"
+      },
+      "17545450682": {
+        "run": 51047671218,
+        "sha256": "bdf857b389c182761c2471e1b3f78b823e1de1a0f2d566f4fda4737ccb3ec779",
+        "dv_revision": "91055b0575239b50a2fc7b3fd2a60486eaf3f871",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "62ccff2833e1b9b7e18c3263de0d62fe4925c4ce"
+      },
+      "17545799849": {
+        "run": 51047671218,
+        "sha256": "2a21f51e432f91593c517aeb83d6de35cb43de7829dda9fbe59f4c4ecead9d80",
+        "dv_revision": "91055b0575239b50a2fc7b3fd2a60486eaf3f871",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "62ccff2833e1b9b7e18c3263de0d62fe4925c4ce"
+      },
+      "17546201885": {
+        "run": 51047671218,
+        "sha256": "4188605f9d2500be026ea55d7a5270809d70ee7ec306c207b9cfc332a8041997",
+        "dv_revision": "91055b0575239b50a2fc7b3fd2a60486eaf3f871",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "62ccff2833e1b9b7e18c3263de0d62fe4925c4ce"
+      },
+      "17547695248": {
+        "run": 51047671218,
+        "sha256": "f91234279f7df25ab7c540d5452d51ab00d23b88f5a7e2f7c69c03758c23d691",
+        "dv_revision": "91055b0575239b50a2fc7b3fd2a60486eaf3f871",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "62ccff2833e1b9b7e18c3263de0d62fe4925c4ce"
+      },
+      "17549311391": {
+        "run": 51047671218,
+        "sha256": "040b3fd1b4586a1275b77c069803c190661dbba257738193b502805b629cda1b",
+        "dv_revision": "91055b0575239b50a2fc7b3fd2a60486eaf3f871",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "62ccff2833e1b9b7e18c3263de0d62fe4925c4ce"
+      },
+      "17583573633": {
+        "run": 51139571995,
+        "sha256": "2f6868fb60b0fc56fe7286a249951c72d8eb8afb1baf3e625bf655d0ae90db8e",
+        "dv_revision": "8a89489dd66f0e294a1ee66672322c32fe11d9b1",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "84c17c2189c187a09c2a1e38f0c0433070ca3932"
+      },
+      "17584391619": {
+        "run": 51139571995,
+        "sha256": "94bbbe06068d4f677cc2f601da41e67bd8182c4488b43c4eb63b51b041802ace",
+        "dv_revision": "8a89489dd66f0e294a1ee66672322c32fe11d9b1",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "84c17c2189c187a09c2a1e38f0c0433070ca3932"
+      },
+      "17584791951": {
+        "run": 51139571995,
+        "sha256": "5cc7e5486cd29cfcfdc1a1e75e56f66c8db4ddf10dfea103dd54095bcb80ea51",
+        "dv_revision": "8a89489dd66f0e294a1ee66672322c32fe11d9b1",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "84c17c2189c187a09c2a1e38f0c0433070ca3932"
+      },
+      "17587420582": {
+        "run": 51139571995,
+        "sha256": "5d568c60d982593eb84e4791d91e45368675314420002777605f3af7cd911384",
+        "dv_revision": "8a89489dd66f0e294a1ee66672322c32fe11d9b1",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "84c17c2189c187a09c2a1e38f0c0433070ca3932"
+      }
+    },
+    "configurations": {
+      "external-ram-primary-l1": {
+        "length_sweep": [
+          17549311391,
+          "tm20-b2989d833235",
+          "d0c10212cc3640c0a8c4bcd7e5266ac00ad98c26f316f414d1f9eddd4c45f4f2"
+        ],
+        "status_metadata_reuse": [
+          17549311391,
+          "tm20-b2989d833235",
+          "c6151549635ddabedbc193a57356d520afe1d89e3fb540c17b806b75bc650960"
+        ],
+        "targeted_admission_directed": [
+          17549311391,
+          "tm20-b2989d833235",
+          "85dbe15f727e90a782c8452f757d8fead26159234aabee2ab7b4dfffdbc73f77",
+          "TM18_TARGETED_ADMISSION batches=29 independent_random=0 active=48427"
+        ],
+        "targeted_dynamic_directed": [
+          17549311391,
+          "tm20-b2989d833235",
+          "86ebf47d0a1aaf07667cd90463742804598083c265289df259a658da38596076",
+          "TM18_TARGETED_DYNAMIC epochs=68 rounding=37 independent_random=0 active=59307"
+        ],
+        "targeted_ecn_directed": [
+          17549311391,
+          "tm20-b2989d833235",
+          "f0c96e29f574069a7abd52d97aaf2845ac833d0ea70b78885ff5ea6a96b0d880",
+          "TM18_TARGETED_ECN epochs=384 independent_random=0 active=23136"
+        ],
+        "targeted_overlap_directed": [
+          17549311391,
+          "tm20-b2989d833235",
+          "00ccec72920e0bd5dd62fbc586bd036a75836dc54ce9775d8b9c05d929b80efb",
+          "TM18_TARGETED_OVERLAP epochs=39 independent_random=0 active=4680"
+        ],
+        "targeted_prefix_directed": [
+          17549311391,
+          "tm20-b2989d833235",
+          "b21f068ddc6aa67b74a677fa7435e6732cd12c1f2c9d07c3f52238b68e5952ed",
+          "TM18_TARGETED_PREFIX batches=219 independent_random=0 active=265791"
+        ],
+        "targeted_primary_prefix_directed": [
+          17549311391,
+          "tm20-b2989d833235",
+          "86df2fb85ad0c2bb86c5ea6e2ff23f4d603231a49e23e827856fd52120b16d57",
+          "TM18_TARGETED_PREFIX batches=93 independent_random=0 active=308608"
+        ],
+        "targeted_reset_directed": [
+          17549311391,
+          "tm20-b2989d833235",
+          "975c9551cb9eb6cd19d9f621fe3e6de0f3f7767dc61648c0427eca9224d5c457",
+          "TM18_TARGETED_RESET epochs=6 independent_random=0 active=307"
+        ]
+      },
+      "external-ram-primary-l2": {
+        "status_metadata_reuse": [
+          17584791951,
+          "tm20-ef380881df73",
+          "b52ef9de91c86db8863d949d906fc5db592713c20c88998c0203ac460afe9b52"
+        ],
+        "targeted_dynamic_directed": [
+          17584791951,
+          "tm20-ef380881df73",
+          "91c0edea880a586f27e1e6f5ab5682ebbcb430a46d3dd70c99290976af173998",
+          "TM18_TARGETED_DYNAMIC epochs=68 rounding=37 independent_random=0 active=59335"
+        ],
+        "targeted_prefix_directed": [
+          17584791951,
+          "tm20-ef380881df73",
+          "87e055b6a9b210f00a5a21a4084fe8f856e7c3578a5d45ea5692e45b164cee4d",
+          "TM18_TARGETED_PREFIX batches=219 independent_random=0 active=265893"
+        ],
+        "targeted_reset_directed": [
+          17584791951,
+          "tm20-ef380881df73",
+          "99a358bd95912adb14ae3a7af739e206842cd536313a3bcb30203082de64203a",
+          "TM18_TARGETED_RESET epochs=6 independent_random=0 active=314"
+        ],
+        "length_sweep": [
+          17587420582,
+          "tm20-fad65209ed58",
+          "56d28ebba71693b0a95c9df93c25e6e8287ee63efb892e0f1ac252aaede2a73a"
+        ],
+        "targeted_admission_directed": [
+          17587420582,
+          "tm20-fad65209ed58",
+          "b70d0dbad7f8b8e03db8df4e59dabb47e72096364c1fb08e0987ac65681a4d49",
+          "TM18_TARGETED_ADMISSION batches=29 independent_random=0 active=48445"
+        ],
+        "targeted_ecn_directed": [
+          17587420582,
+          "tm20-fad65209ed58",
+          "522839285dba5fda6de45bed88e3bdc80abea338925ecaee4bc5075d9cd51258",
+          "TM18_TARGETED_ECN epochs=384 independent_random=0 active=23712"
+        ],
+        "targeted_overlap_directed": [
+          17587420582,
+          "tm20-fad65209ed58",
+          "90ed4026b8ae77d3decebed1d2952452b512521f4c1375d4ffa1178edc147d8a",
+          "TM18_TARGETED_OVERLAP epochs=39 independent_random=0 active=4866"
+        ],
+        "targeted_primary_prefix_directed": [
+          17587420582,
+          "tm20-fad65209ed58",
+          "181a29ff3b55901767d6661388f459bea8ac5a252bc469bbacc9eb4cbaa3033e",
+          "TM18_TARGETED_PREFIX batches=93 independent_random=0 active=308625"
+        ]
+      },
+      "external-ram-small-l1": {
+        "length_sweep": [
+          17545799849,
+          "tm20-890e7c7aaae2",
+          "a5acbf43a1d399aa335aea7f677ddf6a6b69163fabae8e96ccc65383203fb4f5"
+        ],
+        "status_metadata_reuse": [
+          17545799849,
+          "tm20-890e7c7aaae2",
+          "da415b14ca958e57210d379baf45adc420ef87849825d0e24be2c0d180d777f9"
+        ],
+        "targeted_admission_directed": [
+          17545799849,
+          "tm20-890e7c7aaae2",
+          "b3842ad25eceae58da8dd096a775e5c9ee761ce6c5b4a4572c1629a9e1050bca",
+          "TM18_TARGETED_ADMISSION batches=29 independent_random=0 active=2073"
+        ],
+        "targeted_dynamic_directed": [
+          17545799849,
+          "tm20-890e7c7aaae2",
+          "12aa80dd792fe1ed108b5d8e26d3dfceb4325e54d8c2dbc2b80d3d133b560a80",
+          "TM18_TARGETED_DYNAMIC epochs=48 rounding=23 independent_random=0 active=1762"
+        ],
+        "targeted_ecn_directed": [
+          17545799849,
+          "tm20-890e7c7aaae2",
+          "d391edc68225cdf7db60941557f7ea7ee1262895dcc7d6beb946fc185b2a2950",
+          "TM18_TARGETED_ECN epochs=384 independent_random=0 active=23136"
+        ],
+        "targeted_overlap_directed": [
+          17545799849,
+          "tm20-890e7c7aaae2",
+          "b8cc75b668514fbfdbcd2122cfad877aef1287812dfd81ce30582eb1dee959ba",
+          "TM18_TARGETED_OVERLAP epochs=20 independent_random=0 active=1500"
+        ],
+        "targeted_prefix_directed": [
+          17545799849,
+          "tm20-890e7c7aaae2",
+          "7c0cf9c4c6b469ba5cbe49a8cd92ede1ad0d5f606ad0074d9e32a7eb483f26a6",
+          "TM18_TARGETED_PREFIX batches=73 independent_random=0 active=6052"
+        ],
+        "targeted_reset_directed": [
+          17545799849,
+          "tm20-890e7c7aaae2",
+          "69e8b8d1269bdfea4cd4ab6506825f9ed7024cdd90d882d04e0a2f4957639445",
+          "TM18_TARGETED_RESET epochs=6 independent_random=0 active=307"
+        ]
+      },
+      "external-ram-small-l2": {
+        "length_sweep": [
+          17546201885,
+          "tm20-470e64113fcb",
+          "e3e66e043e42d9dca148d518bf8431f4054fd28c0909d5b1b9f6ee0aef5008d4"
+        ],
+        "status_metadata_reuse": [
+          17546201885,
+          "tm20-470e64113fcb",
+          "07448a25fdb988f793c55c267cbc65019c719184839c921ff974d629a3c0824a"
+        ],
+        "targeted_admission_directed": [
+          17546201885,
+          "tm20-470e64113fcb",
+          "fdf0b9a56dced85e428ae8da2cb81434f303f6b7ae1c24f18b17068112bb7163",
+          "TM18_TARGETED_ADMISSION batches=29 independent_random=0 active=2098"
+        ],
+        "targeted_dynamic_directed": [
+          17546201885,
+          "tm20-470e64113fcb",
+          "6f2c343a343eb12a4f9a7d2d82b035b3e81d36ae1812e9a7cedc6b0c63b14955",
+          "TM18_TARGETED_DYNAMIC epochs=48 rounding=23 independent_random=0 active=1782"
+        ],
+        "targeted_ecn_directed": [
+          17546201885,
+          "tm20-470e64113fcb",
+          "72390548763c273c5b8e6300d00346efbcd84290437203ad071eec9fbbc864de",
+          "TM18_TARGETED_ECN epochs=384 independent_random=0 active=23712"
+        ],
+        "targeted_overlap_directed": [
+          17546201885,
+          "tm20-470e64113fcb",
+          "951461f5a153b32b9dab841ff49513fecff3090ca8ea8302677bd52b0d7381e9",
+          "TM18_TARGETED_OVERLAP epochs=20 independent_random=0 active=1555"
+        ],
+        "targeted_prefix_directed": [
+          17546201885,
+          "tm20-470e64113fcb",
+          "9c32abc4938768905e004d57b4c189c91b6f3158ec0cb527275a5b1c4ed94d95",
+          "TM18_TARGETED_PREFIX batches=73 independent_random=0 active=6087"
+        ],
+        "targeted_reset_directed": [
+          17546201885,
+          "tm20-470e64113fcb",
+          "e1f0e06e6e17c8300bcbaabc7726177565ca61deb52e5445500d104082364c36",
+          "TM18_TARGETED_RESET epochs=6 independent_random=0 active=314"
+        ]
+      },
+      "pools-primary-l0": {
+        "length_sweep": [
+          17545359462,
+          "tm20-bf8f4621fe93",
+          "665989cb738a4f7e839703d6e66d1957acb3fde6598c6160827d8cbba5981590"
+        ],
+        "status_metadata_reuse": [
+          17545359462,
+          "tm20-bf8f4621fe93",
+          "e541d607cf4441170de6fcea9d50047752412c10507eda747f8ee862ef4bd387"
+        ],
+        "targeted_admission_directed": [
+          17545359462,
+          "tm20-bf8f4621fe93",
+          "750600f46e4c1f16a513bc3fea422171d19985fb064242176a6a262f9f1a81c8",
+          "TM18_TARGETED_ADMISSION batches=29 independent_random=0 active=28252"
+        ],
+        "targeted_dynamic_directed": [
+          17545359462,
+          "tm20-bf8f4621fe93",
+          "7844eee65a930fb0e4199725b1869a48355f0716372c3d02ec61eb09d47e80d5",
+          "TM18_TARGETED_DYNAMIC epochs=68 rounding=37 independent_random=0 active=34226"
+        ],
+        "targeted_ecn_directed": [
+          17545359462,
+          "tm20-bf8f4621fe93",
+          "12aabd6e36aee5fa4f7b4cf325ea9ffacdb84bf652ba3ed6a408245dfafbf0d5",
+          "TM18_TARGETED_ECN epochs=384 independent_random=0 active=14976"
+        ],
+        "targeted_overlap_directed": [
+          17545359462,
+          "tm20-bf8f4621fe93",
+          "fccf4b159e546696fe3ba1a9741cee20c75c27348eb25b19a0513ab89d0d19df",
+          "TM18_TARGETED_OVERLAP epochs=39 independent_random=0 active=2624"
+        ],
+        "targeted_prefix_directed": [
+          17545359462,
+          "tm20-bf8f4621fe93",
+          "b6016d78f423308faff4aacc71a4377dcb15f08f502a458551dbfd12ddb954f6",
+          "TM18_TARGETED_PREFIX batches=219 independent_random=0 active=91066"
+        ],
+        "targeted_primary_prefix_directed": [
+          17545359462,
+          "tm20-bf8f4621fe93",
+          "407fde86534995a0a0250a8125f7524b33f609e08188c6559327b528d84aa8cb",
+          "TM18_TARGETED_PREFIX batches=93 independent_random=0 active=102264"
+        ],
+        "targeted_reset_directed": [
+          17545359462,
+          "tm20-bf8f4621fe93",
+          "68460422065369cb79d1c56eb2b382d1cd3df81ad3386197ec5e234f0d2a9330",
+          "TM18_TARGETED_RESET epochs=6 independent_random=0 active=242"
+        ]
+      },
+      "pools-small-l0": {
+        "length_sweep": [
+          17544137450,
+          "tm20-fedf1d076309",
+          "0e9520a908cfdb88af270dc2d13e50ca522e899bc0183b09915c9f2fbd261cb0"
+        ],
+        "status_metadata_reuse": [
+          17544137450,
+          "tm20-fedf1d076309",
+          "6dff344cf04e6ac4c6f8a2eec8cd76265156085033b6eea61c9eb3fcd86b2713"
+        ],
+        "targeted_admission_directed": [
+          17544137450,
+          "tm20-fedf1d076309",
+          "6efc38bd0b6373ea0503ddf52e8c5475fc9326dc1914aa80d1c78914db9015ee",
+          "TM18_TARGETED_ADMISSION batches=29 independent_random=0 active=1393"
+        ],
+        "targeted_dynamic_directed": [
+          17544137450,
+          "tm20-fedf1d076309",
+          "ad79e3cb73367cffdb79b857686ac02e5f8a89bfa580fb56fd0012b8a79d4cda",
+          "TM18_TARGETED_DYNAMIC epochs=48 rounding=23 independent_random=0 active=1240"
+        ],
+        "targeted_ecn_directed": [
+          17544137450,
+          "tm20-fedf1d076309",
+          "207feb202dd694e45f5aa5ba0eae9e9e37ac79d18658b5f0a0950f4f7606bbaf",
+          "TM18_TARGETED_ECN epochs=384 independent_random=0 active=14976"
+        ],
+        "targeted_overlap_directed": [
+          17544137450,
+          "tm20-fedf1d076309",
+          "3e153c42464ac25ab68dbf24d04abdbd5cbdd0d7635c5b9b6a693aa5980e67eb",
+          "TM18_TARGETED_OVERLAP epochs=20 independent_random=0 active=904"
+        ],
+        "targeted_prefix_directed": [
+          17544137450,
+          "tm20-fedf1d076309",
+          "c6e7357c00aae51a6834fee8e38789f77e7e72cf2d5d5c302a0fea8ccd04a94f",
+          "TM18_TARGETED_PREFIX batches=73 independent_random=0 active=3565"
+        ],
+        "targeted_reset_directed": [
+          17544137450,
+          "tm20-fedf1d076309",
+          "9524ac423c8ae245137bc688d3dba59794f029e7d1e65c36e3996b8997d6fea2",
+          "TM18_TARGETED_RESET epochs=6 independent_random=0 active=242"
+        ]
+      },
+      "standalone-primary-l0": {
+        "length_sweep": [
+          17542934470,
+          "tm20-8badd8211ffc",
+          "ff45352aa1b2f9703322466e6a0b2943aaadcb179ae1cd693592f176eb6de65d"
+        ],
+        "status_metadata_reuse": [
+          17542934470,
+          "tm20-8badd8211ffc",
+          "6e5c27fce98c95781c570b390a16a04b2f6ffbad3d4d07d94c309968ad3d84d1"
+        ],
+        "targeted_admission_directed": [
+          17542934470,
+          "tm20-8badd8211ffc",
+          "a6f1a4f72658f85f36a57cc6f4013364097c69da155a2e315181b8ca371ad2dd",
+          "TM18_TARGETED_ADMISSION batches=29 independent_random=0 active=28252"
+        ],
+        "targeted_dynamic_directed": [
+          17542934470,
+          "tm20-8badd8211ffc",
+          "f2d0016d3261deafc86b99ac59646bc6324133e822b12a1b105a5876310c00fc",
+          "TM18_TARGETED_DYNAMIC epochs=68 rounding=37 independent_random=0 active=34226"
+        ],
+        "targeted_ecn_directed": [
+          17542934470,
+          "tm20-8badd8211ffc",
+          "56e8373c1b779fac712ba397a2a720b12898384688abef42eab973d2c9445f7e",
+          "TM18_TARGETED_ECN epochs=384 independent_random=0 active=14976"
+        ],
+        "targeted_overlap_directed": [
+          17542934470,
+          "tm20-8badd8211ffc",
+          "167a33a2895b66362af27c90f1864eeffd875462e3f50f2c3f40f0aa757a705a",
+          "TM18_TARGETED_OVERLAP epochs=39 independent_random=0 active=2624"
+        ],
+        "targeted_prefix_directed": [
+          17542934470,
+          "tm20-8badd8211ffc",
+          "b3ba246a2aeb63f295a03daff7b663f353cb15e2a35a59c44502afe158080b4a",
+          "TM18_TARGETED_PREFIX batches=219 independent_random=0 active=91066"
+        ],
+        "targeted_primary_prefix_directed": [
+          17542934470,
+          "tm20-8badd8211ffc",
+          "bc9c83c1ca9a20c8f1169f37f96b76a28db1c0584f3de513955b3b43a957050f",
+          "TM18_TARGETED_PREFIX batches=93 independent_random=0 active=102264"
+        ],
+        "targeted_reset_directed": [
+          17542934470,
+          "tm20-8badd8211ffc",
+          "f815d45ba94e47f34759c2139fc40daad907ad8e7847e0adcd0e21e56e718cba",
+          "TM18_TARGETED_RESET epochs=6 independent_random=0 active=242"
+        ]
+      },
+      "standalone-small-l0": {
+        "length_sweep": [
+          17544228220,
+          "tm20-eb1b47c381f4",
+          "dc20900d6e726e5b2901abc35215eeada6f67eb836feb0191e5cb5e6dfe591be"
+        ],
+        "status_metadata_reuse": [
+          17544228220,
+          "tm20-eb1b47c381f4",
+          "d31fe3bbbed5e7de87b0dfe0a5fdbd612afa6540534e024bdbf29d9c79501bd0"
+        ],
+        "targeted_admission_directed": [
+          17544228220,
+          "tm20-eb1b47c381f4",
+          "1b0583daaf99a14ba64d769ce724b3792126528d89e17fd04dd1f13f842e63f9",
+          "TM18_TARGETED_ADMISSION batches=29 independent_random=0 active=1393"
+        ],
+        "targeted_dynamic_directed": [
+          17544228220,
+          "tm20-eb1b47c381f4",
+          "222bccb18aee065eb258a15e21adcb42e6c2b085cbeb44cd7ebd0f1db71ef464",
+          "TM18_TARGETED_DYNAMIC epochs=48 rounding=23 independent_random=0 active=1240"
+        ],
+        "targeted_ecn_directed": [
+          17544228220,
+          "tm20-eb1b47c381f4",
+          "2dcc928d11403aafd8f14467ed9b40ac38a476fa7eeb5051792373d8a81e8eae",
+          "TM18_TARGETED_ECN epochs=384 independent_random=0 active=14976"
+        ],
+        "targeted_overlap_directed": [
+          17544228220,
+          "tm20-eb1b47c381f4",
+          "fc804e291d107f638508245e47407839e0e904cb6b78c4e5d2d6fbfb5f28534d",
+          "TM18_TARGETED_OVERLAP epochs=20 independent_random=0 active=904"
+        ],
+        "targeted_prefix_directed": [
+          17544228220,
+          "tm20-eb1b47c381f4",
+          "958d99211a6cf140bfb78f9ab80f041a3a8ab18722ca51df0a7a0edc266c703e",
+          "TM18_TARGETED_PREFIX batches=73 independent_random=0 active=3565"
+        ],
+        "targeted_reset_directed": [
+          17544228220,
+          "tm20-eb1b47c381f4",
+          "3274e6c50a691571f9d17e1b305fcb132a2c6104ac6a807c20f1d195a9dffd1a",
+          "TM18_TARGETED_RESET epochs=6 independent_random=0 active=242"
+        ]
+      },
+      "store-primary-l1": {
+        "length_sweep": [
+          17583573633,
+          "tm20-e16e77dab5ab",
+          "aca625c423394b16cbb2b9adb695cec81bde80bfe8c6c3ca314e557a4b89134d"
+        ],
+        "targeted_admission_directed": [
+          17583573633,
+          "tm20-e16e77dab5ab",
+          "2c3bae3164bf727829406725fce418ce16d176eba244369d68ccdf13fe2a4eda",
+          "TM18_TARGETED_ADMISSION batches=29 independent_random=0 active=48427"
+        ],
+        "targeted_ecn_directed": [
+          17583573633,
+          "tm20-e16e77dab5ab",
+          "92d9f5715ffc810134b3c8b95a13b855b0e081cfa5c8aa2785b95859b9eaa3bc",
+          "TM18_TARGETED_ECN epochs=384 independent_random=0 active=23136"
+        ],
+        "targeted_overlap_directed": [
+          17583573633,
+          "tm20-e16e77dab5ab",
+          "8bc5f8aa8a839ee342212c91c76205789509159a73b4d0b057936e5c9b94c921",
+          "TM18_TARGETED_OVERLAP epochs=39 independent_random=0 active=4680"
+        ],
+        "targeted_primary_prefix_directed": [
+          17583573633,
+          "tm20-e16e77dab5ab",
+          "fc31caf148d5b205dac0a4e92b6d7a28d13215f40786091ae6d5f3efa0f2137a",
+          "TM18_TARGETED_PREFIX batches=93 independent_random=0 active=308608"
+        ],
+        "status_metadata_reuse": [
+          17584391619,
+          "tm20-5a8d4fda38ec",
+          "ee40e9676b00e700a5cf0a521bc082bf95a1ef33be378ac27d204215346bbc1e"
+        ],
+        "targeted_dynamic_directed": [
+          17584391619,
+          "tm20-5a8d4fda38ec",
+          "baecb59ba147b7882ea2928baa550abb044b44491becb3fab5d76ff25bbb5ea6",
+          "TM18_TARGETED_DYNAMIC epochs=68 rounding=37 independent_random=0 active=59307"
+        ],
+        "targeted_prefix_directed": [
+          17584391619,
+          "tm20-5a8d4fda38ec",
+          "f852d9cb9a00549e7ff8222e17eef403fbe2b5925053aa424e9ab10fae34e0df",
+          "TM18_TARGETED_PREFIX batches=219 independent_random=0 active=265791"
+        ],
+        "targeted_reset_directed": [
+          17584391619,
+          "tm20-5a8d4fda38ec",
+          "f8857ec1ae46f48464a5a4c952c64729d337c1438985b71400c35d10fa742527",
+          "TM18_TARGETED_RESET epochs=6 independent_random=0 active=307"
+        ]
+      },
+      "store-primary-l2": {
+        "length_sweep": [
+          17547695248,
+          "tm20-b376450071b8",
+          "6d3735f8e0141597179b9ce2dd6a8ba348486c2c7df5d56030a24a2b518d33fe"
+        ],
+        "status_metadata_reuse": [
+          17547695248,
+          "tm20-b376450071b8",
+          "caf2d00f8f54c3117fb7885c499348d0767defb77c821c4e2cf8de61c56db821"
+        ],
+        "targeted_admission_directed": [
+          17547695248,
+          "tm20-b376450071b8",
+          "b4f20ddde9659df66c236cf0049feedcd2e64e81bc68ef5bad155ca2885d89a1",
+          "TM18_TARGETED_ADMISSION batches=29 independent_random=0 active=48445"
+        ],
+        "targeted_dynamic_directed": [
+          17547695248,
+          "tm20-b376450071b8",
+          "90e0d2835b9492920c46fbc0cd915e9e47773154b9ce1357590ecc857c867022",
+          "TM18_TARGETED_DYNAMIC epochs=68 rounding=37 independent_random=0 active=59335"
+        ],
+        "targeted_ecn_directed": [
+          17547695248,
+          "tm20-b376450071b8",
+          "5398ea99e8550967da251964c20d761181b7a0ee2e1f8bcd1f7a3e1e6fe7c3d2",
+          "TM18_TARGETED_ECN epochs=384 independent_random=0 active=23712"
+        ],
+        "targeted_overlap_directed": [
+          17547695248,
+          "tm20-b376450071b8",
+          "523af7dc9c29be76f31fbd380403c00ebf28cd846d9a02f986b09ee1aaf3cac0",
+          "TM18_TARGETED_OVERLAP epochs=39 independent_random=0 active=4866"
+        ],
+        "targeted_prefix_directed": [
+          17547695248,
+          "tm20-b376450071b8",
+          "11487ca5f665b299e779359caa11e9aa99736b882ffb4347bfdd24a45f4d151f",
+          "TM18_TARGETED_PREFIX batches=219 independent_random=0 active=265893"
+        ],
+        "targeted_primary_prefix_directed": [
+          17547695248,
+          "tm20-b376450071b8",
+          "37890dd4f6ba704c2be9d8364cdffefb5b35dc59eb6ee9c09b1e608ef3e36da7",
+          "TM18_TARGETED_PREFIX batches=93 independent_random=0 active=308625"
+        ],
+        "targeted_reset_directed": [
+          17547695248,
+          "tm20-b376450071b8",
+          "02d30f72fe58a1675053c80e2667df2c7785f9f9d2e2e16f684b5155f436802e",
+          "TM18_TARGETED_RESET epochs=6 independent_random=0 active=314"
+        ]
+      },
+      "store-small-l1": {
+        "length_sweep": [
+          17543344198,
+          "tm20-2eae89531071",
+          "2e164f78ade9662e0566b7659d2dd81252eea75efd7f25b636701f6c82b199f7"
+        ],
+        "status_metadata_reuse": [
+          17543344198,
+          "tm20-2eae89531071",
+          "64fd02320d62cc8614a043f7a81784cad85cb2a1331dda5d2514033232e60948"
+        ],
+        "targeted_admission_directed": [
+          17543344198,
+          "tm20-2eae89531071",
+          "cdb2d543c190674d58cfaac76ecf5c13c02920f4374731467ba47527bee62b69",
+          "TM18_TARGETED_ADMISSION batches=29 independent_random=0 active=2073"
+        ],
+        "targeted_dynamic_directed": [
+          17543344198,
+          "tm20-2eae89531071",
+          "363ac77a3f7c1bd88c9d79896d9dc5642a1f3e90caf5c7394a539893dbbcfb6d",
+          "TM18_TARGETED_DYNAMIC epochs=48 rounding=23 independent_random=0 active=1762"
+        ],
+        "targeted_ecn_directed": [
+          17543344198,
+          "tm20-2eae89531071",
+          "8d02ad8d84bfdb1d754f55b6623d5cbcfa1e2f3984f16fbeea3474279037bcf9",
+          "TM18_TARGETED_ECN epochs=384 independent_random=0 active=23136"
+        ],
+        "targeted_overlap_directed": [
+          17543344198,
+          "tm20-2eae89531071",
+          "e3e14b8c92ea139a6b45f6551c428a5668fd0c5a7cab09edfa6673b17e1f739d",
+          "TM18_TARGETED_OVERLAP epochs=20 independent_random=0 active=1500"
+        ],
+        "targeted_prefix_directed": [
+          17543344198,
+          "tm20-2eae89531071",
+          "abb7279522d6e8cb778bf22da7845ce7487c56696c7714393aa95066061aa978",
+          "TM18_TARGETED_PREFIX batches=73 independent_random=0 active=6052"
+        ],
+        "targeted_reset_directed": [
+          17543344198,
+          "tm20-2eae89531071",
+          "8b5014f73221e09a5ea1a25f9f02bfb0fa615648327e04debb64df030898ca96",
+          "TM18_TARGETED_RESET epochs=6 independent_random=0 active=307"
+        ]
+      },
+      "store-small-l2": {
+        "length_sweep": [
+          17545450682,
+          "tm20-ef73f0c0c33e",
+          "230a1a19e217d9e44d1c6f72caf1af771bdafb10458f232274ec936533c97a69"
+        ],
+        "status_metadata_reuse": [
+          17545450682,
+          "tm20-ef73f0c0c33e",
+          "6a06fc6a71d38a2bdb5123a3f4df7de20d78abf09d1b3cf93a9eb166517c4f56"
+        ],
+        "targeted_admission_directed": [
+          17545450682,
+          "tm20-ef73f0c0c33e",
+          "1d121852e0fdf592173e8f406b3d5586c2ed6592cbad0b09a8bd54e7710225e0",
+          "TM18_TARGETED_ADMISSION batches=29 independent_random=0 active=2098"
+        ],
+        "targeted_dynamic_directed": [
+          17545450682,
+          "tm20-ef73f0c0c33e",
+          "0484b51634493498057d3351bd4cbb2e8c26453c26a365c0efd0120232aa8d51",
+          "TM18_TARGETED_DYNAMIC epochs=48 rounding=23 independent_random=0 active=1782"
+        ],
+        "targeted_ecn_directed": [
+          17545450682,
+          "tm20-ef73f0c0c33e",
+          "90372bfa4c5c5e4205cfc8172b88cf354492b4d5240112002fdad2f34f60cecb",
+          "TM18_TARGETED_ECN epochs=384 independent_random=0 active=23712"
+        ],
+        "targeted_overlap_directed": [
+          17545450682,
+          "tm20-ef73f0c0c33e",
+          "88108618b580616e68a87239cc66fa006734c555f906956baa372714b076fea1",
+          "TM18_TARGETED_OVERLAP epochs=20 independent_random=0 active=1555"
+        ],
+        "targeted_prefix_directed": [
+          17545450682,
+          "tm20-ef73f0c0c33e",
+          "17ce325d89dda33132bb8b6b37c5411775902809d5ba98f3d30cb38b10adcc9a",
+          "TM18_TARGETED_PREFIX batches=73 independent_random=0 active=6087"
+        ],
+        "targeted_reset_directed": [
+          17545450682,
+          "tm20-ef73f0c0c33e",
+          "2d1db51a2283416fe655b2e8e25587f8d4d2c214fa3fd85b8afa1f8c960af66e",
+          "TM18_TARGETED_RESET epochs=6 independent_random=0 active=314"
+        ]
+      }
+    },
+    "claim_scope": "Each admitted epoch or batch, sampled event checks and full drain in the exact live production case. Component overlap uses fixture retirement at the corresponding component boundary."
+  },
+  "stage_service_formal": {
+    "archives": {
+      "18116885260": {
+        "run": 52452726648,
+        "sha256": "607897d0cf1d1a24355d6c8578fe0f7b65cd94caf0ed9c48928dce30755a123b",
+        "dv_revision": "f1a27bfcfb8a3debbc6c6d33600463ed3d9ce08c",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "7e9a1fc7baeffbf388bced0749ec7b9ec7bd6231",
+        "checked_cases": {
+          "formal-stage-service-bound-prove-primary-l2": "PASS",
+          "formal-stage-arrivals-prove-primary-l2": "PASS",
+          "formal-stage-grant-cadence-prove-primary-l2": "PASS",
+          "formal-stage-service-bound-cover-primary-l2": "PASS"
+        },
+        "observations": {}
+      },
+      "18116516420": {
+        "run": 52452726648,
+        "sha256": "f042c43e581fadd19c4c26857c4df412ab58647c7a1f083bc3b88ecc3a210baf",
+        "dv_revision": "f1a27bfcfb8a3debbc6c6d33600463ed3d9ce08c",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "7e9a1fc7baeffbf388bced0749ec7b9ec7bd6231",
+        "checked_cases": {
+          "formal-stage-arrivals-prove-small-l1": "PASS",
+          "formal-stage-arrival-witness-bmc-small-l1": "PASS",
+          "formal-stage-arrival-witness-bmc-small-l1-premature-stage-closure": "PASS",
+          "formal-stage-arrival-witness-bmc-small-l1-premature-stage-closure-neighbor": "PASS",
+          "formal-stage-arrival-witness-bmc-small-l1-premature-stage-closure-neighbor-cover": "PASS",
+          "formal-stage-service-bound-cover-small-l1": "PASS",
+          "formal-stage-service-bound-prove-small-l1": "PASS",
+          "formal-stage-grant-cadence-prove-small-l1": "PASS"
+        },
+        "observations": {
+          "formal-stage-arrival-witness-bmc-small-l1-premature-stage-closure": [
+            "summary:   failed assertion ingress_production_formal.\\g_staging_ownership.g_lane[0].g_stage_arrivals.a_first_cell_closes_on_eighth_word at ../../../sources/formal/multi_egress_ingress/ingress_formal_staging.svh:301.21-302.85 step 12"
+          ]
+        }
+      },
+      "18115343038": {
+        "run": 52452726648,
+        "sha256": "370db723f45ad949a4cab1cc15f00738f1668298f0a75a95ceefe428dcb58a19",
+        "dv_revision": "f1a27bfcfb8a3debbc6c6d33600463ed3d9ce08c",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "7e9a1fc7baeffbf388bced0749ec7b9ec7bd6231",
+        "checked_cases": {
+          "formal-stage-arrivals-prove-small-l2": "PASS",
+          "formal-stage-grant-cadence-prove-small-l2": "PASS",
+          "formal-stage-service-bound-cover-small-l2": "PASS",
+          "formal-stage-arrival-witness-bmc-small-l2": "PASS",
+          "formal-stage-arrival-witness-bmc-small-l2-premature-stage-closure": "PASS",
+          "formal-stage-arrival-witness-bmc-small-l2-premature-stage-closure-neighbor": "PASS",
+          "formal-stage-arrival-witness-bmc-small-l2-premature-stage-closure-neighbor-cover": "PASS",
+          "formal-stage-service-bound-prove-small-l2": "PASS"
+        },
+        "observations": {
+          "formal-stage-arrival-witness-bmc-small-l2-premature-stage-closure": [
+            "summary:   failed assertion ingress_production_formal.\\g_staging_ownership.g_lane[0].g_stage_arrivals.a_first_cell_closes_on_eighth_word at ../../../sources/formal/multi_egress_ingress/ingress_formal_staging.svh:301.21-302.85 step 12"
+          ]
+        }
+      },
+      "18115313918": {
+        "run": 52452726648,
+        "sha256": "8500e715f2d3e4197763ac757be7a1a4488d89cd695282c767cddbf92147b6e5",
+        "dv_revision": "f1a27bfcfb8a3debbc6c6d33600463ed3d9ce08c",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "7e9a1fc7baeffbf388bced0749ec7b9ec7bd6231",
+        "checked_cases": {
+          "formal-stage-service-bound-cover-primary-l1": "PASS",
+          "formal-stage-service-bound-prove-primary-l1": "PASS",
+          "formal-stage-grant-cadence-prove-primary-l1": "PASS",
+          "formal-stage-arrivals-prove-primary-l1": "PASS"
+        },
+        "observations": {}
+      }
+    },
+    "proofs": "Actual RTL arrival spacing and arbiter cadence are unbounded with legal scheduler configuration. The ABC PDR occupancy proof assumes physical acceptance of old-head grants and disjoint removals.",
+    "bounds": {
+      "closures_per_eight_edges": 2,
+      "grant_wait_edges": "N_RX",
+      "closed_with_physical_acceptance": 2,
+      "partial": 1
+    }
   }
 }

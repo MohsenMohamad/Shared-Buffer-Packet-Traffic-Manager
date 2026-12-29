@@ -58,6 +58,11 @@ PROPERTY_GROUP = {
     'stage-service-bound': 71,
     'stage-arrival-witness': 72,
     'stage-arrival-neighbor': 73,
+    'lane-reserved-credit': 74,
+    'pool-reserved-delta': 75,
+    'composed-reserved-credit': 76,
+    'empty-abort-credit-witness': 77,
+    'empty-abort-credit-neighbor': 78,
 }
 TOP = 'ingress_production_formal'
 HARNESS = f'formal/multi_egress_ingress/{TOP}.sv'

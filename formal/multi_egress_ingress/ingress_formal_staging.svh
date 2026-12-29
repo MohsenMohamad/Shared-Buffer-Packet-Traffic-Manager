@@ -1,3 +1,107 @@
+    if (CHECK_GROUP inside {74, 76}) begin : g_unmaterialized_reservation
+        localparam int MAX_RESERVED_FREE = N_RX * (FRAME_CELLS + RX_STAGING_CELLS);
+        int lane_reserved[N_RX], lane_after_edge[N_RX];
+        for (genvar p = 0; p < N_RX; p++) begin : g_lane
+            `define TM20_CREDIT_LANE dut.rx.g_ingress[p].lane
+            wire receiving = `TM20_CREDIT_LANE.receiving_live;
+            wire current_chain = `TM20_CREDIT_LANE.chain_q.present &&
+                `TM20_CREDIT_LANE.chain_q.slot == `TM20_CREDIT_LANE.receiving_slot_q;
+            wire receive_owner_t receiving_owner = `TM20_CREDIT_LANE.owner[`TM20_CREDIT_LANE.receiving_slot_q];
+            wire cell_count_t original_credit = `TM20_CREDIT_LANE.cleanup_q.owner.cells;
+            wire cell_count_t materialized = current_chain ? `TM20_CREDIT_LANE.chain_q.assigned : '0;
+            wire cell_count_t receive_credit = receiving ? receiving_owner.cells : '0;
+            wire signed [CELL_COUNT_W:0] older_unwritten =
+                $signed({1'b0, cell_count_t'(`TM20_CREDIT_LANE.closed_q)}) -
+                $signed({1'b0, cell_count_t'(`TM20_CREDIT_LANE.receiving_closed_q)});
+            wire returns_cell = `TM20_CREDIT_LANE.cleanup_take && cleanup_remaining[p] != 0;
+            wire terminal = `TM20_CREDIT_LANE.cleanup_done;
+            int claimed, accounted_bytes, anticipated;
+            always_comb begin
+                claimed = int'(older_unwritten) +
+                    (receiving ? int'(receive_credit) - int'(materialized) : 0) +
+                    (pending[p] ? int'(original_credit) - int'(cleanup_remaining[p]) : 0);
+                accounted_bytes = int'(`TM20_CREDIT_LANE.bytes_left_q) +
+                    8 * int'(`TM20_CREDIT_LANE.word_q) + 64 * int'(`TM20_CREDIT_LANE.position_q);
+                anticipated = int'(claimed) +
+                    (`TM20_CREDIT_LANE.owner_insert ? int'(`TM20_CREDIT_LANE.granted_owner.cells) : 0) -
+                    int'(`TM20_CREDIT_LANE.write_take) + int'(returns_cell) -
+                    (terminal ? int'(original_credit) : 0);
+            end
+            assign lane_reserved[p] = claimed;
+            assign lane_after_edge[p] = anticipated;
+
+            if (CHECK_GROUP == 74) begin : g_edges
+                always @(posedge clk) if (history && rst_n) begin
+                    // Proved by receiving-physical-count, ingress-descriptor-handoff,
+                    // and publication-shape on this composition with legal schedulers.
+                    assume (!receiving || (int'(`TM20_CREDIT_LANE.position_q) ==
+                        int'(materialized) + int'(`TM20_CREDIT_LANE.receiving_closed_q) &&
+                        (!current_chain || `TM20_CREDIT_LANE.closed_q == `TM20_CREDIT_LANE.receiving_closed_q)));
+                    assume (!`TM20_CREDIT_LANE.write_take || (`TM20_CREDIT_LANE.closed_q != 0 &&
+                        (`TM20_CREDIT_LANE.same_receive_write == (receiving && older_unwritten == 0))));
+                    assume (!receiving || older_unwritten != 0 || `TM20_CREDIT_LANE.closed_q == 0 ||
+                        (!`TM20_CREDIT_LANE.staged_head.final_cell &&
+                         `TM20_CREDIT_LANE.staged_head.position == materialized));
+                    assume (int'(`TM20_CREDIT_LANE.stage_used) <= RX_STAGING_CELLS &&
+                        (!pending[p] || (!receiving && !mark[p])));
+                    assume (!`TM20_CREDIT_LANE.owner_insert || legal_published_shape(
+                        int'(`TM20_CREDIT_LANE.head.metadata.length), `TM20_CREDIT_LANE.granted_owner.cells));
+                    assume (!`TM20_CREDIT_LANE.owner_insert ||
+                        (`TM20_CREDIT_LANE.closed_q == 0 ||
+                         `TM20_CREDIT_LANE.staged_head.slot != `TM20_CREDIT_LANE.status_tail_q));
+                    assume (!`TM20_CREDIT_LANE.chain_q.present || (receiving && current_chain) ||
+                        (`TM20_CREDIT_LANE.closed_q != 0 &&
+                         `TM20_CREDIT_LANE.staged_head.slot == `TM20_CREDIT_LANE.chain_q.slot));
+                    a_reservation_covers_frame_length: assert (!receiving ||
+                        (accounted_bytes inside {[MIN_FRAME_BYTES:MAX_FRAME_BYTES]} &&
+                         int'(receive_credit) == (accounted_bytes + 63) / 64));
+                    a_reservation_receive_bytes_nonzero: assert (!receiving || `TM20_CREDIT_LANE.bytes_left_q != 0);
+                    a_reservation_older_suffix_range: assert (older_unwritten >= 0 &&
+                        int'(`TM20_CREDIT_LANE.closed_q) <= RX_STAGING_CELLS &&
+                        (receiving || `TM20_CREDIT_LANE.receiving_closed_q == 0));
+                    a_reservation_cleanup_range: assert (!pending[p] ||
+                        (!receiving && cleanup_remaining[p] <= original_credit && int'(original_credit) <= FRAME_CELLS));
+                    a_reservation_for_each_staged_cell: assert (claimed >= int'(`TM20_CREDIT_LANE.closed_q));
+                    a_lane_reservation_upper_bound: assert (claimed <= FRAME_CELLS + RX_STAGING_CELLS);
+                    if ($past(rst_n))
+                        a_lane_reservation_transition: assert (claimed == $past(anticipated));
+                    else
+                        a_reset_cancels_lane_reservations: assert (claimed == 0);
+                end
+            end else begin : g_proved_lane_contract
+                always @(posedge clk) if (history && rst_n) begin
+                    assume (claimed >= int'(`TM20_CREDIT_LANE.closed_q) &&
+                            claimed <= FRAME_CELLS + RX_STAGING_CELLS);
+                    assume (claimed == ($past(rst_n) ? $past(anticipated) : 0));
+                end
+            end
+            `undef TM20_CREDIT_LANE
+        end
+
+        if (CHECK_GROUP == 76) begin : g_pool_composition
+            int total_reserved, total_after_edge;
+            always_comb begin
+                total_reserved = 0;
+                total_after_edge = 0;
+                for (int p = 0; p < N_RX; p++) begin
+                    total_reserved += lane_reserved[p];
+                    total_after_edge += lane_after_edge[p];
+                end
+            end
+            always @(posedge clk) if (history && rst_n) begin
+                // Subtract the proved F and U recurrences at their common
+                // storage width. Every TX retirement adds one to each count.
+                assume (reserved_free == ($past(rst_n) ?
+                    $past(reserved_free + g_reserved_transition.reserved_delta) : '0));
+                a_lane_contributions_follow_pool_events: assert (
+                    cell_count_t'(total_after_edge - total_reserved) == g_reserved_transition.reserved_delta);
+                a_reserved_matches_lane_contributions: assert (int'(reserved_free) == total_reserved);
+                a_reserved_free_bound: assert (int'(reserved_free) <= MAX_RESERVED_FREE);
+                a_stage_has_reserved_credit: assert (!dut.write_offer || reserved_free != 0);
+            end
+        end
+    end
+
     if (CHECK_GROUP == 41) begin : g_write_offer_choice
         // The contract permits canceling an abort-edge prefix before the
         // offer. This candidate never selects that option.

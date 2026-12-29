@@ -649,6 +649,19 @@ jobs:
             stage_service
             exit "$result"
           fi
+          reserved_credit() {
+            for credit_group in lane-reserved-credit pool-reserved-delta composed-reserved-credit; do
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group $credit_group --formal prove --formal-depth 5 --timeout 180" || result=1
+            done
+            if [[ "$profile" == small ]]; then
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group empty-abort-credit-witness --formal bmc --formal-depth 20 --formal-mutation overrelease-empty-abort --timeout 180" || result=1
+            fi
+          }
+          if [[ "$INGRESS_FORMAL_FOCUS" == reserved-credit ]]; then
+            test "$group" = credit
+            reserved_credit
+            exit "$result"
+          fi
           receive_suffix() {
             suffix_options="--candidate-revision $TM20_CANDIDATE --property-group receive-suffix --profile $profile --latency $latency --timeout 180"
             make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$suffix_options --formal prove --formal-depth 5" || result=1
@@ -786,6 +799,7 @@ jobs:
           fi
           if [[ "$group" == descriptor ]]; then ingress_descriptor_handoff; fi
           if [[ "$group" == prefix ]]; then admission_masks; fi
+          if [[ "$group" == credit ]]; then reserved_credit; fi
           if [[ "$group" == tx ]]; then
             for tx_group in tx-due-route tx-read-service; do
               tx_options="--candidate-revision $TM20_CANDIDATE --property-group $tx_group --profile $profile --latency $latency --timeout 600"

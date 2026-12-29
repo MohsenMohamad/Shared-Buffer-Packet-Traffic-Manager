@@ -430,7 +430,7 @@ class PolicyTests(unittest.TestCase):
     def test_formal_partitions_use_only_their_registered_shards(self):
         for focus, group in (('cell-pool-population', 'allocate'), ('ingress-descriptor-handoff', 'descriptor'),
                              ('admission-masks', 'prefix'), ('tx-read-owner-handoff', 'tx'),
-                             ('stage-service', 'control')):
+                             ('stage-service', 'control'), ('reserved-credit', 'credit')):
             inputs = {'ci_tier': 'ingress-formal', 'ingress_observation_run': focus}
             selection = plan('workflow_dispatch', {'inputs': inputs}, None, None, ROOT)
             self.assertEqual(set(selection['block_gates']), {

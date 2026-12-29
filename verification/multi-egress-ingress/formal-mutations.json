@@ -123,6 +123,17 @@
     "neighbor_group": "stage-arrival-neighbor",
     "neighbor": "The 64-byte frame under the same overlay closes on the eighth word."
   },
+  "overrelease-empty-abort": {
+    "group": "empty-abort-credit-witness",
+    "path": "rtl/multi_egress/tm_resource_pools.sv",
+    "before": "assign release_cells[N_TX] = cleanup_released;",
+    "after": "assign release_cells[N_TX] = cleanup_released + cell_count_t'(!cleanup_has_cell && cleanup_released == cell_count_t'(2));",
+    "property": "a_reserved_delta",
+    "expected_step": 12,
+    "trigger": "An early TLAST on a legal 128-byte header creates an empty abort with two reserved cells. Terminal cleanup at step 11 incorrectly releases three credits.",
+    "neighbor_group": "empty-abort-credit-neighbor",
+    "neighbor": "The 64-byte header under the same overlay creates an empty abort and releases exactly its single reserved credit."
+  },
   "wrong-tx-due-slot": {
     "group": "tx-due-slot-detector",
     "path": "rtl/multi_egress/tm_tx_routes.sv",
