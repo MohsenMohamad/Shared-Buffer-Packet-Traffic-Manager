@@ -321,6 +321,12 @@ class PolicyTests(unittest.TestCase):
         all_archives = plan('workflow_dispatch', {'inputs': dict(inputs, ingress_observation_run=
             '51048635302:51140730204:52141227741:52143018499:52143822248:52293346577')}, None, None, ROOT)
         self.assertEqual(all_archives['block_gates'], selection['block_gates'])
+        stage = plan('workflow_dispatch', {'inputs': dict(inputs, ingress_observation_run='stage-pressure')}, None, None, ROOT)
+        self.assertEqual(stage['block_gates'], selection['block_gates'])
+        self.assertEqual(stage['ingress_native_archive'], 'stage-pressure')
+        merged_stage = plan('workflow_dispatch', {'inputs': dict(inputs, ingress_observation_run=
+            '51048635302:51140730204:52141227741:52143018499:52143822248:52293346577:52300000000')}, None, None, ROOT)
+        self.assertEqual(merged_stage['block_gates'], selection['block_gates'])
         with self.assertRaisesRegex(ValueError, 'distinct'):
             request('workflow_dispatch', {'inputs': dict(inputs, ingress_observation_run='1:2:1')}, None)
 

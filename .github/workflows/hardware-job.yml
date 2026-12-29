@@ -472,7 +472,7 @@ jobs:
           INGRESS_CLOSURE_DIRECTED: ${{ inputs.ingress-closure-directed }}
         run: |
           profile_latency=${INGRESS_GATE#ingress-native-}
-          if [[ -z "$NATIVE_ARCHIVE" || "$NATIVE_ARCHIVE" =~ ^credit-pressure(-primary)?$ || "$NATIVE_ARCHIVE" =~ ^(directed-witnesses|threshold-pressure)$ ]]; then
+          if [[ -z "$NATIVE_ARCHIVE" || "$NATIVE_ARCHIVE" =~ ^credit-pressure(-primary)?$ || "$NATIVE_ARCHIVE" =~ ^(directed-witnesses|threshold-pressure|stage-pressure)$ ]]; then
             workload=""
             if [[ "$NATIVE_ARCHIVE" =~ ^credit-pressure(-primary)?$ ]]; then
               workload="--workload native_credit_pressure --timeout 300"
@@ -480,6 +480,8 @@ jobs:
               workload="--workload native_directed_witnesses"
             elif [[ "$NATIVE_ARCHIVE" == threshold-pressure ]]; then
               workload="--workload native_threshold_pressure --timeout 180"
+            elif [[ "$NATIVE_ARCHIVE" == stage-pressure ]]; then
+              workload="--workload native_stage_pressure --timeout 180"
             elif [[ "$NATIVE_CONFIGURATION_ONLY" == true ]]; then
               workload="--workload native_configuration"
             elif [[ "$INGRESS_CLOSURE_DIRECTED" == true ]]; then
@@ -488,8 +490,8 @@ jobs:
             make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="--candidate-revision $TM20_CANDIDATE --boundary store --profile ${profile_latency%-*} --latency ${profile_latency##*-} --native-coverage $workload"
             exit
           fi
-          [[ "$NATIVE_ARCHIVE" =~ ^[1-9][0-9]*:[1-9][0-9]*(:[1-9][0-9]*){0,4}$ ]]
-          IFS=: read -r baseline extension pressure primary_pressure witnesses threshold <<< "$NATIVE_ARCHIVE"
+          [[ "$NATIVE_ARCHIVE" =~ ^[1-9][0-9]*:[1-9][0-9]*(:[1-9][0-9]*){0,5}$ ]]
+          IFS=: read -r baseline extension pressure primary_pressure witnesses threshold stage <<< "$NATIVE_ARCHIVE"
           if [[ -n "$primary_pressure" && "$profile_latency" == primary-* ]]; then
             pressure="$primary_pressure"
           fi
@@ -506,6 +508,10 @@ jobs:
           if [[ -n "$threshold" && "$profile_latency" == primary-* ]]; then
             archives+=("$threshold")
             extra_archives+=(--threshold ".build/ingress-native-archives/$threshold")
+          fi
+          if [[ -n "$stage" ]]; then
+            archives+=("$stage")
+            extra_archives+=(--stage ".build/ingress-native-archives/$stage")
           fi
           mkdir -p .build/ingress-native-archives
           for run in "${archives[@]}"; do

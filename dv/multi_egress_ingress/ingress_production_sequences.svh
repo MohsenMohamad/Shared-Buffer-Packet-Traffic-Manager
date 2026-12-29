@@ -1082,6 +1082,55 @@
         endtask
     endclass
 
+    class ingress_native_stage_pressure extends ingress_targeted_workload;
+        function new(string name = "ingress_native_stage_pressure");
+            super.new(name);
+        endfunction
+
+        task stage_epoch(ingress_ecn_plan plan, int target);
+            int prime_lane;
+            begin_targets();
+            sample_edge('1);
+            prime_lane = (target + ports - 2) % ports;
+            for (int beat = 0; beat < 8; beat++) begin
+                offers[prime_lane] = wire_word(60, beat, plan, ports, 0, prime_lane * CLASS_COUNT);
+                sample_edge('1);
+            end
+            offers = '0;
+            for (int tick = 0; tick < 12; tick++) begin
+                sample_edge('1);
+                if (observed.pins.ram_write.present)
+                    break;
+            end
+            if (!observed.pins.ram_write.present || int'(observed.pins.write_grant.ingress_port) != prime_lane)
+                `uvm_fatal("NATIVE_STAGE_PRESSURE", "The priming frame did not advance the physical write cursor")
+
+            // All lanes close the full prefix together. The target then
+            // completes its one-byte tail behind the other lane's old write.
+            for (int beat = 0; beat < 9; beat++) begin
+                for (int lane = 0; lane < ports; lane++)
+                    offers[lane] = wire_word(65, beat, plan, lane, 0, lane * CLASS_COUNT);
+                sample_edge('1);
+            end
+            offers = '0;
+            sample_edge('1);
+            if (!observed.pins.assembly_close[target] || !observed.pins.ram_write.present ||
+                int'(observed.pins.write_grant.ingress_port) == target || observed.settled.stage_depth[target] != 2)
+                `uvm_fatal("NATIVE_STAGE_PRESSURE", "The target did not retain both closed cells during a competing write")
+            `uvm_info("NATIVE_STAGE_PRESSURE", $sformatf("lane=%0d edge=%0d depth=%0d competing_lane=%0d",
+                target, observed.pins.pre_edge, observed.settled.stage_depth[target], observed.pins.write_grant.ingress_port), UVM_LOW)
+            stop_when_drained(128);
+        endtask
+
+        task body();
+            ingress_ecn_plan plan = new;
+            plan.tag_seed = 16'h43e9;
+            plan.payload_seed = 32'hd48b7185;
+            for (int target = 0; target < ports; target++)
+                stage_epoch(plan, target);
+        endtask
+    endclass
+
     class ingress_native_credit_pressure extends ingress_targeted_workload;
         function new(string name = "ingress_native_credit_pressure");
             super.new(name);
@@ -1135,6 +1184,10 @@
         case (name)
             "native_configuration": begin
                 ingress_native_configuration seq = new;
+                return seq;
+            end
+            "native_stage_pressure": begin
+                ingress_native_stage_pressure seq = new;
                 return seq;
             end
             "native_credit_pressure", "native_threshold_pressure": begin
