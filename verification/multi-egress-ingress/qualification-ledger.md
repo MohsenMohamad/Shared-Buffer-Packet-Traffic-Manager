@@ -17,8 +17,8 @@ Reviewed prompt SHA-256 `ead91cd9af43a3242ef525c4c3e5ca3eb5fb8cca5b7c686cec060b6
 | 5. Queue/scheduler binding, read issue/due capture, offered/accepted TX, every return lane, reset and settled activity | Passed for observed transactions | Separate packet and transport observers. All physical return lanes with cleanup are checked in both profiles and latencies. Pre-edge grant cancellation by asynchronous reset passed across the matrix. |
 | 6. Independent lifetimes, old-pool availability, ordered resources and metadata, assembled bytes and packet delivery | Passed for observed transactions | Identity derives from observed ingress and reset epoch. Ready data and accepted physical writes are checked independently through drain. Required all-futures ownership and conservation proofs remain open. |
 | 7. Capture, service, blocked-lane progress and late metadata | Passed for covered production observations | Full exchange and ready-without-offer remain exercised at TM18. The candidate's optional choices have separate proof below. |
-| 7. Route, class, length, exact capacity, arithmetic, precedence, rotating admission, rejection holes, same-edge returns | Open | The exact length, rotating prefix, ordinary and scarce batch, and dynamic arithmetic grids are indexed for all 12 configurations. Pin the remaining raw route/class and multi-source physical cleanup cases to checked epochs. |
-| 7. Staging geometry, rejection bypass, old writes, partial cells, address/chain order, read/write overlap and all lookup ports | Open | Production repair witnesses passed all 12 configurations. Simultaneous append, TX lookup and abort lookup at three distinct addresses passed in all eight composed configurations. The remaining staging geometry and scope-wide transport acceptance stay open. [Composed workloads](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52063952350) |
+| 7. Route, class, length, exact capacity, arithmetic, precedence, rotating admission, rejection holes, same-edge returns | Passed for directed witnesses | All 12 configurations passed legal lengths, raw encodings, precedence, arithmetic grids and the two physical cleanup admission overlaps. Composed arithmetic proofs remain separate. [Composed admission retests](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52501627071) |
+| 7. Staging geometry, rejection bypass, old writes, partial cells, address/chain order, read/write overlap and all lookup ports | Open | The directed case reached closed-plus-partial staging and descending fragmented chains at all 12 configurations. Concurrent read/write and append with both lookup ports passed in the eight composed configurations. Full-stage bypass and old writes retain sealed evidence pending composed applicability. [Staging witnesses](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52501626873) [Three-port overlap](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52063952350) |
 | 7. Publication and old queue pop, ECN at all thresholds, disposition ordering/depth/wrap, reuse and double completion | Open | Targeted ECN and overlap runs passed. A legal younger-reject stream reached depths 6 in primary and 4 in small in all 12 configurations. All six primary configurations subsequently checked insert and pop at depths 1–8, full hold and full exchange. In small, insert and pop reached depth 5 in all six configurations. The first small run also demanded a blocked head at depth 5. A follow-up checked the distinct depth-4 hold and depth-5 insert/pop observations across all six small configurations. Small logical full hold and exchange have separate sealed evidence under the frozen registry. Old singleton pop with same-queue publication passed in all eight composed configurations. [Full pressure and reset artifacts](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52062761024) |
 | 7. Framing phases, drain/reclaim order, scoped invalidation, cleanup and all-lane physical overlap | Passed for directed witnesses | The repair retests, framing variants, drain order and stalled-sink reclaim passed in all 12 configurations. The exact all-lane plus physical cleanup epochs are indexed below for all eight composed configurations. Early cell reuse passed at the ten real-pool boundaries. The general ordered reclaim proof remains separate. [Turnover artifacts](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52105487133) [Interrupted drain cases](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52065513363) [Framing artifacts](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52014354890) |
 | 7. Asynchronous reset across all pipeline phases and changed-payload ID/address/tag reuse | Passed for directed witnesses | Six reset epochs, both partial/complete staging epochs and reset of an offered grant passed across the 12 configurations. Three live transport reset epochs passed in the eight applicable composed configurations. [Standalone retests](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52499847775) |
@@ -210,11 +210,11 @@ bounded to depth 28 at primary L1/L2 with contiguous chains.
 | Encoded or explicit caller premise | Applicable TM20 guarantee or remaining implication |
 | --- | --- |
 | Two sampled reset edges initially, later reset cancels all route and owner validity. The harness drives frame and read enable with reset, and count/tokens only while live. | Both caller contracts apply two reset edges. TM20's frame and physical slot proofs clear ownership, and its due-route proof clears valid routes. A proof or explicit stuttering argument is still needed for legal stopped/idle config and RUN transitions across the reused partition. |
-| A lane can bind only into an empty successor window, with at most 16 old active beats remaining. A successor descriptor differs from the active descriptor. | The candidate scheduler and TM20 frame-role proof give old-frame ordering and an empty successor. Compose the scheduler's exact window against its physical remaining count and establish active/successor descriptor separation from live descriptor ownership. |
+| A lane can bind only into an empty successor window, with at most 16 old active beats remaining. A successor descriptor differs from the active descriptor. | The candidate frame-role proof supplies old-frame order. The new binding partition checks the exact sixteen-beat window and stopped slot retention. Active/successor descriptor separation still depends on live descriptor ownership. |
 | Valid byte length maps to the matching cell and beat counts, and a published chain is complete. | The publication-shape proof pins valid length and the cell count through final write and publication. The append-order and link-memory proofs give a committed successor value. Remaining premises are chain completeness at queue/dispatch and nonoverlap of simultaneously live cells, including nonfinal link retention. |
 | Every chain is internally distinct. Offered cells are disjoint from the active unretired suffix. Retired prefixes can be reused. Active and successor are the sole reader roles. | The required bridge is the symbolic physical-cell lifecycle through RX, queue, bound slots and cleanup. The pool lemmas allow old-free reuse and exclude return-edge reuse when returns come from distinct old owners. The earliest allowable reuse is the following edge, even when the old descriptor is still bound. |
 | A nonfinal lookup returns the committed next address. A grant may occur on any eligible lane opportunity and cannot consume a full old slot array. | The local link proof compares both actual read ports with the last accepted append. Live-generation retention is still open. The configured read-service and due-route proofs project the actual arbiter into a sequence of per-egress issue opportunities and preserve due egress/slot identity. No fairness or grant progress is needed for safety. |
-| Lane independence, payload token and fixed source, tag and ECN fields. | The reader and slot state are per lane. Only the arbiter and due route cross lanes, with destination isolation established by the configured route proof. Full-width serializer and wiring proofs check payload transport separately. To reuse the one-bit and fixed-metadata proof in composition, discharge control independence from all ignored bits in the production wrapper and relate each due response to the live written data. |
+| Lane independence, payload token and fixed source, tag and ECN fields. | The reader and slot state are per lane. The configured due-route proof establishes arbiter destination isolation. The new paired-control proof checks arbitrary replacement payload, source, tag and ECN fields. Full-width serializer and wiring proofs check transport separately. Relating each due response to its live written generation remains open. |
 | Output ready, later binds, repeated IDs, descending small chains, ring wrap, outstanding and buffered entries, and reuse after retirement. | The reused harness permits these inputs and reaches the corresponding small covers. It permits arbitrary ready stalls, grants and resets. Its component covers leave the corresponding composed witnesses in TM20 open until observed through the production interfaces. |
 
 The single-lane proof does not require fixed scheduling or shaping. A valid
@@ -257,8 +257,8 @@ coverage result. Workload names below identify checked cases in these archives.
 
 | Directed family | Verified observations and scope | Remaining directed evidence |
 | --- | --- | --- |
-| Admission | `length_sweep` checks each legal length in all 12 configurations. The two prefix grids checked 219 and 93 batches per primary configuration, and 73 batches per small configuration. Each admission grid checked 29 batches including static shortage and rotation. The dynamic grids checked rounding, protected shapes, widened multiplication and integer flooring. Primary includes alpha 4096 with 1,023 held cells and five alpha-one floor cases. | The explicit raw route/class validation table and simultaneous multi-source physical cleanup epochs still need an exact case map. |
-| Staging and transport | Repair pair proves the same-lane old physical write with a rejected drain in all 12 configurations. The distinct-address append, TX lookup and cleanup lookup witness passed at both latencies in each composed boundary/profile in `52063952350`. Structural full-stage and cancellation alternatives are checked in the frozen fixtures. | Establish composed staging bounds and map surviving geometry, fragmented chain, extreme address and read/write overlap cases to their observed transactions. Run legal witnesses for any missing composed cases. |
+| Admission | `length_sweep` checks each legal length in all 12 configurations. The two prefix grids checked 219 and 93 batches per primary configuration, and 73 batches per small configuration. Each admission grid checked 29 batches including static shortage and rotation. The dynamic grids checked rounding, protected shapes, widened multiplication and integer flooring. Primary includes alpha 4096 with 1,023 held cells and five alpha-one floor cases. The raw-boundary and physical-cleanup cases passed across all 12 configurations. | Directed cases complete. |
+| Staging and transport | Repair pair checks the same-lane old physical write with a rejected drain in all 12 configurations. The distinct-address append, TX lookup and cleanup lookup case passed in all eight composed configurations. The new staging case checks one or two retained closed cells plus a partial cell on every physical ingress, and a fragmented descending chain. Both composed physical ports operated simultaneously at different addresses. The zero-cell-supply prefix writes all physical addresses before any retirement. | Complete physical acceptance for the candidate staging bound. The frozen sealed fixtures already exercise full-stage discard and old-write exchange. |
 | Publication and disposition | `publication_singleton` checks old singleton pop with same-edge publication across the eight composed configurations in `52063952350`. Primary status pressure reaches depth eight, full hold and exchange. Small pressure reaches depth five and the full logical cases pass the sealed fixtures. All 12 `targeted_ecn_directed` runs passed 384 threshold and credit epochs each. The directed order case checked two concurrent disposition completions and descriptor reuse before emission of the older record across all 12 configurations. | Complete small full-occupancy applicability. |
 | Abort | `format_lifetime`, `format_reset` and `format_turnover` cover the listed malformed phases, granted versus ungranted mark-edge write, and drain on and after terminal cleanup in all 12 configurations. `targeted_overlap_directed` requires every physical TX lane and a physical cleanup cell with terminal release at plan 36 in primary and 20 in small. The same checked case contains 39 epochs in primary and 20 in small. `abort_cell_reuse` checks same-edge no-bypass and next-edge reuse of the first reclaimed address while the original descriptor is still live. | Directed witnesses complete. The component return opportunities retain their fixture scope. [Early reuse](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52349693212) |
 | Async reset | `targeted_reset_directed` checks six epochs with changed-byte identity reuse. They cover captured heads, full capture with cleanup pending, live cleanup after a terminator, cleanup during drain, pending publication with another retirement, and a completed staged word. `reset_staging_reuse` adds partial and complete-plus-partial staging in all 12 configurations. The composed run checks outstanding read, an active held terminal plus physically issued successor, and unread disposition with changed-payload recovery in all eight applicable configurations. The pre-edge grant test verified asynchronous cancellation, ID/address/tag reuse and changed payload across all 12 configurations. | Directed phases complete. [Transport reset evidence](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52353165561) |
@@ -516,8 +516,8 @@ and their ten passing controls are retained in the evidence index.
 
 ## Admission supply and remaining staging geometry
 
-The resolved-mask safety partition passes depth-four Bitwuzla induction at
-small L1 and primary L2 locally. It permits both policies and arbitrary
+The resolved-mask safety partition passed depth-four Bitwuzla induction
+at both profiles and latencies. It permits both policies and arbitrary
 encoded pool inputs. Exactly one mask resolves at the starting cursor.
 The emitted batch stays within old descriptor availability and unreserved
 cell credit. An overlay ignoring the earlier descriptor usage fails the
@@ -526,6 +526,7 @@ neighbor reaches both grants at step 2 under the same overlay. The new
 bound can discharge the commit-count premise once advertised descriptor
 availability is tied to the old bitmap. Dynamic threshold and selected
 arithmetic correctness remain distinct from this resource-supply check.
+[Resolved supply proof](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52501628158)
 
 In `admission_boundaries`, every physical ingress checked all invalid
 destination and class encodings independently, the maximum legal route,
@@ -537,6 +538,9 @@ The eight composed cases all checked the raw encodings and zero-credit
 edge, then exhausted the component drain budget on physical TX. The
 retest uses the established serialized budget and keeps the same stimulus,
 checks and full accounting. [Initial admission artifacts](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52499847595)
+The repaired composed cases all passed both cleanup epochs. The original
+run and exact corrected execution identities are retained.
+[Composed admission retests](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52501627071)
 
 The isolated stage lemma now uses the proved fact that a closure clears
 the partial word count at the following edge. ABC PDR proves that the
@@ -544,7 +548,70 @@ small profile has at most two total cells, including any partial cell,
 when all eligible grants take effect physically. The abstract same-edge
 occupancy covers reached two closed cells and one plus a partial at step 4
 for small. Primary reached two plus a partial at step 5. The mandatory
-connection to physical old-free availability remains open. A separate
-directed case targets the reachable partial/closed combinations per lane,
-fragmented descending links and concurrent physical read/write at distinct
-addresses with live scoreboard and drain checking.
+connection to physical old-free availability remains open. The separate
+directed case observed one closed plus one partial small and two closed
+plus one partial primary on every ingress in all 12 configurations. Every
+real pool connected address 2 to reclaimed address 0. The rotating caller
+connected 1022 to 1020 in primary and 14 to 12 in small. The eight composed
+cases checked read address 0 alongside physical write address 1, with live
+memory/transport scoring and complete drain. The archived
+`targeted_admission_directed` zero-cell-supply case establishes the extreme
+addresses because its isolated setup materializes exactly the entire pool
+before the checked overlap, with no allocation bypass and no old return.
+[Staging artifacts](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52501626873)
+
+## TX caller window and payload abstraction
+
+The actual scheduler permits a binding only while running, with an empty
+successor and at most sixteen old unaccepted beats whenever an active
+frame is present. The check also compares the scheduler's window signal
+with that contract and verifies that a stopped edge holds both roles and
+the old beat count. Legal DRR, independent queue and port shaping, stalls,
+overlapping frames and asynchronous reset are permitted. The proof passed
+locally on small L1 and primary L2 by depth-five Bitwuzla induction.
+
+A second instance of the actual TX controller receives the same geometry,
+owned addresses, lengths, demand, queue, descriptor and flow control. Its
+RAM data, source, tag, ECN and mark fields are arbitrary independently of
+the original. It must present and accept at the same time, issue identical
+read requests, capture into identical slots and return the same owned
+addresses and identities. The two pre-edge ring positions are one-hot and
+the checked state relation compares initialized traversal, route and
+occupied-cell control across the replicas. The first induction found a
+multihot retirement pointer that could mix a free slot's unspecified
+metadata into the return. Including the proved one-hot pointer invariant
+closed the proof locally at small L1 and primary L2. This discharges the
+control part of payload and opaque-field abstraction within actual TX. It
+still needs valid distinct frame bindings and live committed addresses.
+
+Inflating the window to seventeen made a stalled 136-byte frame bind its
+successor at step 33. The 128-byte neighbor legally bound at step 32. A
+separate overlay gated presentation on one payload bit for 60-byte frames.
+It failed the intended paired valid assertion at step 19 in small L1.
+The 64-byte neighbor passed with different payload and tag at step 19.
+Both clean controls passed. The hosted confirmation is scoped to these
+caller premises and their mutation controls.
+
+## Scalar admission classification
+
+The fixed-classifier partition checks the production rejection ladder for
+every hypothetical mask using its actual queue-demand and total-demand
+inputs. It passed Bitwuzla induction locally at primary L2. Replacing the
+inclusive limit with a strict bound rejected an exact one-cell request at
+step 2. The two-cell-limit neighbor and clean case passed. This partition
+proves scalar classification separately from constructing the masked totals.
+
+The dynamic partition checks the widened products, compares the remaining
+allowance after integer flooring, and checks permanent rejection and the
+reason order. The product terms `alpha*S` and `alpha*X` are exact given the
+declared unsigned widths, and their difference with `X <= S` is the
+integer amount to floor. Small passed locally at both latencies. A
+threshold-equality mutation failed the intended property at step 2, and
+the one-cell-extra neighbor reached both grants at step 2. Two primary
+formulations exhausted the 55-second local limit at base step 2 and
+induction step 2. The next partition should prove the empty-queue
+calculation separately and check one symbolic queue and mask against the
+stored products. The hosted scope checks fixed scalar classification on
+both profiles and dynamic classification on small. Dynamic primary and
+the primary independent masked-total and selected-transition obligations
+remain open.

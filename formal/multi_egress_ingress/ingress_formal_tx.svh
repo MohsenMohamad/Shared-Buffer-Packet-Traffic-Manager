@@ -194,6 +194,193 @@
         end
     end
 
+    if (CHECK_GROUP inside {88, 89, 90}) begin : g_tx_binding_window
+        for (genvar p = 0; p < N_TX; p++) begin : g_lane
+            wire queue_binding_t binding = dut.pooled.system.binding[p];
+            wire queue_binding_t old_active = dut.pooled.system.active_owner[p];
+            wire queue_binding_t old_successor = dut.pooled.system.next_owner[p];
+            wire [31:0] remaining_beats = 32'(dut.pooled.system.remaining[p]);
+            wire eligible = running && !old_successor.present &&
+                (!old_active.present || remaining_beats <= 16);
+            always @(posedge clk) if (history && rst_n) begin
+                a_binding_uses_legal_window: assert (!binding.present || eligible);
+                if (CHECK_GROUP == 88) begin
+                    a_slot_window_uses_old_remaining: assert (dut.pooled.system.scheduler.bind_window[p] == eligible);
+                    if ($past(rst_n && !running))
+                        a_stopped_frame_slots_hold: assert ($stable({old_active, old_successor, remaining_beats}));
+                end else if (p == 0)
+                    c_successor_binds_at_threshold: cover (old_active.present && remaining_beats == 16 && binding.present);
+            end
+        end
+
+        if (CHECK_GROUP != 88) begin : g_focused_window
+            localparam int OLD_LENGTH = CHECK_GROUP == 89 ? 136 : 128;
+            localparam admission_policy_t STATIC_POLICY = '{limit: cell_count_t'(N_CELL),
+                ecn_threshold: cell_count_t'(1), default: '0};
+            logic [1:0] startup = 0;
+            logic [4:0] first_sent, successor_sent;
+            ingress_t first, successor;
+            always_comb begin
+                first = '0;
+                successor = '0;
+                if (active && int'(first_sent) < OLD_LENGTH / 8) begin
+                    first.valid = 1;
+                    first.metadata.length = 16'(OLD_LENGTH);
+                    first.beat.keep = '1;
+                    first.beat.last = int'(first_sent) == OLD_LENGTH / 8 - 1;
+                end
+                if (active && int'(first_sent) == OLD_LENGTH / 8 && successor_sent < 8) begin
+                    successor.valid = 1;
+                    successor.metadata.length = 16'd64;
+                    successor.metadata.tag_value = 16'd1;
+                    successor.beat.keep = '1;
+                    successor.beat.last = successor_sent == 7;
+                end
+            end
+            always @(posedge clk) begin
+                if (startup < 2) startup <= startup + 1'b1;
+                assume (rst_n == (startup == 2));
+                assume (run_enable == rst_n && !dynamic_policy && egress_ready == '0);
+                assume (ingress[0] == first && ingress[1] == successor);
+            end
+            always @(posedge clk or negedge rst_n) begin
+                if (!rst_n) begin
+                    first_sent <= '0;
+                    successor_sent <= '0;
+                end else begin
+                    if (first.valid && ingress_ready[0]) first_sent <= first_sent + 1'b1;
+                    if (successor.valid && ingress_ready[1]) successor_sent <= successor_sent + 1'b1;
+                end
+            end
+            for (genvar p = 2; p < N_RX; p++) begin : g_idle_ingress
+                always @(posedge clk) assume (ingress[p] == '0);
+            end
+            for (genvar q = 0; q < N_Q; q++) begin : g_static_queue
+                always @(posedge clk) assume (policy[q] == STATIC_POLICY);
+            end
+        end
+    end
+
+    if (CHECK_GROUP inside {92, 93, 94}) begin : g_tx_field_projection
+        import tm_memory_tx_pkg::*;
+        queue_binding_t [N_TX-1:0] binding, old_active, old_successor;
+        egress_t [N_TX-1:0] alternate_egress;
+        tm_scheduler_pkg::tx_accept_t [N_TX-1:0] alternate_accept;
+        tx_issue_t alternate_issue;
+        tx_capture_t alternate_capture;
+        cell_lookup_t alternate_lookup;
+        logic [N_TX-1:0] alternate_return, alternate_final;
+        cell_id_t [N_TX-1:0] alternate_cell;
+        qid_t [N_TX-1:0] alternate_qid;
+        desc_id_t [N_TX-1:0] alternate_desc;
+
+        function automatic queue_binding_t replace_fields(queue_binding_t original, logic [20:0] fields);
+            queue_binding_t result;
+            result = original;
+            result.metadata.source = rx_id_t'(fields[20:19]);
+            result.metadata.tag_value = fields[18:3];
+            result.metadata.original_ecn = fields[2:1];
+            result.metadata.mark_request = fields[0];
+            return result;
+        endfunction
+
+        tm_memory_tx #(.PROFILE(PROFILE), .MEM_RD_LATENCY(MEM_RD_LATENCY)) alternate (
+            .clk, .rst_n, .initialized, .running, .binding, .active_owner(old_active), .next_owner(old_successor),
+            .active_index(dut.pooled.system.active_index), .binding_write(dut.pooled.system.binding_write),
+            .remaining(dut.pooled.system.remaining), .egress_ready, .egress(alternate_egress), .accept(alternate_accept),
+            .committed_write(dut.committed_write), .committed_append(dut.committed_append),
+            .cleanup_lookup(dut.cleanup_lookup), .ram_read(), .ram_write(), .ram_data(alternate_ram_data),
+            .link_append(), .tx_lookup(alternate_lookup), .abort_lookup(), .tx_next(dut.pooled.system.tx_next),
+            .issue(alternate_issue), .capture(alternate_capture), .tx_present(alternate_return),
+            .tx_final(alternate_final), .tx_cell(alternate_cell), .tx_qid(alternate_qid), .tx_desc(alternate_desc)
+        );
+
+        if (CHECK_GROUP == 92) begin : g_control
+            always @(posedge clk) if (history && rst_n) begin
+                a_read_route_ignores_payload_and_tags: assert (alternate_issue == dut.pooled.system.issue &&
+                    alternate_lookup == dut.pooled.system.tx_lookup &&
+                    {alternate_capture.enable, alternate_capture.egress, alternate_capture.slot} ==
+                    {dut.pooled.system.capture.enable, dut.pooled.system.capture.egress, dut.pooled.system.capture.slot});
+                a_arbiter_state_ignores_payload_and_tags: assert (
+                    alternate.arbiter.cursor == dut.pooled.system.controller.arbiter.cursor &&
+                    alternate.routes.route == dut.pooled.system.controller.routes.route);
+            end
+        end
+        for (genvar p = 0; p < N_TX; p++) begin : g_lane
+            `define TM20_ORIGINAL_TX dut.pooled.system.controller.g_tx[p]
+            `define TM20_ALTERNATE_TX alternate.g_tx[p]
+            assign binding[p] = replace_fields(dut.pooled.system.binding[p], alternate_frame_fields[p][0]);
+            assign old_active[p] = replace_fields(dut.pooled.system.active_owner[p], alternate_frame_fields[p][1]);
+            assign old_successor[p] = replace_fields(dut.pooled.system.next_owner[p], alternate_frame_fields[p][2]);
+            always @(posedge clk) if (history && rst_n) begin
+                a_presentation_ignores_payload_and_tags: assert (alternate_egress[p].valid == egress[p].valid);
+                if (CHECK_GROUP == 92) begin
+                    a_receive_and_return_controls_equal: assert (alternate_accept[p] == dut.pooled.system.accept[p] &&
+                        alternate_return[p] == dut.pooled.tx_present[p] && alternate_final[p] == dut.pooled.tx_final[p] &&
+                        (!alternate_return[p] || {alternate_cell[p], alternate_qid[p], alternate_desc[p]} ==
+                            {dut.pooled.tx_cell[p], dut.pooled.tx_qid[p], dut.pooled.tx_desc[p]}));
+                    a_serialization_ignores_opaque_fields: assert (alternate_egress[p].beat.keep == egress[p].beat.keep &&
+                        alternate_egress[p].beat.last == egress[p].beat.last);
+                    a_traversal_and_slot_controls_equal: assert (
+                        `TM20_ALTERNATE_TX.reader.traversal == `TM20_ORIGINAL_TX.reader.traversal &&
+                        `TM20_ALTERNATE_TX.slots.state == `TM20_ORIGINAL_TX.slots.state &&
+                        `TM20_ALTERNATE_TX.slots.insert == `TM20_ORIGINAL_TX.slots.insert &&
+                        `TM20_ALTERNATE_TX.slots.consume == `TM20_ORIGINAL_TX.slots.consume &&
+                        `TM20_ALTERNATE_TX.serializer.beat_index == `TM20_ORIGINAL_TX.serializer.beat_index);
+                    a_ring_positions_are_one_hot: assert ($onehot(`TM20_ORIGINAL_TX.slots.insert) &&
+                        $onehot(`TM20_ORIGINAL_TX.slots.consume));
+                end else if (p == 0)
+                    c_payload_differs_on_live_offer: cover (egress[p].valid && alternate_egress[p].valid &&
+                        alternate_egress[p].beat.data != egress[p].beat.data &&
+                        alternate_egress[p].tag_value != egress[p].tag_value);
+            end
+            if (CHECK_GROUP == 92) begin : g_slot_payload_identity
+                for (genvar slot = 0; slot < DATA_SLOTS; slot++) begin : g_slot
+                    always @(posedge clk) if (history && rst_n && `TM20_ORIGINAL_TX.slots.state[slot] != FREE)
+                        a_occupied_cell_identity_equal: assert (
+                            `TM20_ALTERNATE_TX.slots.cell_ref[slot] == `TM20_ORIGINAL_TX.slots.cell_ref[slot]);
+                end
+            end
+            `undef TM20_ALTERNATE_TX
+            `undef TM20_ORIGINAL_TX
+        end
+
+        if (CHECK_GROUP != 92) begin : g_focused_fields
+            localparam int LENGTH = CHECK_GROUP == 93 ? 60 : 64;
+            localparam admission_policy_t STATIC_POLICY = '{limit: cell_count_t'(N_CELL),
+                ecn_threshold: cell_count_t'(1), default: '0};
+            logic [1:0] startup = 0;
+            logic [3:0] sent;
+            ingress_t source;
+            always_comb begin
+                source = '0;
+                if (active && sent < 8) begin
+                    source.valid = 1;
+                    source.metadata.length = 16'(LENGTH);
+                    source.beat.last = sent == 7;
+                    source.beat.keep = source.beat.last && LENGTH == 60 ? 8'h0f : 8'hff;
+                end
+            end
+            always @(posedge clk) begin
+                if (startup < 2) startup <= startup + 1'b1;
+                assume (rst_n == (startup == 2));
+                assume (run_enable == rst_n && !dynamic_policy && (&egress_ready));
+                assume (ram_data == '0 && alternate_ram_data == '1);
+                assume (ingress[0] == source);
+            end
+            always @(posedge clk or negedge rst_n) begin
+                if (!rst_n) sent <= '0;
+                else if (source.valid && ingress_ready[0]) sent <= sent + 1'b1;
+            end
+            for (genvar p = 1; p < N_RX; p++) begin : g_idle_ingress
+                always @(posedge clk) assume (ingress[p] == '0);
+            end
+            for (genvar q = 0; q < N_Q; q++) begin : g_static_queue
+                always @(posedge clk) assume (policy[q] == STATIC_POLICY);
+            end
+        end
+    end
+
     if (CHECK_GROUP == 49) begin : g_tx_frame_ownership
         for (genvar p = 0; p < N_TX; p++) begin : g_lane
             queue_binding_t expected_active, expected_successor;

@@ -17,6 +17,8 @@ module ingress_admission_prefix_formal #(
 );
     import tm_multi_fixed::*;
     localparam bit CHECK_RESOLVED = CHECK_GROUP inside {82, 83, 84};
+    localparam bit CHECK_DYNAMIC_COST = CHECK_GROUP inside {85, 86, 87};
+    localparam bit CHECK_SCALAR_TABLE = CHECK_GROUP inside {85, 91};
     typedef logic [N_Q-1:0][CELL_COUNT_W-1:0] credit_t;
     admission_decision_t [N_RX-1:0] decision, expected;
     logic [N_RX-1:0] reserve_commit, expected_commit;
@@ -116,20 +118,20 @@ module ingress_admission_prefix_formal #(
         history <= 1;
         if (!history) assume (!rst_n);
         if (!(CHECK_GROUP inside {63, 66}) && !CHECK_RESOLVED)
-            assume (dynamic_policy == (CHECK_GROUP inside {55, 65}));
+            assume (dynamic_policy == (CHECK_GROUP inside {55, 65} || CHECK_DYNAMIC_COST));
         if (!rst_n) assume (!active);
-        else if (active && !CHECK_RESOLVED) assume ($stable({dynamic_policy, policy}));
+        else if (active && !CHECK_RESOLVED && !CHECK_SCALAR_TABLE) assume ($stable({dynamic_policy, policy}));
         total = int'(unreserved);
         minima = 0;
         for (int q = 0; q < N_Q; q++) begin
             total += int'(held[q]);
             minima += int'(policy[q].minimum);
-            if (!CHECK_RESOLVED)
+            if (!CHECK_RESOLVED && !CHECK_SCALAR_TABLE)
                 assume (int'(policy[q].limit) <= N_CELL && int'(policy[q].alpha) <= 4096);
         end
-        if (!CHECK_RESOLVED)
+        if (!CHECK_RESOLVED && !CHECK_SCALAR_TABLE)
             assume (total == N_CELL && minima <= N_CELL && int'(free_desc) <= N_DESC);
-        if (history && rst_n && !CHECK_RESOLVED) begin
+        if (history && rst_n && !CHECK_RESOLVED && !CHECK_SCALAR_TABLE) begin
             if (active)
                 a_empty_shared_credit_matches_prepared_policy: assert (int'(dut.empty_shared_q) == N_CELL - minima);
             if (CHECK_GROUP inside {54, 55}) begin
@@ -142,7 +144,7 @@ module ingress_admission_prefix_formal #(
     end
 
     for (genvar q = 0; q < N_Q; q++) begin : g_policy
-        always @(posedge clk) if (history && rst_n && active && !CHECK_RESOLVED)
+        always @(posedge clk) if (history && rst_n && active && !CHECK_RESOLVED && !CHECK_SCALAR_TABLE)
             a_protected_minimum_matches_prepared_policy: assert (
                 dut.protected_minimum_q[q] == (dynamic_policy ? policy[q].minimum : '0));
     end
@@ -183,6 +185,138 @@ module ingress_admission_prefix_formal #(
             for (genvar q = 0; q < N_Q; q++) begin : g_queue
                 always @(posedge clk) assume (policy[q] == admission_policy_t'{limit: cell_count_t'(N_CELL),
                     ecn_threshold: cell_count_t'(1), default: '0});
+            end
+        end
+    end
+
+    if (CHECK_DYNAMIC_COST) begin : g_dynamic_cost
+        localparam int ALPHA_SCALE = 256;
+
+        for (genvar p = 0; p < N_RX; p++) begin : g_lane
+            int unsigned old_excess, minimum, old_held, alpha, empty_excess, empty_shared;
+            logic empty_limit;
+            always_comb begin
+                minimum = int'(dut.header[p].minimum);
+                old_held = int'(dut.header[p].old_held);
+                alpha = int'(dut.header[p].alpha);
+                old_excess = old_held > minimum ? old_held - minimum : 0;
+                empty_excess = int'(dut.header[p].cells) > minimum ? int'(dut.header[p].cells) - minimum : 0;
+                empty_shared = int'(dut.empty_shared_q);
+                empty_limit = empty_excess != 0 && (empty_excess > empty_shared ||
+                    empty_excess > (alpha * (empty_shared - empty_excess)) / ALPHA_SCALE);
+            end
+            if (CHECK_GROUP == 85) begin : g_empty
+                always @(posedge clk) if (history && rst_n && active &&
+                        dut.header[p].route_valid && dut.header[p].length_valid)
+                    a_empty_dynamic_floor: assert (dut.header[p].permanent_limit == empty_limit);
+            end
+
+            for (genvar mask = 0; mask < (1 << N_RX); mask++) begin : g_prefix
+                if ((mask & (1 << p)) == 0 && (CHECK_GROUP == 85 || (p == 0 && mask == 2))) begin : g_table
+                    localparam int CURRENT = mask | (1 << p);
+                    int unsigned excess, requested_shared, old_shared;
+                    int allowance, debit;
+                    logic refuse;
+                    disposition_code_t reason;
+                    always_comb begin
+                        requested_shared = int'(dut.used_shared[CURRENT]);
+                        old_shared = int'(dut.shared);
+                        excess = old_held + int'(dut.used_on_queue[p][CURRENT]);
+                        excess = excess > minimum ? excess - minimum : 0;
+                        allowance = int'(dut.g_classify[p].allowance);
+                        debit = int'(dut.g_classify[p].g_earlier[mask].g_possible.used_alpha);
+                        // Products fit in the widened fields. When the debit
+                        // fits, alpha*(S-X) equals alpha*S minus alpha*X.
+                        // Divide the remaining integer allowance before comparing.
+                        refuse = excess != old_excess && (requested_shared > old_shared ||
+                            int'(excess) > (allowance - debit) / ALPHA_SCALE);
+                        reason = COMMITTED;
+                        if (!dut.header[p].route_valid) reason = BAD_ROUTE;
+                        else if (!dut.header[p].length_valid) reason = BAD_LENGTH;
+                        else if (empty_limit) reason = QUEUE_LIMIT;
+                        else if (int'(free_desc) <= $countones(mask)) reason = NO_DESCRIPTOR;
+                        else if (int'(unreserved) < int'(dut.used_cells[CURRENT])) reason = NO_CELLS;
+                        else if (refuse) reason = QUEUE_LIMIT;
+                    end
+
+                    always @(posedge clk) if (history && rst_n && active) begin
+                        a_dynamic_cost_matches_floor: assert (
+                            dut.g_classify[p].g_earlier[mask].g_possible.dynamic_limit == refuse);
+                        if (CHECK_GROUP == 85) begin
+                            a_dynamic_products_preserve_demand: assert (
+                                allowance == int'(alpha * old_shared) && debit == int'(alpha * requested_shared));
+                            a_dynamic_cost_width: assert (int'(dut.g_classify[p].g_earlier[mask].g_possible.threshold_cost) ==
+                                int'(excess) * ALPHA_SCALE + debit);
+                            a_dynamic_floor_preserves_rejection_order: assert (dut.scenario_reason[p][mask] == reason);
+                        end else
+                            c_two_grants_use_dynamic_floor: cover ($countones(reserve_commit) == 2);
+                    end
+                end
+            end
+        end
+
+        if (CHECK_GROUP != 85) begin : g_focused_floor
+            always @(posedge clk) begin
+                assume (unreserved == cell_count_t'(CHECK_GROUP == 86 ? 4 : 5));
+                assume (free_desc == desc_count_t'(2));
+            end
+            for (genvar p = 0; p < N_RX; p++) begin : g_source
+                always @(posedge clk)
+                    assume (candidate[p] == header_candidate_t'{eligible: p < 2, stage_room: 1,
+                        metadata: '{length: 16'd64, default: '0}, default: '0});
+            end
+            for (genvar q = 0; q < N_Q; q++) begin : g_queue
+                always @(posedge clk) begin
+                    assume (policy[q] == admission_policy_t'{limit: cell_count_t'(N_CELL),
+                        ecn_threshold: cell_count_t'(1), alpha: 13'd256, default: '0});
+                    assume (held[q] == cell_count_t'(q == N_Q-1 ?
+                        N_CELL - (CHECK_GROUP == 86 ? 4 : 5) : 0));
+                end
+            end
+        end
+    end
+
+    if (CHECK_GROUP inside {91, 95, 96}) begin : g_fixed_scalar_table
+        for (genvar p = 0; p < N_RX; p++) begin : g_lane
+            for (genvar mask = 0; mask < (1 << N_RX); mask++) begin : g_prefix
+                if ((mask & (1 << p)) == 0) begin : g_table
+                    localparam int CURRENT = mask | (1 << p);
+                    disposition_code_t expected_reason;
+                    always_comb begin
+                        int old_held, limit, demand;
+                        old_held = int'(dut.header[p].old_held);
+                        limit = int'(dut.header[p].limit);
+                        demand = int'(dut.used_on_queue[p][CURRENT]);
+                        expected_reason = COMMITTED;
+                        if (!dut.header[p].route_valid) expected_reason = BAD_ROUTE;
+                        else if (!dut.header[p].length_valid) expected_reason = BAD_LENGTH;
+                        else if (int'(dut.header[p].cells) > limit) expected_reason = QUEUE_LIMIT;
+                        else if (int'(free_desc) <= $countones(mask)) expected_reason = NO_DESCRIPTOR;
+                        else if (int'(unreserved) < int'(dut.used_cells[CURRENT])) expected_reason = NO_CELLS;
+                        else if (old_held + demand > limit) expected_reason = QUEUE_LIMIT;
+                    end
+                    always @(posedge clk) if (history && rst_n && active)
+                        a_fixed_scalar_rejection_order: assert (dut.scenario_reason[p][mask] == expected_reason);
+                end
+            end
+        end
+        if (CHECK_GROUP != 91) begin : g_focused_fixed_limit
+            always @(posedge clk) begin
+                assume (unreserved == cell_count_t'(N_CELL) && free_desc == desc_count_t'(1));
+                if (history && rst_n && active)
+                    c_fixed_scalar_neighbor_consumes_credit: cover (reserve_commit[0] && reserve_cells[0] == 1);
+            end
+            for (genvar p = 0; p < N_RX; p++) begin : g_source
+                always @(posedge clk)
+                    assume (candidate[p] == (p == 0 ? header_candidate_t'{eligible: 1, stage_room: 1,
+                        metadata: '{length: 16'd64, default: '0}, default: '0} : '0));
+            end
+            for (genvar q = 0; q < N_Q; q++) begin : g_queue
+                always @(posedge clk) begin
+                    assume (held[q] == 0);
+                    assume (policy[q] == admission_policy_t'{limit: cell_count_t'(CHECK_GROUP == 95 ? 1 : 2),
+                        ecn_threshold: cell_count_t'(1), default: '0});
+                end
             end
         end
     end

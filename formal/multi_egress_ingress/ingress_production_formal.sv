@@ -17,6 +17,8 @@ module ingress_production_formal #(
     input admission_policy_t [N_Q-1:0] policy,
     input logic [N_TX-1:0] egress_ready,
     input cell_payload_t ram_data,
+    input cell_payload_t alternate_ram_data,
+    input logic [N_TX-1:0][2:0][20:0] alternate_frame_fields,
     input desc_id_t witness,
     input cell_id_t link_witness,
     input tm_scheduler_pkg::queue_schedule_t [N_Q-1:0] legal_queue_config,
@@ -24,7 +26,7 @@ module ingress_production_formal #(
 );
     import tm_multi_fixed::*;
     localparam bit VARIABLE_SCHEDULER = CHECK_GROUP inside {10, 23, 24, 36, 37, 38, 39, 40, 42, 43, 44, 46,
-                                                          48, 49, 51, 53, 56, 60, 68, 74, 75, 76, 79};
+                                                          48, 49, 51, 53, 56, 60, 68, 74, 75, 76, 79, 88, 92};
     localparam int FRAME_CELLS = (MAX_FRAME_BYTES + 63) / 64;
     logic [N_RX-1:0] ingress_ready, capture_push;
     logic [N_RX-1:0][7:0] capture_class;

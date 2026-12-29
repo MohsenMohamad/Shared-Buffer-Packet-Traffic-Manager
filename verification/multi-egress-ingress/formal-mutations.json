@@ -156,6 +156,49 @@
     "neighbor_group": "resolved-descriptor-neighbor",
     "neighbor": "With two old-free descriptors, both legal headers are granted under the same overlay."
   },
+  "dynamic-rejects-equality": {
+    "group": "dynamic-floor-witness",
+    "path": "rtl/multi_egress/tm_ingress_admission.sv",
+    "before": "threshold_cost > allowance",
+    "after": "threshold_cost >= allowance",
+    "property": "a_dynamic_cost_matches_floor",
+    "expected_step": 2,
+    "trigger": "Two eligible one-cell requests use two of four shared cells. Alpha one leaves exactly two cells of floor allowance.",
+    "neighbor_group": "dynamic-floor-neighbor",
+    "neighbor": "Five old shared cells leave three after the two grants. Both requests pass under the same overlay."
+  },
+  "fixed-rejects-equality": {
+    "group": "fixed-scalar-witness",
+    "path": "rtl/multi_egress/tm_ingress_admission.sv",
+    "before": "after_reserve > sum_t'(header[port].limit))",
+    "after": "after_reserve >= sum_t'(header[port].limit))",
+    "property": "a_fixed_scalar_rejection_order",
+    "expected_step": 2,
+    "trigger": "A one-cell request on an empty queue exactly fits its configured limit of one cell.",
+    "neighbor_group": "fixed-scalar-neighbor",
+    "neighbor": "The same request with a configured limit of two cells still commits under the overlay."
+  },
+  "early-tx-binding-window": {
+    "group": "tx-binding-window-witness",
+    "path": "rtl/multi_egress/tm_frame_slots.sv",
+    "before": "remaining <= beat_count_t'(tm_multi_fixed::BIND_REMAINING_BEATS)",
+    "after": "remaining <= beat_count_t'(tm_multi_fixed::BIND_REMAINING_BEATS + 1)",
+    "property": "a_binding_uses_legal_window",
+    "expected_step": 33,
+    "trigger": "The first 136-byte frame stays stalled with seventeen unaccepted beats. The new frame binds one beat outside the window.",
+    "neighbor_group": "tx-binding-window-neighbor",
+    "neighbor": "A valid 128-byte frame has sixteen unaccepted beats while stalled, so binding its successor is legal."
+  },
+  "payload-gates-tx-presentation": {
+    "group": "tx-field-projection-witness",
+    "path": "rtl/multi_egress/tm_memory_tx.sv",
+    "before": "assign beat_eligible = enabled && active_owner[lane].present && head_buffered[lane];",
+    "after": "assign beat_eligible = enabled && active_owner[lane].present && head_buffered[lane] && (active_owner[lane].metadata.length != 16'd60 || !head_data[0]);",
+    "property": "a_presentation_ignores_payload_and_tags",
+    "trigger": "A 60-byte frame with paired zero and one RAM payloads exposes presentation control coupled to the first buffered bit.",
+    "neighbor_group": "tx-field-projection-neighbor",
+    "neighbor": "A 64-byte frame presents valid under both payload values, with different data and tags."
+  },
   "wrong-tx-due-slot": {
     "group": "tx-due-slot-detector",
     "path": "rtl/multi_egress/tm_tx_routes.sv",

@@ -449,7 +449,7 @@ class PolicyTests(unittest.TestCase):
         for focus, group in (('cell-pool-population', 'allocate'), ('ingress-descriptor-handoff', 'descriptor'),
                              ('admission-masks', 'prefix'), ('tx-read-owner-handoff', 'tx'),
                              ('stage-service', 'control'), ('reserved-credit', 'credit'),
-                             ('admission-supply', 'prefix')):
+                             ('admission-supply', 'prefix'), ('admission-comparator', 'prefix'), ('tx-premises', 'tx')):
             inputs = {'ci_tier': 'ingress-formal', 'ingress_observation_run': focus}
             selection = plan('workflow_dispatch', {'inputs': inputs}, None, None, ROOT)
             self.assertEqual(set(selection['block_gates']), {

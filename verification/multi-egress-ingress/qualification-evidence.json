@@ -8406,7 +8406,7 @@
     "final_tier_3": "PENDING",
     "blockers": [
       "318 unexplained native points per primary latency and 107 per small latency. Composed stage availability and remaining expressions and directions still need checked evidence.",
-      "Remaining directed scope includes composed admission drain retests, staged geometry and fragmented-chain physical witnesses, plus exact applicability at any remaining capacity boundaries.",
+      "Directed physical staging geometry, descending links, port overlap, admission, reset and disposition witnesses passed. Reachability of composed full staging and the small full status ring remains open.",
       "Full composed FP-ALLOC, FP-DESC, FP-CREDIT and FP-TX remain open. Connect queue shape to TX binding, and follow distinct current cell generations through cleanup and TX return for mandatory FMT-06.",
       "The post-freeze shaping expectations trace to the public contract and merged independent scheduler model. Exact designer-search content is unavailable, and the procedural deviation awaits explicit maintainer acceptance."
     ],
@@ -11330,305 +11330,6 @@
         "raw_point_population": 49507,
         "raw_database_sha256": "449dc768d53e1f412b25c182e0a827b75f624e617a8707fabcb5e7c2a9ec737f",
         "point_map_sha256": "a2e345972dfe0e53e94c2f4ef6b68dbb56f652ed9312debbc4f589c0ef87e274",
-        "excluded_points": [
-          {
-            "f": "rtl/multi_egress/tm_ingress.sv",
-            "l": "228",
-            "n": "59",
-            "t": "expr",
-            "page": "v_expr/tm_ingress__P0",
-            "o": "(write_offer==1 && (reserved_free != 11'h0)==0) => 0",
-            "h": "ingress_candidate_top.dut.datapath.rx"
-          },
-          {
-            "f": "rtl/multi_egress/tm_ingress.sv",
-            "l": "24",
-            "n": "36",
-            "t": "toggle",
-            "page": "v_toggle/tm_ingress__P0",
-            "o": "reserved_free[10]:0->1",
-            "h": "ingress_candidate_top.dut.datapath.rx"
-          },
-          {
-            "f": "rtl/multi_egress/tm_ingress.sv",
-            "l": "24",
-            "n": "36",
-            "t": "toggle",
-            "page": "v_toggle/tm_ingress__P0",
-            "o": "reserved_free[10]:1->0",
-            "h": "ingress_candidate_top.dut.datapath.rx"
-          },
-          {
-            "f": "rtl/multi_egress/tm_ingress.sv",
-            "l": "24",
-            "n": "36",
-            "t": "toggle",
-            "page": "v_toggle/tm_ingress__P0",
-            "o": "reserved_free[7]:0->1",
-            "h": "ingress_candidate_top.dut.datapath.rx"
-          },
-          {
-            "f": "rtl/multi_egress/tm_ingress.sv",
-            "l": "24",
-            "n": "36",
-            "t": "toggle",
-            "page": "v_toggle/tm_ingress__P0",
-            "o": "reserved_free[7]:1->0",
-            "h": "ingress_candidate_top.dut.datapath.rx"
-          },
-          {
-            "f": "rtl/multi_egress/tm_ingress.sv",
-            "l": "24",
-            "n": "36",
-            "t": "toggle",
-            "page": "v_toggle/tm_ingress__P0",
-            "o": "reserved_free[8]:0->1",
-            "h": "ingress_candidate_top.dut.datapath.rx"
-          },
-          {
-            "f": "rtl/multi_egress/tm_ingress.sv",
-            "l": "24",
-            "n": "36",
-            "t": "toggle",
-            "page": "v_toggle/tm_ingress__P0",
-            "o": "reserved_free[8]:1->0",
-            "h": "ingress_candidate_top.dut.datapath.rx"
-          },
-          {
-            "f": "rtl/multi_egress/tm_ingress.sv",
-            "l": "24",
-            "n": "36",
-            "t": "toggle",
-            "page": "v_toggle/tm_ingress__P0",
-            "o": "reserved_free[9]:0->1",
-            "h": "ingress_candidate_top.dut.datapath.rx"
-          },
-          {
-            "f": "rtl/multi_egress/tm_ingress.sv",
-            "l": "24",
-            "n": "36",
-            "t": "toggle",
-            "page": "v_toggle/tm_ingress__P0",
-            "o": "reserved_free[9]:1->0",
-            "h": "ingress_candidate_top.dut.datapath.rx"
-          },
-          {
-            "f": "rtl/multi_egress/tm_packet_datapath.sv",
-            "l": "26",
-            "n": "49",
-            "t": "toggle",
-            "page": "v_toggle/tm_packet_datapath__P0",
-            "o": "reserved_free[10]:0->1",
-            "h": "ingress_candidate_top.dut.datapath"
-          },
-          {
-            "f": "rtl/multi_egress/tm_packet_datapath.sv",
-            "l": "26",
-            "n": "49",
-            "t": "toggle",
-            "page": "v_toggle/tm_packet_datapath__P0",
-            "o": "reserved_free[10]:1->0",
-            "h": "ingress_candidate_top.dut.datapath"
-          },
-          {
-            "f": "rtl/multi_egress/tm_packet_datapath.sv",
-            "l": "26",
-            "n": "49",
-            "t": "toggle",
-            "page": "v_toggle/tm_packet_datapath__P0",
-            "o": "reserved_free[7]:0->1",
-            "h": "ingress_candidate_top.dut.datapath"
-          },
-          {
-            "f": "rtl/multi_egress/tm_packet_datapath.sv",
-            "l": "26",
-            "n": "49",
-            "t": "toggle",
-            "page": "v_toggle/tm_packet_datapath__P0",
-            "o": "reserved_free[7]:1->0",
-            "h": "ingress_candidate_top.dut.datapath"
-          },
-          {
-            "f": "rtl/multi_egress/tm_packet_datapath.sv",
-            "l": "26",
-            "n": "49",
-            "t": "toggle",
-            "page": "v_toggle/tm_packet_datapath__P0",
-            "o": "reserved_free[8]:0->1",
-            "h": "ingress_candidate_top.dut.datapath"
-          },
-          {
-            "f": "rtl/multi_egress/tm_packet_datapath.sv",
-            "l": "26",
-            "n": "49",
-            "t": "toggle",
-            "page": "v_toggle/tm_packet_datapath__P0",
-            "o": "reserved_free[8]:1->0",
-            "h": "ingress_candidate_top.dut.datapath"
-          },
-          {
-            "f": "rtl/multi_egress/tm_packet_datapath.sv",
-            "l": "26",
-            "n": "49",
-            "t": "toggle",
-            "page": "v_toggle/tm_packet_datapath__P0",
-            "o": "reserved_free[9]:0->1",
-            "h": "ingress_candidate_top.dut.datapath"
-          },
-          {
-            "f": "rtl/multi_egress/tm_packet_datapath.sv",
-            "l": "26",
-            "n": "49",
-            "t": "toggle",
-            "page": "v_toggle/tm_packet_datapath__P0",
-            "o": "reserved_free[9]:1->0",
-            "h": "ingress_candidate_top.dut.datapath"
-          },
-          {
-            "f": "rtl/multi_egress/tm_packet_datapath.sv",
-            "l": "58",
-            "n": "46",
-            "t": "toggle",
-            "page": "v_toggle/tm_packet_datapath__P0",
-            "o": "pool_reserved_free[10]:0->1",
-            "h": "ingress_candidate_top.dut.datapath"
-          },
-          {
-            "f": "rtl/multi_egress/tm_packet_datapath.sv",
-            "l": "58",
-            "n": "46",
-            "t": "toggle",
-            "page": "v_toggle/tm_packet_datapath__P0",
-            "o": "pool_reserved_free[10]:1->0",
-            "h": "ingress_candidate_top.dut.datapath"
-          },
-          {
-            "f": "rtl/multi_egress/tm_packet_datapath.sv",
-            "l": "58",
-            "n": "46",
-            "t": "toggle",
-            "page": "v_toggle/tm_packet_datapath__P0",
-            "o": "pool_reserved_free[7]:0->1",
-            "h": "ingress_candidate_top.dut.datapath"
-          },
-          {
-            "f": "rtl/multi_egress/tm_packet_datapath.sv",
-            "l": "58",
-            "n": "46",
-            "t": "toggle",
-            "page": "v_toggle/tm_packet_datapath__P0",
-            "o": "pool_reserved_free[7]:1->0",
-            "h": "ingress_candidate_top.dut.datapath"
-          },
-          {
-            "f": "rtl/multi_egress/tm_packet_datapath.sv",
-            "l": "58",
-            "n": "46",
-            "t": "toggle",
-            "page": "v_toggle/tm_packet_datapath__P0",
-            "o": "pool_reserved_free[8]:0->1",
-            "h": "ingress_candidate_top.dut.datapath"
-          },
-          {
-            "f": "rtl/multi_egress/tm_packet_datapath.sv",
-            "l": "58",
-            "n": "46",
-            "t": "toggle",
-            "page": "v_toggle/tm_packet_datapath__P0",
-            "o": "pool_reserved_free[8]:1->0",
-            "h": "ingress_candidate_top.dut.datapath"
-          },
-          {
-            "f": "rtl/multi_egress/tm_packet_datapath.sv",
-            "l": "58",
-            "n": "46",
-            "t": "toggle",
-            "page": "v_toggle/tm_packet_datapath__P0",
-            "o": "pool_reserved_free[9]:0->1",
-            "h": "ingress_candidate_top.dut.datapath"
-          },
-          {
-            "f": "rtl/multi_egress/tm_packet_datapath.sv",
-            "l": "58",
-            "n": "46",
-            "t": "toggle",
-            "page": "v_toggle/tm_packet_datapath__P0",
-            "o": "pool_reserved_free[9]:1->0",
-            "h": "ingress_candidate_top.dut.datapath"
-          },
-          {
-            "f": "rtl/multi_egress/tm_packet_datapath_with_store.sv",
-            "l": "25",
-            "n": "49",
-            "t": "toggle",
-            "page": "v_toggle/tm_packet_datapath_with_store__pid311aab8",
-            "o": "reserved_free[10]:0->1",
-            "h": "ingress_candidate_top.dut"
-          },
-          {
-            "f": "rtl/multi_egress/tm_packet_datapath_with_store.sv",
-            "l": "25",
-            "n": "49",
-            "t": "toggle",
-            "page": "v_toggle/tm_packet_datapath_with_store__pid311aab8",
-            "o": "reserved_free[10]:1->0",
-            "h": "ingress_candidate_top.dut"
-          },
-          {
-            "f": "rtl/multi_egress/tm_packet_datapath_with_store.sv",
-            "l": "25",
-            "n": "49",
-            "t": "toggle",
-            "page": "v_toggle/tm_packet_datapath_with_store__pid311aab8",
-            "o": "reserved_free[7]:0->1",
-            "h": "ingress_candidate_top.dut"
-          },
-          {
-            "f": "rtl/multi_egress/tm_packet_datapath_with_store.sv",
-            "l": "25",
-            "n": "49",
-            "t": "toggle",
-            "page": "v_toggle/tm_packet_datapath_with_store__pid311aab8",
-            "o": "reserved_free[7]:1->0",
-            "h": "ingress_candidate_top.dut"
-          },
-          {
-            "f": "rtl/multi_egress/tm_packet_datapath_with_store.sv",
-            "l": "25",
-            "n": "49",
-            "t": "toggle",
-            "page": "v_toggle/tm_packet_datapath_with_store__pid311aab8",
-            "o": "reserved_free[8]:0->1",
-            "h": "ingress_candidate_top.dut"
-          },
-          {
-            "f": "rtl/multi_egress/tm_packet_datapath_with_store.sv",
-            "l": "25",
-            "n": "49",
-            "t": "toggle",
-            "page": "v_toggle/tm_packet_datapath_with_store__pid311aab8",
-            "o": "reserved_free[8]:1->0",
-            "h": "ingress_candidate_top.dut"
-          },
-          {
-            "f": "rtl/multi_egress/tm_packet_datapath_with_store.sv",
-            "l": "25",
-            "n": "49",
-            "t": "toggle",
-            "page": "v_toggle/tm_packet_datapath_with_store__pid311aab8",
-            "o": "reserved_free[9]:0->1",
-            "h": "ingress_candidate_top.dut"
-          },
-          {
-            "f": "rtl/multi_egress/tm_packet_datapath_with_store.sv",
-            "l": "25",
-            "n": "49",
-            "t": "toggle",
-            "page": "v_toggle/tm_packet_datapath_with_store__pid311aab8",
-            "o": "reserved_free[9]:1->0",
-            "h": "ingress_candidate_top.dut"
-          }
-        ],
         "unexplained": 318,
         "adjusted": {
           "line": {
@@ -11651,7 +11352,13 @@
             "hit": 21559,
             "total": 21705
           }
-        }
+        },
+        "excluded_point_set_sha256": "6b55175714c47b8886af5f1ff114b705cff84f4f9aa2e7e856ceb76d69d5ed33",
+        "exclusions_by_kind": {
+          "expr": 1,
+          "toggle": 32
+        },
+        "point_selector": "The four exact reserved-free hierarchies in tools/ingress_native_coverage.py, bits 7\u201310 in both directions, plus the RX line-228 zero-credit expression. The archived ranked map retains the original point keys."
       },
       "store-primary-l2": {
         "archive": 18049422393,
@@ -11664,305 +11371,6 @@
         "raw_point_population": 49507,
         "raw_database_sha256": "8c8213802ad94327df8b733bfda2e8af51127e98111c4ac377d42396b40cd7c9",
         "point_map_sha256": "abf24c26dcd9c7a71f7a91222a37deb18c31a53f46795f37cd8b1fae88d9e2cb",
-        "excluded_points": [
-          {
-            "f": "rtl/multi_egress/tm_ingress.sv",
-            "l": "228",
-            "n": "59",
-            "t": "expr",
-            "page": "v_expr/tm_ingress__P0_M2",
-            "o": "(write_offer==1 && (reserved_free != 11'h0)==0) => 0",
-            "h": "ingress_candidate_top.dut.datapath.rx"
-          },
-          {
-            "f": "rtl/multi_egress/tm_ingress.sv",
-            "l": "24",
-            "n": "36",
-            "t": "toggle",
-            "page": "v_toggle/tm_ingress__P0_M2",
-            "o": "reserved_free[10]:0->1",
-            "h": "ingress_candidate_top.dut.datapath.rx"
-          },
-          {
-            "f": "rtl/multi_egress/tm_ingress.sv",
-            "l": "24",
-            "n": "36",
-            "t": "toggle",
-            "page": "v_toggle/tm_ingress__P0_M2",
-            "o": "reserved_free[10]:1->0",
-            "h": "ingress_candidate_top.dut.datapath.rx"
-          },
-          {
-            "f": "rtl/multi_egress/tm_ingress.sv",
-            "l": "24",
-            "n": "36",
-            "t": "toggle",
-            "page": "v_toggle/tm_ingress__P0_M2",
-            "o": "reserved_free[7]:0->1",
-            "h": "ingress_candidate_top.dut.datapath.rx"
-          },
-          {
-            "f": "rtl/multi_egress/tm_ingress.sv",
-            "l": "24",
-            "n": "36",
-            "t": "toggle",
-            "page": "v_toggle/tm_ingress__P0_M2",
-            "o": "reserved_free[7]:1->0",
-            "h": "ingress_candidate_top.dut.datapath.rx"
-          },
-          {
-            "f": "rtl/multi_egress/tm_ingress.sv",
-            "l": "24",
-            "n": "36",
-            "t": "toggle",
-            "page": "v_toggle/tm_ingress__P0_M2",
-            "o": "reserved_free[8]:0->1",
-            "h": "ingress_candidate_top.dut.datapath.rx"
-          },
-          {
-            "f": "rtl/multi_egress/tm_ingress.sv",
-            "l": "24",
-            "n": "36",
-            "t": "toggle",
-            "page": "v_toggle/tm_ingress__P0_M2",
-            "o": "reserved_free[8]:1->0",
-            "h": "ingress_candidate_top.dut.datapath.rx"
-          },
-          {
-            "f": "rtl/multi_egress/tm_ingress.sv",
-            "l": "24",
-            "n": "36",
-            "t": "toggle",
-            "page": "v_toggle/tm_ingress__P0_M2",
-            "o": "reserved_free[9]:0->1",
-            "h": "ingress_candidate_top.dut.datapath.rx"
-          },
-          {
-            "f": "rtl/multi_egress/tm_ingress.sv",
-            "l": "24",
-            "n": "36",
-            "t": "toggle",
-            "page": "v_toggle/tm_ingress__P0_M2",
-            "o": "reserved_free[9]:1->0",
-            "h": "ingress_candidate_top.dut.datapath.rx"
-          },
-          {
-            "f": "rtl/multi_egress/tm_packet_datapath.sv",
-            "l": "26",
-            "n": "49",
-            "t": "toggle",
-            "page": "v_toggle/tm_packet_datapath__P0_M2",
-            "o": "reserved_free[10]:0->1",
-            "h": "ingress_candidate_top.dut.datapath"
-          },
-          {
-            "f": "rtl/multi_egress/tm_packet_datapath.sv",
-            "l": "26",
-            "n": "49",
-            "t": "toggle",
-            "page": "v_toggle/tm_packet_datapath__P0_M2",
-            "o": "reserved_free[10]:1->0",
-            "h": "ingress_candidate_top.dut.datapath"
-          },
-          {
-            "f": "rtl/multi_egress/tm_packet_datapath.sv",
-            "l": "26",
-            "n": "49",
-            "t": "toggle",
-            "page": "v_toggle/tm_packet_datapath__P0_M2",
-            "o": "reserved_free[7]:0->1",
-            "h": "ingress_candidate_top.dut.datapath"
-          },
-          {
-            "f": "rtl/multi_egress/tm_packet_datapath.sv",
-            "l": "26",
-            "n": "49",
-            "t": "toggle",
-            "page": "v_toggle/tm_packet_datapath__P0_M2",
-            "o": "reserved_free[7]:1->0",
-            "h": "ingress_candidate_top.dut.datapath"
-          },
-          {
-            "f": "rtl/multi_egress/tm_packet_datapath.sv",
-            "l": "26",
-            "n": "49",
-            "t": "toggle",
-            "page": "v_toggle/tm_packet_datapath__P0_M2",
-            "o": "reserved_free[8]:0->1",
-            "h": "ingress_candidate_top.dut.datapath"
-          },
-          {
-            "f": "rtl/multi_egress/tm_packet_datapath.sv",
-            "l": "26",
-            "n": "49",
-            "t": "toggle",
-            "page": "v_toggle/tm_packet_datapath__P0_M2",
-            "o": "reserved_free[8]:1->0",
-            "h": "ingress_candidate_top.dut.datapath"
-          },
-          {
-            "f": "rtl/multi_egress/tm_packet_datapath.sv",
-            "l": "26",
-            "n": "49",
-            "t": "toggle",
-            "page": "v_toggle/tm_packet_datapath__P0_M2",
-            "o": "reserved_free[9]:0->1",
-            "h": "ingress_candidate_top.dut.datapath"
-          },
-          {
-            "f": "rtl/multi_egress/tm_packet_datapath.sv",
-            "l": "26",
-            "n": "49",
-            "t": "toggle",
-            "page": "v_toggle/tm_packet_datapath__P0_M2",
-            "o": "reserved_free[9]:1->0",
-            "h": "ingress_candidate_top.dut.datapath"
-          },
-          {
-            "f": "rtl/multi_egress/tm_packet_datapath.sv",
-            "l": "58",
-            "n": "46",
-            "t": "toggle",
-            "page": "v_toggle/tm_packet_datapath__P0_M2",
-            "o": "pool_reserved_free[10]:0->1",
-            "h": "ingress_candidate_top.dut.datapath"
-          },
-          {
-            "f": "rtl/multi_egress/tm_packet_datapath.sv",
-            "l": "58",
-            "n": "46",
-            "t": "toggle",
-            "page": "v_toggle/tm_packet_datapath__P0_M2",
-            "o": "pool_reserved_free[10]:1->0",
-            "h": "ingress_candidate_top.dut.datapath"
-          },
-          {
-            "f": "rtl/multi_egress/tm_packet_datapath.sv",
-            "l": "58",
-            "n": "46",
-            "t": "toggle",
-            "page": "v_toggle/tm_packet_datapath__P0_M2",
-            "o": "pool_reserved_free[7]:0->1",
-            "h": "ingress_candidate_top.dut.datapath"
-          },
-          {
-            "f": "rtl/multi_egress/tm_packet_datapath.sv",
-            "l": "58",
-            "n": "46",
-            "t": "toggle",
-            "page": "v_toggle/tm_packet_datapath__P0_M2",
-            "o": "pool_reserved_free[7]:1->0",
-            "h": "ingress_candidate_top.dut.datapath"
-          },
-          {
-            "f": "rtl/multi_egress/tm_packet_datapath.sv",
-            "l": "58",
-            "n": "46",
-            "t": "toggle",
-            "page": "v_toggle/tm_packet_datapath__P0_M2",
-            "o": "pool_reserved_free[8]:0->1",
-            "h": "ingress_candidate_top.dut.datapath"
-          },
-          {
-            "f": "rtl/multi_egress/tm_packet_datapath.sv",
-            "l": "58",
-            "n": "46",
-            "t": "toggle",
-            "page": "v_toggle/tm_packet_datapath__P0_M2",
-            "o": "pool_reserved_free[8]:1->0",
-            "h": "ingress_candidate_top.dut.datapath"
-          },
-          {
-            "f": "rtl/multi_egress/tm_packet_datapath.sv",
-            "l": "58",
-            "n": "46",
-            "t": "toggle",
-            "page": "v_toggle/tm_packet_datapath__P0_M2",
-            "o": "pool_reserved_free[9]:0->1",
-            "h": "ingress_candidate_top.dut.datapath"
-          },
-          {
-            "f": "rtl/multi_egress/tm_packet_datapath.sv",
-            "l": "58",
-            "n": "46",
-            "t": "toggle",
-            "page": "v_toggle/tm_packet_datapath__P0_M2",
-            "o": "pool_reserved_free[9]:1->0",
-            "h": "ingress_candidate_top.dut.datapath"
-          },
-          {
-            "f": "rtl/multi_egress/tm_packet_datapath_with_store.sv",
-            "l": "25",
-            "n": "49",
-            "t": "toggle",
-            "page": "v_toggle/tm_packet_datapath_with_store__pi7dc6b6da",
-            "o": "reserved_free[10]:0->1",
-            "h": "ingress_candidate_top.dut"
-          },
-          {
-            "f": "rtl/multi_egress/tm_packet_datapath_with_store.sv",
-            "l": "25",
-            "n": "49",
-            "t": "toggle",
-            "page": "v_toggle/tm_packet_datapath_with_store__pi7dc6b6da",
-            "o": "reserved_free[10]:1->0",
-            "h": "ingress_candidate_top.dut"
-          },
-          {
-            "f": "rtl/multi_egress/tm_packet_datapath_with_store.sv",
-            "l": "25",
-            "n": "49",
-            "t": "toggle",
-            "page": "v_toggle/tm_packet_datapath_with_store__pi7dc6b6da",
-            "o": "reserved_free[7]:0->1",
-            "h": "ingress_candidate_top.dut"
-          },
-          {
-            "f": "rtl/multi_egress/tm_packet_datapath_with_store.sv",
-            "l": "25",
-            "n": "49",
-            "t": "toggle",
-            "page": "v_toggle/tm_packet_datapath_with_store__pi7dc6b6da",
-            "o": "reserved_free[7]:1->0",
-            "h": "ingress_candidate_top.dut"
-          },
-          {
-            "f": "rtl/multi_egress/tm_packet_datapath_with_store.sv",
-            "l": "25",
-            "n": "49",
-            "t": "toggle",
-            "page": "v_toggle/tm_packet_datapath_with_store__pi7dc6b6da",
-            "o": "reserved_free[8]:0->1",
-            "h": "ingress_candidate_top.dut"
-          },
-          {
-            "f": "rtl/multi_egress/tm_packet_datapath_with_store.sv",
-            "l": "25",
-            "n": "49",
-            "t": "toggle",
-            "page": "v_toggle/tm_packet_datapath_with_store__pi7dc6b6da",
-            "o": "reserved_free[8]:1->0",
-            "h": "ingress_candidate_top.dut"
-          },
-          {
-            "f": "rtl/multi_egress/tm_packet_datapath_with_store.sv",
-            "l": "25",
-            "n": "49",
-            "t": "toggle",
-            "page": "v_toggle/tm_packet_datapath_with_store__pi7dc6b6da",
-            "o": "reserved_free[9]:0->1",
-            "h": "ingress_candidate_top.dut"
-          },
-          {
-            "f": "rtl/multi_egress/tm_packet_datapath_with_store.sv",
-            "l": "25",
-            "n": "49",
-            "t": "toggle",
-            "page": "v_toggle/tm_packet_datapath_with_store__pi7dc6b6da",
-            "o": "reserved_free[9]:1->0",
-            "h": "ingress_candidate_top.dut"
-          }
-        ],
         "unexplained": 318,
         "adjusted": {
           "line": {
@@ -11985,7 +11393,13 @@
             "hit": 21559,
             "total": 21705
           }
-        }
+        },
+        "excluded_point_set_sha256": "bd404e2d48b17815951a3f4208d232978f841956ea7920a7e1f3ee33f634b471",
+        "exclusions_by_kind": {
+          "expr": 1,
+          "toggle": 32
+        },
+        "point_selector": "The four exact reserved-free hierarchies in tools/ingress_native_coverage.py, bits 7\u201310 in both directions, plus the RX line-228 zero-credit expression. The archived ranked map retains the original point keys."
       }
     }
   },
@@ -12239,6 +11653,500 @@
       }
     },
     "first_failure": "All eight composed simulations confirmed the raw routes and zero-U physical cleanup overlap. The stimulus selected the shorter component drain budget and exited before the grant-plus-starvation neighbor.",
-    "disposition": "verification-defect. Use the existing serialized drain budget with the composed physical sink. Retry only the eight composed shards."
+    "disposition": "verification-defect. Use the existing serialized drain budget with the composed physical sink. Retry only the eight composed shards.",
+    "composed_retests": {
+      "18137285682": {
+        "run": 52501627071,
+        "artifact": 18137285682,
+        "archive_sha256": "0efa3ed030ee21430bd9542eda1b76c28809aab12ae7ca15d72605571eafb7b3",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "dv_revision": "7888a99f74353cf00f807cfc1200bf580b032db0",
+        "effective_tree": "3850b1e1eef439d291daa664845c5e30e52a160b",
+        "cases": {
+          "store-primary-l1-admission_boundaries-17": {
+            "result": "PASS",
+            "execution": "tm20-7b08e491d876",
+            "stdout_sha256": "a13c8bf66c2e53d913d9486a256e002c3795c3764e5d078b851579a615a587e4",
+            "observations": [
+              "raw_rejections=2024 lanes=4",
+              "cleanup_edge=12421 old_unreserved=0 grants=0 returned_cell=1022",
+              "cleanup_edge=28912 old_unreserved=2 grants=2 returned_cell=1020"
+            ]
+          }
+        }
+      },
+      "18136881802": {
+        "run": 52501627071,
+        "artifact": 18136881802,
+        "archive_sha256": "30d415f1f061e4b539b7a17cb8e9d6d47f7f76f0d63acb7628addc5451c856d8",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "dv_revision": "7888a99f74353cf00f807cfc1200bf580b032db0",
+        "effective_tree": "3850b1e1eef439d291daa664845c5e30e52a160b",
+        "cases": {
+          "external-ram-small-l2-admission_boundaries-17": {
+            "result": "PASS",
+            "execution": "tm20-6ce8816e07c6",
+            "stdout_sha256": "941b8918bd4640915c1dad39b3bf24a37991dbd5a63a9045d6c185dab63bf0e6",
+            "observations": [
+              "raw_rejections=1016 lanes=2",
+              "cleanup_edge=2205 old_unreserved=0 grants=0 returned_cell=14",
+              "cleanup_edge=2462 old_unreserved=1 grants=1 returned_cell=13"
+            ]
+          }
+        }
+      },
+      "18136666285": {
+        "run": 52501627071,
+        "artifact": 18136666285,
+        "archive_sha256": "3cee7f6d1f2cdbd6f3198dec245734c78942ba2783741bfd4d4b216bae49fbc2",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "dv_revision": "7888a99f74353cf00f807cfc1200bf580b032db0",
+        "effective_tree": "3850b1e1eef439d291daa664845c5e30e52a160b",
+        "cases": {
+          "external-ram-primary-l2-admission_boundaries-17": {
+            "result": "PASS",
+            "execution": "tm20-d07d5d7b0a6a",
+            "stdout_sha256": "4fadb87682f6462c1cbbd0745ca6455b0f81874b6a3ad381ba4571a445594af5",
+            "observations": [
+              "raw_rejections=2024 lanes=4",
+              "cleanup_edge=12421 old_unreserved=0 grants=0 returned_cell=1022",
+              "cleanup_edge=28912 old_unreserved=2 grants=2 returned_cell=1020"
+            ]
+          }
+        }
+      },
+      "18136367247": {
+        "run": 52501627071,
+        "artifact": 18136367247,
+        "archive_sha256": "5b867ae4a02d24204760664c7ac7c400caf83dd5388a312819852e64517d6303",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "dv_revision": "7888a99f74353cf00f807cfc1200bf580b032db0",
+        "effective_tree": "3850b1e1eef439d291daa664845c5e30e52a160b",
+        "cases": {
+          "external-ram-primary-l1-admission_boundaries-17": {
+            "result": "PASS",
+            "execution": "tm20-cbea23eccebd",
+            "stdout_sha256": "cf32915dbfc312aa55d243b5cf6ae655270985bddbc4c116a2462b595a35ce83",
+            "observations": [
+              "raw_rejections=2024 lanes=4",
+              "cleanup_edge=12421 old_unreserved=0 grants=0 returned_cell=1022",
+              "cleanup_edge=28912 old_unreserved=2 grants=2 returned_cell=1020"
+            ]
+          }
+        }
+      },
+      "18135909667": {
+        "run": 52501627071,
+        "artifact": 18135909667,
+        "archive_sha256": "b853dd73c60b9df408b9698a538cd183967c562566ed11b0f880031f3d507f46",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "dv_revision": "7888a99f74353cf00f807cfc1200bf580b032db0",
+        "effective_tree": "3850b1e1eef439d291daa664845c5e30e52a160b",
+        "cases": {
+          "external-ram-small-l1-admission_boundaries-17": {
+            "result": "PASS",
+            "execution": "tm20-4ecc2949d2f3",
+            "stdout_sha256": "d5fb2d8de64f05375d9ba8068efcb044e420e66c8eece5facf52cce373562bc0",
+            "observations": [
+              "raw_rejections=1016 lanes=2",
+              "cleanup_edge=2205 old_unreserved=0 grants=0 returned_cell=14",
+              "cleanup_edge=2462 old_unreserved=1 grants=1 returned_cell=13"
+            ]
+          }
+        }
+      },
+      "18135294457": {
+        "run": 52501627071,
+        "artifact": 18135294457,
+        "archive_sha256": "23712dc31be199959512cc0c015f85cb687b2436036b783429018f298ca49e73",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "dv_revision": "7888a99f74353cf00f807cfc1200bf580b032db0",
+        "effective_tree": "3850b1e1eef439d291daa664845c5e30e52a160b",
+        "cases": {
+          "store-small-l2-admission_boundaries-17": {
+            "result": "PASS",
+            "execution": "tm20-6ca57e5a96c9",
+            "stdout_sha256": "ebcb05a5f596247ec37eb21dbd0ce7e7dc5c5202f290fb6b71872db474b08b08",
+            "observations": [
+              "raw_rejections=1016 lanes=2",
+              "cleanup_edge=2205 old_unreserved=0 grants=0 returned_cell=14",
+              "cleanup_edge=2462 old_unreserved=1 grants=1 returned_cell=13"
+            ]
+          }
+        }
+      },
+      "18135074915": {
+        "run": 52501627071,
+        "artifact": 18135074915,
+        "archive_sha256": "3dd6a388a29b5c3f91c17e95965f9018847095463c067a219f5423d7d4693b40",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "dv_revision": "7888a99f74353cf00f807cfc1200bf580b032db0",
+        "effective_tree": "3850b1e1eef439d291daa664845c5e30e52a160b",
+        "cases": {
+          "store-primary-l2-admission_boundaries-17": {
+            "result": "PASS",
+            "execution": "tm20-930f2d4fcdad",
+            "stdout_sha256": "14a020ed812efe5d11131c298fa6bd7fe3c74981429a4572ad2d8f5010bec080",
+            "observations": [
+              "raw_rejections=2024 lanes=4",
+              "cleanup_edge=12421 old_unreserved=0 grants=0 returned_cell=1022",
+              "cleanup_edge=28912 old_unreserved=2 grants=2 returned_cell=1020"
+            ]
+          }
+        }
+      },
+      "18134879996": {
+        "run": 52501627071,
+        "artifact": 18134879996,
+        "archive_sha256": "e7aab919af1c5a42fb6c5741af612a10141937cb69a143c9949ff593c9dcd13b",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "dv_revision": "7888a99f74353cf00f807cfc1200bf580b032db0",
+        "effective_tree": "3850b1e1eef439d291daa664845c5e30e52a160b",
+        "cases": {
+          "store-small-l1-admission_boundaries-17": {
+            "result": "PASS",
+            "execution": "tm20-4f2abca95849",
+            "stdout_sha256": "e4068b178af4521fbd5e2fc1f7239d3faf3893cbb5738d1ba785921538c1e3ef",
+            "observations": [
+              "raw_rejections=1016 lanes=2",
+              "cleanup_edge=2205 old_unreserved=0 grants=0 returned_cell=14",
+              "cleanup_edge=2462 old_unreserved=1 grants=1 returned_cell=13"
+            ]
+          }
+        }
+      }
+    }
+  },
+  "staging_geometry_witnesses": {
+    "archives": {
+      "18137565285": {
+        "run": 52501626873,
+        "artifact": 18137565285,
+        "archive_sha256": "7f9df0b39d3a3162dff8f3066edc041b32e4191b0c13d853c9c71adf298dc6eb",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "dv_revision": "7888a99f74353cf00f807cfc1200bf580b032db0",
+        "effective_tree": "3850b1e1eef439d291daa664845c5e30e52a160b",
+        "cases": {
+          "external-ram-primary-l1-staging_geometry-17": {
+            "result": "PASS",
+            "execution": "tm20-32d8ae75b20f",
+            "stdout_sha256": "d51be07dced39a65a5f33b328e565cc915f31b3c9653e82210bcfc0a6c2f075e",
+            "observations": [
+              "lane=0 edge=26 closed=2 partial=1",
+              "lane=1 edge=85 closed=2 partial=1",
+              "lane=2 edge=144 closed=2 partial=1",
+              "lane=3 edge=203 closed=2 partial=1",
+              "append_edge=294 predecessor=2 successor=0",
+              "concurrent_edge=392 read=0 write=1"
+            ]
+          }
+        }
+      },
+      "18137025717": {
+        "run": 52501626873,
+        "artifact": 18137025717,
+        "archive_sha256": "8c2cfcb589763156c42ec13c60e6ebe33821fbc70e213f1e817e526a3c38bd4e",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "dv_revision": "7888a99f74353cf00f807cfc1200bf580b032db0",
+        "effective_tree": "3850b1e1eef439d291daa664845c5e30e52a160b",
+        "cases": {
+          "store-small-l1-staging_geometry-17": {
+            "result": "PASS",
+            "execution": "tm20-8cddcab0053c",
+            "stdout_sha256": "90e1348f46e1281120e555a85fd01ac438445cb90f4a1615e5d19bc439721ad1",
+            "observations": [
+              "lane=0 edge=26 closed=1 partial=1",
+              "lane=1 edge=85 closed=1 partial=1",
+              "append_edge=176 predecessor=2 successor=0",
+              "concurrent_edge=274 read=0 write=1"
+            ]
+          }
+        }
+      },
+      "18136911560": {
+        "run": 52501626873,
+        "artifact": 18136911560,
+        "archive_sha256": "d355007ebc94546bb6257253e154e4c36dcc730446a4b9b11a86877d4b08ce62",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "dv_revision": "7888a99f74353cf00f807cfc1200bf580b032db0",
+        "effective_tree": "3850b1e1eef439d291daa664845c5e30e52a160b",
+        "cases": {
+          "external-ram-primary-l2-staging_geometry-17": {
+            "result": "PASS",
+            "execution": "tm20-840719a9678a",
+            "stdout_sha256": "9a8f401623f4b36406ea237ffda523d19f31c6327d980d933aa3814a8b72e87d",
+            "observations": [
+              "lane=0 edge=26 closed=2 partial=1",
+              "lane=1 edge=85 closed=2 partial=1",
+              "lane=2 edge=144 closed=2 partial=1",
+              "lane=3 edge=203 closed=2 partial=1",
+              "append_edge=295 predecessor=2 successor=0",
+              "concurrent_edge=396 read=0 write=1"
+            ]
+          }
+        }
+      },
+      "18136492794": {
+        "run": 52501626873,
+        "artifact": 18136492794,
+        "archive_sha256": "36a20205129f9a8a4caf50defbd092aa3781a968e4aa2309d53f51bd3128b60d",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "dv_revision": "7888a99f74353cf00f807cfc1200bf580b032db0",
+        "effective_tree": "3850b1e1eef439d291daa664845c5e30e52a160b",
+        "cases": {
+          "standalone-small-l0-staging_geometry-17": {
+            "result": "PASS",
+            "execution": "tm20-ce9a965684bf",
+            "stdout_sha256": "b03d83a162f69f2276d622b5f995d7227c51407559f22e7cd69f0402d3104304",
+            "observations": [
+              "lane=0 edge=26 closed=1 partial=1",
+              "lane=1 edge=66 closed=1 partial=1",
+              "append_edge=127 predecessor=14 successor=12"
+            ]
+          }
+        }
+      },
+      "18136352108": {
+        "run": 52501626873,
+        "artifact": 18136352108,
+        "archive_sha256": "de74c2f2d9655e0692fb90948eeed756f8506e63d10edeb8d83e9b433d2a8684",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "dv_revision": "7888a99f74353cf00f807cfc1200bf580b032db0",
+        "effective_tree": "3850b1e1eef439d291daa664845c5e30e52a160b",
+        "cases": {
+          "store-primary-l1-staging_geometry-17": {
+            "result": "PASS",
+            "execution": "tm20-9e4aeae6044b",
+            "stdout_sha256": "18b8305d8f90a99400bc912106028fbcf4864eaefe3154918cd6b01ddc519bf1",
+            "observations": [
+              "lane=0 edge=26 closed=2 partial=1",
+              "lane=1 edge=85 closed=2 partial=1",
+              "lane=2 edge=144 closed=2 partial=1",
+              "lane=3 edge=203 closed=2 partial=1",
+              "append_edge=294 predecessor=2 successor=0",
+              "concurrent_edge=392 read=0 write=1"
+            ]
+          }
+        }
+      },
+      "18136328554": {
+        "run": 52501626873,
+        "artifact": 18136328554,
+        "archive_sha256": "6ecdd2e28c44688c5338092ce5d841f1246e21ed637fb33d7435f08c0b33c214",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "dv_revision": "7888a99f74353cf00f807cfc1200bf580b032db0",
+        "effective_tree": "3850b1e1eef439d291daa664845c5e30e52a160b",
+        "cases": {
+          "pools-small-l0-staging_geometry-17": {
+            "result": "PASS",
+            "execution": "tm20-46fa7fcc68bd",
+            "stdout_sha256": "170c778878bb0f45023ca23ca4bf637a9fdd65b4eab77fc7340d5fe606379c44",
+            "observations": [
+              "lane=0 edge=26 closed=1 partial=1",
+              "lane=1 edge=66 closed=1 partial=1",
+              "append_edge=127 predecessor=2 successor=0"
+            ]
+          }
+        }
+      },
+      "18136312030": {
+        "run": 52501626873,
+        "artifact": 18136312030,
+        "archive_sha256": "8d068c8d02f06b2ee3be43b5146c021d532ccf7991bb59cbf6068b8e560ebccc",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "dv_revision": "7888a99f74353cf00f807cfc1200bf580b032db0",
+        "effective_tree": "3850b1e1eef439d291daa664845c5e30e52a160b",
+        "cases": {
+          "external-ram-small-l2-staging_geometry-17": {
+            "result": "PASS",
+            "execution": "tm20-7b8670ee5a79",
+            "stdout_sha256": "b78edb84b1e56df9184dccc695245abbd7f781642cc2fd77edccfe592747486a",
+            "observations": [
+              "lane=0 edge=26 closed=1 partial=1",
+              "lane=1 edge=85 closed=1 partial=1",
+              "append_edge=177 predecessor=2 successor=0",
+              "concurrent_edge=278 read=0 write=1"
+            ]
+          }
+        }
+      },
+      "18136292077": {
+        "run": 52501626873,
+        "artifact": 18136292077,
+        "archive_sha256": "3b75ef198d260027ff56d0060a4e68688a1539ecdf3ff81be1a82a759c5136d1",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "dv_revision": "7888a99f74353cf00f807cfc1200bf580b032db0",
+        "effective_tree": "3850b1e1eef439d291daa664845c5e30e52a160b",
+        "cases": {
+          "store-small-l2-staging_geometry-17": {
+            "result": "PASS",
+            "execution": "tm20-ec31eb0f820c",
+            "stdout_sha256": "9db69bcbde5da1092265dc2cba130880b0f2b155bc53d65e4ed266132f8b082b",
+            "observations": [
+              "lane=0 edge=26 closed=1 partial=1",
+              "lane=1 edge=85 closed=1 partial=1",
+              "append_edge=177 predecessor=2 successor=0",
+              "concurrent_edge=278 read=0 write=1"
+            ]
+          }
+        }
+      },
+      "18135974618": {
+        "run": 52501626873,
+        "artifact": 18135974618,
+        "archive_sha256": "892a606b5e2437d106df46ca9defd0d446712e07077ba8725c8d45b923e838b5",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "dv_revision": "7888a99f74353cf00f807cfc1200bf580b032db0",
+        "effective_tree": "3850b1e1eef439d291daa664845c5e30e52a160b",
+        "cases": {
+          "external-ram-small-l1-staging_geometry-17": {
+            "result": "PASS",
+            "execution": "tm20-8a0ee89e4b0b",
+            "stdout_sha256": "872594377ba64a168a7042151a5bea358aeaf04461183d1702fdbbd33aaf2478",
+            "observations": [
+              "lane=0 edge=26 closed=1 partial=1",
+              "lane=1 edge=85 closed=1 partial=1",
+              "append_edge=176 predecessor=2 successor=0",
+              "concurrent_edge=274 read=0 write=1"
+            ]
+          }
+        }
+      },
+      "18135209607": {
+        "run": 52501626873,
+        "artifact": 18135209607,
+        "archive_sha256": "c118c2fa34e7013574aed338d4a63c066735cedde3e11cad3b2698a49d2528f2",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "dv_revision": "7888a99f74353cf00f807cfc1200bf580b032db0",
+        "effective_tree": "3850b1e1eef439d291daa664845c5e30e52a160b",
+        "cases": {
+          "standalone-primary-l0-staging_geometry-17": {
+            "result": "PASS",
+            "execution": "tm20-9e499e67546a",
+            "stdout_sha256": "bc0d1821dbe61ebc62efe3cf9a23c096e8f8f2949fe95c2254bfe72712808ffa",
+            "observations": [
+              "lane=0 edge=26 closed=2 partial=1",
+              "lane=1 edge=68 closed=2 partial=1",
+              "lane=2 edge=110 closed=2 partial=1",
+              "lane=3 edge=152 closed=2 partial=1",
+              "append_edge=215 predecessor=1022 successor=1020"
+            ]
+          }
+        }
+      },
+      "18134764658": {
+        "run": 52501626873,
+        "artifact": 18134764658,
+        "archive_sha256": "7660c3ae1ebe877b50fd78fea9cdf369a3befdd84042c4a49abc7dd461baeec1",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "dv_revision": "7888a99f74353cf00f807cfc1200bf580b032db0",
+        "effective_tree": "3850b1e1eef439d291daa664845c5e30e52a160b",
+        "cases": {
+          "pools-primary-l0-staging_geometry-17": {
+            "result": "PASS",
+            "execution": "tm20-e1ef9b1ae041",
+            "stdout_sha256": "d2a6609f5ec0d103aa90ddc7b1de90d7e4a8779c44e2a9a63f1b678c46444d2f",
+            "observations": [
+              "lane=0 edge=26 closed=2 partial=1",
+              "lane=1 edge=68 closed=2 partial=1",
+              "lane=2 edge=110 closed=2 partial=1",
+              "lane=3 edge=152 closed=2 partial=1",
+              "append_edge=215 predecessor=2 successor=0"
+            ]
+          }
+        }
+      },
+      "18134624727": {
+        "run": 52501626873,
+        "artifact": 18134624727,
+        "archive_sha256": "03349ba916eb917d1fc057fab0a609e5425e7fb501fc68820bb63e486ba0d102",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "dv_revision": "7888a99f74353cf00f807cfc1200bf580b032db0",
+        "effective_tree": "3850b1e1eef439d291daa664845c5e30e52a160b",
+        "cases": {
+          "store-primary-l2-staging_geometry-17": {
+            "result": "PASS",
+            "execution": "tm20-731b2bc24570",
+            "stdout_sha256": "d7da620c80209f948c200e32ea640f9daaf17516682d8e90888da7278badf6db",
+            "observations": [
+              "lane=0 edge=26 closed=2 partial=1",
+              "lane=1 edge=85 closed=2 partial=1",
+              "lane=2 edge=144 closed=2 partial=1",
+              "lane=3 edge=203 closed=2 partial=1",
+              "append_edge=295 predecessor=2 successor=0",
+              "concurrent_edge=396 read=0 write=1"
+            ]
+          }
+        }
+      }
+    },
+    "scope": "All physical ingresses observed a partial cell after the recorded old completed suffix. An old sink retirement, unrelated ownership and a new accepted link formed a descending fragmented chain at each boundary. Both physical memory ports coincided at separate addresses in all eight compositions.",
+    "extreme_addresses": "The archived targeted_admission_directed scarcity case invokes scarce_batch with cell supply 0. It publishes all frames while they occupy all old physical cells. The scoreboard checks distinct physical old-free allocations and complete writes. Occupancy of every cell establishes address zero and the maximum."
+  },
+  "resolved_admission_supply": {
+    "archives": {
+      "18136142208": {
+        "run": 52501628158,
+        "artifact": 18136142208,
+        "archive_sha256": "9a963cd97da40bdb3eb8e17b0c6d1387bca3d8acb78281ba5162a2c3d0ffa1eb",
+        "dv_revision": "7888a99f74353cf00f807cfc1200bf580b032db0",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "3850b1e1eef439d291daa664845c5e30e52a160b",
+        "passing_cases": {
+          "formal-resolved-admission-resources-prove-primary-l2": "tm20-b03057b82562"
+        }
+      },
+      "18136023698": {
+        "run": 52501628158,
+        "artifact": 18136023698,
+        "archive_sha256": "e6b4fb21685a970e8b637e65fd0dd57895c0b3741ba8da935c2a9b83a11d1864",
+        "dv_revision": "7888a99f74353cf00f807cfc1200bf580b032db0",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "3850b1e1eef439d291daa664845c5e30e52a160b",
+        "passing_cases": {
+          "formal-resolved-admission-resources-prove-primary-l1": "tm20-be91d31aed21"
+        }
+      },
+      "18135408467": {
+        "run": 52501628158,
+        "artifact": 18135408467,
+        "archive_sha256": "70f6241c89c449e807fe8cc2f7e2b1a8097c39e8094dc744673ed9b87ec6824b",
+        "dv_revision": "7888a99f74353cf00f807cfc1200bf580b032db0",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "3850b1e1eef439d291daa664845c5e30e52a160b",
+        "passing_cases": {
+          "formal-resolved-descriptor-witness-bmc-small-l2": "tm20-1236aef98b8f",
+          "formal-resolved-descriptor-witness-bmc-small-l2-ignore-earlier-descriptor-grants": "tm20-1236aef98b8f",
+          "formal-resolved-descriptor-witness-bmc-small-l2-ignore-earlier-descriptor-grants-neighbor": "tm20-1236aef98b8f",
+          "formal-resolved-descriptor-witness-bmc-small-l2-ignore-earlier-descriptor-grants-neighbor-cover": "tm20-1236aef98b8f",
+          "formal-resolved-admission-resources-prove-small-l2": "tm20-1d5cc5dc905e"
+        },
+        "mutation_property": "a_committed_descriptors_fit_old_count",
+        "mutation_step": 2,
+        "neighbor_cover": "c_nonempty_dense_grant",
+        "neighbor_step": 2
+      },
+      "18134649437": {
+        "run": 52501628158,
+        "artifact": 18134649437,
+        "archive_sha256": "389313ba7a053c04b7cc3431daad83765014db034bda0e49006614700e9afca7",
+        "dv_revision": "7888a99f74353cf00f807cfc1200bf580b032db0",
+        "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+        "effective_tree": "3850b1e1eef439d291daa664845c5e30e52a160b",
+        "passing_cases": {
+          "formal-resolved-descriptor-witness-bmc-small-l1": "tm20-00796511ac9d",
+          "formal-resolved-descriptor-witness-bmc-small-l1-ignore-earlier-descriptor-grants": "tm20-00796511ac9d",
+          "formal-resolved-descriptor-witness-bmc-small-l1-ignore-earlier-descriptor-grants-neighbor": "tm20-00796511ac9d",
+          "formal-resolved-descriptor-witness-bmc-small-l1-ignore-earlier-descriptor-grants-neighbor-cover": "tm20-00796511ac9d",
+          "formal-resolved-admission-resources-prove-small-l1": "tm20-902ace21a0d0"
+        },
+        "mutation_property": "a_committed_descriptors_fit_old_count",
+        "mutation_step": 2,
+        "neighbor_cover": "c_nonempty_dense_grant",
+        "neighbor_step": 2
+      }
+    },
+    "status": "PASS in all four profile/latency pairs",
+    "scope": "Unique mask at the old cursor and grant batch within encoded old descriptor and unreserved-cell supply, with both admission policies. The legal range and exact bitmap/physical owner relation remain in composition."
   }
 }

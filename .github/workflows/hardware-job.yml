@@ -639,6 +639,20 @@ jobs:
             tx_read_owner_handoff
             exit "$result"
           fi
+          tx_premises() {
+            for property in tx-binding-window tx-field-projection; do
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group $property --formal prove --formal-depth 5 --timeout 180" || result=1
+            done
+            if [[ "$profile" == small ]]; then
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group tx-binding-window-witness --formal bmc --formal-depth 38 --formal-mutation early-tx-binding-window --timeout 180" || result=1
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group tx-field-projection-witness --formal bmc --formal-depth 26 --formal-mutation payload-gates-tx-presentation --timeout 180" || result=1
+            fi
+          }
+          if [[ "$INGRESS_FORMAL_FOCUS" == tx-premises ]]; then
+            test "$group" = tx
+            tx_premises
+            exit "$result"
+          fi
           stage_position_range() {
             range_options="--candidate-revision $TM20_CANDIDATE --property-group stage-position-range --profile $profile --latency $latency --timeout 180"
             make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$range_options --formal prove --formal-depth 4" || result=1
@@ -808,6 +822,19 @@ jobs:
             admission_supply
             exit "$result"
           fi
+          admission_comparator() {
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group fixed-scalar-classifier --formal prove --formal-depth 4 --timeout 180" || result=1
+            if [[ "$profile" == small ]]; then
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group fixed-scalar-witness --formal bmc --formal-depth 4 --formal-mutation fixed-rejects-equality --timeout 180" || result=1
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group dynamic-floor-comparator --formal prove --formal-depth 4 --timeout 180" || result=1
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group dynamic-floor-witness --formal bmc --formal-depth 4 --formal-mutation dynamic-rejects-equality --timeout 180" || result=1
+            fi
+          }
+          if [[ "$INGRESS_FORMAL_FOCUS" == admission-comparator ]]; then
+            test "$group" = prefix
+            admission_comparator
+            exit "$result"
+          fi
           make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --formal prove --formal-depth 12" || result=1
           if [[ "$group" != control && "$group" != cleanup-mark ]]; then
             make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --formal cover --formal-depth 48" || result=1
@@ -841,6 +868,7 @@ jobs:
           if [[ "$group" == prefix ]]; then
             admission_masks
             admission_supply
+            admission_comparator
           fi
           if [[ "$group" == credit ]]; then reserved_credit; fi
           if [[ "$group" == tx ]]; then
@@ -854,6 +882,7 @@ jobs:
             tx_frame_ownership
             tx_slot_lifetime
             tx_read_owner_handoff
+            tx_premises
           fi
           if [[ "$group" == cleanup-mark ]]; then
             for mark_group in abort-reservation abort-installation; do

@@ -69,6 +69,18 @@ PROPERTY_GROUP = {
     'resolved-admission-resources': 82,
     'resolved-descriptor-witness': 83,
     'resolved-descriptor-neighbor': 84,
+    'dynamic-floor-comparator': 85,
+    'dynamic-floor-witness': 86,
+    'dynamic-floor-neighbor': 87,
+    'tx-binding-window': 88,
+    'tx-binding-window-witness': 89,
+    'tx-binding-window-neighbor': 90,
+    'fixed-scalar-classifier': 91,
+    'tx-field-projection': 92,
+    'tx-field-projection-witness': 93,
+    'tx-field-projection-neighbor': 94,
+    'fixed-scalar-witness': 95,
+    'fixed-scalar-neighbor': 96,
 }
 TOP = 'ingress_production_formal'
 HARNESS = f'formal/multi_egress_ingress/{TOP}.sv'
@@ -100,7 +112,13 @@ def run_formal(run, args, combined, identity, source_set, profiles, latencies):
            'admission-mask-unprotected-neighbor': ADMISSION_TOP,
            'resolved-admission-resources': ADMISSION_TOP,
            'resolved-descriptor-witness': ADMISSION_TOP,
-           'resolved-descriptor-neighbor': ADMISSION_TOP}.get(args.property_group, TOP)
+           'resolved-descriptor-neighbor': ADMISSION_TOP,
+           'dynamic-floor-comparator': ADMISSION_TOP,
+           'dynamic-floor-witness': ADMISSION_TOP,
+           'dynamic-floor-neighbor': ADMISSION_TOP,
+           'fixed-scalar-classifier': ADMISSION_TOP,
+           'fixed-scalar-witness': ADMISSION_TOP,
+           'fixed-scalar-neighbor': ADMISSION_TOP}.get(args.property_group, TOP)
     if top in (POOL_TOP, DESCRIPTOR_POOL_TOP, CELL_POOL_TOP):
         sources += [*declarations['pool'], POOL_HARNESS]
     elif top == STAGE_BOUND_TOP:
