@@ -101,6 +101,17 @@
     "neighbor_group": "admission-mask-unprotected-neighbor",
     "neighbor": "The same plant counts all demand as shared with fixed policy, where the sampled protected minimum is zero."
   },
+  "read-active-descriptor": {
+    "group": "tx-read-owner-witness",
+    "path": "rtl/multi_egress/tm_tx_reader.sv",
+    "before": "desc: active_unread ? active_owner.desc : next_owner.desc,",
+    "after": "desc: active_unread ? (active_owner.desc ^ (active_owner.metadata.length == 16'd60)) : next_owner.desc,",
+    "property": "a_issue_identifies_old_frame_role",
+    "expected_step": 17,
+    "trigger": "A legal 60-byte frame issues its first read with a corrupted descriptor ownership tag.",
+    "neighbor_group": "tx-read-owner-neighbor",
+    "neighbor": "A legal 64-byte frame issues, captures and accepts its terminal transfer under the same overlay."
+  },
   "wrong-tx-due-slot": {
     "group": "tx-due-slot-detector",
     "path": "rtl/multi_egress/tm_tx_routes.sv",

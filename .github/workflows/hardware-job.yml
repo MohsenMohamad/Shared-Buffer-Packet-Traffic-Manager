@@ -604,6 +604,18 @@ jobs:
             tx_slot_lifetime
             exit "$result"
           fi
+          tx_read_owner_handoff() {
+            owner_options="$options --property-group tx-read-owner-handoff --timeout 180"
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$owner_options --formal prove --formal-depth 5" || result=1
+            if [[ "$profile" == small ]]; then
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group tx-read-owner-witness --formal bmc --formal-depth 32 --formal-mutation read-active-descriptor --timeout 180" || result=1
+            fi
+          }
+          if [[ "$INGRESS_FORMAL_FOCUS" == tx-read-owner-handoff ]]; then
+            test "$group" = tx
+            tx_read_owner_handoff
+            exit "$result"
+          fi
           stage_position_range() {
             range_options="--candidate-revision $TM20_CANDIDATE --property-group stage-position-range --profile $profile --latency $latency --timeout 180"
             make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$range_options --formal prove --formal-depth 4" || result=1
@@ -762,6 +774,7 @@ jobs:
             tx_output_safety
             tx_frame_ownership
             tx_slot_lifetime
+            tx_read_owner_handoff
           fi
           if [[ "$group" == cleanup-mark ]]; then
             for mark_group in abort-reservation abort-installation; do

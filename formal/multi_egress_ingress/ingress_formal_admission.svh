@@ -182,8 +182,8 @@
             c_desc_abort_turnover: cover (seen_release && abort_release);
         end
     end
-    if (CHECK_GROUP inside {61, 62}) begin : g_publication_identity_witness
-        localparam bit NEIGHBOR = CHECK_GROUP == 62;
+    if (CHECK_GROUP inside {61, 62, 69, 70}) begin : g_publication_identity_witness
+        localparam bit NEIGHBOR = CHECK_GROUP inside {62, 70};
         localparam admission_policy_t STATIC_POLICY = '{limit: cell_count_t'(N_CELL),
             ecn_threshold: cell_count_t'(1), default: '0};
         logic [1:0] startup = 0;

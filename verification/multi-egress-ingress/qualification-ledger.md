@@ -261,7 +261,7 @@ coverage result. Workload names below identify checked cases in these archives.
 | Staging and transport | Repair pair proves the same-lane old physical write with a rejected drain in all 12 configurations. The distinct-address append, TX lookup and cleanup lookup witness passed at both latencies in each composed boundary/profile in `52063952350`. Structural full-stage and cancellation alternatives are checked in the frozen fixtures. | Establish composed staging bounds and map surviving geometry, fragmented chain, extreme address and read/write overlap cases to their observed transactions. Run legal witnesses for any missing composed cases. |
 | Publication and disposition | `publication_singleton` checks old singleton pop with same-edge registered publication in all eight composed configurations in `52063952350`. Primary `status_full_pressure` and `status_double_completion` reach depth eight and dual completion, including both full hold and exchange in the production ring. Small live status pressure reaches depth five and the full logical cases pass the sealed fixtures. The archived `targeted_ecn_directed` trace checks 384 threshold and credit epochs for primary L2. | Index the remaining ECN threshold/credit permutations and exact descriptor reuse before an older status emits at each applicable boundary. |
 | Abort | `format_lifetime`, `format_reset` and `format_turnover` cover the listed malformed phases, granted versus ungranted mark-edge write, and drain on and after terminal cleanup in all 12 configurations. `targeted_overlap_directed` requires the planned physical return mask on each checked epoch, including the all-lane return plus physical cleanup configurations. | Verify the exact all-lane epoch identities from every applicable archive. `abort_cell_reuse` passed in both pool-only configurations and all eight composed configurations. The two epochs checked same-edge no-bypass and following-edge reuse of the first reclaimed address while returning the original descriptor. [Exact execution](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52349693212) |
-| Async reset | `targeted_reset_directed` has six checked epochs covering captured heads, full capture with cleanup pending, live cleanup after a terminator, live cleanup during drain, pending publication with another physical return, and a completed staged word. It checks reuse of the same descriptor, address and tag with changed bytes. `reset_staging_reuse` adds partial and completed-plus-partial reset epochs in all 12 configurations in `52062761024`. | Isolate pending grant, outstanding read, held TX output, active/successor binding and unread disposition reset as individual directed observations at each applicable boundary and latency. The targeted transport reset case covers the first outstanding read, a stalled terminal beat with successor issue, and a completed unread disposition, each followed by changed-payload reuse. It awaits scoped execution. |
+| Async reset | `targeted_reset_directed` has six checked epochs covering captured heads, full capture with cleanup pending, live cleanup after a terminator, live cleanup during drain, pending publication with another physical return, and a completed staged word. It checks reuse of the same descriptor, address and tag with changed bytes. `reset_staging_reuse` adds partial and completed-plus-partial reset epochs in all 12 configurations in `52062761024`. | Isolate pending grant, outstanding read, held TX output, active/successor binding and unread disposition reset as individual directed observations at each applicable boundary and latency. The targeted transport reset case covers the first outstanding read, a stalled terminal beat with successor issue, and a completed unread disposition, each followed by changed-payload reuse. All three phases and changed-payload recovery passed in each of the eight composed configurations. The ledger index retains the checked edge and artifact for every phase. [Transport reset evidence](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52353165561) |
 
 Primary and small live comparisons retain the exact D, R, R minus D and
 combined counts, raw and adjusted mandatory populations, and reference
@@ -356,3 +356,34 @@ The local disposable mask mutation failed only the shared-demand assertion
 at step 2. Its clean BMC and fixed-policy neighbor passed, with a nonempty
 neighbor request reached at step 2. Boundary results preserve the independent
 requirement to prove the pre-edge credit range in composition.
+
+The hosted mask execution proved invalid-member rejection for both profiles
+at both latencies. Small also passed shared-demand arithmetic, fixed
+classification, and the intended step-2 mutation with its clean and
+unprotected neighbor. Primary arithmetic and fixed classification reached
+base search step 2 and induction step 1 without resolution in 180 seconds
+at either latency. Keep those results unresolved. The smallest remaining
+primary partition is to cut the queue-index selection from the bounded
+per-queue scalar comparison. [Hosted mask evidence](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52353588160)
+
+## TX descriptor identity at the oldest physical slot
+
+The new partition relates each issued cell's descriptor and ordinal to the
+active or successor frame before the issue. Occupied slots form two ordered
+regions. The first contains the active frame's issued but unretired cells,
+and the second contains successor prefetch. The proof carries serializer
+progress, the untouched successor bank's beat count, and ring occupancy
+through final-beat retirement and promotion. It checks the oldest offered
+cell, returned descriptor, and held-credit queue directly on the production
+read, slot and return path. Scope includes legal DRR and shaping modes.
+
+The partition assumes the actual queue binding carries the validated
+published length and demand. Connect that premise to the production queue's
+metadata-preservation and publication ownership proofs. Physical address
+ownership, live successor-link generation, and payload freshness remain
+separate composition obligations. Initial induction traces exposed
+unconstrained serializer position and then an arbitrary successor bank
+remainder. Strengthening both allowed small L1 induction at depth 5.
+A focused 60-byte read-descriptor mutation failed the first issue property
+at step 17. The unchanged 64-byte neighbor reached capture at step 18 and
+accepted its terminal transfer at step 26 at L1.

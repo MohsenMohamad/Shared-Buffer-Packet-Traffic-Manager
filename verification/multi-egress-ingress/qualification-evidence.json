@@ -8884,5 +8884,383 @@
         "artifact_sha256": "fbf58fb4394bf76b2f6b6b5401aa2ccd0c607b315884853336b5f78f4faab62a"
       }
     }
+  },
+  "reset_transport_reuse": {
+    "run": 52353165561,
+    "dv_revision": "1407ae9b9de1f6963ed59e5b9bb8f40010715612",
+    "effective_tree": "2de543c8ef234520a47d600a9d25b8eddb09cf3e",
+    "qualification_status": "PASS",
+    "reproduction": "gh workflow run toolchain.yml --ref dv/multi-egress-ingress-qualification -f ci_tier=ingress-simulation -f ingress_observation_run=reset-transport-reuse",
+    "configuration": {
+      "external-ram-primary-l1-reset_transport_reuse-17": {
+        "artifact": 18072389737,
+        "checked_phases": {
+          "OUTSTANDING_READ": {
+            "edge": 17,
+            "descriptor": 0,
+            "address": 0
+          },
+          "HELD_FINAL_WITH_SUCCESSOR": {
+            "edge": 86,
+            "descriptor": 0,
+            "address": 0
+          },
+          "UNREAD_DISPOSITION": {
+            "edge": 130,
+            "descriptor": 0,
+            "address": 0
+          }
+        },
+        "simulation_log_sha256": "f26bf685193df38148399b85c4348f59b9232c5ca379b49738839c60a8505f31",
+        "artifact_sha256": "c679dde55576946d89aea8a5f1f900cdd3bc81cebb9d5db947ce2ec2c7ace885"
+      },
+      "external-ram-primary-l2-reset_transport_reuse-17": {
+        "artifact": 18073233439,
+        "checked_phases": {
+          "OUTSTANDING_READ": {
+            "edge": 17,
+            "descriptor": 0,
+            "address": 0
+          },
+          "HELD_FINAL_WITH_SUCCESSOR": {
+            "edge": 88,
+            "descriptor": 0,
+            "address": 0
+          },
+          "UNREAD_DISPOSITION": {
+            "edge": 133,
+            "descriptor": 0,
+            "address": 0
+          }
+        },
+        "simulation_log_sha256": "0085c12552b803e09c9c56ec4e732095016a4394261d0fac0452c27c4e28776e",
+        "artifact_sha256": "97b05ed29f4339d511b3f7c63a56e7d548c899533041cc6609efcd615268b9df"
+      },
+      "external-ram-small-l1-reset_transport_reuse-17": {
+        "artifact": 18072114951,
+        "checked_phases": {
+          "OUTSTANDING_READ": {
+            "edge": 17,
+            "descriptor": 0,
+            "address": 0
+          },
+          "HELD_FINAL_WITH_SUCCESSOR": {
+            "edge": 86,
+            "descriptor": 0,
+            "address": 0
+          },
+          "UNREAD_DISPOSITION": {
+            "edge": 130,
+            "descriptor": 0,
+            "address": 0
+          }
+        },
+        "simulation_log_sha256": "406b98f8f8bc79755407ae774db46c4a2de3970a709f19d64a5a3caadbe31ec9",
+        "artifact_sha256": "d060d77f6c696907fe3d3a10cce7f7f62be939b428ae5a6d7fe9c9240606ec58"
+      },
+      "external-ram-small-l2-reset_transport_reuse-17": {
+        "artifact": 18075355995,
+        "checked_phases": {
+          "OUTSTANDING_READ": {
+            "edge": 17,
+            "descriptor": 0,
+            "address": 0
+          },
+          "HELD_FINAL_WITH_SUCCESSOR": {
+            "edge": 88,
+            "descriptor": 0,
+            "address": 0
+          },
+          "UNREAD_DISPOSITION": {
+            "edge": 133,
+            "descriptor": 0,
+            "address": 0
+          }
+        },
+        "simulation_log_sha256": "ab97d96a10f15775a00573167c6a99c6ed2df24470b5c6b0765b128838dd5ed4",
+        "artifact_sha256": "c9033b87edda5483483a8f6e1be66e2f02dcc0290e7b57af519eb908f42002a6"
+      },
+      "store-primary-l1-reset_transport_reuse-17": {
+        "artifact": 18074567528,
+        "checked_phases": {
+          "OUTSTANDING_READ": {
+            "edge": 17,
+            "descriptor": 0,
+            "address": 0
+          },
+          "HELD_FINAL_WITH_SUCCESSOR": {
+            "edge": 86,
+            "descriptor": 0,
+            "address": 0
+          },
+          "UNREAD_DISPOSITION": {
+            "edge": 130,
+            "descriptor": 0,
+            "address": 0
+          }
+        },
+        "simulation_log_sha256": "e4f4ef37e20d7fb46dddc0e9e2b0c074f52d5c2a57dc1b3ff952317d7dce981a",
+        "artifact_sha256": "6d949382e73a9adc982e6f9c2b704eb2901c798772117c56a2cdcb6a6f54a768"
+      },
+      "store-primary-l2-reset_transport_reuse-17": {
+        "artifact": 18073667629,
+        "checked_phases": {
+          "OUTSTANDING_READ": {
+            "edge": 17,
+            "descriptor": 0,
+            "address": 0
+          },
+          "HELD_FINAL_WITH_SUCCESSOR": {
+            "edge": 88,
+            "descriptor": 0,
+            "address": 0
+          },
+          "UNREAD_DISPOSITION": {
+            "edge": 133,
+            "descriptor": 0,
+            "address": 0
+          }
+        },
+        "simulation_log_sha256": "c6b035ad05f4dce1dd636d7be82c3cfe502ed752db2d731c4c029bdeb3c4885d",
+        "artifact_sha256": "aac203ed4b983992206497caa39d00446f08ffdfed61b8c98a90221af6c5c198"
+      },
+      "store-small-l1-reset_transport_reuse-17": {
+        "artifact": 18075276200,
+        "checked_phases": {
+          "OUTSTANDING_READ": {
+            "edge": 17,
+            "descriptor": 0,
+            "address": 0
+          },
+          "HELD_FINAL_WITH_SUCCESSOR": {
+            "edge": 86,
+            "descriptor": 0,
+            "address": 0
+          },
+          "UNREAD_DISPOSITION": {
+            "edge": 130,
+            "descriptor": 0,
+            "address": 0
+          }
+        },
+        "simulation_log_sha256": "dde38eff8f371b5e80cb0853c6c77a16bcd4323cb80525fa826a74f3ed8a69f3",
+        "artifact_sha256": "b1620a30dc267d3f68f264b91df601bf107c6e1dea3f87d3430fddf2c7e23f53"
+      },
+      "store-small-l2-reset_transport_reuse-17": {
+        "artifact": 18072494683,
+        "checked_phases": {
+          "OUTSTANDING_READ": {
+            "edge": 17,
+            "descriptor": 0,
+            "address": 0
+          },
+          "HELD_FINAL_WITH_SUCCESSOR": {
+            "edge": 88,
+            "descriptor": 0,
+            "address": 0
+          },
+          "UNREAD_DISPOSITION": {
+            "edge": 133,
+            "descriptor": 0,
+            "address": 0
+          }
+        },
+        "simulation_log_sha256": "7b61783ee539ad402afb0768769239a629901aa0250e87e4214394e188c80a06",
+        "artifact_sha256": "09eef59ad3762e41d5c95ad88052ada30bf2c6ead92b8a34d6e1414ace5fa8e1"
+      }
+    }
+  },
+  "admission_mask_partitions": {
+    "run": 52353588160,
+    "dv_revision": "d6d0111bc37006fc7217de7f125312e25fccadcf",
+    "effective_tree": "d4d243f98db4923d981b1aeb72dc99bdd75917b2",
+    "qualification_status": "PARTIAL",
+    "reproduction": "gh workflow run toolchain.yml --ref dv/multi-egress-ingress-qualification -f ci_tier=ingress-formal -f ingress_observation_run=admission-masks",
+    "configuration": {
+      "primary-l1": {
+        "artifact": 18073159293,
+        "solver_cases": {
+          "formal-admission-mask-fixed-prove-primary-l1": {
+            "sby_result": "TIMEOUT",
+            "last_basecase_checked": 2,
+            "last_induction_attempt": 1,
+            "basecase_pass": false,
+            "induction_pass": false,
+            "solver_log_sha256": "e8983b56e3a507dfa909b23fafb3aedaba62156666faf00e6f9563adc85e48e1"
+          },
+          "formal-admission-mask-arithmetic-prove-primary-l1": {
+            "sby_result": "TIMEOUT",
+            "last_basecase_checked": 2,
+            "last_induction_attempt": 1,
+            "basecase_pass": false,
+            "induction_pass": false,
+            "solver_log_sha256": "9fe65cb50d2ae3279bdd010c8c999dc29393f68cdf88ad65832d30745877091e"
+          },
+          "formal-admission-mask-resolution-prove-primary-l1": {
+            "sby_result": "PASS",
+            "last_basecase_checked": 2,
+            "last_induction_attempt": 1,
+            "basecase_pass": true,
+            "induction_pass": true,
+            "solver_log_sha256": "72834a6bc998c06e6927cc116524960eaeff7bb1ea8be4de1d0e60f6ac0cf025"
+          }
+        },
+        "artifact_sha256": "3abe02698412f66a16dda272c703dac23b16b702e6146500c6aeaf85f1001563"
+      },
+      "primary-l2": {
+        "artifact": 18074248970,
+        "solver_cases": {
+          "formal-admission-mask-fixed-prove-primary-l2": {
+            "sby_result": "TIMEOUT",
+            "last_basecase_checked": 2,
+            "last_induction_attempt": 1,
+            "basecase_pass": false,
+            "induction_pass": false,
+            "solver_log_sha256": "d9dc54f5e645ee60cc28a50f5fda25f08ac4bcdf411a0058e5f07d8659575153"
+          },
+          "formal-admission-mask-arithmetic-prove-primary-l2": {
+            "sby_result": "TIMEOUT",
+            "last_basecase_checked": 2,
+            "last_induction_attempt": 1,
+            "basecase_pass": false,
+            "induction_pass": false,
+            "solver_log_sha256": "f0309784a52d5e14d7a110a98cd5b757cc356ebf8a194e782ad162db8f08c14c"
+          },
+          "formal-admission-mask-resolution-prove-primary-l2": {
+            "sby_result": "PASS",
+            "last_basecase_checked": 2,
+            "last_induction_attempt": 1,
+            "basecase_pass": true,
+            "induction_pass": true,
+            "solver_log_sha256": "d02144be283cb95dc71c734de979c0096d5b6aeb607121355c1489acd1a4162a"
+          }
+        },
+        "artifact_sha256": "2bbea360354e32b4c58f74f32b22aa688a965927b47a2429363deea8d0dbfb18"
+      },
+      "small-l1": {
+        "artifact": 18075041077,
+        "solver_cases": {
+          "formal-admission-mask-arithmetic-bmc-small-l1": {
+            "sby_result": "PASS",
+            "last_basecase_checked": 2,
+            "last_induction_attempt": null,
+            "basecase_pass": false,
+            "induction_pass": false,
+            "solver_log_sha256": "a8ac8fa05d49c1a22e7299c9ec76241d63f91f46b17ec7013ef6bb5d8ca41742"
+          },
+          "formal-admission-mask-arithmetic-bmc-small-l1-mask-protected-demand": {
+            "sby_result": "FAIL",
+            "last_basecase_checked": 2,
+            "last_induction_attempt": null,
+            "basecase_pass": false,
+            "induction_pass": false,
+            "solver_log_sha256": "794c96f6cdb9c5f724c5a943fd2c889abdf339624ede2338e1e9d5902822c95c"
+          },
+          "formal-admission-mask-arithmetic-bmc-small-l1-mask-protected-demand-neighbor": {
+            "sby_result": "PASS",
+            "last_basecase_checked": 2,
+            "last_induction_attempt": null,
+            "basecase_pass": false,
+            "induction_pass": false,
+            "solver_log_sha256": "935ff0ac6fbb1258b0ccd4daff7d4bb747fdf9999323c8d01d9a973b788331c9"
+          },
+          "formal-admission-mask-arithmetic-bmc-small-l1-mask-protected-demand-neighbor-cover": {
+            "sby_result": "PASS",
+            "last_basecase_checked": null,
+            "last_induction_attempt": null,
+            "basecase_pass": false,
+            "induction_pass": false,
+            "solver_log_sha256": "9018bacf800136e8d61c55f1582a5b499cfcf920ff9b69f29cbe4d9a5850d098"
+          },
+          "formal-admission-mask-fixed-prove-small-l1": {
+            "sby_result": "PASS",
+            "last_basecase_checked": 2,
+            "last_induction_attempt": 1,
+            "basecase_pass": true,
+            "induction_pass": true,
+            "solver_log_sha256": "58bb995ae51b313843108920a64799a80d6eeb3dfc9f250be38b43ab54106c48"
+          },
+          "formal-admission-mask-resolution-prove-small-l1": {
+            "sby_result": "PASS",
+            "last_basecase_checked": 2,
+            "last_induction_attempt": 1,
+            "basecase_pass": true,
+            "induction_pass": true,
+            "solver_log_sha256": "1eec57d4c4940296ffac9ea0df9350e9d3baf8c6b39ec835c9e6a1d3b1b0a12f"
+          },
+          "formal-admission-mask-arithmetic-prove-small-l1": {
+            "sby_result": "PASS",
+            "last_basecase_checked": 2,
+            "last_induction_attempt": 1,
+            "basecase_pass": true,
+            "induction_pass": true,
+            "solver_log_sha256": "71424a1f6e78c488cb8619c8bdfc1ed5ca354f8db6d48e22b344a590b77ca6c7"
+          }
+        },
+        "artifact_sha256": "be19b492c3a5a1877624127acdff6425984977ef0740239654aa927010960a0f"
+      },
+      "small-l2": {
+        "artifact": 18073438144,
+        "solver_cases": {
+          "formal-admission-mask-arithmetic-bmc-small-l2": {
+            "sby_result": "PASS",
+            "last_basecase_checked": 2,
+            "last_induction_attempt": null,
+            "basecase_pass": false,
+            "induction_pass": false,
+            "solver_log_sha256": "692407bd61a0050594555139e55a675b5e3ca3f92014f227a73a8564e054dccf"
+          },
+          "formal-admission-mask-arithmetic-bmc-small-l2-mask-protected-demand": {
+            "sby_result": "FAIL",
+            "last_basecase_checked": 2,
+            "last_induction_attempt": null,
+            "basecase_pass": false,
+            "induction_pass": false,
+            "solver_log_sha256": "0121a3a6692a9bab8c2a6229a844f73fddbd0a2cad853647f66e2fef9565f2fa"
+          },
+          "formal-admission-mask-arithmetic-bmc-small-l2-mask-protected-demand-neighbor": {
+            "sby_result": "PASS",
+            "last_basecase_checked": 2,
+            "last_induction_attempt": null,
+            "basecase_pass": false,
+            "induction_pass": false,
+            "solver_log_sha256": "4dd39af5f4b53264c99b23bc1f84945d9e5f0445bfe7d6d5d49061b02dcbbf3e"
+          },
+          "formal-admission-mask-arithmetic-bmc-small-l2-mask-protected-demand-neighbor-cover": {
+            "sby_result": "PASS",
+            "last_basecase_checked": null,
+            "last_induction_attempt": null,
+            "basecase_pass": false,
+            "induction_pass": false,
+            "solver_log_sha256": "210c1a880ef2717786950163a830d3787315596a4e52de2f4fbdf1700656ac52"
+          },
+          "formal-admission-mask-resolution-prove-small-l2": {
+            "sby_result": "PASS",
+            "last_basecase_checked": 2,
+            "last_induction_attempt": 1,
+            "basecase_pass": true,
+            "induction_pass": true,
+            "solver_log_sha256": "9da22ed626a937dc012c28c6920d9b8cc32eae3fc56141fa75e748e172eab7e9"
+          },
+          "formal-admission-mask-arithmetic-prove-small-l2": {
+            "sby_result": "PASS",
+            "last_basecase_checked": 2,
+            "last_induction_attempt": 1,
+            "basecase_pass": true,
+            "induction_pass": true,
+            "solver_log_sha256": "9d58f8f48c055e568c99a94877b496fdec825c1a617c13215ea64cc0921f57b7"
+          },
+          "formal-admission-mask-fixed-prove-small-l2": {
+            "sby_result": "PASS",
+            "last_basecase_checked": 2,
+            "last_induction_attempt": 1,
+            "basecase_pass": true,
+            "induction_pass": true,
+            "solver_log_sha256": "72efb277e82e13e67547c5e9af28fabfc313fd1d32c1927fa9fc3c7311f523bf"
+          }
+        },
+        "artifact_sha256": "2daeb276d6c74e1fbe6b0643113dbe5a7e50988a6fb66c017a29dfa633c445e3"
+      }
+    }
   }
 }

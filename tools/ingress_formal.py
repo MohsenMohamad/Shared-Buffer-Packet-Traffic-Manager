@@ -52,6 +52,9 @@ PROPERTY_GROUP = {
     'admission-mask-dynamic': 65,
     'admission-mask-resolution': 66,
     'admission-mask-unprotected-neighbor': 67,
+    'tx-read-owner-handoff': 68,
+    'tx-read-owner-witness': 69,
+    'tx-read-owner-neighbor': 70,
 }
 TOP = 'ingress_production_formal'
 HARNESS = f'formal/multi_egress_ingress/{TOP}.sv'

@@ -236,7 +236,7 @@
         end
     end
 
-    if (CHECK_GROUP inside {5, 25, 36, 39, 40, 51}) begin : g_composed_tx
+    if (CHECK_GROUP inside {5, 25, 36, 39, 40, 51, 68, 69, 70}) begin : g_composed_tx
         import tm_memory_tx_pkg::*;
         typedef struct packed {
             bit valid;
@@ -257,7 +257,7 @@
                     routes[stage] <= routes[stage-1];
             end
         end
-        always @(posedge clk) if (history)
+        always @(posedge clk) if (history && !(CHECK_GROUP inside {69, 70}))
             c_tx_reset_outstanding: cover (!rst_n && $past(rst_n && issue.enable));
         always @(posedge clk) if (history && rst_n) begin
             a_tx_due_exact: assert (captured.enable == due.valid &&
@@ -294,7 +294,7 @@
             end
         end
 
-        if (CHECK_GROUP inside {5, 51}) for (genvar p = 0; p < N_TX; p++) begin : g_lane
+        if (CHECK_GROUP inside {5, 51, 68, 69, 70}) for (genvar p = 0; p < N_TX; p++) begin : g_lane
             `define TM20_FORMAL_SLOTS dut.pooled.system.controller.g_tx[p].slots
             slot_state_t [DATA_SLOTS-1:0] expected_state;
             tx_cell_t [DATA_SLOTS-1:0] expected_owner;
@@ -332,6 +332,84 @@
                         dut.pooled.system.controller.g_tx[p].serializer.beat_index == accepted_position);
             end
             assign reserve = issue.enable && issue.egress == tx_id_t'(p);
+
+            if (CHECK_GROUP inside {68, 69, 70}) begin : g_owner_attributed_ring
+                `define TM20_FORMAL_TX dut.pooled.system.controller.g_tx[p]
+                wire queue_binding_t successor = dut.pooled.system.next_owner[p];
+                wire queue_binding_t dispatch = dut.pooled.system.binding[p];
+                wire tm_scheduler_pkg::slot_index_t active_bank = dut.pooled.system.active_index[p];
+                cell_count_t first_issued, next_issued;
+                int retired_cells, first_live, successor_beats;
+                wire issue_first = reserve && owner.present && first_issued < owner.metadata.cells;
+                wire issue_next = reserve && !issue_first;
+                assign retired_cells = (packet_beats - remaining) / BEATS_PER_CELL;
+                assign first_live = owner.present ? int'(first_issued) - retired_cells : 0;
+                assign successor_beats = int'(dut.pooled.system.scheduler.scheduler.g_egress[p].frames.beats[~active_bank]);
+
+                always @(posedge clk or negedge rst_n) begin
+                    if (!rst_n) begin
+                        first_issued <= '0;
+                        next_issued <= '0;
+                    end else if (final_frame) begin
+                        first_issued <= next_issued + cell_count_t'(issue_next);
+                        next_issued <= '0;
+                    end else begin
+                        if (issue_first) first_issued <= first_issued + cell_count_t'(1);
+                        if (issue_next) next_issued <= next_issued + cell_count_t'(1);
+                    end
+                end
+                always @(posedge clk) if (history && rst_n) begin
+                    // The queue caller must preserve the legal published shape.
+                    if (dispatch.present)
+                        assume (legal_published_shape(int'(dispatch.metadata.length), dispatch.metadata.cells));
+                    a_active_has_legal_shape: assert (!owner.present ||
+                        (legal_published_shape(int'(owner.metadata.length), owner.metadata.cells) &&
+                         remaining > 0 && remaining <= packet_beats));
+                    a_word_position_matches_frame_progress: assert (!owner.present ||
+                        int'(accepted_position) == (packet_beats - remaining) % BEATS_PER_CELL);
+                    a_idle_lane_at_first_beat: assert (owner.present || accepted_position == 0);
+                    a_last_offer_matches_frame_progress: assert (!egress[p].valid ||
+                        egress[p].beat.last == (remaining == 1));
+                    a_successor_has_legal_shape: assert (!successor.present ||
+                        (owner.present && legal_published_shape(int'(successor.metadata.length), successor.metadata.cells) &&
+                         successor_beats == (int'(successor.metadata.length) + 7) / 8));
+                    a_binding_uses_empty_successor: assert (!dispatch.present || !successor.present);
+                    a_active_walk_position: assert (!owner.present ||
+                        (`TM20_FORMAL_TX.reader.traversal[active_bank].position == first_issued &&
+                         retired_cells <= int'(first_issued) && first_issued <= owner.metadata.cells));
+                    a_successor_walk_position: assert (!successor.present ||
+                        (`TM20_FORMAL_TX.reader.traversal[~active_bank].position == next_issued &&
+                         next_issued <= successor.metadata.cells));
+                    a_no_issued_cells_without_owner: assert ((owner.present || first_issued == 0) &&
+                        (successor.present || next_issued == 0));
+                    a_prefetch_follows_active_reads: assert (next_issued == 0 ||
+                        (owner.present && first_issued == owner.metadata.cells));
+                    a_outstanding_and_buffered_cells_have_roles: assert (int'(count) == first_live + int'(next_issued));
+                    a_issue_identifies_old_frame_role: assert (!reserve ||
+                        (issue_first ? (issue.cell_ref.desc == owner.desc && issue.cell_ref.position == first_issued) :
+                         (successor.present && issue.cell_ref.desc == successor.desc && issue.cell_ref.position == next_issued)));
+                    a_terminal_uses_final_active_cell: assert (!final_frame || first_live == 1);
+                    a_physical_head_names_active_owner: assert (!eligible ||
+                        (first_live > 0 && expected_owner[read_head].desc == owner.desc &&
+                         int'(expected_owner[read_head].position) == retired_cells));
+                    a_terminal_return_has_active_descriptor: assert (!final_frame || dut.pooled.tx_desc[p] == owner.desc);
+                    a_cell_return_has_active_queue: assert (!final_cell || dut.pooled.tx_qid[p] == owner.qid);
+                    if (CHECK_GROUP == 68 || p == 0)
+                        c_accepted_active_terminal: cover (final_frame && expected_owner[read_head].desc == owner.desc);
+                end
+                for (genvar s = 0; s < DATA_SLOTS; s++) begin : g_role
+                    int distance;
+                    assign distance = (s + DATA_SLOTS - int'(read_head)) % DATA_SLOTS;
+                    always @(posedge clk) if (history && rst_n && distance < int'(count)) begin
+                        a_ordered_slot_role: assert (distance < first_live ?
+                            (expected_owner[s].desc == owner.desc &&
+                             int'(expected_owner[s].position) == retired_cells + distance) :
+                            (expected_owner[s].desc == successor.desc &&
+                             int'(expected_owner[s].position) == distance - first_live));
+                    end
+                end
+                `undef TM20_FORMAL_TX
+            end
 
             always @(posedge clk or negedge rst_n) begin
                 if (!rst_n) begin
@@ -373,9 +451,11 @@
                         (dut.pooled.tx_cell[p] == expected_owner[read_head].address &&
                          dut.pooled.tx_desc[p] == expected_owner[read_head].desc));
                 end
-                c_tx_full_due_retire: cover (int'(count) == DATA_SLOTS && final_cell &&
-                                             due.valid && due.port == tx_id_t'(p));
-                c_tx_held_final: cover (egress[p].valid && !egress_ready[p] && egress[p].beat.last);
+                if (!(CHECK_GROUP inside {69, 70})) begin
+                    c_tx_full_due_retire: cover (int'(count) == DATA_SLOTS && final_cell &&
+                                                due.valid && due.port == tx_id_t'(p));
+                    c_tx_held_final: cover (egress[p].valid && !egress_ready[p] && egress[p].beat.last);
+                end
             end
 
             for (genvar s = 0; s < DATA_SLOTS; s++) begin : g_slot
@@ -410,7 +490,7 @@
                         a_tx_capture_payload: assert (expected_state[s] != BUFFERED ||
                                                        `TM20_FORMAL_SLOTS.payload[s] == due_data);
                 end
-                if (CHECK_GROUP == 51) begin : g_occupancy
+                if (CHECK_GROUP inside {51, 68, 69, 70}) begin : g_occupancy
                     int distance, in_flight;
                     always_comb begin
                         distance = (s + DATA_SLOTS - int'(read_head)) % DATA_SLOTS;
