@@ -56,7 +56,7 @@ INGRESS_FORMAL_FOCUS = {'tx-configured': 'tx', 'tx-witness': 'tx', 'physical-mar
                        'prefix-fixed': 'prefix', 'prefix-dynamic': 'prefix', 'cell-pool-population': 'allocate',
                        'ingress-descriptor-handoff': 'descriptor', 'admission-masks': 'prefix',
                        'tx-read-owner-handoff': 'tx', 'stage-service': 'control', 'reserved-credit': 'credit',
-                       'reserved-projection': 'credit'}
+                       'reserved-projection': 'credit', 'admission-supply': 'prefix'}
 
 
 def pr_revisions(event, root):
@@ -102,10 +102,10 @@ def request(name, event, paths):
         split_only = inputs.get('ingress_split_only') in (True, 'true')
         native_configuration = inputs.get('ingress_native_configuration_only') in (True, 'true')
         if archive_run:
-            patterns = {'ingress-simulation': r'(?:[1-9][0-9]*(?::[1-9][0-9]*){0,6}|small-structural-[1-9][0-9]*(?::[1-9][0-9]*){5}|directed|composition|format-reset|format-turnover|component-composition|status-double-completion|abort-cell-reuse|reset-transport-reuse|reset-pending-grant|disposition-order|standalone-lifetime|admission-boundaries)',
+            patterns = {'ingress-simulation': r'(?:[1-9][0-9]*(?::[1-9][0-9]*){0,6}|small-structural-[1-9][0-9]*(?::[1-9][0-9]*){5}|directed|composition|format-reset|format-turnover|component-composition|status-double-completion|abort-cell-reuse|reset-transport-reuse|reset-pending-grant|disposition-order|standalone-lifetime|admission-boundaries(?:-composed)?|staging-geometry)',
                         'ingress-native': r'(?:[1-9][0-9]*(?::[1-9][0-9]*){1,6}|credit-pressure(?:-primary)?|directed-witnesses|threshold-pressure|stage-pressure|reserved-boundary)',
                         'ingress-performance': r'shaping',
-                        'ingress-formal': r'(?:tx-configured|tx-witness|physical-mark|physical-head|physical-prefix-witness|physical-empty-mark-witness|physical-link-memory|write-choice|tx-output-safety|stage-position-range|receive-suffix|small-status-pressure|tx-frame-ownership|tx-slot-lifetime|publication-shape|prefix-fixed|prefix-dynamic|cell-pool-population|ingress-descriptor-handoff|admission-masks|tx-read-owner-handoff|stage-service|reserved-credit|reserved-projection)',
+                        'ingress-formal': r'(?:tx-configured|tx-witness|physical-mark|physical-head|physical-prefix-witness|physical-empty-mark-witness|physical-link-memory|write-choice|tx-output-safety|stage-position-range|receive-suffix|small-status-pressure|tx-frame-ownership|tx-slot-lifetime|publication-shape|prefix-fixed|prefix-dynamic|cell-pool-population|ingress-descriptor-handoff|admission-masks|tx-read-owner-handoff|stage-service|reserved-credit|reserved-projection|admission-supply)',
                         'ingress-mutations': r'(?:closeout|grants|write|receive|lifetime|tx-due|reset-ecn|shutdown|arithmetic|tx-output|abort-owners|queue-singleton|full-capture|tx-held-final|cleanup-deadline|descriptor-reuse|descriptor-release|full-stage-discard)'}
             if (choice not in patterns or split_only or native_configuration or not isinstance(archive_run, str)
                     or not re.fullmatch(patterns[choice], archive_run)):
@@ -247,10 +247,11 @@ def plan(name, event, paths, revisions, root):
         directed_only = source in ('directed', 'composition', 'format-reset', 'format-turnover',
                                    'component-composition', 'status-double-completion', 'abort-cell-reuse',
                                    'reset-transport-reuse', 'reset-pending-grant', 'disposition-order',
-                                   'standalone-lifetime', 'admission-boundaries')
+                                   'standalone-lifetime', 'admission-boundaries', 'admission-boundaries-composed',
+                                   'staging-geometry')
         if directed_only:
             ingress_scans = []
-            if source in ('composition', 'reset-transport-reuse'):
+            if source in ('composition', 'reset-transport-reuse', 'admission-boundaries-composed'):
                 blocks = [gate for gate in blocks if gate.startswith(('ingress-sim-store-', 'ingress-sim-ram-'))]
             if source == 'component-composition':
                 blocks = [gate for gate in blocks if gate.startswith(('ingress-sim-pools-', 'ingress-sim-standalone-'))]

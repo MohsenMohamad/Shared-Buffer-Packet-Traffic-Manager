@@ -220,16 +220,19 @@ def exclusion(point, parameters):
         return None
     ports, max_frame_cells = (2, 3) if capacity == 16 else (4, 24)
     line, kind, observation = point.get('l'), point['t'], point['o']
-    if capacity == 16:
-        field = RESERVED_FREE_FIELDS.get((point['f'], line, point.get('h')))
-        if kind == 'toggle' and field and re.fullmatch(rf'{field}\[4\]:(?:0->1|1->0)', observation):
-            return ('The composed-reserved-credit proof in run 52454937103 bounds the small-profile '
-                    'pool and public reserved-free counts to 14 at both latencies. This is an exact copy or zero.')
-        if (kind == 'expr' and point['f'] == 'rtl/multi_egress/tm_ingress.sv' and line == '228' and
-                point.get('h') == 'ingress_candidate_top.dut.datapath.rx' and
-                observation == "(write_offer==1 && (reserved_free != 5'h0)==0) => 0"):
-            return ('The composed-reserved-credit proof in run 52454937103 establishes nonzero reserved '
-                    'credit for every staged write offer in the small profile at both latencies.')
+    reserved_bound = ports * (max_frame_cells + 4)
+    credit_proofs = ('run 52454937103' if capacity == 16 else 'runs 52454937103 and 52499848566')
+    field = RESERVED_FREE_FIELDS.get((point['f'], line, point.get('h')))
+    if kind == 'toggle' and field:
+        bit = re.fullmatch(rf'{field}\[(\d+)\]:(?:0->1|1->0)', observation)
+        if bit and reserved_bound.bit_length() <= int(bit[1]) < capacity.bit_length():
+            return (f'The reserved-credit proofs in {credit_proofs} bound the pool and public reserved-free '
+                    f'counts to {reserved_bound} at both latencies. This is an exact copy or zero.')
+    if (kind == 'expr' and point['f'] == 'rtl/multi_egress/tm_ingress.sv' and line == '228' and
+            point.get('h') == 'ingress_candidate_top.dut.datapath.rx' and
+            observation == f"(write_offer==1 && (reserved_free != {capacity.bit_length()}'h0)==0) => 0"):
+        return (f'The reserved-credit proofs in {credit_proofs} establish nonzero reserved credit for '
+                'every staged write offer at both latencies.')
     wiring_reason = composed_wiring_exclusion(point, ports)
     if wiring_reason:
         return wiring_reason

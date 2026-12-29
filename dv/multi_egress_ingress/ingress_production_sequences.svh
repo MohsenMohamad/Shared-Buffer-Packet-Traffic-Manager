@@ -538,17 +538,17 @@
         endtask
     endclass
 
-    class ingress_disposition_order extends ingress_targeted_workload;
 `ifdef TM20_COMPONENT
 `ifndef TM20_REAL_POOLS
-        localparam bit ROTATING_CALLER = 1;
+    localparam bit ROTATING_CALLER = 1;
 `else
-        localparam bit ROTATING_CALLER = 0;
+    localparam bit ROTATING_CALLER = 0;
 `endif
 `else
-        localparam bit ROTATING_CALLER = 0;
+    localparam bit ROTATING_CALLER = 0;
 `endif
 
+    class ingress_disposition_order extends ingress_targeted_workload;
         function new(string name = "ingress_disposition_order");
             super.new(name);
         endfunction
@@ -1336,6 +1336,125 @@
         endtask
     endclass
 
+    class ingress_staging_geometry extends ingress_targeted_workload;
+        virtual ingress_transport_if transport;
+
+        function new(string name = "ingress_staging_geometry");
+            super.new(name);
+        endfunction
+
+        task partial_behind_closed(ingress_ecn_plan plan, int target);
+            int prime = (target + 1) % ports;
+            int retained = ports == 2 ? 1 : 2;
+            begin_targets();
+            sample_edge();
+            send_tail(prime, 0, 60, plan, ports, 0, prime * CLASS_COUNT);
+            wait_old_owner(prime * CLASS_COUNT, plan.tag_seed ^ 16'(ports), 0);
+            for (int beat = 0; beat < 9; beat++) begin
+                for (int p = 0; p < ports; p++)
+                    offers[p] = wire_word(65, beat, plan, p, 0, p * CLASS_COUNT);
+                sample_edge();
+            end
+            for (int beat = 0; beat < 8; beat++) begin
+                for (int p = 0; p < ports; p++)
+                    offers[p] = wire_word(60, beat, plan, 16 + p, 0, p * CLASS_COUNT);
+                sample_edge();
+                if (beat == 1) begin
+                    if (int'(observed.pins.old.stage_depth[target]) != retained ||
+                        !observed.pins.assembly_write[target] || observed.pins.assembly_close[target] ||
+                        int'(observed.settled.stage_depth[target]) != retained + 1 ||
+                        !observed.pins.ram_write.present || int'(observed.pins.write_grant.ingress_port) == target)
+                        `uvm_fatal("STAGING_GEOMETRY", "A new partial cell did not follow the old completed cells")
+                    `uvm_info("STAGING_GEOMETRY", $sformatf("lane=%0d edge=%0d closed=%0d partial=1",
+                              target, observed.pins.pre_edge, retained), UVM_LOW)
+                end
+            end
+            offers = '0;
+            stop_when_drained(192);
+        endtask
+
+        task fragmented_descending_chain(ingress_ecn_plan plan);
+            int unsigned retired_cell, first_cell;
+            begin_targets();
+            sample_edge();
+            send_tail(0, 0, 60, plan, 64, 0, 0);
+            wait_old_owner(0, plan.tag_seed ^ 16'd64, 0);
+            retired_cell = observed.pins.publication.first_cell;
+            if (physical_sink != null)
+                arm_cell_return(0, plan.tag_seed ^ 16'd64, 1);
+            if (!ROTATING_CALLER) begin
+                send_tail(0, 0, 60, plan, 65, 0, 0);
+                wait_old_owner(0, plan.tag_seed ^ 16'd65, 0);
+            end
+            for (int beat = 0; beat < 8; beat++) begin
+                offers[1] = wire_word(128, beat, plan, 66, 0, CLASS_COUNT);
+                sample_edge();
+            end
+            offers = '0;
+            repeat (2) sample_edge();
+            if (!observed.pins.ram_write.present || observed.pins.write_grant.ingress_port != 1 ||
+                observed.pins.write_grant.position != 0)
+                `uvm_fatal("STAGING_GEOMETRY", "The fragmented frame did not commit its first cell")
+            first_cell = observed.pins.ram_write.address;
+            if (ROTATING_CALLER) begin
+                send_tail(0, 0, 60, plan, 65, 0, 0);
+                wait_old_owner(0, plan.tag_seed ^ 16'd65, 0);
+            end
+            sample_edge(1);
+            if (!observed.pins.pool_return[0].done || observed.pins.pool_return[0].cell_id != retired_cell)
+                `uvm_fatal("STAGING_GEOMETRY", "The old head did not free the planned physical address")
+            send_tail(1, 8, 128, plan, 66, 0, CLASS_COUNT);
+            repeat (2) sample_edge();
+            if (!observed.pins.ram_write.present || !observed.pins.link_append.present ||
+                observed.pins.link_append.predecessor != first_cell ||
+                observed.pins.link_append.successor != observed.pins.ram_write.address ||
+                observed.pins.link_append.successor + 1 >= first_cell ||
+                (!ROTATING_CALLER && observed.pins.link_append.successor != retired_cell))
+                `uvm_fatal("STAGING_GEOMETRY", "The committed chain did not descend across an occupied address")
+            `uvm_info("STAGING_GEOMETRY", $sformatf("append_edge=%0d predecessor=%0d successor=%0d",
+                      observed.pins.pre_edge, first_cell, observed.pins.link_append.successor), UVM_LOW)
+            stop_when_drained(192);
+        endtask
+
+        task concurrent_ports(ingress_ecn_plan plan);
+            bit reached;
+            for (int offset = 1; offset <= 5 && !reached; offset++) begin
+                begin_targets();
+                sample_edge();
+                for (int tick = 0; tick < offset + 14; tick++) begin
+                    offers = '0;
+                    if (tick < 8)
+                        offers[0] = wire_word(60, tick, plan, 80, 0, 0);
+                    if (tick >= offset && tick < offset + 8)
+                        offers[1] = wire_word(60, tick-offset, plan, 81, 0, CLASS_COUNT);
+                    sample_edge();
+                    if (transport.pins.issue.present && observed.pins.ram_write.present) begin
+                        if (transport.pins.issue.address == observed.pins.ram_write.address)
+                            `uvm_fatal("STAGING_GEOMETRY", "Concurrent payload ports used the same live address")
+                        reached = 1;
+                        `uvm_info("STAGING_GEOMETRY", $sformatf("concurrent_edge=%0d read=%0d write=%0d",
+                                  observed.pins.pre_edge, transport.pins.issue.address,
+                                  observed.pins.ram_write.address), UVM_LOW)
+                    end
+                end
+                stop_when_drained(96);
+            end
+            if (!reached)
+                `uvm_fatal("STAGING_GEOMETRY", "The legal stagger never coincided at the physical payload ports")
+        endtask
+
+        task body();
+            ingress_ecn_plan plan = new;
+            plan.tag_seed = 16'ha014;
+            plan.payload_seed = 32'h793ed23a;
+            for (int p = 0; p < ports; p++)
+                partial_behind_closed(plan, p);
+            fragmented_descending_chain(plan);
+            if (transport != null)
+                concurrent_ports(plan);
+        endtask
+    endclass
+
     class ingress_native_stage_pressure extends ingress_targeted_workload;
         function new(string name = "ingress_native_stage_pressure");
             super.new(name);
@@ -1488,6 +1607,10 @@
             end
             "native_stage_pressure": begin
                 ingress_native_stage_pressure seq = new;
+                return seq;
+            end
+            "staging_geometry": begin
+                ingress_staging_geometry seq = new;
                 return seq;
             end
             "native_reserved_boundary": begin

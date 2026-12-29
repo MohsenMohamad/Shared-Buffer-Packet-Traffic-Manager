@@ -145,6 +145,17 @@
     "neighbor_group": "credit-event-neighbor",
     "neighbor": "The 64-byte header under the same overlay installs its original one-cell demand and reaches exactly one-credit cleanup."
   },
+  "ignore-earlier-descriptor-grants": {
+    "group": "resolved-descriptor-witness",
+    "path": "rtl/multi_egress/tm_ingress_admission.sv",
+    "before": "EARLIER_DESCRIPTORS = $countones(earlier);",
+    "after": "EARLIER_DESCRIPTORS = 0;",
+    "property": "a_committed_descriptors_fit_old_count",
+    "expected_step": 2,
+    "trigger": "Two eligible 64-byte headers share a supply of one old-free descriptor. The second ignores the earlier reservation.",
+    "neighbor_group": "resolved-descriptor-neighbor",
+    "neighbor": "With two old-free descriptors, both legal headers are granted under the same overlay."
+  },
   "wrong-tx-due-slot": {
     "group": "tx-due-slot-detector",
     "path": "rtl/multi_egress/tm_tx_routes.sv",

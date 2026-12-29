@@ -16,6 +16,7 @@ module ingress_admission_prefix_formal #(
     input header_candidate_t [N_RX-1:0] candidate
 );
     import tm_multi_fixed::*;
+    localparam bit CHECK_RESOLVED = CHECK_GROUP inside {82, 83, 84};
     typedef logic [N_Q-1:0][CELL_COUNT_W-1:0] credit_t;
     admission_decision_t [N_RX-1:0] decision, expected;
     logic [N_RX-1:0] reserve_commit, expected_commit;
@@ -114,19 +115,21 @@ module ingress_admission_prefix_formal #(
         int total, minima;
         history <= 1;
         if (!history) assume (!rst_n);
-        if (!(CHECK_GROUP inside {63, 66}))
+        if (!(CHECK_GROUP inside {63, 66}) && !CHECK_RESOLVED)
             assume (dynamic_policy == (CHECK_GROUP inside {55, 65}));
         if (!rst_n) assume (!active);
-        else if (active) assume ($stable({dynamic_policy, policy}));
+        else if (active && !CHECK_RESOLVED) assume ($stable({dynamic_policy, policy}));
         total = int'(unreserved);
         minima = 0;
         for (int q = 0; q < N_Q; q++) begin
             total += int'(held[q]);
             minima += int'(policy[q].minimum);
-            assume (int'(policy[q].limit) <= N_CELL && int'(policy[q].alpha) <= 4096);
+            if (!CHECK_RESOLVED)
+                assume (int'(policy[q].limit) <= N_CELL && int'(policy[q].alpha) <= 4096);
         end
-        assume (total == N_CELL && minima <= N_CELL && int'(free_desc) <= N_DESC);
-        if (history && rst_n) begin
+        if (!CHECK_RESOLVED)
+            assume (total == N_CELL && minima <= N_CELL && int'(free_desc) <= N_DESC);
+        if (history && rst_n && !CHECK_RESOLVED) begin
             if (active)
                 a_empty_shared_credit_matches_prepared_policy: assert (int'(dut.empty_shared_q) == N_CELL - minima);
             if (CHECK_GROUP inside {54, 55}) begin
@@ -139,9 +142,49 @@ module ingress_admission_prefix_formal #(
     end
 
     for (genvar q = 0; q < N_Q; q++) begin : g_policy
-        always @(posedge clk) if (history && rst_n && active)
+        always @(posedge clk) if (history && rst_n && active && !CHECK_RESOLVED)
             a_protected_minimum_matches_prepared_policy: assert (
                 dut.protected_minimum_q[q] == (dynamic_policy ? policy[q].minimum : '0));
+    end
+
+    if (CHECK_RESOLVED) begin : g_resolved_resources
+        int demand;
+        always_comb begin
+            demand = 0;
+            for (int rank = 0; rank < N_RX; rank++)
+                if (reserve_commit[rank]) demand += int'(reserve_cells[rank]);
+        end
+
+        if (CHECK_GROUP == 82) begin : g_mask_selection
+            for (genvar start = 0; start < N_RX; start++) begin : g_cursor
+                always @(posedge clk) if (history && rst_n && active)
+                    a_resolved_mask_unique: assert (dut.cursor_q == rx_id_t'(start) ?
+                        $onehot(dut.resolved[start]) : dut.resolved[start] == '0);
+            end
+            always @(posedge clk) if (history && rst_n && active)
+                a_committed_cells_fit_old_credit: assert (demand <= int'(unreserved));
+        end
+
+        always @(posedge clk) if (history && rst_n && active) begin
+            a_committed_descriptors_fit_old_count: assert ($countones(reserve_commit) <= int'(free_desc));
+            c_nonempty_dense_grant: cover ((|reserve_commit) && $countones(reserve_commit) == int'(free_desc));
+        end
+
+        if (CHECK_GROUP != 82) begin : g_focused_supply
+            always @(posedge clk) begin
+                assume (!dynamic_policy && unreserved == cell_count_t'(N_CELL));
+                assume (free_desc == desc_count_t'(CHECK_GROUP == 83 ? 1 : 2));
+            end
+            for (genvar p = 0; p < N_RX; p++) begin : g_source
+                always @(posedge clk)
+                    assume (candidate[p] == header_candidate_t'{eligible: p < 2, stage_room: 1,
+                        metadata: '{length: 16'd64, default: '0}, default: '0});
+            end
+            for (genvar q = 0; q < N_Q; q++) begin : g_queue
+                always @(posedge clk) assume (policy[q] == admission_policy_t'{limit: cell_count_t'(N_CELL),
+                    ecn_threshold: cell_count_t'(1), default: '0});
+            end
+        end
     end
 
     if (CHECK_GROUP inside {63, 64, 65, 66, 67}) begin : g_mask_arithmetic

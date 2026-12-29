@@ -228,8 +228,15 @@ package ingress_candidate_test_pkg;
                     reset_sequence.transport = observed_bins.transport;
                     reset_sequence.physical_sink = observed_bins.packets;
                 end
+                if (cfg.workload_name == "staging_geometry" && !component_boundary) begin
+                    ingress_staging_geometry geometry;
+                    if (observed_bins == null || !$cast(geometry, targeted))
+                        `uvm_fatal("STAGING_GEOMETRY", "The composed witness requires physical port observations")
+                    geometry.transport = observed_bins.transport;
+                    geometry.physical_sink = observed_bins.packets;
+                end
                 if (!component_boundary &&
-                    (cfg.workload_name inside {"targeted_ecn_directed", "targeted_ecn_random",
+                    (cfg.workload_name inside {"admission_boundaries", "targeted_ecn_directed", "targeted_ecn_random",
                                                "targeted_admission_directed", "targeted_admission_random",
                                                "targeted_prefix_directed", "targeted_prefix_random",
                                                "targeted_primary_prefix_directed", "targeted_primary_prefix_random",

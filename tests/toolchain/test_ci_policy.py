@@ -341,7 +341,7 @@ class PolicyTests(unittest.TestCase):
         self.assertFalse(selection['ingress_scans'])
         self.assertEqual(len(selection['block_gates']), 12)
 
-        for focus in ('reset-pending-grant', 'disposition-order', 'admission-boundaries'):
+        for focus in ('reset-pending-grant', 'disposition-order', 'admission-boundaries', 'staging-geometry'):
             event['inputs']['ingress_observation_run'] = focus
             focused = plan('workflow_dispatch', event, None, None, ROOT)
             self.assertTrue(focused['ingress_directed_only'])
@@ -361,6 +361,8 @@ class PolicyTests(unittest.TestCase):
             f'ingress-sim-{boundary}-{profile}-{latency}'
             for boundary in ('ram', 'store') for profile in ('primary', 'small') for latency in (1, 2)
         })
+        event['inputs']['ingress_observation_run'] = 'admission-boundaries-composed'
+        self.assertEqual(plan('workflow_dispatch', event, None, None, ROOT)['block_gates'], selection['block_gates'])
         event['inputs']['ingress_observation_run'] = 'component-composition'
         selection = plan('workflow_dispatch', event, None, None, ROOT)
         self.assertEqual(set(selection['block_gates']), {
@@ -446,7 +448,8 @@ class PolicyTests(unittest.TestCase):
     def test_formal_partitions_use_only_their_registered_shards(self):
         for focus, group in (('cell-pool-population', 'allocate'), ('ingress-descriptor-handoff', 'descriptor'),
                              ('admission-masks', 'prefix'), ('tx-read-owner-handoff', 'tx'),
-                             ('stage-service', 'control'), ('reserved-credit', 'credit')):
+                             ('stage-service', 'control'), ('reserved-credit', 'credit'),
+                             ('admission-supply', 'prefix')):
             inputs = {'ci_tier': 'ingress-formal', 'ingress_observation_run': focus}
             selection = plan('workflow_dispatch', {'inputs': inputs}, None, None, ROOT)
             self.assertEqual(set(selection['block_gates']), {

@@ -46,7 +46,7 @@ NATIVE_THRESHOLD = 'native_threshold_pressure'
 NATIVE_STAGE_PRESSURE = 'native_stage_pressure'
 NATIVE_RESERVED_BOUNDARY = 'native_reserved_boundary'
 CLOSURE_DIRECTED_CASES = ('status_depth_pressure', 'format_lifetime', 'status_full_pressure',
-                         'reset_staging_reuse', 'disposition_order', 'admission_boundaries')
+                         'reset_staging_reuse', 'disposition_order', 'admission_boundaries', 'staging_geometry')
 RESET_PENDING_GRANT = 'reset_pending_grant'
 STANDALONE_LIFETIME = 'standalone_lifetime'
 ABORT_CELL_REUSE = 'abort_cell_reuse'

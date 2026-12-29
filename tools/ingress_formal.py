@@ -66,6 +66,9 @@ PROPERTY_GROUP = {
     'credit-event-projection': 79,
     'credit-event-witness': 80,
     'credit-event-neighbor': 81,
+    'resolved-admission-resources': 82,
+    'resolved-descriptor-witness': 83,
+    'resolved-descriptor-neighbor': 84,
 }
 TOP = 'ingress_production_formal'
 HARNESS = f'formal/multi_egress_ingress/{TOP}.sv'
@@ -94,7 +97,10 @@ def run_formal(run, args, combined, identity, source_set, profiles, latencies):
            'admission-mask-fixed': ADMISSION_TOP,
            'admission-mask-dynamic': ADMISSION_TOP,
            'admission-mask-resolution': ADMISSION_TOP,
-           'admission-mask-unprotected-neighbor': ADMISSION_TOP}.get(args.property_group, TOP)
+           'admission-mask-unprotected-neighbor': ADMISSION_TOP,
+           'resolved-admission-resources': ADMISSION_TOP,
+           'resolved-descriptor-witness': ADMISSION_TOP,
+           'resolved-descriptor-neighbor': ADMISSION_TOP}.get(args.property_group, TOP)
     if top in (POOL_TOP, DESCRIPTOR_POOL_TOP, CELL_POOL_TOP):
         sources += [*declarations['pool'], POOL_HARNESS]
     elif top == STAGE_BOUND_TOP:

@@ -459,8 +459,11 @@ jobs:
           if [[ "$INGRESS_DIRECTED_ONLY" == true && "$DIRECTED_FOCUS" == standalone-lifetime ]]; then
             coverage="--workload standalone_lifetime"
           fi
-          if [[ "$INGRESS_DIRECTED_ONLY" == true && "$DIRECTED_FOCUS" == admission-boundaries ]]; then
+          if [[ "$INGRESS_DIRECTED_ONLY" == true && "$DIRECTED_FOCUS" =~ ^admission-boundaries(-composed)?$ ]]; then
             coverage="--workload admission_boundaries"
+          fi
+          if [[ "$INGRESS_DIRECTED_ONLY" == true && "$DIRECTED_FOCUS" == staging-geometry ]]; then
+            coverage="--workload staging_geometry"
           fi
           if [[ "$INGRESS_CLOSURE_DIRECTED" == true ]]; then coverage+=" --closure-directed"; fi
           "${exec_time[@]}" make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="--candidate-revision $TM20_CANDIDATE --boundary $boundary --profile $profile $latency_args $coverage"
@@ -794,6 +797,17 @@ jobs:
             admission_masks
             exit "$result"
           fi
+          admission_supply() {
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group resolved-admission-resources --formal prove --formal-depth 4 --timeout 180" || result=1
+            if [[ "$profile" == small ]]; then
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group resolved-descriptor-witness --formal bmc --formal-depth 4 --formal-mutation ignore-earlier-descriptor-grants --timeout 180" || result=1
+            fi
+          }
+          if [[ "$INGRESS_FORMAL_FOCUS" == admission-supply ]]; then
+            test "$group" = prefix
+            admission_supply
+            exit "$result"
+          fi
           make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --formal prove --formal-depth 12" || result=1
           if [[ "$group" != control && "$group" != cleanup-mark ]]; then
             make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --formal cover --formal-depth 48" || result=1
@@ -824,7 +838,10 @@ jobs:
             make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$population_options --formal cover --formal-depth 12" || result=1
           fi
           if [[ "$group" == descriptor ]]; then ingress_descriptor_handoff; fi
-          if [[ "$group" == prefix ]]; then admission_masks; fi
+          if [[ "$group" == prefix ]]; then
+            admission_masks
+            admission_supply
+          fi
           if [[ "$group" == credit ]]; then reserved_credit; fi
           if [[ "$group" == tx ]]; then
             for tx_group in tx-due-route tx-read-service; do
