@@ -741,6 +741,11 @@ jobs:
             make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group small-status-pressure --formal cover --formal-depth 40 --timeout 180"
             exit
           fi
+          if [[ "$INGRESS_FORMAL_FOCUS" == capture-phase ]]; then
+            test "$group" = control
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group capture-fifo --formal prove --formal-depth 5 --timeout 180"
+            exit
+          fi
           if [[ "$INGRESS_FORMAL_FOCUS" == tx-configured ]]; then
             test "$group" = tx
             configured_tx

@@ -25,7 +25,7 @@ module ingress_production_formal #(
     input tm_scheduler_pkg::port_schedule_t [N_TX-1:0] legal_port_config
 );
     import tm_multi_fixed::*;
-    localparam bit VARIABLE_SCHEDULER = CHECK_GROUP inside {10, 11, 17, 23, 24, 36, 37, 38, 39, 40, 42, 43, 44, 46,
+    localparam bit VARIABLE_SCHEDULER = CHECK_GROUP inside {10, 11, 15, 17, 23, 24, 36, 37, 38, 39, 40, 42, 43, 44, 46,
                                                           48, 49, 51, 53, 56, 60, 68, 74, 75, 76, 79, 88, 92, 99, 102,
                                                           105, 106, 107, 110, 113, 114, 117, 122, 125, 126, 131, 133,
                                                           136};

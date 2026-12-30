@@ -724,24 +724,25 @@ population and old-owner validity.
 
 | Profile at either latency | Adjusted lines | Adjusted branches | Adjusted expressions | Adjusted rising | Adjusted falling | Unexplained |
 | --- | --- | --- | --- | --- | --- | --- |
-| Primary | 114/114 | 395/395 | 1,474/1,507 | 21,605/21,729 | 21,568/21,704 | 293 |
-| Small | 76/76 | 243/243 | 710/729 | 10,689/10,725 | 10,673/10,715 | 97 |
+| Primary | 114/114 | 395/395 | 1,474/1,495 | 21,605/21,729 | 21,568/21,704 | 281 |
+| Small | 76/76 | 243/243 | 710/723 | 10,689/10,715 | 10,673/10,705 | 71 |
 
 The small ownership proof justifies exactly two additional expressions at
 lines 217 and 220. The old advertised count matches the bitmap, so each
 committed rank is valid and distinct. The reservation-record proof also
 excludes the exact zero terminal cleanup release expression for both
-profiles. The small remainder per latency is 19 expressions, 36 rising
-and 42 falling directions. The primary rank expressions remain open.
+profiles. The primary rank expressions remain open. The staged-append proof
+excludes three exact assertions per physical ingress. The small composed
+credit bound excludes ten directions each way on the exact arithmetic fields.
+The raw archive point and hit sets are unchanged.
 [Small ownership proof](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52768099201)
 [Cleanup reservation proof](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52770404908)
 
 The current maps count 100 primary and 54 small stage toggle directions
 per latency across the closed, receiving, aborted and stage-room fields.
 Their first missing premise is that an old staged offer has a selectable
-old-free cell. The 160 primary and 20 small `after_reserve`, `excess` and
-`threshold_cost` directions need legal pre-edge held and shared credit
-bounds. Small full disposition needs a bound on the
+old-free cell. The 160 primary `after_reserve`, `excess` and `threshold_cost` directions
+still need legal pre-edge held and shared credit bounds. Small full disposition needs a bound on the
 age of the oldest unready status or a legal depth-eight witness. The
 evidence index records the archive identities, exact union and point-map
 digests, and the merge command. [Control witness artifacts](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52553464167)
@@ -931,3 +932,35 @@ cell. It releases the sink on the sixth slot's due capture. The cover
 observes six old occupied slots, the due capture and physical retirement
 on that edge. All four hosted configurations reached step 53.
 [Append, credit and TX cover](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52822623185)
+
+## Publication extent, physical walk and configured cleanup
+
+The independent final stage check compares the published cell count to
+the last accepted ordinal plus one. It cuts on the established byte
+budget, protected unready status slot and disjoint stage removals. The
+first small L1 induction admitted simultaneous old take and four aborted
+removals from one closed entry. Importing the separate checked removal
+and ring bounds closed that cut.
+
+The TX reader starts at the actual bound first cell and advances from the
+old physical nonterminal lookup. The new checks preserve the old pointer
+on idle edges and match the issued address and ordinal. The configured
+cleanup proofs preserve exact release and the installed-count deadline
+with legal DRR and shaping. All four hosted pairs passed. The small
+publication and TX walk mutations failed only their intended properties
+at steps 16 and 19, respectively. Both clean controls and both 72-byte
+neighbors passed at each latency.
+[Physical walks and cleanup](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52824861898)
+
+The first cross-partition physical-cell diagnostic tracked one address
+from accepted write through actual return. Small L1 Bitwuzla completed
+the depth-five base and returned UNKNOWN after 15 seconds. The earliest
+induction state places address 15 in the free bitmap while the second
+RX lane's open tail already names it at assigned count zero. A later
+append on that lane uses ordinal 31 and free predecessor 15. The proof of
+physical append order rules out the stale ordinal. Generation composition
+still needs an open tail to name a live write of its own descriptor and
+ordinal, and a read or cleanup pointer to name a retained successor.
+Those roles must preserve the joint old-ownership relation across
+release and reuse. The trace is an unreachable induction state with a
+missing helper invariant.

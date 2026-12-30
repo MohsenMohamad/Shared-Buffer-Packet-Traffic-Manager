@@ -8405,9 +8405,9 @@
     "historical_independence_review": "OPEN",
     "final_tier_3": "PENDING",
     "blockers": [
-      "318 unexplained native points per primary latency and 107 per small latency. Composed stage availability and remaining expressions and directions still need checked evidence.",
+      "281 unexplained native points per primary latency and 71 per small latency. Physical write acceptance, composed staging occupancy and primary integer held-credit bounds still need checked evidence.",
       "Directed physical staging geometry, descending links, port overlap, admission, reset and disposition witnesses passed. Reachability of composed full staging and the small full status ring remains open.",
-      "Full composed FP-ALLOC, FP-DESC, FP-CREDIT and FP-TX remain open. Establish fresh queued generations, actual old-owned returns and integer conservation. FMT-06 needs live link generation and exactly-once ordered traversal.",
+      "Small FP-DESC and integer U plus held-credit conservation passed at both latencies. Small FP-ALLOC, the physical-free FP-CREDIT equations and composed FP-TX need distinct live physical cell generations. FMT-06 needs the same ordered live reclaim in both profiles. Exact dynamic selection in both profiles and primary fixed selection and queue applicability remain open.",
       "The post-freeze shaping expectations trace to the public contract and merged independent scheduler model. Exact designer-search content is unavailable, and the procedural deviation awaits explicit maintainer acceptance."
     ],
     "directed_obligations": "OPEN"
@@ -13924,5 +13924,83 @@
         "observation"
       ]
     }
+  },
+  "resource_walks": {
+    "run": 52824861898,
+    "dv_revision": "0448e5919a1a64099514109d50a386db7913dc08",
+    "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+    "effective_tree": "8371a17994c7c082451f1d12e88f95adcafa1062",
+    "configuration": {
+      "primary-1": {
+        "artifact": 18270099124,
+        "sha256": "8af44ea894be29e1200153a124f0ff0701f8f27767ff49a1aa523fe8bd375cf4",
+        "proof_executions": {
+          "cleanup-deadline": "tm20-a7d96487bc18",
+          "cleanup-release": "tm20-764848f1ff60",
+          "physical-publication-extent": "tm20-b07540f8de84",
+          "tx-physical-walk": "tm20-3bec6318c30e"
+        }
+      },
+      "primary-2": {
+        "artifact": 18271441701,
+        "sha256": "131eae82147f0504acd2612f1670702428d2b490b1528feef8dd162447fad547",
+        "proof_executions": {
+          "cleanup-deadline": "tm20-15b998ed309d",
+          "cleanup-release": "tm20-22f61bb4fa17",
+          "physical-publication-extent": "tm20-d359ed371d75",
+          "tx-physical-walk": "tm20-6a49f94178ab"
+        }
+      },
+      "small-1": {
+        "artifact": 18270179051,
+        "sha256": "3c4efd61ff15b0e9771f7e2ce476d6370176e696f70a264918e8dfd306ad8360",
+        "proof_executions": {
+          "cleanup-deadline": "tm20-f195f9c3b271",
+          "cleanup-release": "tm20-c9ef0d8a6ee0",
+          "physical-publication-extent": "tm20-cbfef2240a05",
+          "tx-physical-walk": "tm20-a38706e43e2e"
+        },
+        "mutation_groups": {
+          "publication-loses-written-cell": {
+            "execution": "tm20-46db3771778a",
+            "assertion": "a_publication_count_matches_final_physical_ordinal",
+            "mutant_step": 16,
+            "neighbor_step": 16
+          },
+          "tx-walk-changes-looked-up-address": {
+            "execution": "tm20-a440ba0b444d",
+            "assertion": "a_tx_pointer_follows_old_lookup",
+            "mutant_step": 19,
+            "neighbor_step": 19
+          }
+        }
+      },
+      "small-2": {
+        "artifact": 18270798403,
+        "sha256": "1ced4f4ceed0e387f9d394510b6fb36eeaa1e5111f33c396c3a2f12af4c3a119",
+        "proof_executions": {
+          "cleanup-deadline": "tm20-2936e61a4636",
+          "cleanup-release": "tm20-4b9233e4944f",
+          "physical-publication-extent": "tm20-878f7e6d93e3",
+          "tx-physical-walk": "tm20-077858ab1711"
+        },
+        "mutation_groups": {
+          "publication-loses-written-cell": {
+            "execution": "tm20-11211dbecec1",
+            "assertion": "a_publication_count_matches_final_physical_ordinal",
+            "mutant_step": 16,
+            "neighbor_step": 16
+          },
+          "tx-walk-changes-looked-up-address": {
+            "execution": "tm20-19dae5e2850f",
+            "assertion": "a_tx_pointer_follows_old_lookup",
+            "mutant_step": 19,
+            "neighbor_step": 19
+          }
+        }
+      }
+    },
+    "scope": "Verified final accepted write extent and old physical TX lookup transition, plus the installed cleanup release and deadline under legal DRR and shaping. Live cell generation remains open.",
+    "reproduction": "gh workflow run toolchain.yml --ref dv/multi-egress-ingress-qualification -f ci_tier=ingress-formal -f ingress_observation_run=resource-walks"
   }
 }

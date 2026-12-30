@@ -44,6 +44,13 @@
                 a_no_capture_bypass: assert (!popped || (active && count != 0));
                 a_capture_framing: assert (`TM20_CAPTURE_LANE.capture_first_q == next_capture_first);
                 a_service_framing: assert (`TM20_CAPTURE_LANE.service_first_q == next_service_first);
+                a_empty_framing_agrees: assert (count != 0 || next_capture_first == next_service_first);
+                a_oldest_matches_service_phase: assert (count == 0 || oldest.first == next_service_first);
+                a_second_follows_oldest: assert (count != 2 || second.first == oldest.beat.last);
+                a_tail_determines_capture_phase: assert (count == 0 ||
+                    next_capture_first == (count == 1 ? oldest.beat.last : second.beat.last));
+                a_serviced_head_matches_service_phase: assert (!popped ||
+                    `TM20_CAPTURE_LANE.head.first == `TM20_CAPTURE_LANE.service_first_q);
                 if (count != 0)
                     a_capture_oldest_record: assert (`TM20_CAPTURE_LANE.head == oldest);
                 if (count == 2)
