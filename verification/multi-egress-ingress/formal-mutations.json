@@ -123,6 +123,17 @@
     "neighbor_group": "rx-publication-slot-neighbor",
     "neighbor": "A 64-byte publication in the same disposable RTL transfers its descriptor from the original RX slot."
   },
+  "drop-cleanup-descriptor-handoff": {
+    "group": "descriptor-ownership-witness",
+    "path": "rtl/multi_egress/tm_resource_pools.sv",
+    "before": ".return_present(desc_present), .return_desc,",
+    "after": ".return_present({desc_present[N_TX] && cleanup_released != cell_count_t'(2), desc_present[N_TX-1:0]}), .return_desc,",
+    "property": "a_preserve_one_descriptor_owner",
+    "expected_step": 12,
+    "trigger": "An early terminator aborts a 128-byte grant before any physical write. The terminal handoff drops the descriptor return to the pool after the original cleanup owner clears.",
+    "neighbor_group": "descriptor-ownership-neighbor",
+    "neighbor": "The same overlay completes a one-cell reservation and a later grant reuses the same descriptor from the old-free bitmap."
+  },
   "mask-protected-demand": {
     "group": "admission-mask-arithmetic",
     "path": "rtl/multi_egress/tm_ingress_admission.sv",

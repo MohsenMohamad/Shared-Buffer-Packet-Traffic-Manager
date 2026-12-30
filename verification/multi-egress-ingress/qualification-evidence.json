@@ -12904,5 +12904,53 @@
     },
     "reproduction": "gh workflow run toolchain.yml --ref dv/multi-egress-ingress-qualification -f ci_tier=ingress-formal -f ingress_observation_run=descriptor-events",
     "scope": "Bitwuzla induction with depth-five base and 180-second per-case limit. Physical rank and RX route, publication to queue, queue dispatch to binding, one installed slot and exact terminal returns. Global unique prior ownership remains open."
+  },
+  "rx_descriptor_ownership": {
+    "run": 52766688430,
+    "dv_revision": "7c0695ed4e361861a684d5a11efe6a26b961455c",
+    "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+    "effective_tree": "0f30c962679dac1fcc551060b3a67e884eb90625",
+    "configuration": {
+      "primary-l1": {
+        "artifact": 18248500172,
+        "sha256": "abaca155d603b2a3cdf07b49e8065a5324f9c66ca7620e2acdb13a9d9469b8d0",
+        "passing_cases": {
+          "formal-rx-descriptor-ownership-prove-primary-l1": "tm20-8aa09c65e693"
+        }
+      },
+      "primary-l2": {
+        "artifact": 18247114721,
+        "sha256": "29898e80ba890be70c0b2c42679e7b014117c6d8671bd22853d24513b3aaf84f",
+        "passing_cases": {
+          "formal-rx-descriptor-ownership-prove-primary-l2": "tm20-f26b33e20730"
+        }
+      },
+      "small-l1": {
+        "artifact": 18248030749,
+        "sha256": "e61485b6c03fc6a79fd6bda6cfb6efe75787fb425bfced10cdeaed6e97caf542",
+        "passing_cases": {
+          "formal-rx-publication-slot-witness-bmc-small-l1": "tm20-6e68f40bee15",
+          "formal-rx-publication-slot-witness-bmc-small-l1-publication-clears-wrong-rx-slot": "tm20-6e68f40bee15",
+          "formal-rx-publication-slot-witness-bmc-small-l1-publication-clears-wrong-rx-slot-neighbor": "tm20-6e68f40bee15",
+          "formal-rx-publication-slot-witness-bmc-small-l1-publication-clears-wrong-rx-slot-neighbor-cover": "tm20-6e68f40bee15",
+          "formal-rx-descriptor-ownership-prove-small-l1": "tm20-8e03173af403"
+        }
+      },
+      "small-l2": {
+        "artifact": 18248076852,
+        "sha256": "81e07ea81518dab488c5c1bdef1dbb876349675d9190f725fc85f6efa66b6f2d",
+        "passing_cases": {
+          "formal-rx-publication-slot-witness-bmc-small-l2": "tm20-3c6ba124c5da",
+          "formal-rx-publication-slot-witness-bmc-small-l2-publication-clears-wrong-rx-slot": "tm20-3c6ba124c5da",
+          "formal-rx-publication-slot-witness-bmc-small-l2-publication-clears-wrong-rx-slot-neighbor": "tm20-3c6ba124c5da",
+          "formal-rx-publication-slot-witness-bmc-small-l2-publication-clears-wrong-rx-slot-neighbor-cover": "tm20-3c6ba124c5da",
+          "formal-rx-descriptor-ownership-prove-small-l2": "tm20-bcfaf915eb00"
+        }
+      }
+    },
+    "mutation_property": "a_queue_publication_clears_its_live_rx_slot",
+    "mutation_and_neighbor_cover_step": 15,
+    "scope": "RX and cleanup role transitions for an arbitrary descriptor and an arbitrary disposition slot, reusing the unchanged group 60 guarantees. Bitwuzla depth-five induction with all supported scheduling modes.",
+    "reproduction": "gh workflow run toolchain.yml --ref dv/multi-egress-ingress-qualification -f ci_tier=ingress-formal -f ingress_observation_run=rx-descriptor-ownership"
   }
 }

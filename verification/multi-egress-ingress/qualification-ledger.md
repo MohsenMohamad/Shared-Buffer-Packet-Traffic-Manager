@@ -767,9 +767,35 @@ predicate now exported to the transfer proof. With these lemmas applied,
 the new descriptor-membership recurrences passed local induction. The
 60-byte wrong-slot mutation was detected at step 15. The clean case and
 64-byte same-slot neighbor passed, with the neighbor cover at step 15.
+The four hosted proofs and both small mutation/control sets passed.
+[RX transfer artifacts](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52766688430)
 
 | Dependency | Established fact and remaining connection |
 | --- | --- |
-| RX to old queue | The symbolic RX role ends at the registered slot's physical publication. At a step with healthy old ownership, the publishing descriptor must be absent from every old queue. Prove that joint preservation from reset before applying the existing queue guarantee at the current edge. |
+| RX to old queue | The symbolic RX role ends at the registered slot's physical publication. The freshness partition proves absence from old queue and TX ownership given the old partition and the proved RX publication precondition. This cut imports no same-edge queue or TX conclusions. |
 | Old queue to TX | The small queue proof supplies each old head, route and full metadata under fresh publication. The physical map supplies the same-edge queue pop and binding. The TX frame-role and terminal checks need that binding history, including the published length/cell shape. |
-| Returns to pool | The RX proof supplies old cleanup ownership and the TX proof supplies old active-frame identity. Global exclusivity must show that these terminal events return distinct old-owned IDs. That discharges the bitmap/population step and rules out same-edge reallocation of those IDs. |
+| Returns to pool | The RX proof supplies old cleanup ownership and the TX proof supplies old active-frame identity. From the old partition, the transfer cut shows they are distinct and old-owned. The count cut checks the widened actual update and bitmap population under the resulting pre-edge batch conditions. |
+
+The small-profile joint induction starts with the actual reset bitmap
+and empty RX, queue and TX owners. At each edge, use the old exclusive
+partition to establish publication freshness before applying FP-QUEUE
+to the current publication and dispatch. The queue theorem gives at
+most one old pop for a descriptor and preserves its published shape.
+That history discharges the TX binding-shape assumption, so each
+terminal pulse is attributable to its actual old active owner. The RX
+and cleanup recurrences supply the remaining ownership changes. Group
+60's no-insert-into-a-live-slot fact separates a first-beat mark from
+publication of that slot. The receive-suffix proof separates an
+in-progress mark from publication. Group 99 connects the physical
+events to both consumers.
+
+With these transfers, at most one old owner can return any symbolic
+descriptor. The resolved admission batch uses no more than the old
+advertised count. The old population equality then validates the exact
+dense ranks. The transfer and count cuts preserve both induction
+hypotheses on the next edge. Neither cut assumes the corresponding
+post-edge result. Reset establishes both bases anew. The local small L1
+checks passed all three cuts. Omitting the physical cleanup return of a
+two-cell reservation failed the partition at step 12. The same overlay
+passed the clean and one-cell control cases, with actual descriptor
+reuse in the latter at step 14. Primary queue applicability is separate.

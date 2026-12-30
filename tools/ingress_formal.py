@@ -89,6 +89,11 @@ PROPERTY_GROUP = {
     'rx-descriptor-ownership': 102,
     'rx-publication-slot-witness': 103,
     'rx-publication-slot-neighbor': 104,
+    'descriptor-ownership-step': 105,
+    'descriptor-publication-freshness': 106,
+    'descriptor-count-step': 107,
+    'descriptor-ownership-witness': 108,
+    'descriptor-ownership-neighbor': 109,
 }
 TOP = 'ingress_production_formal'
 HARNESS = f'formal/multi_egress_ingress/{TOP}.sv'

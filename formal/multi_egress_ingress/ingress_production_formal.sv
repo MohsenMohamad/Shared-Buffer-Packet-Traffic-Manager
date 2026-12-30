@@ -26,7 +26,8 @@ module ingress_production_formal #(
 );
     import tm_multi_fixed::*;
     localparam bit VARIABLE_SCHEDULER = CHECK_GROUP inside {10, 23, 24, 36, 37, 38, 39, 40, 42, 43, 44, 46,
-                                                          48, 49, 51, 53, 56, 60, 68, 74, 75, 76, 79, 88, 92, 99, 102};
+                                                          48, 49, 51, 53, 56, 60, 68, 74, 75, 76, 79, 88, 92, 99, 102,
+                                                          105, 106, 107};
     localparam int FRAME_CELLS = (MAX_FRAME_BYTES + 63) / 64;
     logic [N_RX-1:0] ingress_ready, capture_push;
     logic [N_RX-1:0][7:0] capture_class;
@@ -534,15 +535,15 @@ module ingress_production_formal #(
         end
     end
 
-    if (CHECK_GROUP inside {77, 78, 80, 81}) begin : g_empty_abort_credit_witness
+    if (CHECK_GROUP inside {77, 78, 80, 81, 108, 109}) begin : g_empty_abort_credit_witness
         localparam admission_policy_t STATIC_POLICY = '{limit: cell_count_t'(N_CELL),
             ecn_threshold: cell_count_t'(1), default: '0};
-        localparam int LENGTH = CHECK_GROUP inside {77, 80} ? 128 : 64;
+        localparam int LENGTH = CHECK_GROUP inside {77, 80, 108} ? 128 : 64;
         logic [3:0] startup = 0;
         ingress_t source;
         always_comb begin
             source = '0;
-            if (startup == 8) begin
+            if (startup == 8 || (CHECK_GROUP == 109 && startup == 12)) begin
                 source.valid = 1;
                 source.metadata.length = 16'(LENGTH);
                 source.beat.keep = 8'hff;
@@ -555,8 +556,11 @@ module ingress_production_formal #(
             assume (rst_n == (startup >= 2));
             assume (run_enable == rst_n && !dynamic_policy);
             assume (ingress[0] == source);
-            c_original_reservation_release: cover (dut.cleanup_present && dut.cleanup_done &&
-                !dut.cleanup_has_cell && int'(dut.cleanup_released) == LENGTH / 64);
+            if (CHECK_GROUP inside {108, 109})
+                assume (witness == 0);
+            else
+                c_original_reservation_release: cover (dut.cleanup_present && dut.cleanup_done &&
+                    !dut.cleanup_has_cell && int'(dut.cleanup_released) == LENGTH / 64);
         end
         for (genvar p = 1; p < N_RX; p++) begin : g_idle_source
             always @(posedge clk) assume (ingress[p] == '0);

@@ -410,6 +410,181 @@
             `undef TM20_OWNER_LANE
         end
     end
+
+    if (CHECK_GROUP inside {105, 106, 108, 109}) begin : g_descriptor_partition_step
+        wire [N_DESC-1:0] bitmap = dut.pooled.pools.descriptors.free_bits;
+        wire old_free = bitmap[witness];
+        wire old_count_matches_bitmap = int'(dut.pool_free_desc) == $countones(bitmap);
+        wire appended = publication.present && publication.desc == witness;
+        logic queued;
+        tx_id_t queue_egress;
+        logic [N_RX-1:0] allocated, cleanup_owner, cleanup_retire;
+        logic [N_RX-1:0][RX_DISPOSITION_DEPTH-1:0] receive_owner;
+        logic [N_TX-1:0] dispatched, tx_active, tx_successor, tx_retire;
+        wire old_partition = int'(old_free) + int'(queued) + $countones(receive_owner) +
+            $countones(cleanup_owner) + $countones(tx_active) + $countones(tx_successor) == 1;
+
+        for (genvar rank = 0; rank < N_RX; rank++) begin : g_commit
+            assign allocated[rank] = dut.reserve_commit[rank] && dut.grant_desc[rank] == witness;
+        end
+
+        for (genvar p = 0; p < N_RX; p++) begin : g_rx
+            `define TM20_PARTITION_LANE dut.rx.g_ingress[p].lane
+            wire cleanup_done = `TM20_PARTITION_LANE.cleanup_done;
+            wire cleanup_mark = mark[p] && abort_desc[p] == witness;
+            assign cleanup_owner[p] = pending[p] && `TM20_PARTITION_LANE.cleanup_q.owner.desc == witness;
+            assign cleanup_retire[p] = cleanup_done && dut.cleanup_desc == witness;
+
+            for (genvar s = 0; s < RX_DISPOSITION_DEPTH; s++) begin : g_slot
+                wire status_slot_t slot = status_slot_t'(s);
+                wire status_slot_t distance = slot - `TM20_PARTITION_LANE.status_head_q;
+                wire live = int'(distance) < int'(`TM20_PARTITION_LANE.status_count_q) &&
+                    !`TM20_PARTITION_LANE.status_ready_q[s];
+                wire old_cleanup = pending[p] && `TM20_PARTITION_LANE.cleanup_q.slot == slot;
+                wire aborts = cleanup_mark && `TM20_PARTITION_LANE.abort_slot == slot;
+                wire publishes = appended && publication.metadata.source == rx_id_t'(p) &&
+                    dut.rx.publication_slot_q == slot;
+                wire installs = `TM20_PARTITION_LANE.owner_insert && `TM20_PARTITION_LANE.status_tail_q == slot &&
+                    `TM20_PARTITION_LANE.granted_owner.desc == witness;
+                assign receive_owner[p][s] = live && !old_cleanup && `TM20_PARTITION_LANE.owner[s].desc == witness;
+
+                always @(posedge clk) if (history && rst_n) begin
+                    // RX transfer over an arbitrary slot and descriptor (102).
+                    assume (!publishes || receive_owner[p][s]);
+                    if (CHECK_GROUP != 106) begin
+                        assume (!aborts || receive_owner[p][s] || installs);
+                        if ($past(rst_n))
+                            assume (receive_owner[p][s] ==
+                                $past((receive_owner[p][s] || installs) && !(aborts || publishes)));
+                        // A first-beat mark inserts at the tail. An in-progress
+                        // mark uses the receiver slot. The proved slot/receive
+                        // invariants (60 and 10) separate both from publication.
+                        assume (!(publishes && aborts));
+                    end
+                end
+            end
+
+            always @(posedge clk) if (history && rst_n && CHECK_GROUP != 106) begin
+                // RX cleanup membership (102), summed over the one pending slot.
+                assume (!cleanup_retire[p] || cleanup_owner[p]);
+                if ($past(rst_n))
+                    assume (cleanup_owner[p] == $past((cleanup_owner[p] || cleanup_mark) && !cleanup_retire[p]));
+            end
+            `undef TM20_PARTITION_LANE
+        end
+
+        for (genvar p = 0; p < N_TX; p++) begin : g_tx
+            wire queue_binding_t binding = dut.pooled.system.binding[p];
+            wire queue_binding_t current_frame = dut.pooled.system.active_owner[p];
+            wire queue_binding_t next_frame = dut.pooled.system.next_owner[p];
+            wire terminal = egress[p].valid && egress_ready[p] && egress[p].beat.last;
+            assign dispatched[p] = binding.present && binding.desc == witness;
+            assign tx_active[p] = current_frame.present && current_frame.desc == witness;
+            assign tx_successor[p] = next_frame.present && next_frame.desc == witness;
+            assign tx_retire[p] = dut.pooled.pools.desc_present[p] && dut.pooled.pools.return_desc[p] == witness;
+            always @(posedge clk) if (history && rst_n && CHECK_GROUP != 106) begin
+                // The ordered queue theorem applies to a prefix whose
+                // publications have been shown fresh along that prefix.
+                assume (!dispatched[p] || (queued && queue_egress == tx_id_t'(p)));
+                // Ordered frame-role handoff (49) and terminal attribution (68).
+                assume (tx_retire[p] == (terminal && tx_active[p]));
+                assume (!binding.present || !next_frame.present);
+                if ($past(rst_n)) begin
+                    assume (tx_active[p] == $past(terminal ? tx_successor[p] || dispatched[p] :
+                        tx_active[p] || (!current_frame.present && dispatched[p])));
+                    assume (tx_successor[p] == $past(!terminal &&
+                        (tx_successor[p] || (current_frame.present && dispatched[p]))));
+                end
+            end
+        end
+
+        if (CHECK_GROUP == 109) begin : g_reuse
+            logic returned_once;
+            always @(posedge clk or negedge rst_n) begin
+                if (!rst_n)
+                    returned_once <= 0;
+                else if (|cleanup_retire)
+                    returned_once <= 1;
+            end
+            always @(posedge clk) if (history && rst_n)
+                c_descriptor_return_then_reuse: cover (returned_once && (|allocated) && old_free);
+        end
+
+        always @(posedge clk or negedge rst_n) begin
+            if (!rst_n) begin
+                queued <= 0;
+                queue_egress <= '0;
+            end else if (appended) begin
+                queued <= 1;
+                queue_egress <= tx_id_t'(int'(publication.qid) / N_CLASS);
+            end else if (|dispatched)
+                queued <= 0;
+        end
+
+        always @(posedge clk) if (history && rst_n) begin
+            if (CHECK_GROUP == 106) begin
+                // This must precede any use of the same edge's queue theorem.
+                a_publication_fresh_against_old_queue_and_tx: assert (!appended ||
+                    !old_partition || (!queued && !(|tx_active) && !(|tx_successor)));
+            end else begin
+                // Batch credit (82) and pre-edge rank population/selection (20).
+                if (initialized) begin
+                    assume ($countones(dut.reserve_commit) <= int'(dut.pool_free_desc));
+                    for (int rank = 0; rank < N_RX; rank++) begin
+                        assume (dut.rank_valid[rank] == (rank < $countones(bitmap)));
+                        assume (!dut.rank_valid[rank] || bitmap[dut.rank_id[rank]]);
+                        for (int earlier = 0; earlier < rank; earlier++)
+                            assume (!(dut.rank_valid[rank] && dut.rank_valid[earlier]) ||
+                                dut.rank_id[rank] != dut.rank_id[earlier]);
+                    end
+                end
+                if (old_partition && old_count_matches_bitmap) begin
+                    a_commit_consumes_one_old_free_generation: assert ($onehot0(allocated) && (!(|allocated) || old_free));
+                    a_distinct_old_owned_descriptor_returns: assert (
+                        $countones(cleanup_retire) + $countones(tx_retire) <= 1 &&
+                        (!((|cleanup_retire) || (|tx_retire)) || !old_free));
+                end
+                a_reset_creates_only_free_owner: assert ($past(rst_n) || (old_partition && old_free));
+                if ($past(rst_n && old_partition && old_count_matches_bitmap))
+                    a_preserve_one_descriptor_owner: assert (old_partition);
+            end
+        end
+    end
+
+    if (CHECK_GROUP == 107) begin : g_descriptor_count_step
+        wire [N_DESC-1:0] old_free = dut.pooled.pools.descriptors.free_bits;
+        wire [N_TX:0] returning = dut.pooled.pools.descriptors.return_present;
+        wire desc_id_t [N_TX:0] returned_id = dut.pooled.pools.descriptors.return_desc;
+        wire desc_count_t old_count = dut.pooled.pools.descriptors.free_count;
+        wire ready = dut.pooled.pools.descriptors.ready;
+        int commits, population, wide_next;
+        logic distinct_old_returns;
+        always_comb begin
+            commits = $countones(dut.pooled.pools.descriptors.reserve_commit);
+            population = $countones(old_free);
+            wide_next = population - commits + $countones(returning);
+            distinct_old_returns = 1;
+            for (int p = 0; p <= N_TX; p++) begin
+                if (returning[p]) begin
+                    distinct_old_returns &= !old_free[returned_id[p]];
+                    for (int earlier = 0; earlier < p; earlier++)
+                        distinct_old_returns &= !returning[earlier] || returned_id[p] != returned_id[earlier];
+                end
+            end
+        end
+        wire legal_pre_edge = int'(old_count) == population && (!ready ||
+            (commits <= population && distinct_old_returns));
+        always @(posedge clk) if (history && rst_n) begin
+            if (legal_pre_edge && ready)
+                a_descriptor_delta_fits_integer_range: assert (wide_next >= 0 && wide_next <= N_DESC);
+            if (!$past(rst_n))
+                a_all_descriptors_free_after_reset: assert (population == N_DESC && int'(old_count) == N_DESC);
+            else if ($past(legal_pre_edge))
+                a_descriptor_population_is_preserved: assert (population == int'(old_count) &&
+                    int'(old_count) == $past(ready ? wide_next : population));
+        end
+    end
+
     if (CHECK_GROUP == 30) begin : g_protected_minimum_bound
         for (genvar node = 1; node < N_Q; node++) begin : g_subtree
             localparam int LEVEL = $clog2(node + 1) - 1;
