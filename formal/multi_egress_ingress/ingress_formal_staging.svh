@@ -193,10 +193,144 @@
         end
     end
 
+    if (CHECK_GROUP == 131) begin : g_held_credit_ports
+        `define TM20_HELD_ACCOUNTING dut.pooled.pools.accounting
+        for (genvar rank = 0; rank < N_RX; rank++) begin : g_grant
+            always @(posedge clk) if (history && rst_n)
+                a_accounting_receives_committed_queue_and_count: assert (
+                    `TM20_HELD_ACCOUNTING.reserve_commit[rank] == dut.reserve_commit[rank] &&
+                    (!dut.reserve_commit[rank] ||
+                     {`TM20_HELD_ACCOUNTING.reserve_qid[rank], `TM20_HELD_ACCOUNTING.reserve_cells[rank]} ==
+                     {dut.reserve_qid[rank], dut.reserve_cells[rank]}));
+        end
+        for (genvar p = 0; p < N_TX; p++) begin : g_return
+            always @(posedge clk) if (history && rst_n)
+                a_accounting_releases_one_cell_to_its_tx_queue: assert (
+                    `TM20_HELD_ACCOUNTING.release_present[p] == dut.pooled.tx_present[p] &&
+                    (!dut.pooled.tx_present[p] || (`TM20_HELD_ACCOUNTING.release_cells[p] == 1 &&
+                         `TM20_HELD_ACCOUNTING.release_qid[p] == dut.pooled.tx_qid[p])));
+        end
+        always @(posedge clk) if (history && rst_n) begin
+            a_accounting_releases_original_cleanup_credit_to_its_queue: assert (
+                `TM20_HELD_ACCOUNTING.release_present[N_TX] == (dut.cleanup_present && dut.cleanup_done) &&
+                (!`TM20_HELD_ACCOUNTING.release_present[N_TX] ||
+                 {`TM20_HELD_ACCOUNTING.release_qid[N_TX], `TM20_HELD_ACCOUNTING.release_cells[N_TX]} ==
+                 {dut.cleanup_qid, dut.cleanup_released}));
+            a_credit_roles_stay_idle_until_accounting_is_ready: assert (`TM20_HELD_ACCOUNTING.ready ||
+                !(|{dut.reserve_commit, dut.pooled.tx_present, dut.cleanup_done, publication.present}));
+        end
+        `undef TM20_HELD_ACCOUNTING
+    end
+
     function automatic logic legal_published_shape(input int length, input cell_count_t cells);
         return length inside {[MIN_FRAME_BYTES:MAX_FRAME_BYTES]} &&
             int'(cells) == (length + CELL_W / 8 - 1) / (CELL_W / 8);
     endfunction
+
+    if (CHECK_GROUP inside {122, 123, 124}) begin : g_staged_cell_ordinals
+        for (genvar p = 0; p < N_RX; p++) begin : g_lane
+            `define TM20_ORDINAL_LANE dut.rx.g_ingress[p].lane
+            localparam int STAGE_INDEX_WIDTH = $clog2(RX_STAGING_CELLS);
+            wire receiving = `TM20_ORDINAL_LANE.receiving_live;
+            wire old_prefix = `TM20_ORDINAL_LANE.chain_q.present;
+            wire live_prefix_of_receiver = old_prefix &&
+                `TM20_ORDINAL_LANE.chain_q.slot == `TM20_ORDINAL_LANE.receiving_slot_q;
+            wire wrote = `TM20_ORDINAL_LANE.write_take;
+            wire staged_cell_t head = `TM20_ORDINAL_LANE.staged_head;
+            wire [N_RX-1:0] selected = N_RX'(dut.rx.write_grant.present) << dut.rx.write_grant.ingress;
+            wire physical_write = ram_write.enable && selected[p];
+            cell_id_t first_address, last_address;
+            logic positions_are_contiguous, receiving_suffix_is_exact, live_generations_in_order;
+            logic no_reused_stage_owner, final_at_end_of_completed_frame;
+            always_comb begin
+                int expected_position, outstanding_receiving;
+                status_slot_t owner_slot;
+                status_slot_t previous_distance;
+                bit follow_same_frame, previous_final;
+                positions_are_contiguous = 1;
+                receiving_suffix_is_exact = 1;
+                live_generations_in_order = 1;
+                no_reused_stage_owner = 1;
+                expected_position = old_prefix ? int'(`TM20_ORDINAL_LANE.chain_q.assigned) : 0;
+                owner_slot = `TM20_ORDINAL_LANE.chain_q.slot;
+                previous_distance = '0;
+                previous_final = 0;
+                follow_same_frame = old_prefix;
+                outstanding_receiving = 0;
+                for (int offset = 0; offset < RX_STAGING_CELLS; offset++) begin
+                    logic [STAGE_INDEX_WIDTH-1:0] index;
+                    staged_cell_t entry;
+                    bit same_receiver;
+                    status_slot_t distance;
+                    index = `TM20_ORDINAL_LANE.stage_head_q + STAGE_INDEX_WIDTH'(offset);
+                    entry = `TM20_ORDINAL_LANE.stage_metadata[index];
+                    distance = entry.slot - `TM20_ORDINAL_LANE.status_head_q;
+                    same_receiver = receiving && entry.slot == `TM20_ORDINAL_LANE.receiving_slot_q;
+                    if (offset < int'(`TM20_ORDINAL_LANE.closed_q)) begin
+                        live_generations_in_order &= int'(distance) < int'(`TM20_ORDINAL_LANE.status_count_q) &&
+                            !`TM20_ORDINAL_LANE.status_ready_q[entry.slot] && (!same_receiver || !entry.final_cell);
+                        if (offset != 0)
+                            live_generations_in_order &= previous_final ? previous_distance < distance :
+                                                                         previous_distance == distance;
+                        no_reused_stage_owner &= !`TM20_ORDINAL_LANE.owner_insert ||
+                            entry.slot != `TM20_ORDINAL_LANE.status_tail_q;
+                        positions_are_contiguous &= int'(entry.position) == expected_position &&
+                            (!follow_same_frame || entry.slot == owner_slot);
+                        receiving_suffix_is_exact &= same_receiver == (offset >= int'(`TM20_ORDINAL_LANE.closed_q) -
+                            int'(`TM20_ORDINAL_LANE.receiving_closed_q));
+                        outstanding_receiving += int'(same_receiver);
+                        expected_position = entry.final_cell ? 0 : int'(entry.position) + 1;
+                        owner_slot = entry.slot;
+                        follow_same_frame = !entry.final_cell;
+                        previous_distance = distance;
+                        previous_final = entry.final_cell;
+                    end
+                end
+                receiving_suffix_is_exact &= outstanding_receiving == int'(`TM20_ORDINAL_LANE.receiving_closed_q);
+                final_at_end_of_completed_frame = `TM20_ORDINAL_LANE.closed_q == 0 ||
+                    previous_final == (`TM20_ORDINAL_LANE.receiving_closed_q == 0);
+            end
+
+            always @(posedge clk) if (physical_write) begin
+                if (head.position == 0)
+                    first_address <= ram_write.address;
+                last_address <= ram_write.address;
+            end
+
+            always @(posedge clk) if (history && rst_n) begin
+                if (CHECK_GROUP == 122) begin
+                    // Receive suffix and physical count invariants (10/38),
+                    // plus the live slot's protection against new owners (60).
+                    assume (receiving_suffix_is_exact && int'(`TM20_ORDINAL_LANE.stage_used) <= RX_STAGING_CELLS);
+                    assume (live_generations_in_order && no_reused_stage_owner && final_at_end_of_completed_frame);
+                    assume (STAGE_INDEX_WIDTH'(`TM20_ORDINAL_LANE.stage_tail_q - `TM20_ORDINAL_LANE.stage_head_q) ==
+                        STAGE_INDEX_WIDTH'(`TM20_ORDINAL_LANE.closed_q));
+                    assume (!receiving || int'(`TM20_ORDINAL_LANE.position_q) ==
+                        (live_prefix_of_receiver ? int'(`TM20_ORDINAL_LANE.chain_q.assigned) : 0) +
+                         int'(`TM20_ORDINAL_LANE.receiving_closed_q));
+                    assume (!old_prefix || (receiving && live_prefix_of_receiver) ||
+                        (`TM20_ORDINAL_LANE.closed_q != 0 && head.slot == `TM20_ORDINAL_LANE.chain_q.slot));
+                    assume (int'(`TM20_ORDINAL_LANE.chain_q.assigned) <= FRAME_CELLS);
+                    a_staged_positions_follow_written_prefix: assert (positions_are_contiguous);
+                    a_accepted_write_matches_lane: assert (wrote == physical_write);
+                    a_noninitial_write_extends_its_old_physical_prefix: assert (!wrote || head.position == 0 ||
+                        (old_prefix && head.slot == `TM20_ORDINAL_LANE.chain_q.slot &&
+                         head.position == `TM20_ORDINAL_LANE.chain_q.assigned));
+                    a_open_prefix_keeps_actual_first_and_last_addresses: assert (!old_prefix ||
+                        {`TM20_ORDINAL_LANE.chain_q.head, `TM20_ORDINAL_LANE.chain_q.tail} == {first_address, last_address});
+                end
+                a_append_names_old_tail_and_accepted_address: assert (!wrote ||
+                    (selected[p] && dut.pooled.system.link_append.enable == (head.position != 0) &&
+                     (head.position == 0 ||
+                      {dut.pooled.system.link_append.predecessor, dut.pooled.system.link_append.successor} ==
+                      {last_address, ram_write.address})));
+                if (CHECK_GROUP == 124 && p == 0)
+                    c_two_writes_install_the_link: cover (wrote && head.final_cell && head.position == 1 &&
+                        dut.pooled.system.link_append.enable && dut.pooled.system.link_append.predecessor == last_address);
+            end
+            `undef TM20_ORDINAL_LANE
+        end
+    end
 
     if (CHECK_GROUP inside {9, 10, 12, 13, 14, 16, 18, 23, 38, 53, 60, 61, 62, 72, 73, 117, 118, 119}) begin : g_staging_ownership
         for (genvar p = 0; p < N_RX; p++) begin : g_lane

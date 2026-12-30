@@ -167,6 +167,39 @@
     "neighbor_group": "physical-publication-head-neighbor",
     "neighbor": "A 64-byte frame publishes its original accepted write address."
   },
+  "append-changes-predecessor": {
+    "group": "staged-chain-order-witness",
+    "path": "rtl/multi_egress/tm_ingress.sv",
+    "before": "enable: 1'b1, predecessor: link_predecessor[write_grant.ingress],",
+    "after": "enable: 1'b1, predecessor: link_predecessor[write_grant.ingress] ^ cell_id_t'(final_write[write_grant.ingress].metadata.length == 16'd65),",
+    "property": "a_append_names_old_tail_and_accepted_address",
+    "expected_step": 15,
+    "trigger": "The final two-cell write of a 65-byte packet appends from a different address than its previous accepted write.",
+    "neighbor_group": "staged-chain-order-neighbor",
+    "neighbor": "The same overlay installs the link from the first accepted 72-byte packet cell to its accepted final cell."
+  },
+  "rx-slot-changes-charged-queue": {
+    "group": "rx-held-credit-witness",
+    "path": "rtl/multi_egress/tm_ingress_lane.sv",
+    "before": "if (owner_insert) owner[status_tail_q] <= granted_owner;",
+    "after": "if (owner_insert) owner[status_tail_q] <= granted_owner;\n        if (owner_insert && head.metadata.length == 16'd60) owner[status_tail_q].qid <= granted_owner.qid ^ qid_t'(1);",
+    "property": "a_rx_held_credit_transition",
+    "expected_step": 7,
+    "trigger": "A 60-byte grant charges the queue in the reservation, while the newly live RX slot records a different queue.",
+    "neighbor_group": "rx-held-credit-neighbor",
+    "neighbor": "A 64-byte grant in the same overlay gives its charged queue one held cell in the new RX slot."
+  },
+  "binding-loses-one-cell-credit": {
+    "group": "tx-held-credit-witness",
+    "path": "rtl/multi_egress/tm_frame_slots.sv",
+    "before": "beat_count_t'((slot_capture[slot].metadata.length % 16'(BEAT_BYTES)) != 16'd0);",
+    "after": "beat_count_t'((slot_capture[slot].metadata.length % 16'(BEAT_BYTES)) != 16'd0) - beat_count_t'(slot_capture[slot].metadata.length == 16'd65 ? 8 : 0);",
+    "property": "a_tx_held_credit_transition",
+    "expected_step": 18,
+    "trigger": "A 65-byte binding records eight of its beats as already accepted and loses one live held cell.",
+    "neighbor_group": "tx-held-credit-neighbor",
+    "neighbor": "The 72-byte frame in the same overlay binds with both held cells intact."
+  },
   "mask-protected-demand": {
     "group": "admission-mask-arithmetic",
     "path": "rtl/multi_egress/tm_ingress_admission.sv",

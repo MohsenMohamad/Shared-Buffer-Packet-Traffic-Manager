@@ -106,6 +106,17 @@ PROPERTY_GROUP = {
     'physical-publication-head-neighbor': 119,
     'all-return-lanes-witness': 120,
     'zero-unreserved-write-witness': 121,
+    'staged-chain-order': 122,
+    'staged-chain-order-witness': 123,
+    'staged-chain-order-neighbor': 124,
+    'tx-held-credit-transfer': 125,
+    'rx-held-credit-transfer': 126,
+    'rx-held-credit-witness': 127,
+    'rx-held-credit-neighbor': 128,
+    'tx-held-credit-witness': 129,
+    'tx-held-credit-neighbor': 130,
+    'held-credit-port-routing': 131,
+    'full-tx-retirement-witness': 132,
 }
 TOP = 'ingress_production_formal'
 HARNESS = f'formal/multi_egress_ingress/{TOP}.sv'

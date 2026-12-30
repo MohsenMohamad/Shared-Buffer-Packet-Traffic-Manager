@@ -381,6 +381,108 @@
         end
     end
 
+    if (CHECK_GROUP inside {125, 129, 130}) begin : g_tx_held_credit
+        localparam int BEATS_PER_CELL = CELL_W / DATA_W;
+        wire qid_t queue_id = qid_t'(witness);
+        for (genvar p = 0; p < N_TX; p++) begin : g_lane
+            wire queue_binding_t active_frame = dut.pooled.system.active_owner[p];
+            wire queue_binding_t successor_frame = dut.pooled.system.next_owner[p];
+            wire queue_binding_t binding = dut.pooled.system.binding[p];
+            wire accepted = egress[p].valid && egress_ready[p];
+            wire tm_scheduler_pkg::slot_index_t old_bank = dut.pooled.system.active_index[p];
+            int successor_beats, packet_beats, beats_left, accepted_beats, active_credit, total, next_total;
+            assign successor_beats = int'(dut.pooled.system.scheduler.scheduler.g_egress[p].frames.beats[~old_bank]);
+            logic retires_cell, retires_frame;
+            always_comb begin
+                packet_beats = (int'(active_frame.metadata.length) + 7) / 8;
+                beats_left = int'(dut.pooled.system.remaining[p]);
+                accepted_beats = packet_beats - beats_left;
+                retires_frame = accepted && beats_left == 1;
+                retires_cell = accepted && (retires_frame || accepted_beats % BEATS_PER_CELL == BEATS_PER_CELL - 1);
+                active_credit = active_frame.present ? int'(active_frame.metadata.cells) - accepted_beats / BEATS_PER_CELL : 0;
+                total = (active_frame.qid == queue_id ? active_credit : 0) +
+                    (successor_frame.present && successor_frame.qid == queue_id ? int'(successor_frame.metadata.cells) : 0);
+                next_total = total + (binding.present && binding.qid == queue_id ? int'(binding.metadata.cells) : 0) -
+                    int'(dut.pooled.tx_present[p] && dut.pooled.tx_qid[p] == queue_id);
+            end
+            always @(posedge clk) if (history && rst_n) begin
+                // The ordered-slot proof (68) supplies the shape, progress
+                // and credit events once binding carries the published shape.
+                assume (!active_frame.present ||
+                    (legal_published_shape(int'(active_frame.metadata.length), active_frame.metadata.cells) &&
+                     beats_left inside {[1:packet_beats]}));
+                assume (!successor_frame.present || (active_frame.present &&
+                    legal_published_shape(int'(successor_frame.metadata.length), successor_frame.metadata.cells) &&
+                    successor_beats == (int'(successor_frame.metadata.length) + 7) / 8));
+                assume (!binding.present || (!successor_frame.present &&
+                    legal_published_shape(int'(binding.metadata.length), binding.metadata.cells)));
+                assume (dut.pooled.system.accept[p] == {accepted, retires_frame} &&
+                    dut.pooled.tx_present[p] == retires_cell && (!retires_cell || dut.pooled.tx_qid[p] == active_frame.qid));
+                assume (!accepted || (active_frame.present && active));
+                a_tx_cell_release_spends_existing_credit: assert (!retires_cell || active_credit > 0);
+                a_terminal_cell_spends_last_credit: assert (!retires_frame || active_credit == 1);
+                a_tx_held_credit_transition: assert (total == ($past(rst_n) ? $past(next_total) : 0));
+                if (CHECK_GROUP == 130 && p == 0)
+                    c_bound_two_cell_credit_is_intact: cover (active_frame.present &&
+                        active_frame.metadata.length == 72 && total == 2);
+            end
+        end
+    end
+
+    if (CHECK_GROUP == 132) begin : g_full_tx_retirement_witness
+        import tm_memory_tx_pkg::*;
+        localparam admission_policy_t WITNESS_POLICY = '{limit: cell_count_t'(N_CELL),
+            ecn_threshold: cell_count_t'(1), default: '0};
+        logic [1:0] startup = 0;
+        logic [5:0] sent;
+        logic [2:0] accepted_before_hold;
+        logic [DATA_SLOTS-1:0] occupied;
+        ingress_t source;
+        wire tx_capture_t capture = dut.pooled.system.capture;
+        wire capture_here = capture.enable && capture.egress == 0;
+        wire release_hold = (&occupied) && capture_here;
+
+        for (genvar slot = 0; slot < DATA_SLOTS; slot++) begin : g_slot
+            assign occupied[slot] = dut.pooled.system.controller.g_tx[0].slots.state[slot] != FREE;
+        end
+        for (genvar p = 1; p < N_RX; p++) begin : g_idle_source
+            always @(posedge clk) assume (ingress[p] == '0);
+        end
+        for (genvar q = 0; q < N_Q; q++) begin : g_queue
+            always @(posedge clk) assume (policy[q] == WITNESS_POLICY);
+        end
+        always_comb begin
+            source = '0;
+            if (active && sent < 41) begin
+                source.valid = 1;
+                source.metadata.length = sent < 17 ? 16'd129 : 16'd192;
+                source.beat.last = sent == 16 || sent == 40;
+                source.beat.keep = sent == 16 ? 8'h01 : 8'hff;
+            end
+        end
+        always @(posedge clk or negedge rst_n) begin
+            if (!rst_n) begin
+                sent <= '0;
+                accepted_before_hold <= '0;
+            end else begin
+                if (source.valid && ingress_ready[0])
+                    sent <= sent + 1'b1;
+                if (egress[0].valid && egress_ready[0] && accepted_before_hold < 7)
+                    accepted_before_hold <= accepted_before_hold + 1'b1;
+            end
+        end
+        always @(posedge clk) begin
+            if (startup != 2)
+                startup <= startup + 1'b1;
+            assume (rst_n == (startup == 2));
+            assume (run_enable == rst_n && !dynamic_policy && ingress[0] == source);
+            assume (egress_ready == N_TX'(accepted_before_hold < 7 || release_hold));
+            if (history && active)
+                c_full_tx_due_capture_and_old_cell_retirement: cover ((&occupied) && capture_here &&
+                    dut.pooled.tx_present[0] && egress[0].valid && egress_ready[0]);
+        end
+    end
+
     if (CHECK_GROUP == 49) begin : g_tx_frame_ownership
         for (genvar p = 0; p < N_TX; p++) begin : g_lane
             queue_binding_t expected_active, expected_successor;

@@ -248,6 +248,10 @@ def exclusion(point, parameters):
                 "(grant_desc[(32'h3 * prior)[2:0]+:3] != grant_desc[(32'h3 * lane)[2:0]+:3])==0) => 0"):
             return ('Small descriptor composition in run 52768099201 proves distinct committed old-free ranks '
                     'and the physical event map matches those ranks to the actual grants.')
+        if (line, point.get('n')) == ('237', '58') and observation == (
+                f"(cleanup_done==1 && (cleanup_released != {capacity.bit_length()}'h0)==0) => 0"):
+            return ('The reservation-record proof in run 52770404908 matches terminal cleanup to the '
+                    'positive original held reservation at both latencies in both profiles.')
     reserved_bound = ports * (max_frame_cells + 4)
     credit_proofs = ('run 52454937103' if capacity == 16 else 'runs 52454937103 and 52499848566')
     field = RESERVED_FREE_FIELDS.get((point['f'], line, point.get('h')))

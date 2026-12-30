@@ -868,6 +868,22 @@ jobs:
             resource_handoffs
             exit "$result"
           fi
+          resource_ownership() {
+            for ownership_group in staged-chain-order rx-held-credit-transfer tx-held-credit-transfer held-credit-port-routing; do
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group $ownership_group --formal prove --formal-depth 5 --timeout 180" || result=1
+            done
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group full-tx-retirement-witness --formal cover --formal-depth 64 --timeout 180" || result=1
+            if [[ "$profile" == small ]]; then
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group staged-chain-order-witness --formal bmc --formal-depth 20 --formal-mutation append-changes-predecessor --timeout 180" || result=1
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group rx-held-credit-witness --formal bmc --formal-depth 21 --formal-mutation rx-slot-changes-charged-queue --timeout 180" || result=1
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group tx-held-credit-witness --formal bmc --formal-depth 21 --formal-mutation binding-loses-one-cell-credit --timeout 180" || result=1
+            fi
+          }
+          if [[ "$INGRESS_FORMAL_FOCUS" == resource-ownership ]]; then
+            test "$group" = credit
+            resource_ownership
+            exit "$result"
+          fi
           admission_masks() {
             mask_options="$options --formal-depth 3 --timeout 180"
             for mask_group in admission-mask-arithmetic admission-mask-fixed admission-mask-resolution; do
@@ -953,6 +969,7 @@ jobs:
           if [[ "$group" == credit ]]; then
             reserved_credit
             resource_handoffs
+            resource_ownership
           fi
           if [[ "$group" == tx ]]; then
             for tx_group in tx-due-route tx-read-service; do

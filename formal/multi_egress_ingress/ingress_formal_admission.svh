@@ -182,8 +182,10 @@
             c_desc_abort_turnover: cover (seen_release && abort_release);
         end
     end
-    if (CHECK_GROUP inside {61, 62, 69, 70, 72, 73, 100, 101, 103, 104, 111, 112, 118, 119}) begin : g_publication_identity_witness
-        localparam bit NEIGHBOR = CHECK_GROUP inside {62, 70, 73, 101, 104, 112, 119};
+    if (CHECK_GROUP inside {61, 62, 69, 70, 72, 73, 100, 101, 103, 104, 111, 112, 118, 119,
+                            123, 124, 127, 128, 129, 130}) begin : g_publication_identity_witness
+        localparam bit NEIGHBOR = CHECK_GROUP inside {62, 70, 73, 101, 104, 112, 119, 124, 128, 130};
+        localparam bit TWO_CELLS = CHECK_GROUP inside {123, 124, 129, 130};
         localparam admission_policy_t STATIC_POLICY = '{limit: cell_count_t'(N_CELL),
             ecn_threshold: cell_count_t'(1), default: '0};
         logic [1:0] startup = 0;
@@ -191,11 +193,11 @@
         ingress_t source;
         always_comb begin
             source = '0;
-            if (active && sent < 8) begin
+            if (active && sent < (TWO_CELLS ? 9 : 8)) begin
                 source.valid = 1;
-                source.metadata.length = NEIGHBOR ? 16'd64 : 16'd60;
-                source.beat.last = sent == 7;
-                source.beat.keep = (sent == 7 && !NEIGHBOR) ? 8'h0f : 8'hff;
+                source.metadata.length = TWO_CELLS ? (NEIGHBOR ? 16'd72 : 16'd65) : (NEIGHBOR ? 16'd64 : 16'd60);
+                source.beat.last = sent == (TWO_CELLS ? 8 : 7);
+                source.beat.keep = source.beat.last && !NEIGHBOR ? (TWO_CELLS ? 8'h01 : 8'h0f) : 8'hff;
             end
         end
         always @(posedge clk) begin
@@ -203,6 +205,8 @@
                 startup <= startup + 1'b1;
             assume (rst_n == (startup == 2));
             assume (run_enable == rst_n && !dynamic_policy && ingress[0] == source && witness == 0);
+            if (CHECK_GROUP inside {127, 128})
+                assume (link_witness == 0);
         end
         always @(posedge clk or negedge rst_n) begin
             if (!rst_n)
@@ -634,6 +638,46 @@
             else if ($past(legal_pre_edge))
                 a_descriptor_population_is_preserved: assert (population == int'(old_count) &&
                     int'(old_count) == $past(ready ? wide_next : population));
+        end
+    end
+
+    if (CHECK_GROUP inside {126, 127, 128}) begin : g_rx_held_credit
+        wire qid_t queue_id = qid_t'(link_witness);
+        wire status_slot_t slot = status_slot_t'(witness);
+        for (genvar p = 0; p < N_RX; p++) begin : g_lane
+            `define TM20_RX_HELD_LANE dut.rx.g_ingress[p].lane
+            wire status_slot_t distance = slot - `TM20_RX_HELD_LANE.status_head_q;
+            wire live = int'(distance) < int'(`TM20_RX_HELD_LANE.status_count_q) &&
+                !`TM20_RX_HELD_LANE.status_ready_q[slot];
+            wire install = `TM20_RX_HELD_LANE.owner_insert && `TM20_RX_HELD_LANE.status_tail_q == slot;
+            wire publishes = publication.present && publication.metadata.source == rx_id_t'(p) &&
+                dut.rx.publication_slot_q == slot;
+            wire cleanup_done = `TM20_RX_HELD_LANE.cleanup_done && `TM20_RX_HELD_LANE.cleanup_q.slot == slot;
+            wire receive_owner_t grant_owner = `TM20_RX_HELD_LANE.granted_owner;
+            wire receive_owner_t owner = `TM20_RX_HELD_LANE.owner[slot];
+            int credit, next_credit;
+            assign credit = live && owner.qid == queue_id ? int'(owner.cells) : 0;
+            assign next_credit = credit + (install && grant_owner.qid == queue_id ? int'(grant_owner.cells) : 0) -
+                (publishes && publication.qid == queue_id ? int'(publication.metadata.cells) : 0) -
+                (cleanup_done && dut.cleanup_qid == queue_id ? int'(dut.cleanup_released) : 0);
+
+            always @(posedge clk) if (history && rst_n) begin
+                if (CHECK_GROUP == 126) begin
+                    // Groups 60/102 preserve the live slot until its atomic
+                    // transfer. Group 110 checks both transferred fields.
+                    assume (!(install && live) && !(publishes && cleanup_done));
+                    assume (!publishes || (live &&
+                        {publication.qid, publication.metadata.cells} == {owner.qid, owner.cells}));
+                    assume (!cleanup_done || (live &&
+                        {dut.cleanup_qid, dut.cleanup_released} == {owner.qid, owner.cells}));
+                    if ($past(rst_n))
+                        assume (live == $past((live || install) && !(publishes || cleanup_done)));
+                end
+                a_rx_held_credit_transition: assert (credit == ($past(rst_n) ? $past(next_credit) : 0));
+                if (CHECK_GROUP == 128 && p == 0)
+                    c_rx_keeps_granted_credit: cover (live && credit == 1 && owner.qid == queue_id);
+            end
+            `undef TM20_RX_HELD_LANE
         end
     end
 

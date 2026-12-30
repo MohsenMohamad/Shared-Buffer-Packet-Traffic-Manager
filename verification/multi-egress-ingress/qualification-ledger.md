@@ -31,7 +31,7 @@ Reviewed prompt SHA-256 `ead91cd9af43a3242ef525c4c3e5ca3eb5fb8cca5b7c686cec060b6
 | 10. Deferred finish at assigned count 0, 1, or 2+ | Demonstrably inapplicable | Legal deadline-bounded deferral remains in TM18. For this pinned candidate, all four `cleanup-release` inductions prove immediate terminal completion and lookup on every nonterminal grant. The same immediate and physical-count properties exclude the baseline `cleanup 0,0,1,1` row, which requires a grant with no return or completion. Raw D/C denominators remain frozen. [Cleanup contract](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/blob/93aa7e8262b7733addc23b9d9189385547d41115/docs/spec/ingress.md#abort-traversal) |
 | 10. Cancellation of an old prefix grant on its mark edge | Demonstrably inapplicable | The contract permits cancellation before the offer. `write-offer-choice` proved that every grant offers in both profiles and latencies. The exact six primary and four small D/C identities retain raw denominators. TM18 exercises cancellation and the production mark-edge write remains covered separately. [Unbounded proof](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52065516820) |
 | 10. Prefix/credit, capture/stage, abort, publication/ECN, disposition/reuse, links, due slots, physical return and reset production crosses | Passed for the frozen registered categories | The checked SV union passed all 12 configurations with zero applicable D/R/C misses. The small covered structural capacities count separately from production observations. The evidence index retains raw denominators and exact missing identities. [Primary acceptance](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52138911989) [Small acceptance](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52144239893) |
-| 11. Exact native line/branch/expr and directional points on checked production | Open | Each primary latency has 294 unexplained points and each small latency has 98. The audited union retains every prior hit and all raw points. [Native baseline merge](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52295254101) [Native control witnesses](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52553464167) |
+| 11. Exact native line/branch/expr and directional points on checked production | Open | Each primary latency has 293 unexplained points and each small latency has 97. The audited union retains every prior hit and all raw points. [Native baseline merge](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52295254101) [Native control witnesses](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52553464167) |
 | 11. Reachable control transitions, exact justified exclusions, zero unexplained | Open | The protected-minimum reduction bound is candidate-pinned and reviewed at exact points. Remaining expression/transition claims need applicable checked stimulus or a proved exclusion at the exact hierarchy and direction. |
 | 12. Frozen positive, negative and detector-removal fixtures | Passed | 185 TM18 detector fixture executions. [Preparation execution](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/blob/e30daf5c9693562bfa8d7cad13126c9993b4ed8c/dv/ingress_preparation/execution.md) |
 | 12. Production mutations, controls, intended first detector, legal neighbor and survivor disposition | Passed for all 35 scoped mechanisms | Thirty-two simulation mutants and eleven formal mutants passed, including one production lane mutant at the frozen sealed component boundary. The mechanism rows below distinguish exact demonstrated faults from prospective stimuli. [Mutation artifacts](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/51050590165) |
@@ -724,14 +724,17 @@ population and old-owner validity.
 
 | Profile at either latency | Adjusted lines | Adjusted branches | Adjusted expressions | Adjusted rising | Adjusted falling | Unexplained |
 | --- | --- | --- | --- | --- | --- | --- |
-| Primary | 114/114 | 395/395 | 1,474/1,508 | 21,605/21,729 | 21,568/21,704 | 294 |
-| Small | 76/76 | 243/243 | 710/730 | 10,689/10,725 | 10,673/10,715 | 98 |
+| Primary | 114/114 | 395/395 | 1,474/1,507 | 21,605/21,729 | 21,568/21,704 | 293 |
+| Small | 76/76 | 243/243 | 710/729 | 10,689/10,725 | 10,673/10,715 | 97 |
 
 The small ownership proof justifies exactly two additional expressions at
 lines 217 and 220. The old advertised count matches the bitmap, so each
-committed rank is valid and distinct. The small remainder per latency is
-20 expressions, 36 rising and 42 falling directions. The corresponding
-primary expressions remain unresolved. [Small ownership proof](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52768099201)
+committed rank is valid and distinct. The reservation-record proof also
+excludes the exact zero terminal cleanup release expression for both
+profiles. The small remainder per latency is 19 expressions, 36 rising
+and 42 falling directions. The primary rank expressions remain open.
+[Small ownership proof](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52768099201)
+[Cleanup reservation proof](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52770404908)
 
 The current maps count 100 primary and 54 small stage toggle directions
 per latency across the closed, receiving, aborted and stage-room fields.
@@ -869,3 +872,62 @@ lane with a same-edge admission at step 39 in small L1, and an accepted
 old-free RAM write with `U=0` and existing reserved credit at step 55.
 These covers use deterministic legal inputs. The safety cuts keep legal
 arrivals, resets, scheduling choices and sink stalls arbitrary.
+
+The hosted resource handoffs passed in all four configurations, including
+all three small mutations and controls. All return lanes and same-edge
+admission reached steps 41 and 42 in primary L1/L2 and 39 and 40 in
+small L1/L2. The old-free credited write with `U=0` reached step 55
+in both small latencies.
+[Resource proofs and covers](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52770404908)
+
+## Ordered physical appends and live held credit
+
+The staged-ordinal proof ties every live closed entry to either the
+materialized prefix count or the next position in its frame. A chain
+keeps its actual first and last accepted addresses. A noninitial write
+appends from that last address to the accepted write address. Initial
+small L1 induction traces admitted an open, nonreceiving chain with no
+staged successor, then two supposed generations sharing one live status
+slot. The depth-five base completed in both trials. The corrected cut
+uses the established physical-position and receive-suffix predicates
+(groups 38 and 10) and group 60's protection of an occupied slot. The
+new local proof passed. Its 65-byte predecessor mutation fails at step
+15, and the 72-byte same-overlay neighbor reaches the legal append at
+step 15. This proves how a link is installed. A later TX or cleanup
+lookup still needs proof that it names the same live physical generation.
+
+The live held-credit cuts track one arbitrary RX status slot and queue,
+and one arbitrary TX queue across active and successor roles. RX and
+cleanup carry the full original reservation until publication or
+terminal cleanup. TX credit is published cell count less previously
+accepted complete cells. On promotion the successor retains its full
+credit. An actual TX return debits the old active owner's queue once.
+The RX cut uses groups 60, 102 and 110. The TX cut uses the ordered-slot
+proof and its legal binding shape, including the successor's full beat
+count before promotion. The packed RX sum timed out at 55 seconds in
+small L1. The arbitrary-slot cut passed. The initial TX induction
+allowed a successor with an arbitrary stored beat count. The corrected
+cut uses group 68's checked successor count and passes. The RX
+wrong-queue mutation fails at step 7 and the TX binding with one lost
+cell fails at step 18. Both clean and legal neighbor controls passed.
+
+The small credit composition uses the existing FP-QUEUE proof, with
+freshness discharged by FP-DESC. Each publication adds its positive
+reservation to the old queue stock. The certified old dequeue transfers
+the same queue and cell count to TX. For any queue, define its logical
+held amount as the sum of live RX/cleanup slots, queued reservations,
+and active/successor credits. The RX-to-queue and queue-to-TX terms
+cancel. Every actual removal debits its own old live reservation, so
+the merged release on a queue fits that old logical stock. The ordered
+admission supply proof bounds total reservations by old `U`. From reset
+where logical held amounts and `H` are zero and `U=N_CELL`, the proved
+integer port updates preserve `H` equal to each logical amount and
+`U + sum(H) = N_CELL`. The new live-credit cuts and exact accounting
+port checks passed locally. The hosted confirmation covers both small
+latencies. Primary still requires the same queue applicability proof.
+
+The focused full-slot witness leaves seven accepted beats of a 129-byte
+frame, then binds a 192-byte successor and holds the oldest buffered
+cell. It releases the sink on the sixth slot's due capture. The cover
+observes six old occupied slots, the due capture and physical retirement
+on that edge. Small L1 reached step 53 locally.

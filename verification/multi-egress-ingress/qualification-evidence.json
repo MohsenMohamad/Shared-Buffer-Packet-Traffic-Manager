@@ -11404,26 +11404,26 @@
     }
   },
   "native_current": {
-    "primary_unexplained_per_latency": 294,
-    "small_unexplained_per_latency": 98,
+    "primary_unexplained_per_latency": 293,
+    "small_unexplained_per_latency": 97,
     "expression": {
       "primary": [
         1474,
-        1508
+        1507
       ],
       "small": [
         710,
-        730
+        729
       ]
     },
     "unresolved_by_kind": {
       "primary": {
-        "expression": 34,
+        "expression": 33,
         "rising": 124,
         "falling": 136
       },
       "small": {
-        "expression": 20,
+        "expression": 19,
         "rising": 36,
         "falling": 42
       }
@@ -11436,6 +11436,72 @@
       "primary": 160,
       "small": 20
     }
+  },
+  "native_positive_cleanup_review": {
+    "configuration": {
+      "primary-l1": {
+        "artifact": 18158812039,
+        "point_map_sha256": "ac31d0a5d5fc0d3c6d3480079211f849264db69c90c6fc943c148ded51fb07b8",
+        "ranked_remaining_sha256": "49fcb830462a949ec7cc320324af7288081aec4b3306a29918be5f37adb854c6",
+        "exact_exclusion": {
+          "f": "rtl/multi_egress/tm_ingress.sv",
+          "l": "237",
+          "n": "58",
+          "t": "expr",
+          "page": "v_expr/tm_ingress__P0",
+          "o": "(cleanup_done==1 && (cleanup_released != 11'h0)==0) => 0",
+          "h": "ingress_candidate_top.dut.datapath.rx",
+          "reason": "The reservation-record proof in run 52770404908 matches terminal cleanup to the positive original held reservation at both latencies in both profiles."
+        }
+      },
+      "primary-l2": {
+        "artifact": 18158682668,
+        "point_map_sha256": "a1ba3d6f8dc9799cde7148899a7631ef7cb3d55b8d92852338efd12d36b4cfd8",
+        "ranked_remaining_sha256": "49fcb830462a949ec7cc320324af7288081aec4b3306a29918be5f37adb854c6",
+        "exact_exclusion": {
+          "f": "rtl/multi_egress/tm_ingress.sv",
+          "l": "237",
+          "n": "58",
+          "t": "expr",
+          "page": "v_expr/tm_ingress__P0_M2",
+          "o": "(cleanup_done==1 && (cleanup_released != 11'h0)==0) => 0",
+          "h": "ingress_candidate_top.dut.datapath.rx",
+          "reason": "The reservation-record proof in run 52770404908 matches terminal cleanup to the positive original held reservation at both latencies in both profiles."
+        }
+      },
+      "small-l1": {
+        "artifact": 18157048896,
+        "point_map_sha256": "61f2e5f6bac0d31b3bc0120b3d07baa1f81777fe356efcada1bd5c45bacd7c88",
+        "ranked_remaining_sha256": "8128ec637bffab3e1aa50358c347b8ad9284341d46aa7a018fa99f8e17d0d3cd",
+        "exact_exclusion": {
+          "f": "rtl/multi_egress/tm_ingress.sv",
+          "l": "237",
+          "n": "58",
+          "t": "expr",
+          "page": "v_expr/tm_ingress__P1",
+          "o": "(cleanup_done==1 && (cleanup_released != 5'h0)==0) => 0",
+          "h": "ingress_candidate_top.dut.datapath.rx",
+          "reason": "The reservation-record proof in run 52770404908 matches terminal cleanup to the positive original held reservation at both latencies in both profiles."
+        }
+      },
+      "small-l2": {
+        "artifact": 18159190508,
+        "point_map_sha256": "3866a99e115bb3fb1d748ca35dbec99cf782a1abccf9274a37d9e79f5677bb71",
+        "ranked_remaining_sha256": "8128ec637bffab3e1aa50358c347b8ad9284341d46aa7a018fa99f8e17d0d3cd",
+        "exact_exclusion": {
+          "f": "rtl/multi_egress/tm_ingress.sv",
+          "l": "237",
+          "n": "58",
+          "t": "expr",
+          "page": "v_expr/tm_ingress__P1_M2",
+          "o": "(cleanup_done==1 && (cleanup_released != 5'h0)==0) => 0",
+          "h": "ingress_candidate_top.dut.datapath.rx",
+          "reason": "The reservation-record proof in run 52770404908 matches terminal cleanup to the positive original held reservation at both latencies in both profiles."
+        }
+      }
+    },
+    "proof_run": 52770404908,
+    "scope": "Excludes only terminal cleanup with zero original reservation. The union and directional hit counts are unchanged."
   },
   "native_small_descriptor_review": {
     "configuration": {
@@ -13047,5 +13113,102 @@
     "neighbor_reuse_step": 14,
     "scope": "Small-profile mutually inductive descriptor ownership and integer bitmap population. Actual old RX owner proves publication freshness without importing same-edge queue outcomes. The certified queue FIFO, RX and TX transitions and old capacity bound discharge distinct old-owned terminal returns and preserve exclusivity and exact counts. Primary queue proof and physical cell generations have their own obligations.",
     "reproduction": "gh workflow run toolchain.yml --ref dv/multi-egress-ingress-qualification -f ci_tier=ingress-formal -f ingress_observation_run=descriptor-ownership-small"
+  },
+  "resource_handoffs": {
+    "run": 52770404908,
+    "dv_revision": "2b74c0f0797f53bad381351dc52693e85605484f",
+    "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+    "effective_tree": "5e11bfdb3692db4705690c23fd32b19440cf51d6",
+    "configuration": {
+      "primary-1": {
+        "artifact": 18248468717,
+        "sha256": "af2d42858d6d67c88dc78e8b55f824ac7b7c91eddfc80e5c7f4224240df09756",
+        "executions": [
+          "tm20-2c0731ee7c18",
+          "tm20-41b8bbd4b003",
+          "tm20-4ef2e0ca424a",
+          "tm20-6e44bc1c0602",
+          "tm20-bb0b7ad3ebe2"
+        ],
+        "case_count": 5,
+        "covers": {
+          "c_admission_with_every_return": 41,
+          "c_every_return_lane_accepts_together": 41
+        }
+      },
+      "primary-2": {
+        "artifact": 18249676742,
+        "sha256": "7a4faee07085390a8b07660016e719649460d178813e2f76640a514a46c1ab90",
+        "executions": [
+          "tm20-3df32af4f878",
+          "tm20-4bd7a187bc20",
+          "tm20-8de147f55744",
+          "tm20-d2d21674be4b",
+          "tm20-da584ba798cd"
+        ],
+        "case_count": 5,
+        "covers": {
+          "c_admission_with_every_return": 42,
+          "c_every_return_lane_accepts_together": 42
+        }
+      },
+      "small-1": {
+        "artifact": 18249466271,
+        "sha256": "3733072d492c16c24cf5623d42b8690b52c089ea12ca4f16fa055a22955bba0c",
+        "executions": [
+          "tm20-12858b3d632a",
+          "tm20-4281f48c9186",
+          "tm20-6c0721a09c36",
+          "tm20-7c7258ffeabf",
+          "tm20-7f6b84d9440f",
+          "tm20-990b170c0eb8",
+          "tm20-b865a32044eb",
+          "tm20-c032076cfd5c",
+          "tm20-f9292755214b"
+        ],
+        "case_count": 18,
+        "covers": {
+          "c_publication_delivers_reserved_queue_and_cells": 15,
+          "c_legal_one_cell_credit_release": 11,
+          "c_credited_write_with_u_zero": 55,
+          "c_admission_with_every_return": 39,
+          "c_every_return_lane_accepts_together": 39,
+          "c_legal_publication_keeps_written_head": 15
+        }
+      },
+      "small-2": {
+        "artifact": 18248482940,
+        "sha256": "071b35925e93f4e047a1e8a489345c7593169e9e8035b817d867db566b8934f0",
+        "executions": [
+          "tm20-0e088f6be647",
+          "tm20-11b0191ce2c1",
+          "tm20-18a0f6cb3e28",
+          "tm20-25633efe0e12",
+          "tm20-596b856b0d68",
+          "tm20-681fb3cad1ad",
+          "tm20-723723079e92",
+          "tm20-9e89303643be",
+          "tm20-c4802adc2373"
+        ],
+        "case_count": 18,
+        "covers": {
+          "c_legal_publication_keeps_written_head": 15,
+          "c_admission_with_every_return": 40,
+          "c_every_return_lane_accepts_together": 40,
+          "c_credited_write_with_u_zero": 55,
+          "c_publication_delivers_reserved_queue_and_cells": 15,
+          "c_legal_one_cell_credit_release": 11
+        }
+      }
+    },
+    "induction_depth": 5,
+    "engine": "smtbmc bitwuzla",
+    "mutant_steps": {
+      "publication-changes-reservation-queue": 15,
+      "forget-one-held-credit-release": 12,
+      "publication-changes-written-head": 15
+    },
+    "scope": "All four profiles/latencies pass RX reservation record, guarded integer accounting, guarded physical staged acceptance, and publication head transfer. Formal cover reaches all physical returns with new admission in four pairs and U=0 credited write in both small pairs. Global old physical cell ownership and release legality still need composition.",
+    "reproduction": "gh workflow run toolchain.yml --ref dv/multi-egress-ingress-qualification -f ci_tier=ingress-formal -f ingress_observation_run=resource-handoffs"
   }
 }
