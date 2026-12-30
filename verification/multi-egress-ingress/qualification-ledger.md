@@ -749,3 +749,27 @@ and that every return consumes a distinct old owner. The per-slot RX,
 queue, scheduler and pool guarantees must be applied from a shared reset
 base and an already healthy prefix. Same-edge freshness or return
 distinctness cannot be supplied as external assumptions.
+
+The RX handoff partition tracks an independent symbolic descriptor and
+status slot. A live unready slot owns the descriptor either in RX or in
+its pending cleanup context. Registered publication transfers ownership
+out of that exact slot. Cleanup clears ownership only on terminal return.
+An abort can use the old RX owner or its same-edge grant. An emitted or
+retained ready disposition does not own a descriptor.
+
+The composition uses the previously proved group 60 slot, mark, cleanup,
+publication and collision predicates with identical traffic, reset and
+scheduling. An initial uncoupled depth-five small L1 Bitwuzla attempt
+passed its base check and ended UNKNOWN after 10 seconds. Its step-four
+induction state retired a cleanup and published the same live status
+slot. Group 60 excludes that collision and independently checks every
+predicate now exported to the transfer proof. With these lemmas applied,
+the new descriptor-membership recurrences passed local induction. The
+60-byte wrong-slot mutation was detected at step 15. The clean case and
+64-byte same-slot neighbor passed, with the neighbor cover at step 15.
+
+| Dependency | Established fact and remaining connection |
+| --- | --- |
+| RX to old queue | The symbolic RX role ends at the registered slot's physical publication. At a step with healthy old ownership, the publishing descriptor must be absent from every old queue. Prove that joint preservation from reset before applying the existing queue guarantee at the current edge. |
+| Old queue to TX | The small queue proof supplies each old head, route and full metadata under fresh publication. The physical map supplies the same-edge queue pop and binding. The TX frame-role and terminal checks need that binding history, including the published length/cell shape. |
+| Returns to pool | The RX proof supplies old cleanup ownership and the TX proof supplies old active-frame identity. Global exclusivity must show that these terminal events return distinct old-owned IDs. That discharges the bitmap/population step and rules out same-edge reallocation of those IDs. |

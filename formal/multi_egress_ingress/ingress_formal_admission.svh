@@ -182,8 +182,8 @@
             c_desc_abort_turnover: cover (seen_release && abort_release);
         end
     end
-    if (CHECK_GROUP inside {61, 62, 69, 70, 72, 73, 100, 101}) begin : g_publication_identity_witness
-        localparam bit NEIGHBOR = CHECK_GROUP inside {62, 70, 73, 101};
+    if (CHECK_GROUP inside {61, 62, 69, 70, 72, 73, 100, 101, 103, 104}) begin : g_publication_identity_witness
+        localparam bit NEIGHBOR = CHECK_GROUP inside {62, 70, 73, 101, 104};
         localparam admission_policy_t STATIC_POLICY = '{limit: cell_count_t'(N_CELL),
             ecn_threshold: cell_count_t'(1), default: '0};
         logic [1:0] startup = 0;
@@ -292,7 +292,7 @@
         end
     end
 
-    if (CHECK_GROUP inside {60, 61, 62}) begin : g_ingress_descriptor_handoff
+    if (CHECK_GROUP inside {60, 61, 62, 102, 103, 104}) begin : g_ingress_descriptor_handoff
         localparam int SLOT_WIDTH = $clog2(RX_DISPOSITION_DEPTH);
         wire [SLOT_WIDTH-1:0] slot = SLOT_WIDTH'(witness);
         for (genvar p = 0; p < N_RX; p++) begin : g_lane
@@ -312,6 +312,16 @@
                 dut.rx.publication_q.metadata.source == rx_id_t'(p) && dut.rx.publication_slot_q == slot;
             logic tracked_live, tracked_abort, retired;
             desc_id_t descriptor;
+            wire slot_matches_owner = tracked_live == physical_live &&
+                (!tracked_live || `TM20_OWNER_LANE.owner[slot].desc == descriptor);
+            wire cleanup_matches_owner = tracked_abort == cleanup_live &&
+                (!cleanup_live || (tracked_live && `TM20_OWNER_LANE.cleanup_q.owner.desc == descriptor));
+            wire mark_matches_owner = !marked || insert ||
+                (tracked_live && !tracked_abort && abort_desc[p] == descriptor);
+            wire publication_matches_owner = !publication_pending ||
+                (tracked_live && !tracked_abort && dut.rx.publication_q.desc == descriptor);
+            wire completion_matches_owner = !cleanup_finished || dut.cleanup_desc == descriptor;
+            wire distinct_slot_transfers = !(insert && tracked_live) && !(published && cleanup_finished);
 
             always @(posedge clk or negedge rst_n) begin
                 if (!rst_n) begin
@@ -335,7 +345,7 @@
                 end
             end
 
-            always @(posedge clk) if (history && rst_n) begin
+            always @(posedge clk) if (history && rst_n && CHECK_GROUP != 102) begin
                 a_status_count_in_range: assert (int'(`TM20_OWNER_LANE.status_count_q) <= RX_DISPOSITION_DEPTH);
                 a_status_count_locates_tail: assert (
                     SLOT_WIDTH'(`TM20_OWNER_LANE.status_tail_q - `TM20_OWNER_LANE.status_head_q) ==
@@ -344,24 +354,58 @@
                 a_live_status_descriptor: assert (!tracked_live || `TM20_OWNER_LANE.owner[slot].desc == descriptor);
                 a_cleanup_holds_receive_boundary: assert (!pending[p] || !`TM20_OWNER_LANE.receiving_live);
                 a_cleanup_no_replacement_mark: assert (!(pending[p] && mark[p]));
-                a_abort_holds_live_status_owner: assert (tracked_abort == cleanup_live &&
-                    (!cleanup_live || (tracked_live && `TM20_OWNER_LANE.cleanup_q.owner.desc == descriptor)));
-                a_mark_transfers_current_owner: assert (!marked || insert ||
-                    (tracked_live && !tracked_abort && abort_desc[p] == descriptor));
+                a_abort_holds_live_status_owner: assert (cleanup_matches_owner);
+                a_mark_transfers_current_owner: assert (mark_matches_owner);
                 a_receive_or_stage_uses_unready_owner: assert (!(receiving_live || staged_write) ||
                     (tracked_live && !tracked_abort));
-                a_publication_transfers_old_owner: assert (!publication_pending ||
-                    (tracked_live && !tracked_abort && dut.rx.publication_q.desc == descriptor));
-                a_cleanup_returns_old_owner: assert (!cleanup_finished || dut.cleanup_desc == descriptor);
-                a_no_owner_slot_collision: assert (!(insert && tracked_live) &&
-                    !(published && cleanup_finished));
+                a_publication_transfers_old_owner: assert (publication_matches_owner);
+                a_cleanup_returns_old_owner: assert (completion_matches_owner);
+                a_no_owner_slot_collision: assert (distinct_slot_transfers);
                 if (CHECK_GROUP == 60) begin
                     c_status_slot_reuse: cover (retired && insert);
                     c_same_grant_abort: cover (insert && marked);
                     c_cleanup_release: cover (cleanup_finished);
                 end
-                if (CHECK_GROUP == 60 || p == 0)
+                if (CHECK_GROUP == 60 || (CHECK_GROUP inside {61, 62} && p == 0))
                     c_publication_handoff: cover (published);
+            end
+
+            if (CHECK_GROUP inside {102, 103, 104}) begin : g_owner_transfer
+                wire actual_publication = publication.present && publication.metadata.source == rx_id_t'(p) &&
+                    dut.rx.publication_slot_q == slot;
+                always @(posedge clk) if (history && rst_n) begin
+                    a_queue_publication_clears_its_live_rx_slot: assert (published == actual_publication);
+                    if (CHECK_GROUP == 104 && p == 0)
+                        c_same_slot_publication: cover (actual_publication && published && publication.metadata.length == 64);
+                end
+
+                if (CHECK_GROUP == 102) begin : g_symbolic_descriptor
+                    wire desc_id_t tracked_id = desc_id_t'(link_witness);
+                    wire slot_has_id = `TM20_OWNER_LANE.owner[slot].desc == tracked_id;
+                    wire rx_owner = physical_live && !cleanup_live && slot_has_id;
+                    wire cleanup_owner = cleanup_live && `TM20_OWNER_LANE.cleanup_q.owner.desc == tracked_id;
+                    wire installed = insert && `TM20_OWNER_LANE.granted_owner.desc == tracked_id;
+                    wire aborts = marked && abort_desc[p] == tracked_id;
+                    wire queues = actual_publication && publication.desc == tracked_id;
+                    wire returns = cleanup_finished && dut.cleanup_desc == tracked_id;
+
+                    always @(posedge clk) if (history && rst_n) begin
+                        // Group 60 proves these per-slot facts for the same
+                        // traffic and scheduling, before composing the roles.
+                        assume (slot_matches_owner && cleanup_matches_owner && mark_matches_owner &&
+                            publication_matches_owner && completion_matches_owner && distinct_slot_transfers);
+                        a_mark_uses_old_or_new_rx_descriptor: assert (!aborts || rx_owner || installed);
+                        a_publication_uses_old_rx_descriptor: assert (!queues || rx_owner);
+                        a_return_uses_old_cleanup_descriptor: assert (!returns || cleanup_owner);
+                        if ($past(rst_n)) begin
+                            a_rx_transfer_preserves_descriptor_membership: assert (
+                                rx_owner == $past((rx_owner || installed) && !(aborts || queues)));
+                            a_cleanup_transfer_preserves_descriptor_membership: assert (
+                                cleanup_owner == $past((cleanup_owner || aborts) && !returns));
+                        end else
+                            a_reset_clears_both_ingress_owner_roles: assert (!rx_owner && !cleanup_owner);
+                    end
+                end
             end
             `undef TM20_OWNER_LANE
         end

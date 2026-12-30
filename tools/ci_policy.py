@@ -58,7 +58,8 @@ INGRESS_FORMAL_FOCUS = {'tx-configured': 'tx', 'tx-witness': 'tx', 'physical-mar
                        'tx-read-owner-handoff': 'tx', 'stage-service': 'control', 'reserved-credit': 'credit',
                        'reserved-projection': 'credit', 'admission-supply': 'prefix',
                        'admission-comparator': 'prefix', 'tx-premises': 'tx',
-                       'descriptor-population-primary': 'allocate', 'descriptor-events': 'descriptor'}
+                       'descriptor-population-primary': 'allocate', 'descriptor-events': 'descriptor',
+                       'rx-descriptor-ownership': 'descriptor'}
 
 
 def pr_revisions(event, root):

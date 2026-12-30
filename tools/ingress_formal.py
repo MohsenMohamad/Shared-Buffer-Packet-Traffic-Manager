@@ -86,6 +86,9 @@ PROPERTY_GROUP = {
     'descriptor-event-map': 99,
     'descriptor-event-witness': 100,
     'descriptor-event-neighbor': 101,
+    'rx-descriptor-ownership': 102,
+    'rx-publication-slot-witness': 103,
+    'rx-publication-slot-neighbor': 104,
 }
 TOP = 'ingress_production_formal'
 HARNESS = f'formal/multi_egress_ingress/{TOP}.sv'

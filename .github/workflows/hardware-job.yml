@@ -829,6 +829,17 @@ jobs:
             descriptor_events
             exit "$result"
           fi
+          rx_descriptor_ownership() {
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group rx-descriptor-ownership --formal prove --formal-depth 5 --timeout 180" || result=1
+            if [[ "$profile" == small ]]; then
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group rx-publication-slot-witness --formal bmc --formal-depth 20 --formal-mutation publication-clears-wrong-rx-slot --timeout 180" || result=1
+            fi
+          }
+          if [[ "$INGRESS_FORMAL_FOCUS" == rx-descriptor-ownership ]]; then
+            test "$group" = descriptor
+            rx_descriptor_ownership
+            exit "$result"
+          fi
           admission_masks() {
             mask_options="$options --formal-depth 3 --timeout 180"
             for mask_group in admission-mask-arithmetic admission-mask-fixed admission-mask-resolution; do
@@ -903,6 +914,7 @@ jobs:
           if [[ "$group" == descriptor ]]; then
             ingress_descriptor_handoff
             descriptor_events
+            rx_descriptor_ownership
           fi
           if [[ "$group" == prefix ]]; then
             admission_masks

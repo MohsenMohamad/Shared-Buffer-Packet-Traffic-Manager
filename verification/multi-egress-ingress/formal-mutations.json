@@ -112,6 +112,17 @@
     "neighbor_group": "descriptor-event-neighbor",
     "neighbor": "The same overlay receives a legal 64-byte grant and routes the physical rank's original descriptor to ingress."
   },
+  "publication-clears-wrong-rx-slot": {
+    "group": "rx-publication-slot-witness",
+    "path": "rtl/multi_egress/tm_ingress.sv",
+    "before": ".publish_slot(publication_slot_q),",
+    "after": ".publish_slot(publication_slot_q ^ status_slot_t'(publication.metadata.length == 16'd60)),",
+    "property": "a_queue_publication_clears_its_live_rx_slot",
+    "expected_step": 15,
+    "trigger": "The first legal 60-byte publication keeps its registered source and descriptor but acknowledges a different disposition slot.",
+    "neighbor_group": "rx-publication-slot-neighbor",
+    "neighbor": "A 64-byte publication in the same disposable RTL transfers its descriptor from the original RX slot."
+  },
   "mask-protected-demand": {
     "group": "admission-mask-arithmetic",
     "path": "rtl/multi_egress/tm_ingress_admission.sv",
