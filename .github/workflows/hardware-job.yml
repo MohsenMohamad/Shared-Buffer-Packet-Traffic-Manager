@@ -851,6 +851,23 @@ jobs:
             descriptor_ownership_small
             exit "$result"
           fi
+          resource_handoffs() {
+            for handoff_group in rx-reservation-record integer-credit-step physical-write-credit-step physical-publication-head; do
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group $handoff_group --formal prove --formal-depth 5 --timeout 180" || result=1
+            done
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group all-return-lanes-witness --formal cover --formal-depth 45 --timeout 180" || result=1
+            if [[ "$profile" == small ]]; then
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group zero-unreserved-write-witness --formal cover --formal-depth 64 --timeout 180" || result=1
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group rx-reservation-record-witness --formal bmc --formal-depth 20 --formal-mutation publication-changes-reservation-queue --timeout 180" || result=1
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group integer-credit-witness --formal bmc --formal-depth 17 --formal-mutation forget-one-held-credit-release --timeout 180" || result=1
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group physical-publication-head-witness --formal bmc --formal-depth 20 --formal-mutation publication-changes-written-head --timeout 180" || result=1
+            fi
+          }
+          if [[ "$INGRESS_FORMAL_FOCUS" == resource-handoffs ]]; then
+            test "$group" = credit
+            resource_handoffs
+            exit "$result"
+          fi
           admission_masks() {
             mask_options="$options --formal-depth 3 --timeout 180"
             for mask_group in admission-mask-arithmetic admission-mask-fixed admission-mask-resolution; do
@@ -933,7 +950,10 @@ jobs:
             admission_supply
             admission_comparator
           fi
-          if [[ "$group" == credit ]]; then reserved_credit; fi
+          if [[ "$group" == credit ]]; then
+            reserved_credit
+            resource_handoffs
+          fi
           if [[ "$group" == tx ]]; then
             for tx_group in tx-due-route tx-read-service; do
               tx_options="--candidate-revision $TM20_CANDIDATE --property-group $tx_group --profile $profile --latency $latency --timeout 600"

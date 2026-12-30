@@ -111,12 +111,94 @@
             a_candidate_offers_every_grant: assert (dut.rx.write_grant.present == dut.rx.write_offer);
     end
 
+    if (CHECK_GROUP inside {113, 115, 116}) begin : g_widened_credit_step
+        `define TM20_CREDIT_ACCOUNTING dut.pooled.pools.accounting
+        localparam int DELTA_WIDTH = CELL_COUNT_W + $clog2(N_RX + N_TX + 2);
+        wire qid_t queue_id = qid_t'(witness);
+        wire ready = `TM20_CREDIT_ACCOUNTING.ready;
+        int old_unreserved, old_held;
+        int all_spent, all_released, queue_spent, queue_released;
+        int next_unreserved, next_held;
+        wire [N_Q-1:0][DELTA_WIDTH-1:0] actual_held_next;
+        for (genvar q = 0; q < N_Q; q++) begin : g_queue
+            assign actual_held_next[q] = `TM20_CREDIT_ACCOUNTING.g_held[q].held_next;
+        end
+        always_comb begin
+            old_unreserved = int'(`TM20_CREDIT_ACCOUNTING.unreserved);
+            old_held = int'(`TM20_CREDIT_ACCOUNTING.held[queue_id]);
+            all_spent = 0;
+            all_released = 0;
+            queue_spent = 0;
+            queue_released = 0;
+            for (int rank = 0; rank < N_RX; rank++) begin
+                if (`TM20_CREDIT_ACCOUNTING.reserve_commit[rank]) begin
+                    all_spent += int'(`TM20_CREDIT_ACCOUNTING.reserve_cells[rank]);
+                    if (`TM20_CREDIT_ACCOUNTING.reserve_qid[rank] == queue_id)
+                        queue_spent += int'(`TM20_CREDIT_ACCOUNTING.reserve_cells[rank]);
+                end
+            end
+            for (int lane = 0; lane <= N_TX; lane++) begin
+                if (`TM20_CREDIT_ACCOUNTING.release_present[lane]) begin
+                    all_released += int'(`TM20_CREDIT_ACCOUNTING.release_cells[lane]);
+                    if (`TM20_CREDIT_ACCOUNTING.release_qid[lane] == queue_id)
+                        queue_released += int'(`TM20_CREDIT_ACCOUNTING.release_cells[lane]);
+                end
+            end
+            next_unreserved = old_unreserved - all_spent + all_released;
+            next_held = old_held - queue_released + queue_spent;
+        end
+
+        // These edge guards are consequences of old integer conservation,
+        // admission's old U bound and release from the correct live credit.
+        wire old_unreserved_legal = all_spent <= old_unreserved && old_unreserved + all_released <= N_CELL;
+        wire old_queue_legal = queue_spent <= old_unreserved && old_held + old_unreserved <= N_CELL &&
+            queue_released <= old_held;
+        always @(posedge clk) if (history && rst_n) begin
+            if (CHECK_GROUP == 113) begin
+                if (ready && old_unreserved_legal)
+                    a_unreserved_arithmetic_fits: assert (next_unreserved inside {[0:N_CELL]} &&
+                        int'(`TM20_CREDIT_ACCOUNTING.unreserved_next) == next_unreserved);
+                if (ready && old_queue_legal)
+                    a_held_arithmetic_fits: assert (next_held inside {[0:N_CELL]} &&
+                        int'(actual_held_next[queue_id]) == next_held);
+                if ($past(rst_n && ready && old_unreserved_legal))
+                    a_unreserved_integer_transition: assert (old_unreserved == $past(next_unreserved));
+                if (!$past(rst_n))
+                    a_reset_credits_match_capacity: assert (old_unreserved == N_CELL && old_held == 0);
+                a_physical_reclaim_alone_does_not_release_credit: assert (
+                    `TM20_CREDIT_ACCOUNTING.release_present[N_TX] == (dut.cleanup_present && dut.cleanup_done));
+            end
+            if ($past(rst_n && ready && old_queue_legal))
+                a_held_integer_transition: assert (old_held == $past(next_held));
+            if (CHECK_GROUP == 116)
+                c_legal_one_cell_credit_release: cover (ready && old_queue_legal && queue_released == 1 &&
+                    `TM20_CREDIT_ACCOUNTING.release_present[N_TX]);
+        end
+        `undef TM20_CREDIT_ACCOUNTING
+    end
+
+    if (CHECK_GROUP == 114) begin : g_physical_write_credit_step
+        localparam int MAX_RESERVED_FREE = N_RX * (FRAME_CELLS + RX_STAGING_CELLS);
+        wire [N_CELL-1:0] bitmap = dut.pooled.pools.cells.free_bits;
+        always @(posedge clk) if (history && rst_n && initialized) begin
+            // Groups 76/79 prove the legal reserved amount and that every
+            // staged offer owns some of it, even when unreserved is zero.
+            assume (int'(reserved_free) <= MAX_RESERVED_FREE && (!dut.write_offer || reserved_free != 0));
+            if (int'(free_cells) <= N_CELL && int'(unreserved) <= N_CELL) begin
+                a_free_is_exact_integer_credit_sum: assert (int'(free_cells) == int'(unreserved) + int'(reserved_free));
+                if ((|bitmap) == (free_cells != 0))
+                    a_reserved_offer_selects_old_free_address: assert (!dut.write_offer ||
+                        (dut.write_accept && bitmap[dut.write_id]));
+            end
+        end
+    end
+
     function automatic logic legal_published_shape(input int length, input cell_count_t cells);
         return length inside {[MIN_FRAME_BYTES:MAX_FRAME_BYTES]} &&
             int'(cells) == (length + CELL_W / 8 - 1) / (CELL_W / 8);
     endfunction
 
-    if (CHECK_GROUP inside {9, 10, 12, 13, 14, 16, 18, 23, 38, 53, 60, 61, 62, 72, 73}) begin : g_staging_ownership
+    if (CHECK_GROUP inside {9, 10, 12, 13, 14, 16, 18, 23, 38, 53, 60, 61, 62, 72, 73, 117, 118, 119}) begin : g_staging_ownership
         for (genvar p = 0; p < N_RX; p++) begin : g_lane
             `define TM20_STAGE_LANE dut.rx.g_ingress[p].lane
             localparam int POINTER_WIDTH = $clog2(RX_STAGING_CELLS);
@@ -374,6 +456,19 @@
                     end
                     c_mark_includes_this_write: cover (installs_prefix && write_commit && !write_owner.final_cell);
                     c_mark_with_no_writes: cover (`TM20_STAGE_LANE.abort_mark && !installs_prefix);
+                end
+            end else if (CHECK_GROUP inside {117, 118, 119}) begin : g_chain_publication
+                wire wrote = ram_write.enable && dut.rx.write_grant.ingress == rx_id_t'(p);
+                wire staged_cell_t written = `TM20_STAGE_LANE.staged_head;
+                wire final_write = wrote && written.final_cell;
+                wire cell_id_t write_head = written.position == 0 ? ram_write.address : `TM20_STAGE_LANE.chain_q.head;
+                wire publishes = publication.present && publication.metadata.source == rx_id_t'(p);
+                always @(posedge clk) if (history && rst_n && $past(rst_n)) begin
+                    a_publication_preserves_written_head: assert (!publishes ||
+                        ($past(final_write) && publication.metadata.first_cell == $past(write_head)));
+                    if (CHECK_GROUP == 119 && p == 0)
+                        c_legal_publication_keeps_written_head: cover (publishes && publication.metadata.length == 64 &&
+                            $past(final_write && written.position == 0) && publication.metadata.first_cell == $past(write_head));
                 end
             end else if (CHECK_GROUP inside {23, 72, 73}) begin : g_stage_arrivals
                 localparam int BEATS_PER_CELL = CELL_W / DATA_W;

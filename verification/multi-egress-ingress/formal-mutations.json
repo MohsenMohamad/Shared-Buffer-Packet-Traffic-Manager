@@ -134,6 +134,39 @@
     "neighbor_group": "descriptor-ownership-neighbor",
     "neighbor": "The same overlay completes a one-cell reservation and a later grant reuses the same descriptor from the old-free bitmap."
   },
+  "publication-changes-reservation-queue": {
+    "group": "rx-reservation-record-witness",
+    "path": "rtl/multi_egress/tm_ingress.sv",
+    "before": "publication_q <= final_record;",
+    "after": "publication_q <= final_record;\n            if (final_record.metadata.length == 16'd60) publication_q.qid <= final_record.qid ^ qid_t'(1);",
+    "property": "a_publication_retains_reserved_queue_and_cells",
+    "expected_step": 15,
+    "trigger": "A 60-byte frame publishes into a different queue than the queue charged for its reservation.",
+    "neighbor_group": "rx-reservation-record-neighbor",
+    "neighbor": "A 64-byte frame retains the reserved queue and count through publication."
+  },
+  "forget-one-held-credit-release": {
+    "group": "integer-credit-witness",
+    "path": "rtl/multi_egress/tm_reservation_accounting.sv",
+    "before": "held_next = delta_t'(held[queue_index]) + reserved_sum - released_sum;",
+    "after": "held_next = delta_t'(held[queue_index]) + reserved_sum - released_sum + delta_t'(released_sum == 2);",
+    "property": "a_held_integer_transition",
+    "expected_step": 12,
+    "trigger": "A zero-cell abort completes a legal two-cell reservation. The held counter releases only one cell's credit.",
+    "neighbor_group": "integer-credit-neighbor",
+    "neighbor": "The same overlay releases the entire reservation for a one-cell grant after a zero-cell abort."
+  },
+  "publication-changes-written-head": {
+    "group": "physical-publication-head-witness",
+    "path": "rtl/multi_egress/tm_ingress.sv",
+    "before": "publication_q <= final_record;",
+    "after": "publication_q <= final_record;\n            if (final_record.metadata.length == 16'd60) publication_q.metadata.first_cell <= final_record.metadata.first_cell ^ cell_id_t'(1);",
+    "property": "a_publication_preserves_written_head",
+    "expected_step": 15,
+    "trigger": "A 60-byte frame publishes a different first cell from the one committed to RAM.",
+    "neighbor_group": "physical-publication-head-neighbor",
+    "neighbor": "A 64-byte frame publishes its original accepted write address."
+  },
   "mask-protected-demand": {
     "group": "admission-mask-arithmetic",
     "path": "rtl/multi_egress/tm_ingress_admission.sv",

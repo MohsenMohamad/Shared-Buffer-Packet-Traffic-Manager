@@ -240,6 +240,14 @@ def exclusion(point, parameters):
                 observation in ('((cells <= unreserved)==0) => 0', '((ranks <= free_desc)==0) => 0')):
             return ('The resolved admission proof in run 52501628158 bounds the physical commit batch '
                     'by the presented old cell and descriptor credit fields in both admission modes.')
+        if ports == 2 and rank_check and observation == '(rank_valid[ranks[0]+:1]==0) => 0':
+            return ('Small descriptor composition in run 52768099201 proves old bitmap population. '
+                    'Every earlier-rank index used by a commit is within that old population.')
+        if ports == 2 and (line, point.get('n')) == ('220', '80') and observation == (
+                "(reserve_commit[prior[0]+:1]==1 && "
+                "(grant_desc[(32'h3 * prior)[2:0]+:3] != grant_desc[(32'h3 * lane)[2:0]+:3])==0) => 0"):
+            return ('Small descriptor composition in run 52768099201 proves distinct committed old-free ranks '
+                    'and the physical event map matches those ranks to the actual grants.')
     reserved_bound = ports * (max_frame_cells + 4)
     credit_proofs = ('run 52454937103' if capacity == 16 else 'runs 52454937103 and 52499848566')
     field = RESERVED_FREE_FIELDS.get((point['f'], line, point.get('h')))

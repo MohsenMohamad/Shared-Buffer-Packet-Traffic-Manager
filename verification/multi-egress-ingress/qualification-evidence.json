@@ -11405,7 +11405,7 @@
   },
   "native_current": {
     "primary_unexplained_per_latency": 294,
-    "small_unexplained_per_latency": 100,
+    "small_unexplained_per_latency": 98,
     "expression": {
       "primary": [
         1474,
@@ -11413,7 +11413,7 @@
       ],
       "small": [
         710,
-        732
+        730
       ]
     },
     "unresolved_by_kind": {
@@ -11423,7 +11423,7 @@
         "falling": 136
       },
       "small": {
-        "expression": 22,
+        "expression": 20,
         "rising": 36,
         "falling": 42
       }
@@ -11436,6 +11436,62 @@
       "primary": 160,
       "small": 20
     }
+  },
+  "native_small_descriptor_review": {
+    "configuration": {
+      "small-l1": {
+        "artifact": 18157048896,
+        "point_map_sha256": "63bd2073d0378152503a2a7e8f2c2be0247c447751202227693399049125553a",
+        "ranked_remaining_sha256": "22cfcab616c0082690dee2563fec176b0b04761712130a8fc7728232af7d48c5",
+        "new_exact_exclusions": [
+          {
+            "f": "rtl/multi_egress/tm_ingress.sv",
+            "l": "217",
+            "n": "84",
+            "o": "(rank_valid[ranks[0]+:1]==0) => 0",
+            "page": "v_expr/tm_ingress__P1",
+            "h": "ingress_candidate_top.dut.datapath.rx",
+            "reason": "Small descriptor composition in run 52768099201 proves old bitmap population. Every earlier-rank index used by a commit is within that old population."
+          },
+          {
+            "f": "rtl/multi_egress/tm_ingress.sv",
+            "l": "220",
+            "n": "80",
+            "o": "(reserve_commit[prior[0]+:1]==1 && (grant_desc[(32'h3 * prior)[2:0]+:3] != grant_desc[(32'h3 * lane)[2:0]+:3])==0) => 0",
+            "page": "v_expr/tm_ingress__P1",
+            "h": "ingress_candidate_top.dut.datapath.rx",
+            "reason": "Small descriptor composition in run 52768099201 proves distinct committed old-free ranks and the physical event map matches those ranks to the actual grants."
+          }
+        ]
+      },
+      "small-l2": {
+        "artifact": 18159190508,
+        "point_map_sha256": "01a94e4862c08392e20b0c884d20cd29ca74c9a068c34d1136b6f55e55cbf79e",
+        "ranked_remaining_sha256": "22cfcab616c0082690dee2563fec176b0b04761712130a8fc7728232af7d48c5",
+        "new_exact_exclusions": [
+          {
+            "f": "rtl/multi_egress/tm_ingress.sv",
+            "l": "217",
+            "n": "84",
+            "o": "(rank_valid[ranks[0]+:1]==0) => 0",
+            "page": "v_expr/tm_ingress__P1_M2",
+            "h": "ingress_candidate_top.dut.datapath.rx",
+            "reason": "Small descriptor composition in run 52768099201 proves old bitmap population. Every earlier-rank index used by a commit is within that old population."
+          },
+          {
+            "f": "rtl/multi_egress/tm_ingress.sv",
+            "l": "220",
+            "n": "80",
+            "o": "(reserve_commit[prior[0]+:1]==1 && (grant_desc[(32'h3 * prior)[2:0]+:3] != grant_desc[(32'h3 * lane)[2:0]+:3])==0) => 0",
+            "page": "v_expr/tm_ingress__P1_M2",
+            "h": "ingress_candidate_top.dut.datapath.rx",
+            "reason": "Small descriptor composition in run 52768099201 proves distinct committed old-free ranks and the physical event map matches those ranks to the actual grants."
+          }
+        ]
+      }
+    },
+    "supporting_formal_run": 52768099201,
+    "scope": "The unchanged raw small archive union now applies the two exact rank validity and distinct grant assertions. The primary profile remains at its previous counts."
   },
   "native_assertion_review": {
     "configuration": {
@@ -12952,5 +13008,44 @@
     "mutation_and_neighbor_cover_step": 15,
     "scope": "RX and cleanup role transitions for an arbitrary descriptor and an arbitrary disposition slot, reusing the unchanged group 60 guarantees. Bitwuzla depth-five induction with all supported scheduling modes.",
     "reproduction": "gh workflow run toolchain.yml --ref dv/multi-egress-ingress-qualification -f ci_tier=ingress-formal -f ingress_observation_run=rx-descriptor-ownership"
+  },
+  "descriptor_ownership_small": {
+    "run": 52768099201,
+    "dv_revision": "4fd9c9239a0b104f456a976b2cbf35ebc81c298d",
+    "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+    "effective_tree": "786e61834a7a46c76f9031836457b944ccc7a526",
+    "configuration": {
+      "small-1": {
+        "artifact": 18247258783,
+        "sha256": "9c2f3dd1e544fe8652cf7e47920f0b6f68ef6b8df3aaa4f6c2f8885b806a72f8",
+        "passing_cases": {
+          "formal-descriptor-publication-freshness-prove-small-l1": "tm20-70821821e0e4",
+          "formal-descriptor-ownership-witness-bmc-small-l1": "tm20-84f3f09ceb0b",
+          "formal-descriptor-ownership-witness-bmc-small-l1-drop-cleanup-descriptor-handoff": "tm20-84f3f09ceb0b",
+          "formal-descriptor-ownership-witness-bmc-small-l1-drop-cleanup-descriptor-handoff-neighbor": "tm20-84f3f09ceb0b",
+          "formal-descriptor-ownership-witness-bmc-small-l1-drop-cleanup-descriptor-handoff-neighbor-cover": "tm20-84f3f09ceb0b",
+          "formal-descriptor-ownership-step-prove-small-l1": "tm20-b8cec93a76dd",
+          "formal-descriptor-count-step-prove-small-l1": "tm20-e02badb53dff"
+        }
+      },
+      "small-2": {
+        "artifact": 18248486926,
+        "sha256": "ace40ed81705204e10d28c47045a9e84c17321ea3ab91839c3000fdfc30a4d31",
+        "passing_cases": {
+          "formal-descriptor-ownership-witness-bmc-small-l2": "tm20-242e1f3414ba",
+          "formal-descriptor-ownership-witness-bmc-small-l2-drop-cleanup-descriptor-handoff": "tm20-242e1f3414ba",
+          "formal-descriptor-ownership-witness-bmc-small-l2-drop-cleanup-descriptor-handoff-neighbor": "tm20-242e1f3414ba",
+          "formal-descriptor-ownership-witness-bmc-small-l2-drop-cleanup-descriptor-handoff-neighbor-cover": "tm20-242e1f3414ba",
+          "formal-descriptor-publication-freshness-prove-small-l2": "tm20-38c36726657f",
+          "formal-descriptor-ownership-step-prove-small-l2": "tm20-45607ba805c3",
+          "formal-descriptor-count-step-prove-small-l2": "tm20-49fa78263857"
+        }
+      }
+    },
+    "mutation_property": "a_preserve_one_descriptor_owner",
+    "mutation_step": 12,
+    "neighbor_reuse_step": 14,
+    "scope": "Small-profile mutually inductive descriptor ownership and integer bitmap population. Actual old RX owner proves publication freshness without importing same-edge queue outcomes. The certified queue FIFO, RX and TX transitions and old capacity bound discharge distinct old-owned terminal returns and preserve exclusivity and exact counts. Primary queue proof and physical cell generations have their own obligations.",
+    "reproduction": "gh workflow run toolchain.yml --ref dv/multi-egress-ingress-qualification -f ci_tier=ingress-formal -f ingress_observation_run=descriptor-ownership-small"
   }
 }

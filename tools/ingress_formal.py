@@ -94,6 +94,18 @@ PROPERTY_GROUP = {
     'descriptor-count-step': 107,
     'descriptor-ownership-witness': 108,
     'descriptor-ownership-neighbor': 109,
+    'rx-reservation-record': 110,
+    'rx-reservation-record-witness': 111,
+    'rx-reservation-record-neighbor': 112,
+    'integer-credit-step': 113,
+    'physical-write-credit-step': 114,
+    'integer-credit-witness': 115,
+    'integer-credit-neighbor': 116,
+    'physical-publication-head': 117,
+    'physical-publication-head-witness': 118,
+    'physical-publication-head-neighbor': 119,
+    'all-return-lanes-witness': 120,
+    'zero-unreserved-write-witness': 121,
 }
 TOP = 'ingress_production_formal'
 HARNESS = f'formal/multi_egress_ingress/{TOP}.sv'

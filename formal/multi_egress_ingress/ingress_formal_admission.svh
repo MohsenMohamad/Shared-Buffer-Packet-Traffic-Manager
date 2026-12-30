@@ -182,8 +182,8 @@
             c_desc_abort_turnover: cover (seen_release && abort_release);
         end
     end
-    if (CHECK_GROUP inside {61, 62, 69, 70, 72, 73, 100, 101, 103, 104}) begin : g_publication_identity_witness
-        localparam bit NEIGHBOR = CHECK_GROUP inside {62, 70, 73, 101, 104};
+    if (CHECK_GROUP inside {61, 62, 69, 70, 72, 73, 100, 101, 103, 104, 111, 112, 118, 119}) begin : g_publication_identity_witness
+        localparam bit NEIGHBOR = CHECK_GROUP inside {62, 70, 73, 101, 104, 112, 119};
         localparam admission_policy_t STATIC_POLICY = '{limit: cell_count_t'(N_CELL),
             ecn_threshold: cell_count_t'(1), default: '0};
         logic [1:0] startup = 0;
@@ -292,7 +292,7 @@
         end
     end
 
-    if (CHECK_GROUP inside {60, 61, 62, 102, 103, 104}) begin : g_ingress_descriptor_handoff
+    if (CHECK_GROUP inside {60, 61, 62, 102, 103, 104, 110, 111, 112}) begin : g_ingress_descriptor_handoff
         localparam int SLOT_WIDTH = $clog2(RX_DISPOSITION_DEPTH);
         wire [SLOT_WIDTH-1:0] slot = SLOT_WIDTH'(witness);
         for (genvar p = 0; p < N_RX; p++) begin : g_lane
@@ -345,7 +345,7 @@
                 end
             end
 
-            always @(posedge clk) if (history && rst_n && CHECK_GROUP != 102) begin
+            always @(posedge clk) if (history && rst_n && !(CHECK_GROUP inside {102, 110, 111, 112})) begin
                 a_status_count_in_range: assert (int'(`TM20_OWNER_LANE.status_count_q) <= RX_DISPOSITION_DEPTH);
                 a_status_count_locates_tail: assert (
                     SLOT_WIDTH'(`TM20_OWNER_LANE.status_tail_q - `TM20_OWNER_LANE.status_head_q) ==
@@ -405,6 +405,58 @@
                         end else
                             a_reset_clears_both_ingress_owner_roles: assert (!rx_owner && !cleanup_owner);
                     end
+                end
+            end
+
+            if (CHECK_GROUP inside {110, 111, 112}) begin : g_reservation_record
+                qid_t expected_qid, current_qid;
+                cell_count_t expected_cells, current_cells;
+                wire receive_owner_t owner = `TM20_OWNER_LANE.owner[slot];
+                wire receive_owner_t cleanup = `TM20_OWNER_LANE.cleanup_q.owner;
+                always_comb begin
+                    current_qid = '0;
+                    current_cells = '0;
+                    for (int rank = 0; rank < N_RX; rank++) begin
+                        if (dut.reserve_commit[rank] && decision[rank].ingress == rx_id_t'(p)) begin
+                            current_qid |= dut.reserve_qid[rank];
+                            current_cells |= dut.reserve_cells[rank];
+                        end
+                    end
+                end
+                always @(posedge clk or negedge rst_n) begin
+                    if (!rst_n) begin
+                        expected_qid <= '0;
+                        expected_cells <= '0;
+                    end else if (insert) begin
+                        expected_qid <= current_qid;
+                        expected_cells <= current_cells;
+                    end
+                end
+                always @(posedge clk) if (history && rst_n) begin
+                    a_publication_retains_reserved_queue_and_cells: assert (!published ||
+                        ({publication.qid, publication.metadata.cells} == {expected_qid, expected_cells}));
+                    if (CHECK_GROUP == 110) begin
+                        // The per-slot lifetime and the grant length have
+                        // already been proved in groups 60 and 53.
+                        assume (slot_matches_owner && cleanup_matches_owner && mark_matches_owner &&
+                            publication_matches_owner && distinct_slot_transfers);
+                        assume (!staged_write || (tracked_live && !tracked_abort));
+                        assume (!insert || legal_published_shape(int'(`TM20_OWNER_LANE.head.metadata.length),
+                            `TM20_OWNER_LANE.granted_owner.cells));
+                        a_grant_installs_reserved_queue_and_cells: assert (!insert ||
+                            {`TM20_OWNER_LANE.granted_owner.qid, `TM20_OWNER_LANE.granted_owner.cells} ==
+                            {current_qid, current_cells});
+                        a_live_slot_keeps_positive_reservation: assert (!physical_live ||
+                            (expected_cells != 0 && {owner.qid, owner.cells} == {expected_qid, expected_cells}));
+                        a_cleanup_keeps_same_reservation: assert (!cleanup_live ||
+                            {cleanup.qid, cleanup.cells} == {expected_qid, expected_cells});
+                        a_terminal_releases_positive_reservation: assert (!cleanup_finished ||
+                            (dut.cleanup_released != 0 && {dut.cleanup_qid, dut.cleanup_released} ==
+                            {expected_qid, expected_cells}));
+                    end
+                    if (CHECK_GROUP == 112 && p == 0)
+                        c_publication_delivers_reserved_queue_and_cells: cover (published &&
+                            publication.metadata.length == 64 && expected_cells == 1 && publication.qid == expected_qid);
                 end
             end
             `undef TM20_OWNER_LANE

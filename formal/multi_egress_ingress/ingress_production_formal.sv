@@ -27,7 +27,7 @@ module ingress_production_formal #(
     import tm_multi_fixed::*;
     localparam bit VARIABLE_SCHEDULER = CHECK_GROUP inside {10, 23, 24, 36, 37, 38, 39, 40, 42, 43, 44, 46,
                                                           48, 49, 51, 53, 56, 60, 68, 74, 75, 76, 79, 88, 92, 99, 102,
-                                                          105, 106, 107};
+                                                          105, 106, 107, 110, 113, 114, 117};
     localparam int FRAME_CELLS = (MAX_FRAME_BYTES + 63) / 64;
     logic [N_RX-1:0] ingress_ready, capture_push;
     logic [N_RX-1:0][7:0] capture_class;
@@ -535,10 +535,10 @@ module ingress_production_formal #(
         end
     end
 
-    if (CHECK_GROUP inside {77, 78, 80, 81, 108, 109}) begin : g_empty_abort_credit_witness
+    if (CHECK_GROUP inside {77, 78, 80, 81, 108, 109, 115, 116}) begin : g_empty_abort_credit_witness
         localparam admission_policy_t STATIC_POLICY = '{limit: cell_count_t'(N_CELL),
             ecn_threshold: cell_count_t'(1), default: '0};
-        localparam int LENGTH = CHECK_GROUP inside {77, 80, 108} ? 128 : 64;
+        localparam int LENGTH = CHECK_GROUP inside {77, 80, 108, 115} ? 128 : 64;
         logic [3:0] startup = 0;
         ingress_t source;
         always_comb begin
@@ -558,7 +558,7 @@ module ingress_production_formal #(
             assume (ingress[0] == source);
             if (CHECK_GROUP inside {108, 109})
                 assume (witness == 0);
-            else
+            else if (CHECK_GROUP inside {77, 78, 80, 81})
                 c_original_reservation_release: cover (dut.cleanup_present && dut.cleanup_done &&
                     !dut.cleanup_has_cell && int'(dut.cleanup_released) == LENGTH / 64);
         end
@@ -567,6 +567,121 @@ module ingress_production_formal #(
         end
         for (genvar q = 0; q < N_Q; q++) begin : g_static_queue
             always @(posedge clk) assume (policy[q] == STATIC_POLICY);
+        end
+    end
+
+    if (CHECK_GROUP == 120) begin : g_all_return_lanes_witness
+        localparam admission_policy_t WITNESS_POLICY = '{limit: cell_count_t'(N_CELL),
+            ecn_threshold: cell_count_t'(1), default: '0};
+        logic [1:0] startup = 0;
+        logic [3:0] good_sent[N_RX], abort_sent;
+        logic [N_TX-1:0] held_final;
+        logic abort_cell_written;
+        wire terminal = dut.cleanup_present && dut.cleanup_has_cell && dut.cleanup_done;
+
+        for (genvar p = 0; p < N_TX; p++) begin : g_sink
+            assign held_final[p] = egress[p].valid && egress[p].beat.last;
+            always @(posedge clk) assume (egress_ready[p] == (!held_final[p] || terminal));
+        end
+        for (genvar q = 0; q < N_Q; q++) begin : g_queue
+            always @(posedge clk) assume (policy[q] == WITNESS_POLICY);
+        end
+        for (genvar p = 0; p < N_RX; p++) begin : g_source
+            ingress_t source;
+            always_comb begin
+                source = '0;
+                source.beat.keep = '1;
+                source.metadata.length = 16'd64;
+                source.metadata.destination = 8'(p);
+                if (active && good_sent[p] < 8) begin
+                    source.valid = 1;
+                    source.beat.last = good_sent[p] == 7;
+                end else if (p == 0 && (&held_final) && (abort_sent < 8 ||
+                    (abort_sent == 8 && abort_cell_written))) begin
+                    source.valid = 1;
+                    source.beat.last = abort_sent == 8;
+                    source.metadata.length = 16'd128;
+                end else if (p == 1 && mark[0])
+                    source.valid = 1;
+            end
+            always @(posedge clk) assume (ingress[p] == source);
+            always @(posedge clk or negedge rst_n) begin
+                if (!rst_n)
+                    good_sent[p] <= '0;
+                else if (source.valid && ingress_ready[p] && good_sent[p] < 8)
+                    good_sent[p] <= good_sent[p] + 1'b1;
+            end
+        end
+        always @(posedge clk or negedge rst_n) begin
+            if (!rst_n) begin
+                abort_sent <= '0;
+                abort_cell_written <= 0;
+            end else begin
+                if (ingress[0].valid && ingress_ready[0] && good_sent[0] == 8)
+                    abort_sent <= abort_sent + 1'b1;
+                if (abort_sent == 8 && ram_write.enable && dut.rx.write_grant.ingress == 0)
+                    abort_cell_written <= 1;
+            end
+        end
+        always @(posedge clk) begin
+            if (startup != 2)
+                startup <= startup + 1'b1;
+            assume (rst_n == (startup == 2));
+            assume (run_enable == rst_n && !dynamic_policy);
+            if (history && rst_n) begin
+                c_every_return_lane_accepts_together: cover ((&dut.pooled.pools.cell_present) &&
+                    (&dut.pooled.pools.desc_present) && terminal);
+                c_admission_with_every_return: cover ((&dut.pooled.pools.cell_present) &&
+                    (&dut.pooled.pools.desc_present) && terminal && (|dut.reserve_commit));
+            end
+        end
+    end
+
+    if (CHECK_GROUP == 121) begin : g_zero_unreserved_write_witness
+        localparam admission_policy_t WITNESS_POLICY = '{limit: cell_count_t'(N_CELL),
+            ecn_threshold: cell_count_t'(1), default: '0};
+        logic [1:0] startup = 0;
+
+        for (genvar p = 0; p < N_RX; p++) begin : g_source
+            logic [1:0] frames;
+            logic [4:0] beat;
+            ingress_t source;
+            wire short_frame = p == 1 && frames == 2;
+            always_comb begin
+                source = '0;
+                if (active && frames < 3) begin
+                    source.valid = 1;
+                    source.metadata.destination = 8'(p);
+                    source.metadata.length = short_frame ? 16'd64 : 16'd192;
+                    source.beat.keep = '1;
+                    source.beat.last = beat == (short_frame ? 7 : 23);
+                end
+            end
+            always @(posedge clk) assume (ingress[p] == source);
+            always @(posedge clk or negedge rst_n) begin
+                if (!rst_n) begin
+                    frames <= '0;
+                    beat <= '0;
+                end else if (source.valid && ingress_ready[p]) begin
+                    beat <= source.beat.last ? '0 : beat + 1'b1;
+                    frames <= frames + 2'(source.beat.last);
+                end
+            end
+        end
+        for (genvar q = 0; q < N_Q; q++) begin : g_queue
+            always @(posedge clk) assume (policy[q] == WITNESS_POLICY);
+        end
+        always @(posedge clk) begin
+            if (startup != 2)
+                startup <= startup + 1'b1;
+            assume (rst_n == (startup == 2));
+            assume (run_enable == rst_n && !dynamic_policy && egress_ready == '0);
+            // Five three-cell frames and one one-cell frame reserve all
+            // sixteen cells. The final frames still have writes to commit.
+            if (history && active)
+                c_credited_write_with_u_zero: cover (unreserved == 0 && reserved_free != 0 &&
+                    dut.write_offer && dut.write_accept && ram_write.enable &&
+                    dut.pooled.pools.cells.free_bits[ram_write.address]);
         end
     end
 
