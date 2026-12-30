@@ -123,6 +123,8 @@ PROPERTY_GROUP = {
     'tx-physical-walk': 136,
     'tx-physical-walk-witness': 137,
     'tx-physical-walk-neighbor': 138,
+    'small-final-stage-service': 139,
+    'small-status-owner-roles': 140,
 }
 TOP = 'ingress_production_formal'
 HARNESS = f'formal/multi_egress_ingress/{TOP}.sv'

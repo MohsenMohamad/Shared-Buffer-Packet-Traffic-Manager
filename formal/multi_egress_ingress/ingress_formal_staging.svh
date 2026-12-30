@@ -1040,6 +1040,121 @@
         end
     end
 
+    if (CHECK_GROUP == 140 && PROFILE == SMALL) begin : g_small_unready_roles
+        localparam int STAGE_WIDTH = $clog2(RX_STAGING_CELLS);
+        wire status_slot_t tracked_slot = status_slot_t'(witness);
+        for (genvar p = 0; p < N_RX; p++) begin : g_lane
+            `define TM20_ROLE_LANE dut.rx.g_ingress[p].lane
+            wire status_slot_t distance = tracked_slot - `TM20_ROLE_LANE.status_head_q;
+            wire unready = int'(distance) < int'(`TM20_ROLE_LANE.status_count_q) &&
+                !`TM20_ROLE_LANE.status_ready_q[tracked_slot];
+            wire receiving = `TM20_ROLE_LANE.receiving_live && `TM20_ROLE_LANE.receiving_slot_q == tracked_slot;
+            wire cleanup = `TM20_ROLE_LANE.cleanup_q.pending && `TM20_ROLE_LANE.cleanup_q.slot == tracked_slot;
+            wire publishing = dut.rx.publication_valid_q && dut.rx.publication_q.metadata.source == rx_id_t'(p) &&
+                dut.rx.publication_slot_q == tracked_slot;
+            logic [RX_STAGING_CELLS-1:0] final_stage;
+            for (genvar cell_index = 0; cell_index < RX_STAGING_CELLS; cell_index++) begin : g_stage_entry
+                wire [STAGE_WIDTH-1:0] offset = STAGE_WIDTH'(cell_index) - `TM20_ROLE_LANE.stage_head_q;
+                assign final_stage[cell_index] =
+                    int'(offset) < int'(`TM20_ROLE_LANE.closed_q) &&
+                    `TM20_ROLE_LANE.stage_metadata[cell_index].final_cell &&
+                    `TM20_ROLE_LANE.stage_metadata[cell_index].slot == tracked_slot;
+                // The receive suffix is nonfinal (group 10), and the
+                // aborted unwritten entries are removed from that suffix.
+                always @(posedge clk) if (history && rst_n && final_stage[cell_index])
+                    assume (int'(offset) < int'(`TM20_ROLE_LANE.closed_q) -
+                        int'(`TM20_ROLE_LANE.aborted_unwritten));
+            end
+            always @(posedge clk) if (history && rst_n) begin
+                // Groups 9, 10 and 60 establish these old ring and receive facts.
+                assume (int'(`TM20_ROLE_LANE.status_count_q) <= RX_DISPOSITION_DEPTH);
+                assume (status_slot_t'(`TM20_ROLE_LANE.status_tail_q - `TM20_ROLE_LANE.status_head_q) ==
+                    status_slot_t'(`TM20_ROLE_LANE.status_count_q));
+                assume (int'(`TM20_ROLE_LANE.closed_q) <= RX_STAGING_CELLS);
+                assume (STAGE_WIDTH'(`TM20_ROLE_LANE.stage_tail_q - `TM20_ROLE_LANE.stage_head_q) ==
+                    STAGE_WIDTH'(`TM20_ROLE_LANE.closed_q));
+                assume (!`TM20_ROLE_LANE.write_take || `TM20_ROLE_LANE.closed_q != 0);
+                assume (`TM20_ROLE_LANE.aborted_unwritten <= `TM20_ROLE_LANE.closed_after_write);
+                assume (!`TM20_ROLE_LANE.cleanup_q.pending || !`TM20_ROLE_LANE.receiving_live);
+                a_every_unready_slot_has_its_live_role: assert (unready == (receiving || cleanup || publishing || |final_stage));
+                a_unready_roles_are_exclusive: assert ($onehot0({receiving, cleanup, publishing, final_stage}));
+            end
+            `undef TM20_ROLE_LANE
+        end
+    end
+
+    if (CHECK_GROUP == 139 && PROFILE == SMALL) begin : g_small_final_stage_service
+        localparam int INDEX_WIDTH = $clog2(RX_STAGING_CELLS);
+        wire [INDEX_WIDTH-1:0] entry = INDEX_WIDTH'(witness);
+        wire offered = dut.rx.write_grant.present;
+        wire rx_id_t cursor = dut.rx.write_cursor_q;
+        for (genvar p = 0; p < N_RX; p++) begin : g_lane
+            `define TM20_AGE_LANE dut.rx.g_ingress[p].lane
+            wire selected = offered && dut.rx.write_grant.ingress == rx_id_t'(p);
+            wire first_in_rotation = cursor == rx_id_t'(p);
+            wire [INDEX_WIDTH-1:0] offset = entry - `TM20_AGE_LANE.stage_head_q;
+            wire [2:0] closed = `TM20_AGE_LANE.closed_q;
+            wire [2:0] discarded = `TM20_AGE_LANE.aborted_unwritten;
+            wire takes = `TM20_AGE_LANE.write_take;
+            wire inserted = `TM20_AGE_LANE.assembly_close && `TM20_AGE_LANE.head.beat.last &&
+                `TM20_AGE_LANE.stage_tail_q == entry;
+            wire removed = takes && offset == '0;
+            logic watched;
+            logic [2:0] age;
+            status_slot_t status_slot;
+
+            always @(posedge clk or negedge rst_n) begin
+                if (!rst_n) begin
+                    watched <= 0;
+                    age <= '0;
+                end else if (inserted) begin
+                    watched <= 1;
+                    age <= '0;
+                end else if (removed) begin
+                    watched <= 0;
+                    age <= '0;
+                end else if (watched && active) begin
+                    age <= age + 3'd1;
+                end
+            end
+            always @(posedge clk) if (inserted)
+                status_slot <= `TM20_AGE_LANE.serviced_slot;
+
+            always @(posedge clk) if (history && rst_n) begin
+                // Each remaining old cell consumes at most two active edges.
+                // Priority on this lane saves one edge from the remaining budget.
+                // Group 24 and the remaining physical acceptance condition.
+                assume (offered == (active && (dut.rx.g_ingress[0].lane.closed_q != 0 ||
+                    dut.rx.g_ingress[1].lane.closed_q != 0)));
+                assume (!offered || dut.write_accept);
+                assume (takes == selected);
+                assume (!active || closed == 0 || !first_in_rotation || selected);
+                if ($past(rst_n))
+                    assume (cursor == ($past(offered) ?
+                        $past(dut.rx.write_grant.ingress) + rx_id_t'(1) : $past(cursor)));
+                // Conditional small occupancy and groups 9/10 ring geometry.
+                assume (closed <= 2 && int'(`TM20_AGE_LANE.stage_used) <= 2);
+                assume (INDEX_WIDTH'(`TM20_AGE_LANE.stage_tail_q - `TM20_AGE_LANE.stage_head_q) == INDEX_WIDTH'(closed));
+                assume (int'(discarded) <= int'(closed) - int'(takes));
+                // The aborted suffix contains only entries of the current
+                // uncompleted receive owner (10); every such entry is nonfinal.
+                assume (int'(offset) >= closed || !`TM20_AGE_LANE.stage_metadata[entry].final_cell ||
+                    int'(offset) < int'(closed) - int'(discarded));
+                a_final_cell_keeps_its_old_stage_slot: assert (!watched || (int'(offset) < closed &&
+                    `TM20_AGE_LANE.stage_metadata[entry].final_cell &&
+                    `TM20_AGE_LANE.stage_metadata[entry].slot == status_slot));
+                a_final_cell_stage_service_budget: assert (!watched ||
+                    int'(age) + (2 * (int'(offset) + 1)) - int'(first_in_rotation) <= 4);
+                a_final_write_enters_registered_publication: assert (
+                    !$past(rst_n && watched && removed) ||
+                    (dut.rx.publication_valid_q && dut.rx.publication_q.metadata.source == rx_id_t'(p) &&
+                     dut.rx.publication_slot_q == $past(status_slot)));
+                c_final_cell_advances_to_publication: cover (watched && removed && age != 0);
+            end
+            `undef TM20_AGE_LANE
+        end
+    end
+
     if (CHECK_GROUP == 24) begin : g_stage_grant_cadence
         logic [N_RX-1:0] completed_heads;
         wire offered = dut.rx.write_grant.present;

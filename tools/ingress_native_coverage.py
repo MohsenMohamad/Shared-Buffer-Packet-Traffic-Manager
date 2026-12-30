@@ -269,6 +269,12 @@ def exclusion(point, parameters):
     if wiring_reason:
         return wiring_reason
     if kind == 'expr' and point['f'] == 'rtl/multi_egress/tm_ingress_lane.sv':
+        if ((line, point.get('n')) == ('368', '56') and
+                observation == '(service_pop==1 && (head[123] == service_first_q)==0) => 0' and
+                point.get('h') in {f'ingress_candidate_top.dut.datapath.rx.g_ingress[{lane}].lane'
+                                   for lane in range(ports)}):
+            return ('The capture FIFO proof in run 52825731474 ties the serviced old head framing '
+                    'to the lane service phase at both latencies.')
         if (line, point.get('n')) == ('373', '68') and point.get('h') in {
                 f'ingress_candidate_top.dut.datapath.rx.g_ingress[{lane}].lane' for lane in range(ports)}:
             prefix_checks = ('(chain_q[4:0] == staged_head[5:1])==0',

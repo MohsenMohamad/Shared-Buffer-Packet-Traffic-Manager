@@ -61,7 +61,7 @@ INGRESS_FORMAL_FOCUS = {'tx-configured': 'tx', 'tx-witness': 'tx', 'physical-mar
                        'descriptor-population-primary': 'allocate', 'descriptor-events': 'descriptor',
                        'rx-descriptor-ownership': 'descriptor', 'descriptor-ownership-small': 'descriptor',
                        'resource-handoffs': 'credit', 'resource-ownership': 'credit', 'resource-walks': 'cleanup',
-                       'capture-phase': 'control'}
+                       'capture-phase': 'control', 'small-final-stage-service': 'control'}
 
 
 def pr_revisions(event, root):
@@ -226,7 +226,8 @@ def plan(name, event, paths, revisions, root):
                         'reserved-projection': ('primary',),
                         'descriptor-population-primary': ('primary',),
                         'descriptor-ownership-small': ('small',),
-                        'physical-empty-mark-witness': ('primary',), 'small-status-pressure': ('small',)}.get(
+                        'physical-empty-mark-witness': ('primary',), 'small-status-pressure': ('small',),
+                        'small-final-stage-service': ('small',)}.get(
                 formal_focus, ('primary', 'small'))
             focused_gates = [f'ingress-formal-{group}-{profile}-{latency}'
                              for profile in profiles for latency in (1, 2)]

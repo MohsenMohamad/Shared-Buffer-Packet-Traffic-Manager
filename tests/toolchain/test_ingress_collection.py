@@ -106,6 +106,11 @@ class IngressCollectionTests(unittest.TestCase):
         self.assertIsNone(exclusion(dict(point, o='decision.ingress[0]:0->1', h='another.lane'), params))
         self.assertIsNotNone(exclusion(dict(point, l='107', o='expected_keep[0]:1->0'), params))
         self.assertIsNone(exclusion(dict(point, l='107', o='expected_keep[0]:0->1'), params))
+        capture = dict(point, l='368', n='56', t='expr',
+                       o='(service_pop==1 && (head[123] == service_first_q)==0) => 0')
+        self.assertIsNotNone(exclusion(capture, params))
+        self.assertIsNone(exclusion(dict(capture, n='55'), params))
+        self.assertIsNone(exclusion(capture, dict(params, profile='small')))
 
     def test_native_demand_mirrors_exclude_only_original_credit_bits(self):
         params = {'production_revision': '93aa7e8262b7733addc23b9d9189385547d41115', 'profile': 'primary'}

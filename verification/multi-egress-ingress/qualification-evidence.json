@@ -8405,7 +8405,7 @@
     "historical_independence_review": "OPEN",
     "final_tier_3": "PENDING",
     "blockers": [
-      "281 unexplained native points per primary latency and 71 per small latency. Physical write acceptance, composed staging occupancy and primary integer held-credit bounds still need checked evidence.",
+      "277 unexplained native points per primary latency and 69 per small latency. Physical write acceptance, composed staging occupancy and primary integer held-credit bounds still need checked evidence.",
       "Directed physical staging geometry, descending links, port overlap, admission, reset and disposition witnesses passed. Reachability of composed full staging and the small full status ring remains open.",
       "Small FP-DESC and integer U plus held-credit conservation passed at both latencies. Small FP-ALLOC, the physical-free FP-CREDIT equations and composed FP-TX need distinct live physical cell generations. FMT-06 needs the same ordered live reclaim in both profiles. Exact dynamic selection in both profiles and primary fixed selection and queue applicability remain open.",
       "The post-freeze shaping expectations trace to the public contract and merged independent scheduler model. Exact designer-search content is unavailable, and the procedural deviation awaits explicit maintainer acceptance."
@@ -11404,26 +11404,26 @@
     }
   },
   "native_current": {
-    "primary_unexplained_per_latency": 281,
-    "small_unexplained_per_latency": 71,
+    "primary_unexplained_per_latency": 277,
+    "small_unexplained_per_latency": 69,
     "expression": {
       "primary": [
         1474,
-        1495
+        1491
       ],
       "small": [
         710,
-        723
+        721
       ]
     },
     "unresolved_by_kind": {
       "primary": {
-        "expression": 21,
+        "expression": 17,
         "rising": 124,
         "falling": 136
       },
       "small": {
-        "expression": 13,
+        "expression": 11,
         "rising": 26,
         "falling": 32
       }
@@ -14002,5 +14002,241 @@
     },
     "scope": "Verified final accepted write extent and old physical TX lookup transition, plus the installed cleanup release and deadline under legal DRR and shaping. Live cell generation remains open.",
     "reproduction": "gh workflow run toolchain.yml --ref dv/multi-egress-ingress-qualification -f ci_tier=ingress-formal -f ingress_observation_run=resource-walks"
+  },
+  "capture_phase_review": {
+    "proof_run": 52825731474,
+    "dv_revision": "14c48bd322ba9707618dd7940f313caab5009af1",
+    "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+    "effective_tree": "258c66bf88e773b361f6d3956b2b9458edac6a03",
+    "configuration": {
+      "primary-l1": {
+        "formal_artifact": 18270394902,
+        "formal_archive_sha256": "17a040527e87680e300067da330f0e7edcb9e7cc049da81213d3d84964180849",
+        "execution": "tm20-9f91574ef6b3",
+        "native": {
+          "artifact": 18158812039,
+          "parameters": {
+            "profile": "primary",
+            "latency": 1,
+            "boundary": "store",
+            "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115"
+          },
+          "point_population": 49507,
+          "lost_hits": 0,
+          "union_database_sha256": "4dba88f7f3bb7ade402011ee7ef820341eb93f8e4875fe72e8888d05c60b497a",
+          "point_map_sha256": "ad9d95bac062c6f05a1235ef4d8bb5ba11df777d9b3f4dd5985bd1d2cc6d5492",
+          "ranked_remaining_sha256": "3451bfd6481a2bca5ec9c7f24ba94f4ff121b450bbe12d3e4a327ab95c8848c0",
+          "adjusted": {
+            "line": {
+              "hit": 114,
+              "total": 114
+            },
+            "branch": {
+              "hit": 395,
+              "total": 395
+            },
+            "expr": {
+              "hit": 1474,
+              "total": 1491
+            },
+            "toggle_0_to_1": {
+              "hit": 21605,
+              "total": 21729
+            },
+            "toggle_1_to_0": {
+              "hit": 21568,
+              "total": 21704
+            }
+          }
+        },
+        "exclusions": [
+          {
+            "h": "ingress_candidate_top.dut.datapath.rx.g_ingress[0].lane",
+            "page": "v_expr/tm_ingress_lane__P0"
+          },
+          {
+            "h": "ingress_candidate_top.dut.datapath.rx.g_ingress[1].lane",
+            "page": "v_expr/tm_ingress_lane__P0"
+          },
+          {
+            "h": "ingress_candidate_top.dut.datapath.rx.g_ingress[2].lane",
+            "page": "v_expr/tm_ingress_lane__P0"
+          },
+          {
+            "h": "ingress_candidate_top.dut.datapath.rx.g_ingress[3].lane",
+            "page": "v_expr/tm_ingress_lane__P0"
+          }
+        ]
+      },
+      "primary-l2": {
+        "formal_artifact": 18271173468,
+        "formal_archive_sha256": "bd4791aa03c086985e95b2442019d8f1081087b2516ab5276589b62168d7a53b",
+        "execution": "tm20-5f38fdc9e73e",
+        "native": {
+          "artifact": 18158682668,
+          "parameters": {
+            "profile": "primary",
+            "latency": 2,
+            "boundary": "store",
+            "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115"
+          },
+          "point_population": 49507,
+          "lost_hits": 0,
+          "union_database_sha256": "ad70e161d287127eec3fed910af6debe10596442478ca2a366adad791d340fab",
+          "point_map_sha256": "b76a0d17d5c344570503cf7e8d7025862e21e8dd35161d09262cea142473c0fe",
+          "ranked_remaining_sha256": "3451bfd6481a2bca5ec9c7f24ba94f4ff121b450bbe12d3e4a327ab95c8848c0",
+          "adjusted": {
+            "line": {
+              "hit": 114,
+              "total": 114
+            },
+            "branch": {
+              "hit": 395,
+              "total": 395
+            },
+            "expr": {
+              "hit": 1474,
+              "total": 1491
+            },
+            "toggle_0_to_1": {
+              "hit": 21605,
+              "total": 21729
+            },
+            "toggle_1_to_0": {
+              "hit": 21568,
+              "total": 21704
+            }
+          }
+        },
+        "exclusions": [
+          {
+            "h": "ingress_candidate_top.dut.datapath.rx.g_ingress[0].lane",
+            "page": "v_expr/tm_ingress_lane__P0_M2"
+          },
+          {
+            "h": "ingress_candidate_top.dut.datapath.rx.g_ingress[1].lane",
+            "page": "v_expr/tm_ingress_lane__P0_M2"
+          },
+          {
+            "h": "ingress_candidate_top.dut.datapath.rx.g_ingress[2].lane",
+            "page": "v_expr/tm_ingress_lane__P0_M2"
+          },
+          {
+            "h": "ingress_candidate_top.dut.datapath.rx.g_ingress[3].lane",
+            "page": "v_expr/tm_ingress_lane__P0_M2"
+          }
+        ]
+      },
+      "small-l1": {
+        "formal_artifact": 18272092262,
+        "formal_archive_sha256": "ed8ecf7c75d07c7e4153a01929b4d92d7de470abb50c46a7a7db65c7dc8ab2d4",
+        "execution": "tm20-95be246d9731",
+        "native": {
+          "artifact": 18157048896,
+          "parameters": {
+            "profile": "small",
+            "latency": 1,
+            "boundary": "store",
+            "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115"
+          },
+          "point_population": 23769,
+          "lost_hits": 0,
+          "union_database_sha256": "67a73a1af06773d4385b3ce36b269b99e19cf85934b7ad2664cf6366560f0deb",
+          "point_map_sha256": "e9b190b96fe8a6c2a4f5c7d341cae5ba9fa7c03c173cef1381dadb33e03a71f6",
+          "ranked_remaining_sha256": "34aba55d1af7c745998fc42f6bda046b46d6378d988e5dd81644175333be925f",
+          "adjusted": {
+            "line": {
+              "hit": 76,
+              "total": 76
+            },
+            "branch": {
+              "hit": 243,
+              "total": 243
+            },
+            "expr": {
+              "hit": 710,
+              "total": 721
+            },
+            "toggle_0_to_1": {
+              "hit": 10689,
+              "total": 10715
+            },
+            "toggle_1_to_0": {
+              "hit": 10673,
+              "total": 10705
+            }
+          }
+        },
+        "exclusions": [
+          {
+            "h": "ingress_candidate_top.dut.datapath.rx.g_ingress[0].lane",
+            "page": "v_expr/tm_ingress_lane__P1"
+          },
+          {
+            "h": "ingress_candidate_top.dut.datapath.rx.g_ingress[1].lane",
+            "page": "v_expr/tm_ingress_lane__P1"
+          }
+        ]
+      },
+      "small-l2": {
+        "formal_artifact": 18270894286,
+        "formal_archive_sha256": "feee5e93a070595de986f49f9cf3b6c8df75672464d663a8d91624ff9566afd5",
+        "execution": "tm20-aa231fa54ae8",
+        "native": {
+          "artifact": 18159190508,
+          "parameters": {
+            "profile": "small",
+            "latency": 2,
+            "boundary": "store",
+            "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115"
+          },
+          "point_population": 23769,
+          "lost_hits": 0,
+          "union_database_sha256": "24b807bf2559540d44c3735263d9372059261cafbdcb0c20fa3a869118d36322",
+          "point_map_sha256": "20c61e4d32338d32f4b253ba4f01fb565f6e01ac0640452652027ed1c1cb00a9",
+          "ranked_remaining_sha256": "34aba55d1af7c745998fc42f6bda046b46d6378d988e5dd81644175333be925f",
+          "adjusted": {
+            "line": {
+              "hit": 76,
+              "total": 76
+            },
+            "branch": {
+              "hit": 243,
+              "total": 243
+            },
+            "expr": {
+              "hit": 710,
+              "total": 721
+            },
+            "toggle_0_to_1": {
+              "hit": 10689,
+              "total": 10715
+            },
+            "toggle_1_to_0": {
+              "hit": 10673,
+              "total": 10705
+            }
+          }
+        },
+        "exclusions": [
+          {
+            "h": "ingress_candidate_top.dut.datapath.rx.g_ingress[0].lane",
+            "page": "v_expr/tm_ingress_lane__P1_M2"
+          },
+          {
+            "h": "ingress_candidate_top.dut.datapath.rx.g_ingress[1].lane",
+            "page": "v_expr/tm_ingress_lane__P1_M2"
+          }
+        ]
+      }
+    },
+    "exact_point": {
+      "f": "rtl/multi_egress/tm_ingress_lane.sv",
+      "l": "368",
+      "n": "56",
+      "t": "expr",
+      "o": "(service_pop==1 && (head[123] == service_first_q)==0) => 0"
+    },
+    "scope": "Unbounded proof of serviced head framing at both profiles and latencies with legal scheduler configuration. The same native union preserves every raw point and hit. Each physical lane excludes its own assertion only."
   }
 }

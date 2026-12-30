@@ -31,7 +31,7 @@ Reviewed prompt SHA-256 `ead91cd9af43a3242ef525c4c3e5ca3eb5fb8cca5b7c686cec060b6
 | 10. Deferred finish at assigned count 0, 1, or 2+ | Demonstrably inapplicable | Legal deadline-bounded deferral remains in TM18. For this pinned candidate, all four `cleanup-release` inductions prove immediate terminal completion and lookup on every nonterminal grant. The same immediate and physical-count properties exclude the baseline `cleanup 0,0,1,1` row, which requires a grant with no return or completion. Raw D/C denominators remain frozen. [Cleanup contract](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/blob/93aa7e8262b7733addc23b9d9189385547d41115/docs/spec/ingress.md#abort-traversal) |
 | 10. Cancellation of an old prefix grant on its mark edge | Demonstrably inapplicable | The contract permits cancellation before the offer. `write-offer-choice` proved that every grant offers in both profiles and latencies. The exact six primary and four small D/C identities retain raw denominators. TM18 exercises cancellation and the production mark-edge write remains covered separately. [Unbounded proof](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52065516820) |
 | 10. Prefix/credit, capture/stage, abort, publication/ECN, disposition/reuse, links, due slots, physical return and reset production crosses | Passed for the frozen registered categories | The checked SV union passed all 12 configurations with zero applicable D/R/C misses. The small covered structural capacities count separately from production observations. The evidence index retains raw denominators and exact missing identities. [Primary acceptance](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52138911989) [Small acceptance](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52144239893) |
-| 11. Exact native line/branch/expr and directional points on checked production | Open | Each primary latency has 281 unexplained points (21 expressions, 124 rising, 136 falling). Each small latency has 71 (13 expressions, 26 rising, 32 falling). The no-loss recount applies 12 primary and six small staged-append exclusions plus 20 small held-credit directions. The audited union retains every prior hit and all raw points. [Native baseline merge](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52295254101) [Native control witnesses](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52553464167) |
+| 11. Exact native line/branch/expr and directional points on checked production | Open | Each primary latency has 277 unexplained points (17 expressions, 124 rising, 136 falling). Each small latency has 69 (11 expressions, 26 rising, 32 falling). The no-loss recount applies the exact staged-append, small held-credit and capture-framing exclusions. The audited union retains every prior hit and all raw points. [Native baseline merge](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52295254101) [Native control witnesses](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52553464167) |
 | 11. Reachable control transitions, exact justified exclusions, zero unexplained | Open | The protected-minimum reduction bound is candidate-pinned and reviewed at exact points. Remaining expression/transition claims need applicable checked stimulus or a proved exclusion at the exact hierarchy and direction. |
 | 12. Frozen positive, negative and detector-removal fixtures | Passed | 185 TM18 detector fixture executions. [Preparation execution](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/blob/e30daf5c9693562bfa8d7cad13126c9993b4ed8c/dv/ingress_preparation/execution.md) |
 | 12. Production mutations, controls, intended first detector, legal neighbor and survivor disposition | Passed for all 35 scoped mechanisms | Thirty-two simulation mutants and eleven formal mutants passed, including one production lane mutant at the frozen sealed component boundary. The mechanism rows below distinguish exact demonstrated faults from prospective stimuli. [Mutation artifacts](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/51050590165) |
@@ -724,8 +724,8 @@ population and old-owner validity.
 
 | Profile at either latency | Adjusted lines | Adjusted branches | Adjusted expressions | Adjusted rising | Adjusted falling | Unexplained |
 | --- | --- | --- | --- | --- | --- | --- |
-| Primary | 114/114 | 395/395 | 1,474/1,495 | 21,605/21,729 | 21,568/21,704 | 281 |
-| Small | 76/76 | 243/243 | 710/723 | 10,689/10,715 | 10,673/10,705 | 71 |
+| Primary | 114/114 | 395/395 | 1,474/1,491 | 21,605/21,729 | 21,568/21,704 | 277 |
+| Small | 76/76 | 243/243 | 710/721 | 10,689/10,715 | 10,673/10,705 | 69 |
 
 The small ownership proof justifies exactly two additional expressions at
 lines 217 and 220. The old advertised count matches the bitmap, so each
@@ -964,3 +964,31 @@ ordinal, and a read or cleanup pointer to name a retained successor.
 Those roles must preserve the joint old-ownership relation across
 release and reuse. The trace is an unreachable induction state with a
 missing helper invariant.
+
+## Serviced capture framing and small final-stage service
+
+The capture FIFO relates empty, head, second and tail framing phases to
+old accepted records and checks the actual serviced head. The proof
+passed in all four pairs with legal scheduler configurations. The
+unchanged archive union excludes precisely one assertion expression per
+physical ingress at line 368, column 56. The recount retains all old hits.
+[Capture phase proof](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52825731474)
+
+For an arbitrary final staged slot, the remaining service budget is
+twice its one-based old queue position, less one when its lane has first
+priority. The slot's identity survives unrelated writes and aborts.
+Under the proved offer cadence and ring/suffix facts, and conditional on
+physical acceptance and the two-cell small bound, this budget yields a
+final write within four active edges of closure. The actual registered
+publication follows that accepted write. Local induction passed at both
+small latencies and both lanes reached final write through the slot at
+steps 15 and 16. The unready-role cut tracks an arbitrary live status slot. Its exhaustive
+roles are reception, a final staged cell, registered publication or abort
+cleanup. The first small L1 induction started with all four stage entries
+closed and the oldest unready slot owned by a final entry. A younger abort
+discarded all four entries, including the unrelated final. Group 10's
+nonfinal receive suffix rules out that discard. With this separate
+premise, the role partition passed local induction. The remaining ring
+cut needs physical old-free availability and the maximum younger
+insertions before the oldest unready role becomes ready. No final stage
+or status point uses the conditional proof as an exclusion.

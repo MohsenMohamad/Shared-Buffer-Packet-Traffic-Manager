@@ -746,6 +746,16 @@ jobs:
             make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group capture-fifo --formal prove --formal-depth 5 --timeout 180"
             exit
           fi
+          small_final_stage_service() {
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group small-status-owner-roles --formal prove --formal-depth 5 --timeout 180" || result=1
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group small-final-stage-service --formal prove --formal-depth 5 --timeout 180" || result=1
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group small-final-stage-service --formal cover --formal-depth 24 --timeout 180" || result=1
+          }
+          if [[ "$INGRESS_FORMAL_FOCUS" == small-final-stage-service ]]; then
+            test "$group-$profile" = control-small
+            small_final_stage_service
+            exit "$result"
+          fi
           if [[ "$INGRESS_FORMAL_FOCUS" == tx-configured ]]; then
             test "$group" = tx
             configured_tx
@@ -963,6 +973,9 @@ jobs:
               make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$staging_options --formal cover --formal-depth 48" || result=1
             done
             make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="--candidate-revision $TM20_CANDIDATE --property-group stage-pointers --profile $profile --latency $latency --formal prove --formal-depth 4 --timeout 600" || result=1
+            if [[ "$profile" == small ]]; then
+              small_final_stage_service
+            fi
           fi
           if [[ "$group" == cleanup ]]; then
             cleanup_progress
