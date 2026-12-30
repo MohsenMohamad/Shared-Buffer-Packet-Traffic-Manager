@@ -847,3 +847,125 @@
             `undef TM20_FORMAL_SLOTS
         end
     end
+
+    if (CHECK_GROUP inside {144, 145}) begin : g_resource_lifetime_witness
+        localparam admission_policy_t POLICY = '{limit: cell_count_t'(N_CELL),
+            ecn_threshold: cell_count_t'(1), default: '0};
+        for (genvar q = 0; q < N_Q; q++) begin : g_policy
+            always @(posedge clk) assume (policy[q] == POLICY);
+        end
+        always @(posedge clk)
+            assume (run_enable == rst_n && !dynamic_policy && (&egress_ready));
+
+        if (CHECK_GROUP == 144) begin : g_early_reuse
+            localparam int FIRST_EPOCH = 6;
+            localparam int SECOND_EPOCH = 54;
+            logic [6:0] cycle = 0;
+            logic saw_first_return, saw_early_reuse;
+            cell_id_t first_returned_cell, earlier_generation_cell;
+            desc_id_t first_returned_desc, earlier_generation_desc;
+            ingress_t prefix_source, successor_source;
+            wire first_return = dut.cleanup_present && dut.cleanup_has_cell && !dut.cleanup_done;
+            wire terminal_return = dut.cleanup_present && dut.cleanup_has_cell && dut.cleanup_done;
+            wire early_reuse = saw_first_return && terminal_return &&
+                dut.cleanup_desc == first_returned_desc && dut.cleanup_cell != first_returned_cell &&
+                ram_write.enable && ram_write.address == first_returned_cell;
+            int epoch_edge;
+            always_comb begin
+                epoch_edge = int'(cycle) - (cycle < SECOND_EPOCH ? FIRST_EPOCH : SECOND_EPOCH);
+                prefix_source = '0;
+                successor_source = '0;
+                // Two complete prefix cells precede the early terminator.
+                if (epoch_edge inside {[0:15]} || epoch_edge == 25) begin
+                    prefix_source.valid = 1;
+                    prefix_source.metadata.length = 16'd192;
+                    prefix_source.beat.keep = 8'hff;
+                    prefix_source.beat.last = epoch_edge == 25;
+                end
+                // The second ingress closes one edge after the terminator.
+                if (epoch_edge inside {[18:24]} || epoch_edge == 26) begin
+                    successor_source.valid = 1;
+                    successor_source.metadata.length = 16'd60;
+                    successor_source.metadata.destination = 8'd1;
+                    successor_source.beat.keep = epoch_edge == 26 ? 8'h0f : 8'hff;
+                    successor_source.beat.last = epoch_edge == 26;
+                end
+            end
+
+            always @(posedge clk) begin
+                if (cycle != '1)
+                    cycle <= cycle + 1'b1;
+                assume (rst_n == (cycle >= 2));
+                assume (ingress[0] == prefix_source && ingress[1] == successor_source);
+                if (active) begin
+                    c_reuses_reclaimed_head_before_old_descriptor_release: cover (early_reuse);
+                    c_repeats_physical_cell_and_descriptor_turnover: cover (early_reuse && saw_early_reuse &&
+                        first_returned_cell == earlier_generation_cell && first_returned_desc == earlier_generation_desc);
+                end
+            end
+            always @(posedge clk or negedge rst_n) begin
+                if (!rst_n) begin
+                    saw_first_return <= 0;
+                    saw_early_reuse <= 0;
+                end else begin
+                    if (first_return) begin
+                        saw_first_return <= 1;
+                        first_returned_cell <= dut.cleanup_cell;
+                        first_returned_desc <= dut.cleanup_desc;
+                    end else if (terminal_return) begin
+                        saw_first_return <= 0;
+                    end
+                    if (early_reuse) begin
+                        saw_early_reuse <= 1;
+                        earlier_generation_cell <= first_returned_cell;
+                        earlier_generation_desc <= first_returned_desc;
+                    end
+                end
+            end
+            for (genvar p = 2; p < N_RX; p++) begin : g_idle
+                always @(posedge clk) assume (ingress[p] == '0);
+            end
+        end else begin : g_reset_recovery
+            logic [1:0] startup = 0;
+            logic [1:0] reset_phase = 0;
+            logic [3:0] sent;
+            logic read_cancelled = 0;
+            ingress_t source;
+
+            always_comb begin
+                source = '0;
+                if (active && sent < 8) begin
+                    source.valid = 1;
+                    source.metadata.length = 16'd64;
+                    source.metadata.tag_value = reset_phase == 3 ? 16'h1234 : 16'h4321;
+                    source.beat.data = reset_phase == 3 ? 64'h1234 : 64'h4321;
+                    source.beat.keep = 8'hff;
+                    source.beat.last = sent == 7;
+                end
+            end
+
+            always @(posedge clk or negedge rst_n)
+                if (!rst_n)
+                    sent <= '0;
+                else if (source.valid && ingress_ready[0])
+                    sent <= sent + 1'b1;
+
+            always @(posedge clk) begin
+                if (startup != 2)
+                    startup <= startup + 1'b1;
+                // Take two reset edges after the first actual read issue.
+                if (startup == 2 && reset_phase != 3 && (reset_phase != 0 || ram_read.enable))
+                    reset_phase <= reset_phase + 1'b1;
+                assume (rst_n == (startup == 2 && (reset_phase == 0 || reset_phase == 3)));
+                assume (ingress[0] == source);
+                if (history && !rst_n && $past(rst_n && ram_read.enable))
+                    read_cancelled <= 1;
+                c_reset_with_outstanding_read_and_new_terminal_delivery: cover (
+                    read_cancelled && reset_phase == 3 && active && egress[0].valid && egress[0].beat.last &&
+                    egress[0].tag_value == 16'h1234 && dut.pooled.tx_present[0] && dut.pooled.tx_final[0]);
+            end
+            for (genvar p = 1; p < N_RX; p++) begin : g_idle
+                always @(posedge clk) assume (ingress[p] == '0);
+            end
+        end
+    end

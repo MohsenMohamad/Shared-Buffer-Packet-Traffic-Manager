@@ -776,6 +776,15 @@ jobs:
             configured_tx_witness
             exit "$result"
           fi
+          resource_lifetime_witnesses() {
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group early-cell-turnover-witness --formal cover --formal-depth 90 --timeout 180" || result=1
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group reset-read-recovery-witness --formal cover --formal-depth 48 --timeout 180" || result=1
+          }
+          if [[ "$INGRESS_FORMAL_FOCUS" == resource-lifetime-witnesses ]]; then
+            test "$group" = tx
+            resource_lifetime_witnesses
+            exit "$result"
+          fi
           if [[ "$INGRESS_FORMAL_FOCUS" == physical-mark ]]; then
             test "$group" = cleanup-mark
             receiving_count
@@ -1031,6 +1040,7 @@ jobs:
             tx_slot_lifetime
             tx_read_owner_handoff
             tx_premises
+            resource_lifetime_witnesses
           fi
           if [[ "$group" == cleanup-mark ]]; then
             for mark_group in abort-reservation abort-installation; do

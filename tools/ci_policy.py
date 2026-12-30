@@ -62,7 +62,7 @@ INGRESS_FORMAL_FOCUS = {'tx-configured': 'tx', 'tx-witness': 'tx', 'physical-mar
                        'rx-descriptor-ownership': 'descriptor', 'descriptor-ownership-small': 'descriptor',
                        'resource-handoffs': 'credit', 'resource-ownership': 'credit', 'resource-walks': 'cleanup',
                        'capture-phase': 'control', 'small-final-stage-service': 'control',
-                       'small-status-bound': 'control'}
+                       'small-status-bound': 'control', 'resource-lifetime-witnesses': 'tx'}
 
 
 def pr_revisions(event, root):

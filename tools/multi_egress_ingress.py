@@ -643,6 +643,9 @@ def main(argv=None):
             parser.error('The fixed drain trace is a bounded witness, not an unbounded proof')
         if args.property_group == 'tx-configured-witness' and args.formal != 'cover':
             parser.error('The configured TX witness uses a separate cover-only environment')
+        if (args.property_group in ('early-cell-turnover-witness', 'reset-read-recovery-witness') and
+                args.formal != 'cover'):
+            parser.error('The resource lifetime witness is cover-only')
         if (args.property_group in ('small-final-stage-service', 'small-status-owner-roles',
                                     'small-status-younger-bound', 'small-status-capacity-bound',
                                     'small-integer-free-credit') and

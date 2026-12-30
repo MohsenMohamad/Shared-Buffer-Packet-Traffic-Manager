@@ -997,8 +997,7 @@ status, and cleanup blocks further admission on the lane. A registered
 publication has at most four younger statuses. The oldest unready
 status therefore has at most five entries including its own slot. The
 last cut combines this result with the actual old-head pop and status
-count recurrence to give a conditional maximum of six. All three new
-small cuts passed local induction at both latencies. Physical old-free
+count recurrence to give a conditional maximum of six. All three cuts passed hosted induction at both small latencies. Physical old-free
 availability still needs discharge. No status or staging native point
 uses a conditional bound as an exclusion.
 
@@ -1009,3 +1008,5 @@ inverted without wrap even before proving the physical bitmap range.
 This completes the stored-field equality at both small latencies. The
 representation of physical free cells by that field still depends on
 distinct old-owned cell returns.
+
+[Small status and integer credit bounds](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52827726974)

@@ -128,6 +128,8 @@ PROPERTY_GROUP = {
     'small-status-younger-bound': 141,
     'small-status-capacity-bound': 142,
     'small-integer-free-credit': 143,
+    'early-cell-turnover-witness': 144,
+    'reset-read-recovery-witness': 145,
 }
 TOP = 'ingress_production_formal'
 HARNESS = f'formal/multi_egress_ingress/{TOP}.sv'
