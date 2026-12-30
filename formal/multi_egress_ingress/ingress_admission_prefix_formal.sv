@@ -18,7 +18,10 @@ module ingress_admission_prefix_formal #(
     import tm_multi_fixed::*;
     localparam bit CHECK_RESOLVED = CHECK_GROUP inside {82, 83, 84};
     localparam bit CHECK_DYNAMIC_COST = CHECK_GROUP inside {85, 86, 87};
-    localparam bit CHECK_SCALAR_TABLE = CHECK_GROUP inside {85, 91};
+    localparam bit CHECK_OPERAND_PROJECTION = CHECK_GROUP inside {146, 149, 150};
+    localparam bit CHECK_SELECTED_TABLE = CHECK_GROUP inside {147, 151, 152};
+    localparam bit CHECK_TABLE_PROJECTION = CHECK_OPERAND_PROJECTION || CHECK_SELECTED_TABLE;
+    localparam bit CHECK_SCALAR_TABLE = CHECK_GROUP inside {85, 91} || CHECK_TABLE_PROJECTION;
     typedef logic [N_Q-1:0][CELL_COUNT_W-1:0] credit_t;
     admission_decision_t [N_RX-1:0] decision, expected;
     logic [N_RX-1:0] reserve_commit, expected_commit;
@@ -117,7 +120,7 @@ module ingress_admission_prefix_formal #(
         int total, minima;
         history <= 1;
         if (!history) assume (!rst_n);
-        if (!(CHECK_GROUP inside {63, 66}) && !CHECK_RESOLVED)
+        if (!(CHECK_GROUP inside {63, 66}) && !CHECK_RESOLVED && !CHECK_TABLE_PROJECTION)
             assume (dynamic_policy == (CHECK_GROUP inside {55, 65} || CHECK_DYNAMIC_COST));
         if (!rst_n) assume (!active);
         else if (active && !CHECK_RESOLVED && !CHECK_SCALAR_TABLE) assume ($stable({dynamic_policy, policy}));
@@ -409,6 +412,133 @@ module ingress_admission_prefix_formal #(
                     end
                 end
             end
+        end
+    end
+
+    if (CHECK_OPERAND_PROJECTION) begin : g_mask_operand_projection
+        qid_t [N_RX-1:0] queue;
+        cell_count_t [N_RX-1:0] request;
+        logic [N_RX-1:0] valid_route, valid_length;
+        for (genvar p = 0; p < N_RX; p++) begin : g_decode
+            wire ingress_metadata_t header_fields = candidate[p].metadata;
+            always_comb begin
+                valid_route[p] = int'(header_fields.destination) < N_TX && int'(header_fields.traffic_class) < N_CLASS;
+                valid_length[p] = int'(header_fields.length) inside {[MIN_FRAME_BYTES:MAX_FRAME_BYTES]};
+                queue[p] = valid_route[p] ? qid_t'(int'(header_fields.destination) * N_CLASS +
+                    int'(header_fields.traffic_class)) : '0;
+                request[p] = valid_route[p] && valid_length[p] ? cell_count_t'((int'(header_fields.length) + 63) / 64) : '0;
+            end
+            always @(posedge clk) if (history && rst_n && active) begin
+                a_classification_operands_use_selected_old_queue: assert (
+                    {dut.header[p].route_valid, dut.header[p].length_valid, dut.header[p].qid, dut.header[p].cells} ==
+                    {valid_route[p], valid_length[p], queue[p], request[p]} &&
+                    (!valid_route[p] || (dut.header[p].old_held == held[queue[p]] &&
+                      dut.header[p].limit == policy[queue[p]].limit && dut.header[p].alpha == policy[queue[p]].alpha &&
+                      dut.header[p].minimum == dut.protected_minimum_q[queue[p]])));
+            end
+        end
+        for (genvar mask = 0; mask < (1 << N_RX); mask++) begin : g_mask
+            int total_request;
+            always_comb begin
+                total_request = 0;
+                for (int p = 0; p < N_RX; p++)
+                    if ((mask & (1 << p)) != 0)
+                        total_request += int'(request[p]);
+            end
+            always @(posedge clk) if (history && rst_n && active)
+                a_total_mask_demand: assert (int'(dut.used_cells[mask]) == total_request);
+            for (genvar p = 0; p < N_RX; p++) begin : g_target
+                int target_request;
+                always_comb begin
+                    target_request = 0;
+                    for (int earlier = 0; earlier < N_RX; earlier++)
+                        if ((mask & (1 << earlier)) != 0 && queue[earlier] == queue[p])
+                            target_request += int'(request[earlier]);
+                end
+                always @(posedge clk) if (history && rst_n && active)
+                    a_one_queue_mask_demand: assert (int'(dut.used_on_queue[p][mask]) == target_request);
+            end
+        end
+    end
+
+    if (CHECK_SELECTED_TABLE) begin : g_selected_table_projection
+        localparam int MASK_COUNT = 1 << N_RX;
+        logic [N_RX-1:0] selected;
+        admission_decision_t [N_RX-1:0] ordered_decision;
+        logic [N_RX-1:0] ordered_commit;
+        cell_count_t [N_RX-1:0] ordered_cells;
+        qid_t [N_RX-1:0] ordered_queues;
+        always_comb begin
+            int serviced;
+            selected = '0;
+            ordered_decision = '0;
+            ordered_commit = '0;
+            ordered_cells = '0;
+            ordered_queues = '0;
+            serviced = 0;
+            for (int offset = 0; offset < N_RX; offset++) begin
+                rx_id_t port;
+                disposition_code_t reason;
+                logic grants;
+                port = dut.cursor_q + rx_id_t'(offset);
+                reason = dut.scenario_reason[port][selected];
+                grants = dut.scenario_grant[port][selected];
+                if (active && candidate[port].eligible && (grants || reason != COMMITTED)) begin
+                    ordered_decision[serviced] = '{present: 1, ingress: port, metadata: candidate[port].metadata,
+                        result: grants ? RX_GRANT : RX_REJECT, reason: reason, route_valid: dut.header[port].route_valid,
+                        qid: dut.header[port].qid, requested: dut.header[port].cells};
+                    if (grants) begin
+                        ordered_commit[serviced] = 1;
+                        ordered_cells[serviced] = dut.header[port].cells;
+                        ordered_queues[serviced] = dut.header[port].qid;
+                    end
+                    serviced++;
+                end
+                selected[port] = grants;
+            end
+        end
+        for (genvar start = 0; start < N_RX; start++) begin : g_rotation
+            always @(posedge clk) if (history && rst_n && dut.cursor_q == rx_id_t'(start))
+                a_resolved_mask_matches_ordered_table: assert (dut.resolved[start] == (MASK_COUNT'(1) << selected));
+        end
+        for (genvar p = 0; p < N_RX; p++) begin : g_port
+            for (genvar mask = 0; mask < MASK_COUNT; mask++) begin : g_mask
+                if ((mask & (1 << p)) == 0) begin : g_prefix
+                    always @(posedge clk) if (history && rst_n)
+                        a_grant_table_applies_reason_and_lane_eligibility: assert (
+                            dut.scenario_grant[p][mask] == (dut.scenario_reason[p][mask] == COMMITTED &&
+                            candidate[p].eligible && (candidate[p].stage_room || candidate[p].malformed)));
+                end
+            end
+        end
+        always @(posedge clk) if (history && rst_n) begin
+            a_dense_grants_and_decisions_follow_selected_table: assert (
+                {decision, reserve_commit, reserve_cells, reserve_qid} ==
+                {ordered_decision, ordered_commit, ordered_cells, ordered_queues});
+            if (!$past(rst_n))
+                a_reset_clears_order_cursor: assert (dut.cursor_q == 0);
+            else
+                a_cursor_follows_first_ordered_decision: assert (dut.cursor_q == ($past(ordered_decision[0].present) ?
+                    $past(ordered_decision[0].ingress) + rx_id_t'(1) : $past(dut.cursor_q)));
+        end
+    end
+
+    if (CHECK_GROUP inside {149, 150, 151, 152}) begin : g_projection_fixture
+        localparam logic [15:0] LENGTH = CHECK_GROUP inside {149, 151} ? 16'd65 : 16'd64;
+        for (genvar p = 0; p < N_RX; p++) begin : g_source
+            always @(posedge clk)
+                assume (candidate[p] == (p == 0 ? header_candidate_t'{eligible: 1, stage_room: 1,
+                    metadata: '{length: LENGTH, default: '0}, default: '0} : '0));
+        end
+        for (genvar q = 0; q < N_Q; q++) begin : g_queue
+            always @(posedge clk)
+                assume (held[q] == 0 && policy[q] == admission_policy_t'{limit: cell_count_t'(N_CELL), default: '0});
+        end
+        always @(posedge clk) begin
+            assume (!dynamic_policy && unreserved == cell_count_t'(N_CELL) && free_desc == desc_count_t'(1));
+            if (history && rst_n && active && (CHECK_GROUP inside {150, 152}))
+                c_legal_one_cell_selected_in_own_queue: cover (reserve_commit[0] && reserve_cells[0] == 1 &&
+                    reserve_qid[0] == 0 && dut.used_on_queue[0][1] == 1);
         end
     end
 endmodule

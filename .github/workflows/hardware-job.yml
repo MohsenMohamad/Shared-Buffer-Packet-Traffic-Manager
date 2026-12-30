@@ -815,6 +815,20 @@ jobs:
             make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group admission-$INGRESS_FORMAL_FOCUS --formal prove --formal-depth 3 --timeout 180"
             exit
           fi
+          admission_table_projection() {
+            for projection_group in admission-queue-operands admission-selected-table; do
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group $projection_group --formal prove --formal-depth 5 --timeout 180" || result=1
+            done
+            if [[ "$profile" == small ]]; then
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group admission-queue-operands-witness --formal bmc --formal-depth 5 --formal-mutation mask-loses-two-cell-queue-demand --timeout 180" || result=1
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group admission-selected-table-witness --formal bmc --formal-depth 5 --formal-mutation selected-prefix-loses-two-cell-commit --timeout 180" || result=1
+            fi
+          }
+          if [[ "$INGRESS_FORMAL_FOCUS" == admission-table-projection ]]; then
+            test "$group" = prefix
+            admission_table_projection
+            exit "$result"
+          fi
           cell_pool_population() {
             cell_options="$options --property-group cell-pool-population --timeout 180"
             make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$cell_options --formal prove --formal-depth 5" || result=1
@@ -1022,6 +1036,7 @@ jobs:
             admission_masks
             admission_supply
             admission_comparator
+            admission_table_projection
           fi
           if [[ "$group" == credit ]]; then
             reserved_credit

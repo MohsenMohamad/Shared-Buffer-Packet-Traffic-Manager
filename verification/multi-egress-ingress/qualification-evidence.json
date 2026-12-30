@@ -14300,5 +14300,66 @@
       }
     },
     "scope": "Unbounded induction at both small latencies. Given the composed physical acceptance premise, the oldest unready status has at most four younger entries and total ring occupancy is at most six. Under proved U and reservation ranges, the advertised count exactly equals their integer sum. Physical bitmap correspondence remains outstanding."
+  },
+  "resource_lifetime_covers": {
+    "run": 52828529987,
+    "dv_revision": "f012efc8d1f113b4cf0a97c59197db930fa75ed5",
+    "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+    "effective_tree": "f36249eff1d1964eb618ad45cb006302d3819121",
+    "configuration": {
+      "primary-l1": {
+        "artifact": 18272342805,
+        "sha256": "5b97727441c5319c2f5519dc3af578e3a778bd5bf3fdbbae9a8d6dab725cacfa",
+        "steps": {
+          "c_reset_with_outstanding_read_and_new_terminal_delivery": 43,
+          "c_reuses_reclaimed_head_before_old_descriptor_release": 35,
+          "c_repeats_physical_cell_and_descriptor_turnover": 83
+        },
+        "executions": {
+          "formal-reset-read-recovery-witness-cover-primary-l1": "tm20-32c95cb58595",
+          "formal-early-cell-turnover-witness-cover-primary-l1": "tm20-e39d22685c44"
+        }
+      },
+      "primary-l2": {
+        "artifact": 18273056759,
+        "sha256": "63086b88f38b7b0958d7848f76d4157f4d4e0b85332ce045b71bc99dc7f75f44",
+        "steps": {
+          "c_reuses_reclaimed_head_before_old_descriptor_release": 35,
+          "c_repeats_physical_cell_and_descriptor_turnover": 83,
+          "c_reset_with_outstanding_read_and_new_terminal_delivery": 44
+        },
+        "executions": {
+          "formal-early-cell-turnover-witness-cover-primary-l2": "tm20-5a6e94d93a3e",
+          "formal-reset-read-recovery-witness-cover-primary-l2": "tm20-8c58a738634f"
+        }
+      },
+      "small-l1": {
+        "artifact": 18272252665,
+        "sha256": "3f4c52d98a8b58acfb92548b4564f2c870eb1c0a15451fc8d9f32953a5e9d687",
+        "steps": {
+          "c_reset_with_outstanding_read_and_new_terminal_delivery": 43,
+          "c_reuses_reclaimed_head_before_old_descriptor_release": 35,
+          "c_repeats_physical_cell_and_descriptor_turnover": 83
+        },
+        "executions": {
+          "formal-reset-read-recovery-witness-cover-small-l1": "tm20-c40c14fbd3a5",
+          "formal-early-cell-turnover-witness-cover-small-l1": "tm20-db4e8734a7f9"
+        }
+      },
+      "small-l2": {
+        "artifact": 18273366361,
+        "sha256": "fa04304cf7c97cd1e1420a78f1ac61ba3babd00bb0683e3904d85ae2c73b0ed0",
+        "steps": {
+          "c_reuses_reclaimed_head_before_old_descriptor_release": 35,
+          "c_repeats_physical_cell_and_descriptor_turnover": 83,
+          "c_reset_with_outstanding_read_and_new_terminal_delivery": 44
+        },
+        "executions": {
+          "formal-early-cell-turnover-witness-cover-small-l2": "tm20-4a19e3ae24da",
+          "formal-reset-read-recovery-witness-cover-small-l2": "tm20-5eb5806f47f6"
+        }
+      }
+    },
+    "scope": "Bounded drive through actual ingress pins, old free allocation, physical pool returns and terminal TX. The earlier reclaimed cell is written again while its previous descriptor still owes its final cell. A second epoch repeats the same cell and descriptor IDs. After reset cancels an issued read, the next epoch reaches an accepted terminal with its new tag."
   }
 }

@@ -31,10 +31,18 @@ Use the locked installation. A separate DV checkout can pass its installation ch
 ## Open items
 
 - **DV, directed.** Admission, reset, dual disposition completion, ordered reuse and fragmented descending chains passed across the 12 configurations. The eight composed configurations checked concurrent physical reads and writes at distinct addresses. Full-stage and small full-ring cases retain separate sealed evidence. The small ring is bounded by six entries conditional on physical write acceptance. Discharge that prerequisite before applying the bound to the live ring or making additional native exclusions.
-- **DV, native.** Adjusted lines and branches are complete. Expressions are 1,474/1,491 in primary and 710/721 in small. The 100 primary and 54 small staging directions still need physical write acceptance and occupancy bounds. Primary held-credit bounds account for 160 directions. Resolve the remaining directions and expressions with a checked legal transition or a proof at the exact point. Physical staged service still needs the old-free bitmap premise.
+- **DV, native.** Adjusted lines and branches are complete. Expressions are 1,474/1,491 in primary and 710/721 in small. The open families per latency are listed below. Resolve the staging family by proving physical write acceptance and applying the occupancy bounds. Inspect the rotation expression at the exact coverage probe against a checked one-winner write or reclaim trace.
 - **Formal.** Extend descriptor queue applicability to primary. Connect physical cell owners across the free maps, RX, queues, TX and cleanup. The cell-pool lemma needs distinct old-owned returns, and TX still needs live chain and payload generations. FMT-06 needs ordered, exactly-once reclaim and release. Admission needs dynamic floor and selected-mask proofs, the primary fixed queue-index partition, and actual credit range and conservation.
-- **Formal, environment.** Discharge caller assumptions at composition. Due-route and read-service safety proved with DRR and shaping in all four pairs. The focused cover run reached all nine primary TX witnesses at both latencies. Extend the remaining affected claims to legal scheduler configurations. Preserve arbitrary legal stalls and resets and reach the mandatory covers.
+- **Formal, environment.** Discharge caller assumptions at composition. Due-route and read-service safety proved with DRR and shaping in all four pairs. The focused cover run reached all nine primary TX witnesses at both latencies. Early cell reuse, repeated descriptor and cell lifetimes, and post-reset terminal delivery reached in all four formal pairs. The credited old-free write at U=0 reached in both small pairs. Extend the remaining caller proofs to legal scheduler configurations and preserve arbitrary stalls and resets.
 - **Independence.** The contract and merged model support the post-freeze shaping checks. The record lacks the exact search output. Maintainer acceptance of the procedural deviation is pending.
 - **Execution.** After closure, request one Tier 3 regression on the final DV commit and verify source identities, job selection and artifacts.
+
+
+| Open native family per latency | Primary | Small |
+| --- | --- | --- |
+| Physical acceptance and staging occupancy | 114 | 62 |
+| Held and shared credit arithmetic | 160 | 0 |
+| Rotation expression for the first eligible lane | 1 | 1 |
+| Descriptor ranks or full disposition ring | 2 | 6 |
 
 Discovery results and source-free RTL reproducers are linked from the bug log. [Discovery history](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/blob/e30daf5c9693562bfa8d7cad13126c9993b4ed8c/docs/results/multi-egress-ingress-qualification.md)

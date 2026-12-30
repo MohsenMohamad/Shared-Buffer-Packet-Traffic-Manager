@@ -130,6 +130,12 @@ PROPERTY_GROUP = {
     'small-integer-free-credit': 143,
     'early-cell-turnover-witness': 144,
     'reset-read-recovery-witness': 145,
+    'admission-queue-operands': 146,
+    'admission-selected-table': 147,
+    'admission-queue-operands-witness': 149,
+    'admission-queue-operands-neighbor': 150,
+    'admission-selected-table-witness': 151,
+    'admission-selected-table-neighbor': 152,
 }
 TOP = 'ingress_production_formal'
 HARNESS = f'formal/multi_egress_ingress/{TOP}.sv'
@@ -164,6 +170,12 @@ def run_formal(run, args, combined, identity, source_set, profiles, latencies):
            'resolved-admission-resources': ADMISSION_TOP,
            'resolved-descriptor-witness': ADMISSION_TOP,
            'resolved-descriptor-neighbor': ADMISSION_TOP,
+           'admission-queue-operands': ADMISSION_TOP,
+           'admission-queue-operands-witness': ADMISSION_TOP,
+           'admission-queue-operands-neighbor': ADMISSION_TOP,
+           'admission-selected-table': ADMISSION_TOP,
+           'admission-selected-table-witness': ADMISSION_TOP,
+           'admission-selected-table-neighbor': ADMISSION_TOP,
            'dynamic-floor-comparator': ADMISSION_TOP,
            'dynamic-floor-witness': ADMISSION_TOP,
            'dynamic-floor-neighbor': ADMISSION_TOP,

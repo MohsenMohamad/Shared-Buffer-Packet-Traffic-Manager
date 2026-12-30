@@ -374,5 +374,23 @@
     "trigger": "Two distinct minimum-size frames publish to one queue on consecutive edges. The older singleton has its pop concurrently with the new publication. The faulty L1 path dispatches the new descriptor.",
     "neighbor_latency": 2,
     "neighbor": "The L2 simultaneous singleton pop and append must return the old descriptor."
+  },
+  "mask-loses-two-cell-queue-demand": {
+    "group": "admission-queue-operands-witness",
+    "path": "rtl/multi_egress/tm_ingress_admission.sv",
+    "before": "                        used_on_queue[port][mask] += batch_cell_t'(header[peer].cells);",
+    "after": "                        if (header[peer].cells != 2)\n                            used_on_queue[port][mask] += batch_cell_t'(header[peer].cells);",
+    "property": "a_one_queue_mask_demand",
+    "expected_step": 2,
+    "neighbor_group": "admission-queue-operands-neighbor"
+  },
+  "selected-prefix-loses-two-cell-commit": {
+    "group": "admission-selected-table-witness",
+    "path": "rtl/multi_egress/tm_ingress_admission.sv",
+    "before": "                    reserve_commit[lane] |= grant[port];",
+    "after": "                    reserve_commit[lane] |= grant[port] && header[port].cells != 2;",
+    "property": "a_dense_grants_and_decisions_follow_selected_table",
+    "expected_step": 2,
+    "neighbor_group": "admission-selected-table-neighbor"
   }
 }

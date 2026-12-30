@@ -42,7 +42,7 @@ Reviewed prompt SHA-256 `ead91cd9af43a3242ef525c4c3e5ca3eb5fb8cca5b7c686cec060b6
 | 13. Capture/stage occupancy, ordered service, simultaneous updates, publication, disposition and reset | Inconclusive | Capture/status FIFOs, stage pointers, drain isolation and assembled write position proved. Receive-suffix membership, partial occupancy and status generation ordering passed in both profiles and latencies. The publication proof preserves the relationship between the admitted length and the reserved cell count. [Publication shape](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52143269317) Composed reset and ordering still depend on downstream ownership. [Receive-suffix proof](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52139579147) |
 | 13. FMT-06 physical count at mark, ordered reclaim, rotation, exactly-once completion and deadline | Inconclusive | Installed mark count, original reservation, rotation, immediate terminal release and deadline from installed count proved in all four pairs. The physical-history count and first reclaim address proved in both profiles and latencies. Small reached the mark-edge covers. The focused primary covers reached the mark-edge write on every lane at step 22 at both latencies. The append-order proof ties installed links to adjacent accepted physical addresses. Both physical read ports prove the last accepted successor for an arbitrary address. Reclaim still needs the common pool ownership invariant to identify the live generation. [Old link memory proof](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52294946891) [Append ordering](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52293774326) [Primary covers](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52141429748) [Physical count](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52139907424) [Initial reclaim address](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52140497482) |
 | 13. Arbitrary resets, overlapping traffic, stalled sinks, no fairness, DRR and shaping | Inconclusive | Current harness permits arbitrary legal stalls, malformed traffic and resets. The configurable TX partitions cover DRR and shaping. Other affected fixed-scheduler partitions still need independence or expanded proof. |
-| 13. Nonvacuous covers, assumption discharge and formal mutation qualification | Open | Bounded and unbounded status preserved separately. All return ports with admission and full-slot capture with retirement reached in all four formal pairs. A credited old-free write with U=0 reached in both small pairs. Repeated physical-cell ownership/reuse and reset within the full composed proof remain open, along with the final assumption and mutation checks. |
+| 13. Nonvacuous covers, assumption discharge and formal mutation qualification | Open | Bounded and unbounded status preserved separately. All return ports with admission and full-slot capture with retirement reached in all four formal pairs. A credited old-free write with U=0 reached in both small pairs. All four pairs reached repeated physical-cell and descriptor reuse and reset of an outstanding read followed by a checked terminal return. The corresponding unbounded physical generation assumptions and final mutation checks remain open. |
 | 14. Tiered registration, exact source publication, preparation split and scoped execution | Passed for deployed scopes | Scoped hosted jobs verified. Tier 3 selects four simulation partitions, both strict comparisons and four native gates. Native gates require the exact baseline set and check the union of source points and hits. The primary abort formal gate uses the checked focused cover routes. |
 | 14. Final Tier 3 | Open | Request once after all mandatory applicable obligations close. |
 | 15. Failure capture, classification, source-free reproduction, neighbor and repaired candidate confirmation | Passed for the two recorded RTL defects | Abort prefix and rejected-drain failures and evidence are retained in the bug log. The repairs passed the affected campaign. Additional DV and infrastructure gaps above remain open. [Bug log](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/blob/e30daf5c9693562bfa8d7cad13126c9993b4ed8c/docs/bugs.md) |
@@ -1010,3 +1010,34 @@ representation of physical free cells by that field still depends on
 distinct old-owned cell returns.
 
 [Small status and integer credit bounds](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52827726974)
+
+## Admission operand and selected-table cuts
+
+For any preceding grant mask, the operand cut independently decodes
+raw route and length, selects old queue fields and sums all requests
+and requests for the same target queue. It avoids a copied packed
+array of provisional held credits. The selection cut walks the
+production classification table in serial cursor order. It compares the
+resolved mask, every dense decision and committed queue and demand, and
+the cursor update. Primary L2 passed both local unbounded cuts. Both
+small L1 negative controls failed their intended property at step 2,
+and the unchanged legal one-cell request reached the checked commit at
+step 2.
+
+The separate primary L2 sequential shared-demand diagnostic first found
+mask 3 containing an invalid route represented by queue zero before
+a valid queue-zero request. The invalid mask is unavailable to the
+actual selection by group 66. Restricting the equality to masks of
+valid members removed the reachable diagnostic mismatch. The revised
+depth-five Bitwuzla check timed out after 55 seconds during base step 2
+and induction step 4. A per-queue protected-spend cut followed by
+masked summation is the next unresolved arithmetic proof. The primary
+floor comparison and the connection of both dynamic classifiers to
+the legal pre-edge operands stay open.
+
+The four turnover archives reach early reuse at step 35 and repeated
+cell and descriptor lifetimes at step 83. Reset with a pending read
+followed by terminal delivery of the new tag reaches step 43 at L1 and
+44 at L2 in both profiles. The unbounded cell-generation proof remains
+separate from these covers.
+[Resource lifetime covers](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52828529987)
