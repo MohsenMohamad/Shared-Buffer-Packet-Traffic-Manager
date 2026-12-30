@@ -884,6 +884,25 @@ jobs:
             resource_ownership
             exit "$result"
           fi
+          resource_walks() {
+            for walk_group in physical-publication-extent tx-physical-walk; do
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group $walk_group --formal prove --formal-depth 5 --timeout 180" || result=1
+            done
+            if [[ "$profile" == small ]]; then
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group physical-publication-extent-witness --formal bmc --formal-depth 24 --formal-mutation publication-loses-written-cell --timeout 180" || result=1
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group tx-physical-walk-witness --formal bmc --formal-depth 24 --formal-mutation tx-walk-changes-looked-up-address --timeout 180" || result=1
+            fi
+          }
+          cleanup_progress() {
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group cleanup-deadline --formal prove --formal-depth 12" || result=1
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group cleanup-release --formal prove --formal-depth 8" || result=1
+          }
+          if [[ "$INGRESS_FORMAL_FOCUS" == resource-walks ]]; then
+            test "$group" = cleanup
+            cleanup_progress
+            resource_walks
+            exit "$result"
+          fi
           admission_masks() {
             mask_options="$options --formal-depth 3 --timeout 180"
             for mask_group in admission-mask-arithmetic admission-mask-fixed admission-mask-resolution; do
@@ -941,8 +960,8 @@ jobs:
             make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="--candidate-revision $TM20_CANDIDATE --property-group stage-pointers --profile $profile --latency $latency --formal prove --formal-depth 4 --timeout 600" || result=1
           fi
           if [[ "$group" == cleanup ]]; then
-            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="--candidate-revision $TM20_CANDIDATE --property-group cleanup-deadline --profile $profile --latency $latency --formal prove --formal-depth 12 --timeout 600" || result=1
-            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="--candidate-revision $TM20_CANDIDATE --property-group cleanup-release --profile $profile --latency $latency --formal prove --formal-depth 8 --timeout 600" || result=1
+            cleanup_progress
+            resource_walks
           fi
           if [[ "$group" == allocate ]]; then
             cell_pool_population

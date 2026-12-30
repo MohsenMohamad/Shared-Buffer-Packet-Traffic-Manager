@@ -11404,28 +11404,28 @@
     }
   },
   "native_current": {
-    "primary_unexplained_per_latency": 293,
-    "small_unexplained_per_latency": 97,
+    "primary_unexplained_per_latency": 281,
+    "small_unexplained_per_latency": 71,
     "expression": {
       "primary": [
         1474,
-        1507
+        1495
       ],
       "small": [
         710,
-        729
+        723
       ]
     },
     "unresolved_by_kind": {
       "primary": {
-        "expression": 33,
+        "expression": 21,
         "rising": 124,
         "falling": 136
       },
       "small": {
-        "expression": 19,
-        "rising": 36,
-        "falling": 42
+        "expression": 13,
+        "rising": 26,
+        "falling": 32
       }
     },
     "staging_toggle_directions": {
@@ -11434,7 +11434,7 @@
     },
     "conditional_admission_toggle_directions": {
       "primary": 160,
-      "small": 20
+      "small": 0
     }
   },
   "native_positive_cleanup_review": {
@@ -13210,5 +13210,719 @@
     },
     "scope": "All four profiles/latencies pass RX reservation record, guarded integer accounting, guarded physical staged acceptance, and publication head transfer. Formal cover reaches all physical returns with new admission in four pairs and U=0 credited write in both small pairs. Global old physical cell ownership and release legality still need composition.",
     "reproduction": "gh workflow run toolchain.yml --ref dv/multi-egress-ingress-qualification -f ci_tier=ingress-formal -f ingress_observation_run=resource-handoffs"
+  },
+  "resource_ownership": {
+    "run": 52822623185,
+    "dv_revision": "e13ace6215e21605536743c1060f1922cce2587c",
+    "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+    "effective_tree": "bcca50f4496ea08f2b223633aca491fa4c88caf1",
+    "configuration": {
+      "primary-1": {
+        "artifact": 18270447614,
+        "sha256": "89b9877ebd5fc2ec207c71bb65c244a1c6e4b33dc99280021c3e19a00551d0e3",
+        "executions": [
+          "tm20-0102a79eb0d0",
+          "tm20-132faa3dad09",
+          "tm20-587e4f39067a",
+          "tm20-8f54d116714b",
+          "tm20-b191754c0a96"
+        ],
+        "case_count": 5,
+        "covers": {
+          "c_full_tx_due_capture_and_old_cell_retirement": 53
+        }
+      },
+      "primary-2": {
+        "artifact": 18269907868,
+        "sha256": "8e19d5bf99ff43dfffba8ae50f6086fd09f9dd4dc7026ae24647a36ecc94b62d",
+        "executions": [
+          "tm20-2e4e22a30cb0",
+          "tm20-34a275e82764",
+          "tm20-87b388a349be",
+          "tm20-cdb9b07624b0",
+          "tm20-ee121ed37d98"
+        ],
+        "case_count": 5,
+        "covers": {
+          "c_full_tx_due_capture_and_old_cell_retirement": 53
+        }
+      },
+      "small-1": {
+        "artifact": 18271210468,
+        "sha256": "190c8d774e46fbddbe923f3974a8a6f990023d67d66e83624dba1f36faddee84",
+        "executions": [
+          "tm20-0fa337d92c8f",
+          "tm20-46a98acd9401",
+          "tm20-6e785e1ca516",
+          "tm20-704abaf7e7d6",
+          "tm20-71f268eb0c08",
+          "tm20-b68a0cf2cca6",
+          "tm20-c15ede52b47e",
+          "tm20-dd09786dd6e5"
+        ],
+        "case_count": 17,
+        "covers": {
+          "c_full_tx_due_capture_and_old_cell_retirement": 53,
+          "c_two_writes_install_the_link": 15,
+          "c_rx_keeps_granted_credit": 7,
+          "c_bound_two_cell_credit_is_intact": 18
+        },
+        "mutation_failures": {
+          "append-changes-predecessor": {
+            "assertion": "a_append_names_old_tail_and_accepted_address",
+            "step": 15
+          },
+          "rx-slot-changes-charged-queue": {
+            "assertion": "a_rx_held_credit_transition",
+            "step": 7
+          },
+          "binding-loses-one-cell-credit": {
+            "assertion": "a_tx_held_credit_transition",
+            "step": 18
+          }
+        }
+      },
+      "small-2": {
+        "artifact": 18270182284,
+        "sha256": "e3e70bf4a57ed07c59cc782ad5da7b8b6476178a295816aa55b2c0512ea6fceb",
+        "executions": [
+          "tm20-02c448f58d71",
+          "tm20-296dc2ae3049",
+          "tm20-2d5bfa9dec02",
+          "tm20-3f1e20f707f8",
+          "tm20-73c974cdaacc",
+          "tm20-a6164d5595a6",
+          "tm20-aa63a1ed2c12",
+          "tm20-c94eb03f59da"
+        ],
+        "case_count": 17,
+        "covers": {
+          "c_full_tx_due_capture_and_old_cell_retirement": 53,
+          "c_two_writes_install_the_link": 15,
+          "c_bound_two_cell_credit_is_intact": 18,
+          "c_rx_keeps_granted_credit": 7
+        },
+        "mutation_failures": {
+          "append-changes-predecessor": {
+            "assertion": "a_append_names_old_tail_and_accepted_address",
+            "step": 15
+          },
+          "binding-loses-one-cell-credit": {
+            "assertion": "a_tx_held_credit_transition",
+            "step": 18
+          },
+          "rx-slot-changes-charged-queue": {
+            "assertion": "a_rx_held_credit_transition",
+            "step": 7
+          }
+        }
+      }
+    },
+    "scope": "Unbounded physical append order, per-slot RX held credit, per-queue TX held credit and actual accounting-port routing in all four pairs. Small FP-QUEUE and FP-DESC discharge old queue membership and metadata assumptions for integer held-credit composition. Full TX occupied-slot due capture with retirement reached in all four pairs.",
+    "reproduction": "gh workflow run toolchain.yml --ref dv/multi-egress-ingress-qualification -f ci_tier=ingress-formal -f ingress_observation_run=resource-ownership"
+  },
+  "native_order_and_credit_review": {
+    "proof_run": 52822623185,
+    "configuration": {
+      "primary-l1": {
+        "artifact": 18158812039,
+        "parameters": {
+          "profile": "primary",
+          "latency": 1,
+          "boundary": "store",
+          "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115"
+        },
+        "point_population": 49507,
+        "lost_hits": 0,
+        "union_database_sha256": "4dba88f7f3bb7ade402011ee7ef820341eb93f8e4875fe72e8888d05c60b497a",
+        "point_map_sha256": "6e59a7e75a0bc572e02bffb43ab006a65adb38d3c9693c2c5c446cb670449795",
+        "ranked_remaining_sha256": "3778ac5c75d6d8a381047b55e4295195ea1214215f3bc90c02cdabf3040f5b1e",
+        "adjusted": {
+          "line": {
+            "hit": 114,
+            "total": 114
+          },
+          "branch": {
+            "hit": 395,
+            "total": 395
+          },
+          "expr": {
+            "hit": 1474,
+            "total": 1495
+          },
+          "toggle_0_to_1": {
+            "hit": 21605,
+            "total": 21729
+          },
+          "toggle_1_to_0": {
+            "hit": 21568,
+            "total": 21704
+          }
+        },
+        "staged_append_exact": [
+          {
+            "h": "ingress_candidate_top.dut.datapath.rx.g_ingress[0].lane",
+            "page": "v_expr/tm_ingress_lane__P0",
+            "o": "(write_take==1 && link_needed==1 && (chain_q[10:0] == staged_head[11:1])==0) => 0"
+          },
+          {
+            "h": "ingress_candidate_top.dut.datapath.rx.g_ingress[1].lane",
+            "page": "v_expr/tm_ingress_lane__P0",
+            "o": "(write_take==1 && link_needed==1 && (chain_q[10:0] == staged_head[11:1])==0) => 0"
+          },
+          {
+            "h": "ingress_candidate_top.dut.datapath.rx.g_ingress[2].lane",
+            "page": "v_expr/tm_ingress_lane__P0",
+            "o": "(write_take==1 && link_needed==1 && (chain_q[10:0] == staged_head[11:1])==0) => 0"
+          },
+          {
+            "h": "ingress_candidate_top.dut.datapath.rx.g_ingress[3].lane",
+            "page": "v_expr/tm_ingress_lane__P0",
+            "o": "(write_take==1 && link_needed==1 && (chain_q[10:0] == staged_head[11:1])==0) => 0"
+          },
+          {
+            "h": "ingress_candidate_top.dut.datapath.rx.g_ingress[0].lane",
+            "page": "v_expr/tm_ingress_lane__P0",
+            "o": "(write_take==1 && link_needed==1 && (chain_q[33:31] == staged_head[14:12])==0) => 0"
+          },
+          {
+            "h": "ingress_candidate_top.dut.datapath.rx.g_ingress[1].lane",
+            "page": "v_expr/tm_ingress_lane__P0",
+            "o": "(write_take==1 && link_needed==1 && (chain_q[33:31] == staged_head[14:12])==0) => 0"
+          },
+          {
+            "h": "ingress_candidate_top.dut.datapath.rx.g_ingress[2].lane",
+            "page": "v_expr/tm_ingress_lane__P0",
+            "o": "(write_take==1 && link_needed==1 && (chain_q[33:31] == staged_head[14:12])==0) => 0"
+          },
+          {
+            "h": "ingress_candidate_top.dut.datapath.rx.g_ingress[3].lane",
+            "page": "v_expr/tm_ingress_lane__P0",
+            "o": "(write_take==1 && link_needed==1 && (chain_q[33:31] == staged_head[14:12])==0) => 0"
+          },
+          {
+            "h": "ingress_candidate_top.dut.datapath.rx.g_ingress[0].lane",
+            "page": "v_expr/tm_ingress_lane__P0",
+            "o": "(write_take==1 && link_needed==1 && chain_q[34]==0) => 0"
+          },
+          {
+            "h": "ingress_candidate_top.dut.datapath.rx.g_ingress[1].lane",
+            "page": "v_expr/tm_ingress_lane__P0",
+            "o": "(write_take==1 && link_needed==1 && chain_q[34]==0) => 0"
+          },
+          {
+            "h": "ingress_candidate_top.dut.datapath.rx.g_ingress[2].lane",
+            "page": "v_expr/tm_ingress_lane__P0",
+            "o": "(write_take==1 && link_needed==1 && chain_q[34]==0) => 0"
+          },
+          {
+            "h": "ingress_candidate_top.dut.datapath.rx.g_ingress[3].lane",
+            "page": "v_expr/tm_ingress_lane__P0",
+            "o": "(write_take==1 && link_needed==1 && chain_q[34]==0) => 0"
+          }
+        ]
+      },
+      "primary-l2": {
+        "artifact": 18158682668,
+        "parameters": {
+          "profile": "primary",
+          "latency": 2,
+          "boundary": "store",
+          "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115"
+        },
+        "point_population": 49507,
+        "lost_hits": 0,
+        "union_database_sha256": "ad70e161d287127eec3fed910af6debe10596442478ca2a366adad791d340fab",
+        "point_map_sha256": "5dc8419752e1f3fcbaa707e0a8a8b6dc7dc8647e64e5fa2ed4d65de7b36def17",
+        "ranked_remaining_sha256": "3778ac5c75d6d8a381047b55e4295195ea1214215f3bc90c02cdabf3040f5b1e",
+        "adjusted": {
+          "line": {
+            "hit": 114,
+            "total": 114
+          },
+          "branch": {
+            "hit": 395,
+            "total": 395
+          },
+          "expr": {
+            "hit": 1474,
+            "total": 1495
+          },
+          "toggle_0_to_1": {
+            "hit": 21605,
+            "total": 21729
+          },
+          "toggle_1_to_0": {
+            "hit": 21568,
+            "total": 21704
+          }
+        },
+        "staged_append_exact": [
+          {
+            "h": "ingress_candidate_top.dut.datapath.rx.g_ingress[0].lane",
+            "page": "v_expr/tm_ingress_lane__P0_M2",
+            "o": "(write_take==1 && link_needed==1 && (chain_q[10:0] == staged_head[11:1])==0) => 0"
+          },
+          {
+            "h": "ingress_candidate_top.dut.datapath.rx.g_ingress[1].lane",
+            "page": "v_expr/tm_ingress_lane__P0_M2",
+            "o": "(write_take==1 && link_needed==1 && (chain_q[10:0] == staged_head[11:1])==0) => 0"
+          },
+          {
+            "h": "ingress_candidate_top.dut.datapath.rx.g_ingress[2].lane",
+            "page": "v_expr/tm_ingress_lane__P0_M2",
+            "o": "(write_take==1 && link_needed==1 && (chain_q[10:0] == staged_head[11:1])==0) => 0"
+          },
+          {
+            "h": "ingress_candidate_top.dut.datapath.rx.g_ingress[3].lane",
+            "page": "v_expr/tm_ingress_lane__P0_M2",
+            "o": "(write_take==1 && link_needed==1 && (chain_q[10:0] == staged_head[11:1])==0) => 0"
+          },
+          {
+            "h": "ingress_candidate_top.dut.datapath.rx.g_ingress[0].lane",
+            "page": "v_expr/tm_ingress_lane__P0_M2",
+            "o": "(write_take==1 && link_needed==1 && (chain_q[33:31] == staged_head[14:12])==0) => 0"
+          },
+          {
+            "h": "ingress_candidate_top.dut.datapath.rx.g_ingress[1].lane",
+            "page": "v_expr/tm_ingress_lane__P0_M2",
+            "o": "(write_take==1 && link_needed==1 && (chain_q[33:31] == staged_head[14:12])==0) => 0"
+          },
+          {
+            "h": "ingress_candidate_top.dut.datapath.rx.g_ingress[2].lane",
+            "page": "v_expr/tm_ingress_lane__P0_M2",
+            "o": "(write_take==1 && link_needed==1 && (chain_q[33:31] == staged_head[14:12])==0) => 0"
+          },
+          {
+            "h": "ingress_candidate_top.dut.datapath.rx.g_ingress[3].lane",
+            "page": "v_expr/tm_ingress_lane__P0_M2",
+            "o": "(write_take==1 && link_needed==1 && (chain_q[33:31] == staged_head[14:12])==0) => 0"
+          },
+          {
+            "h": "ingress_candidate_top.dut.datapath.rx.g_ingress[0].lane",
+            "page": "v_expr/tm_ingress_lane__P0_M2",
+            "o": "(write_take==1 && link_needed==1 && chain_q[34]==0) => 0"
+          },
+          {
+            "h": "ingress_candidate_top.dut.datapath.rx.g_ingress[1].lane",
+            "page": "v_expr/tm_ingress_lane__P0_M2",
+            "o": "(write_take==1 && link_needed==1 && chain_q[34]==0) => 0"
+          },
+          {
+            "h": "ingress_candidate_top.dut.datapath.rx.g_ingress[2].lane",
+            "page": "v_expr/tm_ingress_lane__P0_M2",
+            "o": "(write_take==1 && link_needed==1 && chain_q[34]==0) => 0"
+          },
+          {
+            "h": "ingress_candidate_top.dut.datapath.rx.g_ingress[3].lane",
+            "page": "v_expr/tm_ingress_lane__P0_M2",
+            "o": "(write_take==1 && link_needed==1 && chain_q[34]==0) => 0"
+          }
+        ]
+      },
+      "small-l1": {
+        "artifact": 18157048896,
+        "parameters": {
+          "profile": "small",
+          "latency": 1,
+          "boundary": "store",
+          "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115"
+        },
+        "point_population": 23769,
+        "lost_hits": 0,
+        "union_database_sha256": "67a73a1af06773d4385b3ce36b269b99e19cf85934b7ad2664cf6366560f0deb",
+        "point_map_sha256": "522b6f09a16bca4cedc4f9c46115c487b98192f566097845add4fc3df77d513f",
+        "ranked_remaining_sha256": "edc2ccbc48f9da35f80d466b1ff8b8190d4a244ead92ea43c004f7b7acef2e3f",
+        "adjusted": {
+          "line": {
+            "hit": 76,
+            "total": 76
+          },
+          "branch": {
+            "hit": 243,
+            "total": 243
+          },
+          "expr": {
+            "hit": 710,
+            "total": 723
+          },
+          "toggle_0_to_1": {
+            "hit": 10689,
+            "total": 10715
+          },
+          "toggle_1_to_0": {
+            "hit": 10673,
+            "total": 10705
+          }
+        },
+        "staged_append_exact": [
+          {
+            "h": "ingress_candidate_top.dut.datapath.rx.g_ingress[0].lane",
+            "page": "v_expr/tm_ingress_lane__P1",
+            "o": "(write_take==1 && link_needed==1 && (chain_q[15:13] == staged_head[8:6])==0) => 0"
+          },
+          {
+            "h": "ingress_candidate_top.dut.datapath.rx.g_ingress[1].lane",
+            "page": "v_expr/tm_ingress_lane__P1",
+            "o": "(write_take==1 && link_needed==1 && (chain_q[15:13] == staged_head[8:6])==0) => 0"
+          },
+          {
+            "h": "ingress_candidate_top.dut.datapath.rx.g_ingress[0].lane",
+            "page": "v_expr/tm_ingress_lane__P1",
+            "o": "(write_take==1 && link_needed==1 && (chain_q[4:0] == staged_head[5:1])==0) => 0"
+          },
+          {
+            "h": "ingress_candidate_top.dut.datapath.rx.g_ingress[1].lane",
+            "page": "v_expr/tm_ingress_lane__P1",
+            "o": "(write_take==1 && link_needed==1 && (chain_q[4:0] == staged_head[5:1])==0) => 0"
+          },
+          {
+            "h": "ingress_candidate_top.dut.datapath.rx.g_ingress[0].lane",
+            "page": "v_expr/tm_ingress_lane__P1",
+            "o": "(write_take==1 && link_needed==1 && chain_q[16]==0) => 0"
+          },
+          {
+            "h": "ingress_candidate_top.dut.datapath.rx.g_ingress[1].lane",
+            "page": "v_expr/tm_ingress_lane__P1",
+            "o": "(write_take==1 && link_needed==1 && chain_q[16]==0) => 0"
+          }
+        ],
+        "new_held_bounds_exact": [
+          {
+            "l": "188",
+            "n": "23",
+            "page": "v_toggle/tm_ingress_admission__P1",
+            "o": "g_classify[0].g_earlier[0].g_possible.after_reserve[5]:0->1"
+          },
+          {
+            "l": "188",
+            "n": "23",
+            "page": "v_toggle/tm_ingress_admission__P1",
+            "o": "g_classify[0].g_earlier[0].g_possible.after_reserve[5]:1->0"
+          },
+          {
+            "l": "188",
+            "n": "23",
+            "page": "v_toggle/tm_ingress_admission__P1",
+            "o": "g_classify[0].g_earlier[2].g_possible.after_reserve[5]:0->1"
+          },
+          {
+            "l": "188",
+            "n": "23",
+            "page": "v_toggle/tm_ingress_admission__P1",
+            "o": "g_classify[0].g_earlier[2].g_possible.after_reserve[5]:1->0"
+          },
+          {
+            "l": "188",
+            "n": "23",
+            "page": "v_toggle/tm_ingress_admission__P1",
+            "o": "g_classify[1].g_earlier[0].g_possible.after_reserve[5]:0->1"
+          },
+          {
+            "l": "188",
+            "n": "23",
+            "page": "v_toggle/tm_ingress_admission__P1",
+            "o": "g_classify[1].g_earlier[0].g_possible.after_reserve[5]:1->0"
+          },
+          {
+            "l": "188",
+            "n": "23",
+            "page": "v_toggle/tm_ingress_admission__P1",
+            "o": "g_classify[1].g_earlier[1].g_possible.after_reserve[5]:0->1"
+          },
+          {
+            "l": "188",
+            "n": "23",
+            "page": "v_toggle/tm_ingress_admission__P1",
+            "o": "g_classify[1].g_earlier[1].g_possible.after_reserve[5]:1->0"
+          },
+          {
+            "l": "188",
+            "n": "38",
+            "page": "v_toggle/tm_ingress_admission__P1",
+            "o": "g_classify[0].g_earlier[0].g_possible.excess[5]:0->1"
+          },
+          {
+            "l": "188",
+            "n": "38",
+            "page": "v_toggle/tm_ingress_admission__P1",
+            "o": "g_classify[0].g_earlier[0].g_possible.excess[5]:1->0"
+          },
+          {
+            "l": "188",
+            "n": "38",
+            "page": "v_toggle/tm_ingress_admission__P1",
+            "o": "g_classify[0].g_earlier[2].g_possible.excess[5]:0->1"
+          },
+          {
+            "l": "188",
+            "n": "38",
+            "page": "v_toggle/tm_ingress_admission__P1",
+            "o": "g_classify[0].g_earlier[2].g_possible.excess[5]:1->0"
+          },
+          {
+            "l": "188",
+            "n": "38",
+            "page": "v_toggle/tm_ingress_admission__P1",
+            "o": "g_classify[1].g_earlier[0].g_possible.excess[5]:0->1"
+          },
+          {
+            "l": "188",
+            "n": "38",
+            "page": "v_toggle/tm_ingress_admission__P1",
+            "o": "g_classify[1].g_earlier[0].g_possible.excess[5]:1->0"
+          },
+          {
+            "l": "188",
+            "n": "38",
+            "page": "v_toggle/tm_ingress_admission__P1",
+            "o": "g_classify[1].g_earlier[1].g_possible.excess[5]:0->1"
+          },
+          {
+            "l": "188",
+            "n": "38",
+            "page": "v_toggle/tm_ingress_admission__P1",
+            "o": "g_classify[1].g_earlier[1].g_possible.excess[5]:1->0"
+          },
+          {
+            "l": "189",
+            "n": "39",
+            "page": "v_toggle/tm_ingress_admission__P1",
+            "o": "g_classify[0].g_earlier[2].g_possible.threshold_cost[15]:0->1"
+          },
+          {
+            "l": "189",
+            "n": "39",
+            "page": "v_toggle/tm_ingress_admission__P1",
+            "o": "g_classify[0].g_earlier[2].g_possible.threshold_cost[15]:1->0"
+          },
+          {
+            "l": "189",
+            "n": "39",
+            "page": "v_toggle/tm_ingress_admission__P1",
+            "o": "g_classify[1].g_earlier[1].g_possible.threshold_cost[15]:0->1"
+          },
+          {
+            "l": "189",
+            "n": "39",
+            "page": "v_toggle/tm_ingress_admission__P1",
+            "o": "g_classify[1].g_earlier[1].g_possible.threshold_cost[15]:1->0"
+          }
+        ]
+      },
+      "small-l2": {
+        "artifact": 18159190508,
+        "parameters": {
+          "profile": "small",
+          "latency": 2,
+          "boundary": "store",
+          "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115"
+        },
+        "point_population": 23769,
+        "lost_hits": 0,
+        "union_database_sha256": "24b807bf2559540d44c3735263d9372059261cafbdcb0c20fa3a869118d36322",
+        "point_map_sha256": "c8c9c7ceb2f874c15271d21f4f5c3029d1cbc4a0ffa75db9391c67c4a32158ce",
+        "ranked_remaining_sha256": "edc2ccbc48f9da35f80d466b1ff8b8190d4a244ead92ea43c004f7b7acef2e3f",
+        "adjusted": {
+          "line": {
+            "hit": 76,
+            "total": 76
+          },
+          "branch": {
+            "hit": 243,
+            "total": 243
+          },
+          "expr": {
+            "hit": 710,
+            "total": 723
+          },
+          "toggle_0_to_1": {
+            "hit": 10689,
+            "total": 10715
+          },
+          "toggle_1_to_0": {
+            "hit": 10673,
+            "total": 10705
+          }
+        },
+        "staged_append_exact": [
+          {
+            "h": "ingress_candidate_top.dut.datapath.rx.g_ingress[0].lane",
+            "page": "v_expr/tm_ingress_lane__P1_M2",
+            "o": "(write_take==1 && link_needed==1 && (chain_q[15:13] == staged_head[8:6])==0) => 0"
+          },
+          {
+            "h": "ingress_candidate_top.dut.datapath.rx.g_ingress[1].lane",
+            "page": "v_expr/tm_ingress_lane__P1_M2",
+            "o": "(write_take==1 && link_needed==1 && (chain_q[15:13] == staged_head[8:6])==0) => 0"
+          },
+          {
+            "h": "ingress_candidate_top.dut.datapath.rx.g_ingress[0].lane",
+            "page": "v_expr/tm_ingress_lane__P1_M2",
+            "o": "(write_take==1 && link_needed==1 && (chain_q[4:0] == staged_head[5:1])==0) => 0"
+          },
+          {
+            "h": "ingress_candidate_top.dut.datapath.rx.g_ingress[1].lane",
+            "page": "v_expr/tm_ingress_lane__P1_M2",
+            "o": "(write_take==1 && link_needed==1 && (chain_q[4:0] == staged_head[5:1])==0) => 0"
+          },
+          {
+            "h": "ingress_candidate_top.dut.datapath.rx.g_ingress[0].lane",
+            "page": "v_expr/tm_ingress_lane__P1_M2",
+            "o": "(write_take==1 && link_needed==1 && chain_q[16]==0) => 0"
+          },
+          {
+            "h": "ingress_candidate_top.dut.datapath.rx.g_ingress[1].lane",
+            "page": "v_expr/tm_ingress_lane__P1_M2",
+            "o": "(write_take==1 && link_needed==1 && chain_q[16]==0) => 0"
+          }
+        ],
+        "new_held_bounds_exact": [
+          {
+            "l": "188",
+            "n": "23",
+            "page": "v_toggle/tm_ingress_admission__P1_M2",
+            "o": "g_classify[0].g_earlier[0].g_possible.after_reserve[5]:0->1"
+          },
+          {
+            "l": "188",
+            "n": "23",
+            "page": "v_toggle/tm_ingress_admission__P1_M2",
+            "o": "g_classify[0].g_earlier[0].g_possible.after_reserve[5]:1->0"
+          },
+          {
+            "l": "188",
+            "n": "23",
+            "page": "v_toggle/tm_ingress_admission__P1_M2",
+            "o": "g_classify[0].g_earlier[2].g_possible.after_reserve[5]:0->1"
+          },
+          {
+            "l": "188",
+            "n": "23",
+            "page": "v_toggle/tm_ingress_admission__P1_M2",
+            "o": "g_classify[0].g_earlier[2].g_possible.after_reserve[5]:1->0"
+          },
+          {
+            "l": "188",
+            "n": "23",
+            "page": "v_toggle/tm_ingress_admission__P1_M2",
+            "o": "g_classify[1].g_earlier[0].g_possible.after_reserve[5]:0->1"
+          },
+          {
+            "l": "188",
+            "n": "23",
+            "page": "v_toggle/tm_ingress_admission__P1_M2",
+            "o": "g_classify[1].g_earlier[0].g_possible.after_reserve[5]:1->0"
+          },
+          {
+            "l": "188",
+            "n": "23",
+            "page": "v_toggle/tm_ingress_admission__P1_M2",
+            "o": "g_classify[1].g_earlier[1].g_possible.after_reserve[5]:0->1"
+          },
+          {
+            "l": "188",
+            "n": "23",
+            "page": "v_toggle/tm_ingress_admission__P1_M2",
+            "o": "g_classify[1].g_earlier[1].g_possible.after_reserve[5]:1->0"
+          },
+          {
+            "l": "188",
+            "n": "38",
+            "page": "v_toggle/tm_ingress_admission__P1_M2",
+            "o": "g_classify[0].g_earlier[0].g_possible.excess[5]:0->1"
+          },
+          {
+            "l": "188",
+            "n": "38",
+            "page": "v_toggle/tm_ingress_admission__P1_M2",
+            "o": "g_classify[0].g_earlier[0].g_possible.excess[5]:1->0"
+          },
+          {
+            "l": "188",
+            "n": "38",
+            "page": "v_toggle/tm_ingress_admission__P1_M2",
+            "o": "g_classify[0].g_earlier[2].g_possible.excess[5]:0->1"
+          },
+          {
+            "l": "188",
+            "n": "38",
+            "page": "v_toggle/tm_ingress_admission__P1_M2",
+            "o": "g_classify[0].g_earlier[2].g_possible.excess[5]:1->0"
+          },
+          {
+            "l": "188",
+            "n": "38",
+            "page": "v_toggle/tm_ingress_admission__P1_M2",
+            "o": "g_classify[1].g_earlier[0].g_possible.excess[5]:0->1"
+          },
+          {
+            "l": "188",
+            "n": "38",
+            "page": "v_toggle/tm_ingress_admission__P1_M2",
+            "o": "g_classify[1].g_earlier[0].g_possible.excess[5]:1->0"
+          },
+          {
+            "l": "188",
+            "n": "38",
+            "page": "v_toggle/tm_ingress_admission__P1_M2",
+            "o": "g_classify[1].g_earlier[1].g_possible.excess[5]:0->1"
+          },
+          {
+            "l": "188",
+            "n": "38",
+            "page": "v_toggle/tm_ingress_admission__P1_M2",
+            "o": "g_classify[1].g_earlier[1].g_possible.excess[5]:1->0"
+          },
+          {
+            "l": "189",
+            "n": "39",
+            "page": "v_toggle/tm_ingress_admission__P1_M2",
+            "o": "g_classify[0].g_earlier[2].g_possible.threshold_cost[15]:0->1"
+          },
+          {
+            "l": "189",
+            "n": "39",
+            "page": "v_toggle/tm_ingress_admission__P1_M2",
+            "o": "g_classify[0].g_earlier[2].g_possible.threshold_cost[15]:1->0"
+          },
+          {
+            "l": "189",
+            "n": "39",
+            "page": "v_toggle/tm_ingress_admission__P1_M2",
+            "o": "g_classify[1].g_earlier[1].g_possible.threshold_cost[15]:0->1"
+          },
+          {
+            "l": "189",
+            "n": "39",
+            "page": "v_toggle/tm_ingress_admission__P1_M2",
+            "o": "g_classify[1].g_earlier[1].g_possible.threshold_cost[15]:1->0"
+          }
+        ]
+      }
+    },
+    "scope": "The unchanged raw archives exclude each staged append assertion at its own physical lane and the twenty small held-credit directions under the composed integer bound.",
+    "staged_selector": {
+      "f": "rtl/multi_egress/tm_ingress_lane.sv",
+      "l": "373",
+      "n": "68",
+      "t": "expr",
+      "columns": [
+        "hierarchy",
+        "page",
+        "observation"
+      ]
+    },
+    "held_selector": {
+      "f": "rtl/multi_egress/tm_ingress_admission.sv",
+      "t": "toggle",
+      "h": "ingress_candidate_top.dut.datapath.rx.admission",
+      "columns": [
+        "line",
+        "column",
+        "page",
+        "observation"
+      ]
+    }
   }
 }

@@ -269,6 +269,15 @@ def exclusion(point, parameters):
     if wiring_reason:
         return wiring_reason
     if kind == 'expr' and point['f'] == 'rtl/multi_egress/tm_ingress_lane.sv':
+        if (line, point.get('n')) == ('373', '68') and point.get('h') in {
+                f'ingress_candidate_top.dut.datapath.rx.g_ingress[{lane}].lane' for lane in range(ports)}:
+            prefix_checks = ('(chain_q[4:0] == staged_head[5:1])==0',
+                             '(chain_q[15:13] == staged_head[8:6])==0', 'chain_q[16]==0') if ports == 2 else (
+                             '(chain_q[10:0] == staged_head[11:1])==0',
+                             '(chain_q[33:31] == staged_head[14:12])==0', 'chain_q[34]==0')
+            if any(observation == f'(write_take==1 && link_needed==1 && {term}) => 0' for term in prefix_checks):
+                return ('The staged-chain proof in run 52822623185 ties each accepted noninitial write '
+                        'to an open prefix with the same live slot and exact next ordinal.')
         rule = STAGING_ASSERTION_PATHS.get(line)
         if rule and re.fullmatch(rule[0], observation):
             return rule[1]
@@ -390,16 +399,17 @@ def exclusion(point, parameters):
                 # include every earlier demand even if the actual batch rejects.
                 demand_bound = (earlier.bit_count() + 1) * max_frame_cells
                 shared_product_bound = 4096 * demand_bound
-                # Use the full old-held width until composed conservation
-                # establishes a tighter bound. Protection can only lower excess.
-                held_width_max = (1 << capacity.bit_length()) - 1
-                sum_bound = held_width_max + demand_bound
+                # The small composition establishes U + sum(H) == N_CELL.
+                # Primary still uses the full unsigned held width.
+                held_bound = capacity if ports == 2 else (1 << capacity.bit_length()) - 1
+                sum_bound = held_bound + demand_bound
                 if signal == 'used_alpha':
                     bound = shared_product_bound
                     basis = f'At most {demand_bound} cells in this mask can consume shared credit. The legal alpha cap is 4096.'
                 else:
                     bound = (sum_bound << 8) + shared_product_bound if signal == 'threshold_cost' else sum_bound
-                    basis = (f'Old held credit is at most {held_width_max} by width and validated demand for this mask '
+                    constraint = ('by composed integer conservation in run 52822623185' if ports == 2 else 'by width')
+                    basis = (f'Old held credit is at most {held_bound} {constraint} and validated demand for this mask '
                              f'is at most {demand_bound} cells. The legal alpha cap is 4096.')
                 if int(bit_index) >= bound.bit_length():
                     return f'{basis} The widened arithmetic bounds {signal} by {bound}.'

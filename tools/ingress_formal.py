@@ -117,6 +117,12 @@ PROPERTY_GROUP = {
     'tx-held-credit-neighbor': 130,
     'held-credit-port-routing': 131,
     'full-tx-retirement-witness': 132,
+    'physical-publication-extent': 133,
+    'physical-publication-extent-witness': 134,
+    'physical-publication-extent-neighbor': 135,
+    'tx-physical-walk': 136,
+    'tx-physical-walk-witness': 137,
+    'tx-physical-walk-neighbor': 138,
 }
 TOP = 'ingress_production_formal'
 HARNESS = f'formal/multi_egress_ingress/{TOP}.sv'

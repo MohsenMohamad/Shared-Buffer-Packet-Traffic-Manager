@@ -483,6 +483,54 @@
         end
     end
 
+    if (CHECK_GROUP inside {136, 137, 138}) begin : g_tx_physical_walk
+        import tm_memory_tx_pkg::*;
+        wire tx_issue_t issue = dut.pooled.system.issue;
+        wire cell_lookup_t lookup = dut.pooled.system.tx_lookup;
+        for (genvar p = 0; p < N_TX; p++) begin : g_lane
+            `define TM20_WALK_READER dut.pooled.system.controller.g_tx[p].reader
+            wire queue_binding_t first = dut.pooled.system.active_owner[p];
+            wire queue_binding_t second = dut.pooled.system.next_owner[p];
+            wire queue_binding_t binding = dut.pooled.system.binding[p];
+            wire tm_scheduler_pkg::slot_index_t active_bank = dut.pooled.system.active_index[p];
+            wire first_has_cells = first.present && `TM20_WALK_READER.traversal[active_bank].position < first.metadata.cells;
+            wire tm_scheduler_pkg::slot_index_t read_bank = first_has_cells ? active_bank : ~active_bank;
+            wire queue_binding_t selected_owner = first_has_cells ? first : second;
+            wire cell_count_t position = `TM20_WALK_READER.traversal[read_bank].position;
+            wire cell_id_t address = `TM20_WALK_READER.traversal[read_bank].address;
+            wire reads = issue.enable && issue.egress == tx_id_t'(p);
+            wire needs_link = int'(position) + 1 < int'(selected_owner.metadata.cells);
+
+            always @(posedge clk) if (history && rst_n) begin
+                a_issue_observes_the_old_physical_walk: assert (!reads || (selected_owner.present &&
+                    {issue.cell_ref.address, issue.cell_ref.position} == {address, position}));
+                a_nonterminal_lookup_reads_issued_address: assert (!reads || (lookup.enable == needs_link &&
+                    (!needs_link || lookup.address == address)));
+            end
+            for (genvar s = 0; s < tm_scheduler_pkg::FRAME_SLOTS; s++) begin : g_bank
+                wire binding_here = active && dut.pooled.system.binding_write[p][s];
+                wire advance_here = reads && read_bank == tm_scheduler_pkg::slot_index_t'(s);
+                wire cell_id_t bank_address = `TM20_WALK_READER.traversal[s].address;
+                wire cell_count_t bank_position = `TM20_WALK_READER.traversal[s].position;
+                always @(posedge clk) if (history && rst_n && $past(rst_n)) begin
+                    a_tx_binding_starts_at_published_head: assert (!$past(binding_here) ||
+                        (bank_address == $past(binding.metadata.first_cell) && bank_position == 0));
+                    if ($past(advance_here && !binding_here)) begin
+                        a_tx_physical_walk_advances_one_ordinal: assert (bank_position == $past(position) + 1'b1);
+                        a_tx_pointer_follows_old_lookup: assert (bank_address ==
+                            ($past(needs_link) ? $past(dut.pooled.system.tx_next) : $past(bank_address)));
+                    end
+                    if ($past(!binding_here && !advance_here))
+                        a_unselected_physical_walk_is_stable: assert ($stable({bank_address, bank_position}));
+                    if (CHECK_GROUP == 138 && p == 0 && s == 0)
+                        c_legal_walk_uses_first_link: cover ($past(advance_here && needs_link) && bank_position == 1 &&
+                            bank_address == $past(dut.pooled.system.tx_next));
+                end
+            end
+            `undef TM20_WALK_READER
+        end
+    end
+
     if (CHECK_GROUP == 49) begin : g_tx_frame_ownership
         for (genvar p = 0; p < N_TX; p++) begin : g_lane
             queue_binding_t expected_active, expected_successor;

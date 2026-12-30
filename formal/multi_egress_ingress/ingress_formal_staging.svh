@@ -332,6 +332,60 @@
         end
     end
 
+    if (CHECK_GROUP inside {133, 134, 135}) begin : g_terminal_stage_extent
+        localparam int STAGE_WIDTH = $clog2(RX_STAGING_CELLS);
+        wire [STAGE_WIDTH-1:0] slot = STAGE_WIDTH'(witness);
+        for (genvar p = 0; p < N_RX; p++) begin : g_lane
+            `define TM20_EXTENT_LANE dut.rx.g_ingress[p].lane
+            wire [STAGE_WIDTH-1:0] distance = slot - `TM20_EXTENT_LANE.stage_head_q;
+            wire live = int'(distance) < int'(`TM20_EXTENT_LANE.closed_q);
+            wire staged_cell_t entry = `TM20_EXTENT_LANE.stage_metadata[slot];
+            wire receive_owner_t entry_owner = `TM20_EXTENT_LANE.owner[entry.slot];
+            wire receive_owner_t receiver = `TM20_EXTENT_LANE.owner[`TM20_EXTENT_LANE.receiving_slot_q];
+            wire receiving = `TM20_EXTENT_LANE.receiving_live;
+            wire terminal_close = `TM20_EXTENT_LANE.assembly_close && `TM20_EXTENT_LANE.head.beat.last;
+            wire selected_write = ram_write.enable && dut.rx.write_grant.ingress == rx_id_t'(p);
+            wire staged_cell_t written = `TM20_EXTENT_LANE.staged_head;
+            wire publishes = publication.present && publication.metadata.source == rx_id_t'(p);
+            int receive_bytes;
+            assign receive_bytes = 64 * int'(`TM20_EXTENT_LANE.position_q) +
+                8 * int'(`TM20_EXTENT_LANE.word_q) + int'(`TM20_EXTENT_LANE.bytes_left_q);
+
+            always @(posedge clk) if (history && rst_n) begin
+                if (CHECK_GROUP == 133) begin
+                    // Groups 23, 60 and 74 prove that a valid final closure
+                    // comes from a live receiver with a checked byte budget.
+                    assume (!receiving || (receive_bytes inside {[MIN_FRAME_BYTES:MAX_FRAME_BYTES]} &&
+                        `TM20_EXTENT_LANE.bytes_left_q != 0 && int'(receiver.cells) == (receive_bytes + 63) / 64));
+                    assume (!terminal_close || receiving);
+                    // Groups 9/10 preserve the old ring and disjoint removals.
+                    assume (int'(`TM20_EXTENT_LANE.closed_q) <= RX_STAGING_CELLS &&
+                        STAGE_WIDTH'(`TM20_EXTENT_LANE.stage_tail_q - `TM20_EXTENT_LANE.stage_head_q) ==
+                            STAGE_WIDTH'(`TM20_EXTENT_LANE.closed_q));
+                    assume (int'(`TM20_EXTENT_LANE.aborted_unwritten) + int'(`TM20_EXTENT_LANE.write_take) <=
+                        int'(`TM20_EXTENT_LANE.closed_q));
+                    // An old staged record owns an unready status slot until
+                    // write or invalidation (10/60), never a replacement grant.
+                    if (live) begin
+                        assume (!`TM20_EXTENT_LANE.owner_insert || entry.slot != `TM20_EXTENT_LANE.status_tail_q);
+                        a_terminal_staged_position_completes_reservation: assert (!entry.final_cell ||
+                            int'(entry.position) + 1 == int'(entry_owner.cells));
+                    end
+                    a_terminal_close_has_last_reserved_ordinal: assert (!terminal_close ||
+                        int'(`TM20_EXTENT_LANE.assembly_position) + 1 == int'(receiver.cells));
+                end
+                if ($past(rst_n) && (CHECK_GROUP != 133 || $past(`TM20_EXTENT_LANE.stage_head_q == slot)))
+                    a_publication_count_matches_final_physical_ordinal: assert (!publishes ||
+                        ($past(selected_write && written.final_cell) &&
+                         int'(publication.metadata.cells) == int'($past(written.position)) + 1));
+                if (CHECK_GROUP == 135 && p == 0)
+                    c_legal_second_cell_is_the_published_extent: cover (publishes && publication.metadata.length == 72 &&
+                        publication.metadata.cells == 2 && $past(selected_write && written.final_cell && written.position == 1));
+            end
+            `undef TM20_EXTENT_LANE
+        end
+    end
+
     if (CHECK_GROUP inside {9, 10, 12, 13, 14, 16, 18, 23, 38, 53, 60, 61, 62, 72, 73, 117, 118, 119}) begin : g_staging_ownership
         for (genvar p = 0; p < N_RX; p++) begin : g_lane
             `define TM20_STAGE_LANE dut.rx.g_ingress[p].lane

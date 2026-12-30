@@ -200,6 +200,28 @@
     "neighbor_group": "tx-held-credit-neighbor",
     "neighbor": "The 72-byte frame in the same overlay binds with both held cells intact."
   },
+  "publication-loses-written-cell": {
+    "group": "physical-publication-extent-witness",
+    "path": "rtl/multi_egress/tm_ingress.sv",
+    "before": "publication_q <= final_record;",
+    "after": "publication_q <= final_record;\n            if (final_record.metadata.length == 16'd65) publication_q.metadata.cells <= final_record.metadata.cells - cell_count_t'(1);",
+    "property": "a_publication_count_matches_final_physical_ordinal",
+    "expected_step": 16,
+    "trigger": "A 65-byte frame writes two physical cells and publishes a one-cell extent.",
+    "neighbor_group": "physical-publication-extent-neighbor",
+    "neighbor": "A 72-byte frame publishes the two cells ending at its actual final written ordinal."
+  },
+  "tx-walk-changes-looked-up-address": {
+    "group": "tx-physical-walk-witness",
+    "path": "rtl/multi_egress/tm_tx_reader.sv",
+    "before": "traversal[slot].address <= next_link;",
+    "after": "traversal[slot].address <= next_link ^ cell_id_t'(active_owner.metadata.length == 16'd65);",
+    "property": "a_tx_pointer_follows_old_lookup",
+    "expected_step": 19,
+    "trigger": "The first nonterminal issue for a 65-byte frame advances its pointer to a different address from the sampled physical link.",
+    "neighbor_group": "tx-physical-walk-neighbor",
+    "neighbor": "A 72-byte frame in the same overlay advances to the original committed successor after its first issue."
+  },
   "mask-protected-demand": {
     "group": "admission-mask-arithmetic",
     "path": "rtl/multi_egress/tm_ingress_admission.sv",

@@ -56,10 +56,12 @@ class IngressCollectionTests(unittest.TestCase):
             self.assertIsNotNone(reason(0, 'threshold_cost', 20))
             self.assertIsNone(reason(0, 'threshold_cost', 19))
             self.assertIsNotNone(reason(0, 'threshold_cost', 15, 'small'))
-            self.assertIsNone(reason(2, 'threshold_cost', 15, 'small'))
+            self.assertIsNotNone(reason(2, 'threshold_cost', 15, 'small'))
+            self.assertIsNone(reason(2, 'threshold_cost', 14, 'small'))
             for signal in ('after_reserve', 'excess'):
                 self.assertIsNone(reason(0, signal, 11))
-                self.assertIsNone(reason(2, signal, 5, 'small'))
+                self.assertIsNotNone(reason(2, signal, 5, 'small'))
+                self.assertIsNone(reason(2, signal, 4, 'small'))
 
     def test_native_admission_exclusions_preserve_reachable_mask_and_demand_bits(self):
         registry = json.loads((ROOT / REGISTRY).read_text())
