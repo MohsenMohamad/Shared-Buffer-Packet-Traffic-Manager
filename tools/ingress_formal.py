@@ -125,6 +125,9 @@ PROPERTY_GROUP = {
     'tx-physical-walk-neighbor': 138,
     'small-final-stage-service': 139,
     'small-status-owner-roles': 140,
+    'small-status-younger-bound': 141,
+    'small-status-capacity-bound': 142,
+    'small-integer-free-credit': 143,
 }
 TOP = 'ingress_production_formal'
 HARNESS = f'formal/multi_egress_ingress/{TOP}.sv'

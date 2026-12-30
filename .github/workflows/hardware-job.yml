@@ -756,6 +756,16 @@ jobs:
             small_final_stage_service
             exit "$result"
           fi
+          small_status_bound() {
+            for status_group in small-status-younger-bound small-status-capacity-bound small-integer-free-credit; do
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group $status_group --formal prove --formal-depth 5 --timeout 180" || result=1
+            done
+          }
+          if [[ "$INGRESS_FORMAL_FOCUS" == small-status-bound ]]; then
+            test "$group-$profile" = control-small
+            small_status_bound
+            exit "$result"
+          fi
           if [[ "$INGRESS_FORMAL_FOCUS" == tx-configured ]]; then
             test "$group" = tx
             configured_tx
@@ -975,6 +985,7 @@ jobs:
             make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="--candidate-revision $TM20_CANDIDATE --property-group stage-pointers --profile $profile --latency $latency --formal prove --formal-depth 4 --timeout 600" || result=1
             if [[ "$profile" == small ]]; then
               small_final_stage_service
+              small_status_bound
             fi
           fi
           if [[ "$group" == cleanup ]]; then

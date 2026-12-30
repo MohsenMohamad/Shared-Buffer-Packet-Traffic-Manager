@@ -980,15 +980,32 @@ priority. The slot's identity survives unrelated writes and aborts.
 Under the proved offer cadence and ring/suffix facts, and conditional on
 physical acceptance and the two-cell small bound, this budget yields a
 final write within four active edges of closure. The actual registered
-publication follows that accepted write. Local induction passed at both
-small latencies and both lanes reached final write through the slot at
-steps 15 and 16. The unready-role cut tracks an arbitrary live status slot. Its exhaustive
+publication follows that accepted write. Hosted induction passed at both small latencies and both lanes reached
+final write through the slot. The unready-role cut tracks an arbitrary live status slot. Its exhaustive
 roles are reception, a final staged cell, registered publication or abort
 cleanup. The first small L1 induction started with all four stage entries
 closed and the oldest unready slot owned by a final entry. A younger abort
 discarded all four entries, including the unrelated final. Group 10's
 nonfinal receive suffix rules out that discard. With this separate
-premise, the role partition passed local induction. The remaining ring
-cut needs physical old-free availability and the maximum younger
-insertions before the oldest unready role becomes ready. No final stage
-or status point uses the conditional proof as an exclusion.
+premise, the role partition passed hosted induction at both latencies.
+[Small stage service and roles](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52826977235)
+
+The younger-insertion cut attaches the number of younger statuses to the
+same remaining staging budget. An active insertion adds at most one as
+the waiting budget decreases at least one. Reception has no younger
+status, and cleanup blocks further admission on the lane. A registered
+publication has at most four younger statuses. The oldest unready
+status therefore has at most five entries including its own slot. The
+last cut combines this result with the actual old-head pop and status
+count recurrence to give a conditional maximum of six. All three new
+small cuts passed local induction at both latencies. Physical old-free
+availability still needs discharge. No status or staging native point
+uses a conditional bound as an exclusion.
+
+The small unsigned advertised F field also equals the integer sum of U
+and the proved reservation projection R. The exact sum is at most
+16 + 14 = 30 in a five-bit field, so the production difference can be
+inverted without wrap even before proving the physical bitmap range.
+This completes the stored-field equality at both small latencies. The
+representation of physical free cells by that field still depends on
+distinct old-owned cell returns.

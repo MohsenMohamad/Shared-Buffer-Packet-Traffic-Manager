@@ -1040,7 +1040,7 @@
         end
     end
 
-    if (CHECK_GROUP == 140 && PROFILE == SMALL) begin : g_small_unready_roles
+    if (CHECK_GROUP inside {140, 141} && PROFILE == SMALL) begin : g_small_unready_roles
         localparam int STAGE_WIDTH = $clog2(RX_STAGING_CELLS);
         wire status_slot_t tracked_slot = status_slot_t'(witness);
         for (genvar p = 0; p < N_RX; p++) begin : g_lane
@@ -1053,6 +1053,12 @@
             wire publishing = dut.rx.publication_valid_q && dut.rx.publication_q.metadata.source == rx_id_t'(p) &&
                 dut.rx.publication_slot_q == tracked_slot;
             logic [RX_STAGING_CELLS-1:0] final_stage;
+            wire status_slot_t younger = `TM20_ROLE_LANE.status_tail_q - tracked_slot - status_slot_t'(1);
+            wire first_in_rotation = dut.rx.write_cursor_q == rx_id_t'(p);
+            wire offered = dut.rx.write_grant.present;
+            wire selected = offered && dut.rx.write_grant.ingress == rx_id_t'(p);
+            wire closes = `TM20_ROLE_LANE.assembly_close && `TM20_ROLE_LANE.head.beat.last;
+            wire tracked_insert = `TM20_ROLE_LANE.status_insert && `TM20_ROLE_LANE.status_tail_q == tracked_slot;
             for (genvar cell_index = 0; cell_index < RX_STAGING_CELLS; cell_index++) begin : g_stage_entry
                 wire [STAGE_WIDTH-1:0] offset = STAGE_WIDTH'(cell_index) - `TM20_ROLE_LANE.stage_head_q;
                 assign final_stage[cell_index] =
@@ -1064,6 +1070,11 @@
                 always @(posedge clk) if (history && rst_n && final_stage[cell_index])
                     assume (int'(offset) < int'(`TM20_ROLE_LANE.closed_q) -
                         int'(`TM20_ROLE_LANE.aborted_unwritten));
+                if (CHECK_GROUP == 141) begin : g_budget
+                    always @(posedge clk) if (history && rst_n && final_stage[cell_index])
+                        a_staged_status_younger_budget: assert (int'(younger) + 2 * (int'(offset) + 1) -
+                            int'(first_in_rotation) <= 4);
+                end
             end
             always @(posedge clk) if (history && rst_n) begin
                 // Groups 9, 10 and 60 establish these old ring and receive facts.
@@ -1076,8 +1087,37 @@
                 assume (!`TM20_ROLE_LANE.write_take || `TM20_ROLE_LANE.closed_q != 0);
                 assume (`TM20_ROLE_LANE.aborted_unwritten <= `TM20_ROLE_LANE.closed_after_write);
                 assume (!`TM20_ROLE_LANE.cleanup_q.pending || !`TM20_ROLE_LANE.receiving_live);
-                a_every_unready_slot_has_its_live_role: assert (unready == (receiving || cleanup || publishing || |final_stage));
-                a_unready_roles_are_exclusive: assert ($onehot0({receiving, cleanup, publishing, final_stage}));
+                if (CHECK_GROUP == 140) begin
+                    a_every_unready_slot_has_its_live_role: assert (unready == (receiving || cleanup || publishing || |final_stage));
+                    a_unready_roles_are_exclusive: assert ($onehot0({receiving, cleanup, publishing, final_stage}));
+                end else begin
+                    // Group 140 discharges the unready roles. Group 10 proves the
+                    // newest receiver and the ordered nonfinal receive suffix.
+                    assume (unready == (receiving || cleanup || publishing || |final_stage));
+                    assume ($onehot0({receiving, cleanup, publishing, final_stage}));
+                    // Admission projects only eligible first headers to this lane.
+                    assume (!receiving || younger == '0);
+                    assume (!`TM20_ROLE_LANE.receiving_live || !`TM20_ROLE_LANE.status_insert);
+                    assume (!`TM20_ROLE_LANE.cleanup_q.pending || !`TM20_ROLE_LANE.status_insert);
+                    assume (!`TM20_ROLE_LANE.status_insert || active);
+                    assume (!closes || `TM20_ROLE_LANE.receiving_live);
+                    assume (!`TM20_ROLE_LANE.abort_mark || `TM20_ROLE_LANE.receiving_live || `TM20_ROLE_LANE.owner_insert);
+                    assume (!tracked_insert || !unready);
+                    // Group 24 and the conditional small stage-service bound.
+                    assume (int'(`TM20_ROLE_LANE.stage_used) <= 2);
+                    assume (offered == (active && (dut.rx.g_ingress[0].lane.closed_q != 0 ||
+                        dut.rx.g_ingress[1].lane.closed_q != 0)));
+                    assume (!offered || dut.write_accept);
+                    assume (`TM20_ROLE_LANE.write_take == selected);
+                    assume (!active || `TM20_ROLE_LANE.closed_q == 0 || !first_in_rotation || selected);
+                    if ($past(rst_n))
+                        assume (dut.rx.write_cursor_q == ($past(offered) ? $past(dut.rx.write_grant.ingress) +
+                            rx_id_t'(1) : $past(dut.rx.write_cursor_q)));
+                    a_cleanup_status_has_no_younger_admission: assert (!cleanup || younger == '0);
+                    a_registered_publication_younger_budget: assert (!publishing || int'(younger) <= 4);
+                    a_oldest_unready_leaves_status_room: assert (!unready || distance != 0 ||
+                        int'(`TM20_ROLE_LANE.status_count_q) <= 5);
+                end
             end
             `undef TM20_ROLE_LANE
         end
@@ -1152,6 +1192,36 @@
                 c_final_cell_advances_to_publication: cover (watched && removed && age != 0);
             end
             `undef TM20_AGE_LANE
+        end
+    end
+
+    if (CHECK_GROUP == 142 && PROFILE == SMALL) begin : g_small_status_capacity_bound
+        for (genvar p = 0; p < N_RX; p++) begin : g_lane
+            `define TM20_BOUND_LANE dut.rx.g_ingress[p].lane
+            wire [31:0] count = 32'(`TM20_BOUND_LANE.status_count_q);
+            wire head_ready = count != 0 && `TM20_BOUND_LANE.status_ready_q[`TM20_BOUND_LANE.status_head_q];
+            always @(posedge clk) if (history && rst_n) begin
+                // Status FIFO recurrence and active old-head service (group 14).
+                assume (`TM20_BOUND_LANE.status_pop == (active && head_ready));
+                assume (!`TM20_BOUND_LANE.status_insert || active);
+                // Group 141 is universal in the slot. Take its instance at
+                // the old head, which may change on every edge.
+                assume (count == 0 || head_ready || count <= 5);
+                a_small_status_occupancy_at_most_six: assert (count <= 6);
+            end
+            `undef TM20_BOUND_LANE
+        end
+    end
+
+    if (CHECK_GROUP == 143 && PROFILE == SMALL) begin : g_small_integer_free_credit
+        localparam int MAX_RESERVED_FREE = N_RX * (FRAME_CELLS + RX_STAGING_CELLS);
+        always @(posedge clk) if (history && rst_n && initialized) begin
+            // Small integer held-credit conservation bounds U. The reserved
+            // projection bounds R and equates it to the widened lane sum.
+            assume (int'(unreserved) <= N_CELL && int'(reserved_free) <= MAX_RESERVED_FREE);
+            a_free_sum_fits_stored_width: assert (int'(unreserved) + int'(reserved_free) < (1 << CELL_COUNT_W));
+            a_advertised_free_is_integer_credit_sum: assert (int'(free_cells) ==
+                int'(unreserved) + int'(reserved_free));
         end
     end
 

@@ -14238,5 +14238,40 @@
       "o": "(service_pop==1 && (head[123] == service_first_q)==0) => 0"
     },
     "scope": "Unbounded proof of serviced head framing at both profiles and latencies with legal scheduler configuration. The same native union preserves every raw point and hit. Each physical lane excludes its own assertion only."
+  },
+  "small_final_stage_service": {
+    "run": 52826977235,
+    "dv_revision": "ee2a0a736ed3115bd150352cf93fe439ef809c59",
+    "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+    "effective_tree": "ac847c1fd142dfe1ef6a2a3c14f9a609c494512f",
+    "configuration": {
+      "small-l1": {
+        "artifact": 18272193487,
+        "sha256": "5bd361bd2e507cd18b1bb8122ff1e919f2008756f55aa4bc0b55877970045e53",
+        "executions": {
+          "formal-small-final-stage-service-cover-small-l1": "tm20-2b3dc3e2caee",
+          "formal-small-status-owner-roles-prove-small-l1": "tm20-520099c4e091",
+          "formal-small-final-stage-service-prove-small-l1": "tm20-edcac95e407e"
+        },
+        "final_stage_cover_steps": {
+          "1": 15,
+          "0": 16
+        }
+      },
+      "small-l2": {
+        "artifact": 18273315771,
+        "sha256": "8e440b303c7f6ec073d2a043cf81ab546466a1bcbe08e8546ea0ece3db37e07a",
+        "executions": {
+          "formal-small-status-owner-roles-prove-small-l2": "tm20-9cdcba418e54",
+          "formal-small-final-stage-service-cover-small-l2": "tm20-ac20aa0d9129",
+          "formal-small-final-stage-service-prove-small-l2": "tm20-ba7bd4b551c9"
+        },
+        "final_stage_cover_steps": {
+          "1": 15,
+          "0": 16
+        }
+      }
+    },
+    "scope": "The status owner roles preserve an exclusive partition of unready slots. Terminal stage service is at most four active edges under the established two-cell small bound and the outstanding physical acceptance premise. The actual registered publication follows the accepted final write."
   }
 }
