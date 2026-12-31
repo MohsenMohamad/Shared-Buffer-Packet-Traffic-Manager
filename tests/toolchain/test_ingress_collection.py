@@ -67,12 +67,15 @@ class IngressCollectionTests(unittest.TestCase):
             self.assertIsNotNone(reason(14, 'used_alpha', 19))
             self.assertIsNone(reason(1, 'used_alpha', 24))
             self.assertIsNotNone(reason(0, 'threshold_cost', 20))
-            self.assertIsNone(reason(0, 'threshold_cost', 19))
+            self.assertIsNotNone(reason(0, 'threshold_cost', 19))
+            self.assertIsNone(reason(0, 'threshold_cost', 18))
+            self.assertIsNone(reason(14, 'threshold_cost', 19))
             self.assertIsNotNone(reason(0, 'threshold_cost', 15, 'small'))
             self.assertIsNotNone(reason(2, 'threshold_cost', 15, 'small'))
             self.assertIsNone(reason(2, 'threshold_cost', 14, 'small'))
             for signal in ('after_reserve', 'excess'):
-                self.assertIsNone(reason(0, signal, 11))
+                self.assertIsNotNone(reason(0, signal, 11))
+                self.assertIsNone(reason(0, signal, 10))
                 self.assertIsNotNone(reason(2, signal, 5, 'small'))
                 self.assertIsNone(reason(2, signal, 4, 'small'))
 
