@@ -151,6 +151,9 @@ PROPERTY_GROUP = {
     'descriptor-retirement-ordinal': 165,
     'descriptor-retirement-boundary-witness': 169,
     'descriptor-retirement-boundary-neighbor': 170,
+    'written-publication-history': 171,
+    'written-publication-history-witness': 172,
+    'written-publication-history-neighbor': 173,
 }
 TOP = 'ingress_production_formal'
 HARNESS = f'formal/multi_egress_ingress/{TOP}.sv'

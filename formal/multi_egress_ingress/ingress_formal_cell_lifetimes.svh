@@ -254,3 +254,102 @@
             end
         end
     end
+
+    if (CHECK_GROUP inside {171, 172, 173}) begin : g_written_publication
+        // Hierarchical lane selection is static. The independent typed
+        // ingress selector only guards which lane assertions are observed.
+        for (genvar p = 0; p < N_RX; p++) begin : g_lane
+            `define TM20_PUBLICATION_LANE dut.rx.g_ingress[p].lane
+            wire wrote = ram_write.enable && dut.rx.write_grant.ingress == rx_id_t'(p);
+            wire staged_cell_t staged = `TM20_PUBLICATION_LANE.staged_head;
+            wire receive_owner_t owner = `TM20_PUBLICATION_LANE.owner[staged.slot];
+            wire final_write = wrote && staged.final_cell;
+            wire publishes = publication.present && publication.metadata.source == rx_id_t'(p);
+
+            logic open_prefix;
+            status_slot_t prefix_slot;
+            desc_id_t prefix_desc;
+            cell_count_t prefix_extent;
+            cell_id_t prefix_first, prefix_tail;
+            wire next_open = wrote ? !staged.final_cell : open_prefix;
+            wire status_slot_t next_slot = wrote ? staged.slot : prefix_slot;
+            wire cell_count_t next_extent = wrote ? staged.position + 1'b1 : prefix_extent;
+            wire cell_id_t next_first = wrote && staged.position == 0 ? ram_write.address : prefix_first;
+            wire mark_uses_prefix = mark[p] && next_open && next_slot == `TM20_PUBLICATION_LANE.abort_slot;
+            queue_binding_t finished;
+            logic finished_valid;
+
+            always @(posedge clk or negedge rst_n) begin
+                if (!rst_n) begin
+                    open_prefix <= 0;
+                    finished_valid <= 0;
+                end else begin
+                    open_prefix <= next_open && !mark_uses_prefix;
+                    finished_valid <= final_write;
+                end
+            end
+            always @(posedge clk) begin
+                if (wrote) begin
+                    prefix_slot <= staged.slot;
+                    prefix_desc <= owner.desc;
+                    prefix_extent <= next_extent;
+                    prefix_first <= next_first;
+                    prefix_tail <= ram_write.address;
+                end
+                if (final_write) begin
+                    finished.present <= 1;
+                    finished.desc <= owner.desc;
+                    finished.qid <= owner.qid;
+                    finished.metadata.source <= rx_id_t'(p);
+                    finished.metadata.first_cell <= next_first;
+                    finished.metadata.cells <= next_extent;
+                    finished.metadata.length <= `TM20_PUBLICATION_LANE.status_metadata[staged.slot].length;
+                    finished.metadata.tag_value <= `TM20_PUBLICATION_LANE.status_metadata[staged.slot].tag_value;
+                    finished.metadata.original_ecn <= `TM20_PUBLICATION_LANE.status_metadata[staged.slot].original_ecn;
+                    finished.metadata.mark_request <= 0;
+                end
+            end
+
+            always @(posedge clk) if (history && rst_n && ingress_witness == rx_id_t'(p)) begin
+                if (CHECK_GROUP == 171) begin
+                    // Accepted-write source, old staged ordinal and slot
+                    // geometry (122), and terminal extent at final write (133).
+                    assume (wrote == `TM20_PUBLICATION_LANE.write_take);
+                    assume (!wrote || staged.position == (`TM20_PUBLICATION_LANE.chain_q.present ?
+                        `TM20_PUBLICATION_LANE.chain_q.assigned : '0));
+                    assume (!wrote || staged.position == 0 ||
+                        staged.slot == `TM20_PUBLICATION_LANE.chain_q.slot);
+                    assume (!final_write || owner.cells == next_extent);
+                    assume (!wrote || !`TM20_PUBLICATION_LANE.owner_insert ||
+                        `TM20_PUBLICATION_LANE.status_tail_q != staged.slot);
+                    if (`TM20_PUBLICATION_LANE.chain_q.present)
+                        assume (!`TM20_PUBLICATION_LANE.owner_insert ||
+                            `TM20_PUBLICATION_LANE.status_tail_q != `TM20_PUBLICATION_LANE.chain_q.slot);
+                    a_open_prefix_is_the_accepted_write_history: assert (
+                        open_prefix == `TM20_PUBLICATION_LANE.chain_q.present &&
+                        (!open_prefix || {prefix_slot, prefix_extent, prefix_first, prefix_tail, prefix_desc} ==
+                            {`TM20_PUBLICATION_LANE.chain_q.slot, `TM20_PUBLICATION_LANE.chain_q.assigned,
+                             `TM20_PUBLICATION_LANE.chain_q.head, `TM20_PUBLICATION_LANE.chain_q.tail,
+                             `TM20_PUBLICATION_LANE.owner[prefix_slot].desc}));
+                    if ($past(rst_n && mark[p]))
+                        a_abort_carries_the_written_prefix: assert (pending[p] &&
+                            cleanup_remaining[p] == ($past(mark_uses_prefix) ? $past(next_extent) : '0) &&
+                            (!$past(mark_uses_prefix) || (cleanup_head[p] == $past(next_first) &&
+                                `TM20_PUBLICATION_LANE.cleanup_q.owner.desc == $past(
+                                    wrote ? owner.desc : prefix_desc))));
+                end
+                a_publication_is_the_completed_write_history: assert (publishes == (active && finished_valid) &&
+                    (!publishes || {publication.desc, publication.qid,
+                     publication.metadata.source, publication.metadata.first_cell, publication.metadata.cells,
+                     publication.metadata.length, publication.metadata.tag_value,
+                     publication.metadata.original_ecn} ==
+                    {finished.desc, finished.qid, finished.metadata.source, finished.metadata.first_cell,
+                     finished.metadata.cells, finished.metadata.length, finished.metadata.tag_value,
+                     finished.metadata.original_ecn}));
+                if (CHECK_GROUP == 173 && p == 0)
+                    c_neighbor_publishes_accepted_write_history: cover (publishes && finished_valid &&
+                        publication.metadata.length == 72 && publication.metadata.cells == 2);
+            end
+            `undef TM20_PUBLICATION_LANE
+        end
+    end

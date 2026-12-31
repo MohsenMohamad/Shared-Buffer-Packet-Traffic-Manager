@@ -183,9 +183,9 @@
         end
     end
     if (CHECK_GROUP inside {61, 62, 69, 70, 72, 73, 100, 101, 103, 104, 111, 112, 118, 119,
-                            123, 124, 127, 128, 129, 130, 134, 135, 137, 138, 154, 155, 159, 160, 169, 170}) begin : g_publication_identity_witness
-        localparam bit NEIGHBOR = CHECK_GROUP inside {62, 70, 73, 101, 104, 112, 119, 124, 128, 130, 135, 138, 155, 160, 170};
-        localparam bit TWO_CELLS = CHECK_GROUP inside {123, 124, 129, 130, 134, 135, 137, 138, 154, 155, 159, 160, 169};
+                            123, 124, 127, 128, 129, 130, 134, 135, 137, 138, 154, 155, 159, 160, 169, 170, 172, 173}) begin : g_publication_identity_witness
+        localparam bit NEIGHBOR = CHECK_GROUP inside {62, 70, 73, 101, 104, 112, 119, 124, 128, 130, 135, 138, 155, 160, 170, 173};
+        localparam bit TWO_CELLS = CHECK_GROUP inside {123, 124, 129, 130, 134, 135, 137, 138, 154, 155, 159, 160, 169, 172, 173};
         localparam admission_policy_t STATIC_POLICY = '{limit: cell_count_t'(N_CELL),
             ecn_threshold: cell_count_t'(1), default: '0};
         logic [1:0] startup = 0;
@@ -205,6 +205,8 @@
                 startup <= startup + 1'b1;
             assume (rst_n == (startup == 2));
             assume (run_enable == rst_n && !dynamic_policy && ingress[0] == source && witness == 0);
+            if (CHECK_GROUP inside {172, 173})
+                assume (ingress_witness == 0);
             if (CHECK_GROUP inside {127, 128})
                 assume (link_witness == 0);
         end

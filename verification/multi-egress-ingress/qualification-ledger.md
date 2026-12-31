@@ -1220,3 +1220,33 @@ The preserved SBY induction VCD digests are
 (joint ordinal), and
 `1328d4f45173dd35a81149bcf53fb6b728b314c218693d48755a66ec3f08fc1a`
 (joint ordinal and valid frame shape).
+
+## Accepted write to published generation
+
+The new group 171 samples the actual RAM write and the staged ordinal on
+one independently selected ingress. The unclosed prefix starts on the
+ordinal-zero write. Later writes keep its first address and update its
+tail and extent. The end of the prefix is either a matching abort or a
+terminal physical write. The terminal write supplies the expected
+descriptor, route, first address, extent and retained status metadata
+before publication. The ECN decision at publication uses its existing
+independent policy check.
+
+Group 122 supplies physical write attribution, the old ordinal and
+protection against replacement of a live staged status slot. Group 133
+supplies the terminal extent. The induction establishes the open prefix
+from reset and compares actual publication presence and fields. It
+also checks the abort handoff against the accepted prefix, including a
+coincident write. The initial induction trace allowed a first-beat mark
+and replacement status insertion on the live slot of an accepted
+ordinal-zero write. Importing group 122's no-replacement guarantee for
+all accepted writes closes that state. Small L1 passed depth-five
+induction. The local clean case passed. Changing only the first address
+in a 65-byte publication was detected at step 16, and a legal 72-byte
+neighbor published the correct address at step 16.
+
+These results establish the producer at publication. The descriptor
+phase and queue theorem must carry its payload into the scheduler, and
+the joint address proof must show that the published address is still
+owned while queued. The observer never selects a physical address from
+the publication it is checking.

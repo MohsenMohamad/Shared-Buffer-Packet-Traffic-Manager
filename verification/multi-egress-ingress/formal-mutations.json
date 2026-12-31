@@ -438,5 +438,16 @@
     "neighbor_group": "descriptor-retirement-boundary-neighbor",
     "trigger": "The first eight beats of a legal 65-byte frame are accepted. The interior cell return is suppressed at the physical pool input.",
     "neighbor": "A legal 64-byte frame ends on the first cell boundary and returns that cell with terminal ownership intact."
+  },
+  "publication-changes-multicell-first-address": {
+    "group": "written-publication-history-witness",
+    "path": "rtl/multi_egress/tm_ingress.sv",
+    "before": "publication_q <= final_record;",
+    "after": "publication_q <= final_record;\n            if (final_record.metadata.length == 16'd65) publication_q.metadata.first_cell <= final_record.metadata.first_cell ^ cell_id_t'(1);",
+    "property": "a_publication_is_the_completed_write_history",
+    "neighbor_group": "written-publication-history-neighbor",
+    "expected_step": 16,
+    "trigger": "The first accepted RAM write of a legal 65-byte frame is followed by its terminal write. The mutation changes only the published first-cell address.",
+    "neighbor": "A legal 72-byte two-cell frame publishes the ordinal-zero address from its own accepted write."
   }
 }

@@ -1042,6 +1042,17 @@ jobs:
             admission_comparator
             exit "$result"
           fi
+          written_publication_history() {
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group written-publication-history --formal prove --formal-depth 5 --timeout 180" || result=1
+            if [[ "$profile" == small ]]; then
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group written-publication-history-witness --formal bmc --formal-depth 24 --formal-mutation publication-changes-multicell-first-address --timeout 180" || result=1
+            fi
+          }
+          if [[ "$INGRESS_FORMAL_FOCUS" == written-publication-history ]]; then
+            test "$group" = control
+            written_publication_history
+            exit "$result"
+          fi
           make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --formal prove --formal-depth 12" || result=1
           if [[ "$group" != control && "$group" != cleanup-mark ]]; then
             make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --formal cover --formal-depth 48" || result=1
@@ -1049,6 +1060,7 @@ jobs:
           if [[ "$group" == control ]]; then
             write_offer_choice || result=1
             stage_service
+            written_publication_history
             stage_position_range
             receive_suffix
             publication_shape
