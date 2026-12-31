@@ -14660,5 +14660,65 @@
       }
     },
     "scope": "Unbounded observed publication of an arbitrary descriptor and queue. Actual metadata RAM, observed cache and binding preserve the published value. Queue membership and ordered successor selection remain separate."
+  },
+  "empty_dynamic_floor": {
+    "run": 52911917601,
+    "dv_revision": "ed5f0d342b3b6a1b39d7ed1b93203311e06b6c9c",
+    "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+    "effective_tree": "b4d349149d3e4879dd5596f7ae452302c82fa95b",
+    "configuration": {
+      "primary-l1": {
+        "artifact": 18307409582,
+        "sha256": "037659b19013e41ae472bf154ff30819394f9a56942864a5d72e6861301ba9db",
+        "proof": "tm20-d6f5676155bd"
+      },
+      "primary-l2": {
+        "artifact": 18307889475,
+        "sha256": "6aa2aa292b8bc1727e18d93a28bf49175dfbe76a9b54833576486d4584b2548b",
+        "proof": "tm20-b7368618784e"
+      },
+      "small-l1": {
+        "artifact": 18308625472,
+        "sha256": "88dae798c3e1f86efd1d49b8845f2a7e2d25c46ad74a8ecaf2ed6ed4ceae3d11",
+        "proof": "tm20-b9ab3773a1bb",
+        "mutation_controls": "tm20-fc108f082c8e",
+        "failure_step": 1,
+        "neighbor_step": 2
+      },
+      "small-l2": {
+        "artifact": 18308475794,
+        "sha256": "4538decae6dffc0307f3423701570c460a9bb87441219eedb3d5f479fdaf3d21",
+        "proof": "tm20-39639205a887",
+        "mutation_controls": "tm20-faf45f66c091",
+        "failure_step": 1,
+        "neighbor_step": 2
+      }
+    },
+    "scope": "Unbounded exact integer-floor classification from the hypothetical empty shared pool for an arbitrary production port. The live nonempty threshold and masked total are separate."
+  },
+  "small_retirement_ordinal": {
+    "run": 52912415062,
+    "dv_revision": "f2be1d848ec51c96231d3c5c5cd059f282d1112d",
+    "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+    "effective_tree": "4665b71323d41f566b5e3afa808cf4d0c5b168e5",
+    "configuration": {
+      "small-l1": {
+        "artifact": 18308650411,
+        "sha256": "3c500bab2d26c6f5ce71da3a74035b2d57ed656e033d781399a9f990b00accda",
+        "mutation_controls": "tm20-2f360fba808d",
+        "failure_step": 27,
+        "neighbor_step": 26,
+        "proof": "tm20-d26e12c9d7ea"
+      },
+      "small-l2": {
+        "artifact": 18308880263,
+        "sha256": "eaf465cfc2ded0208b7ffb8130b07e55e8814b98f46747e6f300a89a6942a687",
+        "mutation_controls": "tm20-9386bc34421d",
+        "failure_step": 28,
+        "neighbor_step": 27,
+        "proof": "tm20-ccda6858d68a"
+      }
+    },
+    "scope": "Unbounded event-derived descriptor retirement count agrees with accepted TX beat progress or old cleanup progress. Binding and successor promotion start at ordinal zero under the proved small ownership partition. This claim does not attribute a physical address to a current chain generation."
   }
 }
