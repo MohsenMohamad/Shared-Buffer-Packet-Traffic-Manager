@@ -96,6 +96,61 @@
         end
     end
 
+    if (CHECK_GROUP inside {158, 159, 160}) begin : g_queue_generation
+        `define TM20_PHYSICAL_QUEUE dut.pooled.system.scheduler.queues
+        wire qid_t queue_id = qid_t'(link_witness);
+        wire tx_id_t egress_id = tx_id_t'(int'(queue_id) / N_CLASS);
+        wire queue_head_t old_head = `TM20_PHYSICAL_QUEUE.head[queue_id];
+        wire queue_dispatch_t dispatch = `TM20_PHYSICAL_QUEUE.dispatched[egress_id];
+        wire queue_binding_t binding = `TM20_PHYSICAL_QUEUE.binding[egress_id];
+        wire removed = dispatch.present && dispatch.qid == queue_id;
+        wire published_here = publication.present && publication.qid == queue_id;
+        wire singleton = `TM20_PHYSICAL_QUEUE.depth[queue_id] == desc_count_t'(1);
+        wire replaces_head = published_here && (!old_head.present || (removed && singleton));
+        wire follows_link = removed && !singleton;
+        wire watched_publication = publication.present && publication.desc == witness;
+        wire refills_witness = follows_link && `TM20_PHYSICAL_QUEUE.successor[egress_id] == witness;
+        queue_metadata_t last_accepted_metadata, expected_head_metadata;
+        logic recorded, observed_head;
+
+        always @(posedge clk or negedge rst_n) begin
+            if (!rst_n) begin
+                recorded <= 0;
+                observed_head <= 0;
+            end else begin
+                if (watched_publication)
+                    recorded <= 1;
+                if (replaces_head)
+                    observed_head <= watched_publication;
+                else if (removed)
+                    observed_head <= refills_witness && recorded;
+            end
+        end
+        always @(posedge clk) begin
+            if (rst_n && watched_publication)
+                last_accepted_metadata <= publication.metadata;
+            if (replaces_head && watched_publication)
+                expected_head_metadata <= publication.metadata;
+            else if (refills_witness && recorded)
+                expected_head_metadata <= last_accepted_metadata;
+        end
+
+        always @(posedge clk) if (history && rst_n) begin
+            a_publication_writes_its_descriptor_record: assert (!recorded ||
+                `TM20_PHYSICAL_QUEUE.head_cache.metadata[witness] == last_accepted_metadata);
+            a_observed_queue_head_preserves_publication: assert (!observed_head ||
+                (old_head.present && old_head.desc == witness && old_head.metadata == expected_head_metadata));
+            if (CHECK_GROUP == 158)
+                a_dispatch_copies_the_old_queue_view: assert (!removed ||
+                    (binding.present && binding.qid == queue_id && binding.desc == old_head.desc &&
+                     dispatch.desc == old_head.desc && binding.metadata == old_head.metadata));
+            if (CHECK_GROUP == 160)
+                c_neighbor_dispatches_observed_queue_generation: cover (observed_head && removed &&
+                    binding.metadata.length == 72 && binding.desc == witness);
+        end
+        `undef TM20_PHYSICAL_QUEUE
+    end
+
     if (CHECK_GROUP == 44) begin : g_queue_singleton
         wire queue_publication_t publication = dut.pooled.system.scheduler.queues.published;
         logic [N_Q-1:0] singleton_exchange;

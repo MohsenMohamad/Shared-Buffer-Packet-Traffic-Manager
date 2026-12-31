@@ -31,7 +31,7 @@ Reviewed prompt SHA-256 `ead91cd9af43a3242ef525c4c3e5ca3eb5fb8cca5b7c686cec060b6
 | 10. Deferred finish at assigned count 0, 1, or 2+ | Demonstrably inapplicable | Legal deadline-bounded deferral remains in TM18. For this pinned candidate, all four `cleanup-release` inductions prove immediate terminal completion and lookup on every nonterminal grant. The same immediate and physical-count properties exclude the baseline `cleanup 0,0,1,1` row, which requires a grant with no return or completion. Raw D/C denominators remain frozen. [Cleanup contract](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/blob/93aa7e8262b7733addc23b9d9189385547d41115/docs/spec/ingress.md#abort-traversal) |
 | 10. Cancellation of an old prefix grant on its mark edge | Demonstrably inapplicable | The contract permits cancellation before the offer. `write-offer-choice` proved that every grant offers in both profiles and latencies. The exact six primary and four small D/C identities retain raw denominators. TM18 exercises cancellation and the production mark-edge write remains covered separately. [Unbounded proof](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52065516820) |
 | 10. Prefix/credit, capture/stage, abort, publication/ECN, disposition/reuse, links, due slots, physical return and reset production crosses | Passed for the frozen registered categories | The checked SV union passed all 12 configurations with zero applicable D/R/C misses. The small covered structural capacities count separately from production observations. The evidence index retains raw denominators and exact missing identities. [Primary acceptance](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52138911989) [Small acceptance](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52144239893) |
-| 11. Exact native line/branch/expr and directional points on checked production | Open | Each primary latency has 277 unexplained points (17 expressions, 124 rising, 136 falling). Each small latency has 69 (11 expressions, 26 rising, 32 falling). The no-loss recount applies the exact staged-append, small held-credit and capture-framing exclusions. The audited union retains every prior hit and all raw points. [Native baseline merge](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52295254101) [Native control witnesses](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52553464167) |
+| 11. Exact native line/branch/expr and directional points on checked production | Open | Each primary latency has 276 unexplained points (16 expressions, 124 rising, 136 falling). Each small latency has 68 (10 expressions, 26 rising, 32 falling). The no-loss recount applies the exact staged-append, small held-credit and capture-framing exclusions. The audited union retains every prior hit and all raw points. [Native baseline merge](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52295254101) [Native control witnesses](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52553464167) |
 | 11. Reachable control transitions, exact justified exclusions, zero unexplained | Open | The protected-minimum reduction bound is candidate-pinned and reviewed at exact points. Remaining expression/transition claims need applicable checked stimulus or a proved exclusion at the exact hierarchy and direction. |
 | 12. Frozen positive, negative and detector-removal fixtures | Passed | 185 TM18 detector fixture executions. [Preparation execution](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/blob/e30daf5c9693562bfa8d7cad13126c9993b4ed8c/dv/ingress_preparation/execution.md) |
 | 12. Production mutations, controls, intended first detector, legal neighbor and survivor disposition | Passed for all 35 scoped mechanisms | Thirty-two simulation mutants and eleven formal mutants passed, including one production lane mutant at the frozen sealed component boundary. The mechanism rows below distinguish exact demonstrated faults from prospective stimuli. [Mutation artifacts](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/51050590165) |
@@ -724,8 +724,8 @@ population and old-owner validity.
 
 | Profile at either latency | Adjusted lines | Adjusted branches | Adjusted expressions | Adjusted rising | Adjusted falling | Unexplained |
 | --- | --- | --- | --- | --- | --- | --- |
-| Primary | 114/114 | 395/395 | 1,474/1,491 | 21,605/21,729 | 21,568/21,704 | 277 |
-| Small | 76/76 | 243/243 | 710/721 | 10,689/10,715 | 10,673/10,705 | 69 |
+| Primary | 114/114 | 395/395 | 1,474/1,490 | 21,605/21,729 | 21,568/21,704 | 276 |
+| Small | 76/76 | 243/243 | 710/720 | 10,689/10,715 | 10,673/10,705 | 68 |
 
 The small ownership proof justifies exactly two additional expressions at
 lines 217 and 220. The old advertised count matches the bitmap, so each
@@ -1090,9 +1090,55 @@ invalidates the edge, so address reuse cannot revive the observation
 and no finite generation counter is used. The pair lemma checks the
 stored link and both lookup ports while this relationship is current.
 
-Small L1 passed unbounded induction at depth five. The clean focused
-case passed, the disposable changed successor failed the retained-link
-assertion at step 18, and the unchanged 72-byte neighbor reached lookup
-at step 18. This supplies link-storage and accepted-assignment cuts.
+Both profiles and latencies passed unbounded induction at depth five.
+Both small clean cases passed. The disposable changed successor failed
+the retained-link assertion at step 18 and the unchanged 72-byte
+neighbor reached lookup at step 18 at both latencies.
+[Paired generation artifacts](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52909499131) This supplies link-storage and accepted-assignment cuts.
 The combined induction still must prove predecessor attribution and
 that a live TX or cleanup pointer uses the current required edge.
+
+## Rotation coverage probe
+
+The pinned Verilator build elaborates the line 110 true branch from the
+old winner and eligible lane. It then changes `winner.present` to one
+before emitting the expression probe at column 33. The generated
+duplicate counter is unreachable in both call sites. The compile-only
+inspection verified this order at both latencies in both profiles.
+The archived same-instance true branch at column 13 had 1,972 hits per
+primary latency and 290 per small latency in the inspected checked
+additions. The previous early-reuse witness reaches a real write and
+cleanup grant together. The exclusion requires the exact duplicate
+point and the checked true branch in the same elaborated instance.
+Raw populations and all hits are preserved. No stimulus replay is
+needed for this point.
+
+## Queue metadata and protected credit cuts
+
+For an arbitrary descriptor and queue, the queue observer records each
+accepted publication. It checks the metadata RAM and a watched cache
+head after an empty or singleton replacement or an old successor
+refill. Dispatch binds the observed old head. A head activated by an
+unseen descriptor gets no metadata provenance from this cut. Old queue
+membership and the proof that a refill chooses the correct next
+descriptor remain required. The primary L2 unbounded cut passed
+locally. At small L1, clearing the cached 65-byte metadata failed at
+step 17 and the 72-byte neighbor dispatched its old head at step 17.
+
+The protected-spend step takes one symbolic target port and preceding
+mask. Group 146 supplies the exact sum after adding this request.
+Subtracting previous protected spend leaves the same protection as
+spending once against the joined demand. The cut also checks the
+production exemption of a positive fully protected request. Primary L1
+passed the combinational proof and the small equality mutation failed
+at step 1. Its one-cell request with two protected credits reached a
+legal grant at step 2.
+
+Primary L2 masked summation still timed out. The symbolic mask reduced
+the cone but both the sequential depth-five check and the
+combinational depth-one check for last-member aggregation reached
+their 55-second local limits with no counterexample. The queue-local
+arithmetic now has its own producer. Connect that result to the
+actual masked sum by proving the contribution of each queue’s
+representative before combining all groups. The primary exact floor
+and actual credit ranges still require discharge.

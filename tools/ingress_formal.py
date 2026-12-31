@@ -139,6 +139,12 @@ PROPERTY_GROUP = {
     'paired-cell-generations': 153,
     'paired-cell-link-witness': 154,
     'paired-cell-link-neighbor': 155,
+    'protected-queue-spend': 156,
+    'queue-metadata-generation': 158,
+    'queue-metadata-generation-witness': 159,
+    'queue-metadata-generation-neighbor': 160,
+    'protected-queue-spend-witness': 161,
+    'protected-queue-spend-neighbor': 162,
 }
 TOP = 'ingress_production_formal'
 HARNESS = f'formal/multi_egress_ingress/{TOP}.sv'
@@ -179,6 +185,9 @@ def run_formal(run, args, combined, identity, source_set, profiles, latencies):
            'admission-selected-table': ADMISSION_TOP,
            'admission-selected-table-witness': ADMISSION_TOP,
            'admission-selected-table-neighbor': ADMISSION_TOP,
+           'protected-queue-spend': ADMISSION_TOP,
+           'protected-queue-spend-witness': ADMISSION_TOP,
+           'protected-queue-spend-neighbor': ADMISSION_TOP,
            'dynamic-floor-comparator': ADMISSION_TOP,
            'dynamic-floor-witness': ADMISSION_TOP,
            'dynamic-floor-neighbor': ADMISSION_TOP,

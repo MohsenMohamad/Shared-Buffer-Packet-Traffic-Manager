@@ -211,7 +211,7 @@ def admission_toggle_exclusion(line, observation, ports, max_frame_cells):
     return None
 
 
-def exclusion(point, parameters):
+def exclusion(point, parameters, reached_rotation_branches=()):
     """Apply reviewed elaboration and contract bounds to exact production points."""
     if parameters.get('production_revision') != '93aa7e8262b7733addc23b9d9189385547d41115':
         return None
@@ -227,6 +227,14 @@ def exclusion(point, parameters):
                 'local reset clears publication_valid_q without writing this retained field.')
     if kind == 'expr' and (point['f'], point.get('h')) == (
             'rtl/multi_egress/tm_ingress.sv', 'ingress_candidate_top.dut.datapath.rx'):
+        if (line, point.get('n')) == ('110', '33'):
+            profile = 1 if ports == 2 else 0
+            latency_suffix = '_M2' if parameters.get('latency') == 2 else ''
+            module = f'tm_ingress__P{profile}{latency_suffix}'
+            if (point.get('page') == f'v_expr/{module}' and f'v_branch/{module}' in reached_rotation_branches and
+                    observation == f'(winner[{ports.bit_length() - 1}]==0 && eligible[port+:1]==1) => 1'):
+                return ('Verilator 5.054 elaborates this probe after updating winner.present. The same-instance '
+                        'true branch counts the original condition before the update and has a checked hit.')
         rank_check = (line, point.get('n')) == ('217', '84')
         if rank_check and observation == '((ranks < N_RX)==0) => 0':
             return 'At lane j the loop has counted at most j earlier commits, and j is less than N_RX.'
@@ -441,10 +449,17 @@ def read_database(database):
 
 def review(database, artifact, parameters):
     points = defaultdict(dict)
+    reached_rotation_branches = set()
     for key, count in read_database(database).items():
         metadata = coverage_fields(key)
         if in_scope(metadata.get('f', '')) and metadata.get('t') in ('line', 'branch', 'expr', 'toggle'):
             points[Path(metadata['f']).stem][key] = count
+        if count and (
+                metadata.get('f'), metadata.get('l'), metadata.get('n'), metadata.get('t'),
+                metadata.get('o'), metadata.get('h')) == (
+                    'rtl/multi_egress/tm_ingress.sv', '110', '13', 'branch', 'if',
+                    'ingress_candidate_top.dut.datapath.rx'):
+            reached_rotation_branches.add(metadata.get('page'))
     if not points:
         raise ValueError('No native coverage points in the production ingress scope')
     unresolved = []
@@ -455,7 +470,7 @@ def review(database, artifact, parameters):
         module_excluded, module_unresolved = 0, 0
         for key, count in entries.items():
             point = coverage_fields(key)
-            reason = exclusion(point, parameters)
+            reason = exclusion(point, parameters, reached_rotation_branches if count == 0 else ())
             if reason and count != 0:
                 raise ValueError(f'Checked native hit contradicts an exclusion: {point}')
             if count == 0:

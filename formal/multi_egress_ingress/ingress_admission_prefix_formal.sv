@@ -13,7 +13,9 @@ module ingress_admission_prefix_formal #(
     input desc_count_t free_desc,
     input cell_count_t [N_Q-1:0] held,
     input admission_policy_t [N_Q-1:0] policy,
-    input header_candidate_t [N_RX-1:0] candidate
+    input header_candidate_t [N_RX-1:0] candidate,
+    input logic [N_RX-1:0] mask_witness,
+    input rx_id_t port_witness
 );
     import tm_multi_fixed::*;
     localparam bit CHECK_RESOLVED = CHECK_GROUP inside {82, 83, 84};
@@ -21,7 +23,8 @@ module ingress_admission_prefix_formal #(
     localparam bit CHECK_OPERAND_PROJECTION = CHECK_GROUP inside {146, 149, 150};
     localparam bit CHECK_SELECTED_TABLE = CHECK_GROUP inside {147, 151, 152};
     localparam bit CHECK_TABLE_PROJECTION = CHECK_OPERAND_PROJECTION || CHECK_SELECTED_TABLE;
-    localparam bit CHECK_SCALAR_TABLE = CHECK_GROUP inside {85, 91} || CHECK_TABLE_PROJECTION;
+    localparam bit CHECK_SHARED_PROJECTION = CHECK_GROUP inside {156, 161, 162};
+    localparam bit CHECK_SCALAR_TABLE = CHECK_GROUP inside {85, 91} || CHECK_TABLE_PROJECTION || CHECK_SHARED_PROJECTION;
     typedef logic [N_Q-1:0][CELL_COUNT_W-1:0] credit_t;
     admission_decision_t [N_RX-1:0] decision, expected;
     logic [N_RX-1:0] reserve_commit, expected_commit;
@@ -120,7 +123,7 @@ module ingress_admission_prefix_formal #(
         int total, minima;
         history <= 1;
         if (!history) assume (!rst_n);
-        if (!(CHECK_GROUP inside {63, 66}) && !CHECK_RESOLVED && !CHECK_TABLE_PROJECTION)
+        if (!(CHECK_GROUP inside {63, 66}) && !CHECK_RESOLVED && !CHECK_TABLE_PROJECTION && !CHECK_SHARED_PROJECTION)
             assume (dynamic_policy == (CHECK_GROUP inside {55, 65} || CHECK_DYNAMIC_COST));
         if (!rst_n) assume (!active);
         else if (active && !CHECK_RESOLVED && !CHECK_SCALAR_TABLE) assume ($stable({dynamic_policy, policy}));
@@ -539,6 +542,65 @@ module ingress_admission_prefix_formal #(
             if (history && rst_n && active && (CHECK_GROUP inside {150, 152}))
                 c_legal_one_cell_selected_in_own_queue: cover (reserve_commit[0] && reserve_cells[0] == 1 &&
                     reserve_qid[0] == 0 && dut.used_on_queue[0][1] == 1);
+        end
+    end
+
+    if (CHECK_SHARED_PROJECTION) begin : g_protected_prefix_step
+        localparam int MASK_COUNT = 1 << N_RX;
+        logic [N_RX-1:0][MASK_COUNT-1:0] no_new_shared;
+        for (genvar p = 0; p < N_RX; p++) begin : g_port
+            for (genvar mask = 0; mask < MASK_COUNT; mask++) begin : g_mask
+                if ((mask & (1 << p)) == 0) begin : g_excludes_port
+                    assign no_new_shared[p][mask] = dut.g_classify[p].g_earlier[mask].g_possible.x_zero;
+                end else begin : g_includes_port
+                    assign no_new_shared[p][mask] = 0;
+                end
+            end
+        end
+        typedef logic [CELL_COUNT_W:0] wide_count_t;
+        wire [N_RX-1:0] with_port = mask_witness | (N_RX'(1) << port_witness);
+        wire wide_count_t old_protection = wide_count_t'(dut.header[port_witness].deficit);
+        wire wide_count_t previous_demand = wide_count_t'(dut.used_on_queue[port_witness][mask_witness]);
+        wire wide_count_t combined_demand = wide_count_t'(dut.used_on_queue[port_witness][with_port]);
+        wire wide_count_t new_demand = wide_count_t'(dut.header[port_witness].cells);
+        wire wide_count_t previously_protected = previous_demand < old_protection ?
+            previous_demand : old_protection;
+        wire wide_count_t remaining_protection = old_protection - previously_protected;
+        wire wide_count_t new_protected = new_demand < remaining_protection ? new_demand : remaining_protection;
+        wire wide_count_t combined_protected = combined_demand < old_protection ?
+            combined_demand : old_protection;
+
+        always_comb if (!mask_witness[port_witness] &&
+                (CHECK_GROUP == 156 || (history && rst_n && active))) begin
+            // Group 146 proves the exact same-queue sum for both masks.
+            // Inserting this port adds its request only to its own queue.
+            assume (combined_demand == previous_demand + new_demand);
+            a_one_queue_protected_spend_composes: assert (
+                previously_protected + new_protected == combined_protected &&
+                new_protected <= new_demand && combined_protected <= old_protection);
+            if (new_demand != 0)
+                a_new_demand_exempts_exactly_the_fully_protected_request: assert (
+                    no_new_shared[port_witness][mask_witness] == (new_protected == new_demand));
+        end
+        if (CHECK_GROUP inside {161, 162}) begin : g_protected_witness
+            localparam cell_count_t MINIMUM = CHECK_GROUP == 161 ? cell_count_t'(1) : cell_count_t'(2);
+            always @(posedge clk) begin
+                assume (dynamic_policy && port_witness == 0 && mask_witness == 0 &&
+                    free_desc == desc_count_t'(1) && unreserved == cell_count_t'(N_CELL));
+                if (CHECK_GROUP == 162 && history && rst_n && active)
+                    c_neighbor_protected_request_commits: cover (reserve_commit[0] &&
+                        no_new_shared[0][0] && old_protection == 2 && new_demand == 1);
+            end
+            for (genvar p = 0; p < N_RX; p++) begin : g_source
+                always @(posedge clk)
+                    assume (candidate[p] == (p == 0 ? header_candidate_t'{eligible: 1, stage_room: 1,
+                        metadata: '{length: 16'd64, default: '0}, default: '0} : '0));
+            end
+            for (genvar q = 0; q < N_Q; q++) begin : g_policy
+                always @(posedge clk)
+                    assume (held[q] == 0 && policy[q] == admission_policy_t'{
+                        minimum: q == 0 ? MINIMUM : '0, limit: cell_count_t'(N_CELL), default: '0});
+            end
         end
     end
 endmodule

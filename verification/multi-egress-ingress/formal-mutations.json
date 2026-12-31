@@ -401,5 +401,23 @@
     "property": "a_pair_link_reads_accepted_successor",
     "neighbor_group": "paired-cell-link-neighbor",
     "expected_step": 18
+  },
+  "queue-head-clears-live-metadata": {
+    "group": "queue-metadata-generation-witness",
+    "path": "rtl/multi_egress/tm_queue_head_cache.sv",
+    "before": "                cached[queue_id] <= publication_metadata;",
+    "after": "                cached[queue_id] <= publication_metadata.length == 16'd65 ? '0 : publication_metadata;",
+    "property": "a_observed_queue_head_preserves_publication",
+    "neighbor_group": "queue-metadata-generation-neighbor",
+    "expected_step": 17
+  },
+  "protected-demand-misses-exact-fit": {
+    "group": "protected-queue-spend-witness",
+    "path": "rtl/multi_egress/tm_ingress_admission.sv",
+    "before": "assign x_zero = header[port].deficit >= cell_count_t'(used_on_queue[port][WITH_CURRENT]);",
+    "after": "assign x_zero = header[port].deficit > cell_count_t'(used_on_queue[port][WITH_CURRENT]);",
+    "property": "a_new_demand_exempts_exactly_the_fully_protected_request",
+    "neighbor_group": "protected-queue-spend-neighbor",
+    "expected_step": 1
   }
 }

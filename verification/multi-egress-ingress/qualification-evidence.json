@@ -8405,7 +8405,7 @@
     "historical_independence_review": "OPEN",
     "final_tier_3": "PENDING",
     "blockers": [
-      "277 unexplained native points per primary latency and 69 per small latency. Physical staging acceptance, primary held-credit bounds, exact rank or small status conditions and the rotation probe remain open.",
+      "276 unexplained native points per primary latency and 68 per small latency. Physical staging acceptance, primary held-credit bounds, exact descriptor rank and small status conditions remain open.",
       "The six-entry small disposition and composed stage bounds depend on physical acceptance. Full-stage and small full-ring directed alternatives retain their separately checked sealed evidence.",
       "Small unbounded descriptor ownership, U plus held-credit conservation and advertised integer F equality passed. Fixed selection passed at the boundary in both profiles and latencies. Distinct current-generation cell returns, physical F correspondence, composed FP-ALLOC and FP-TX, FMT-06, primary queue membership and credit ranges, and dynamic admission remain open.",
       "The exact post-freeze designer-search output is unavailable. The post-freeze shaping, TX and queue observations trace to contract and independent models. Maintainer acceptance remains pending.",
@@ -11405,26 +11405,26 @@
     }
   },
   "native_current": {
-    "primary_unexplained_per_latency": 277,
-    "small_unexplained_per_latency": 69,
+    "primary_unexplained_per_latency": 276,
+    "small_unexplained_per_latency": 68,
     "expression": {
       "primary": [
         1474,
-        1491
+        1490
       ],
       "small": [
         710,
-        721
+        720
       ]
     },
     "unresolved_by_kind": {
       "primary": {
-        "expression": 17,
+        "expression": 16,
         "rising": 124,
         "falling": 136
       },
       "small": {
-        "expression": 11,
+        "expression": 10,
         "rising": 26,
         "falling": 32
       }
@@ -14432,5 +14432,163 @@
     },
     "prior_fixed_scalar_run": 52503814198,
     "scope": "Both new groups passed unboundedly in all four pairs. The old header fields, masked total and same-queue request arithmetic, ordered table resolution and dense projection compose with the prior scalar fixed rejection-order proof. Dynamic classification still needs the remaining primary shared/floor proof and a complete legal pre-edge operand argument."
+  },
+  "native_rotation_probe": {
+    "tool": "Verilator 5.054 2026-11-01 rev vUNKNOWN-built20261112",
+    "source": "Candidate tm_ingress, compile-only instrumentation review with the locked native expression, branch and per-instance flags.",
+    "reason": "Both inlined calls set winner.present in the true arm before the duplicate expression coverage probe tests its prior value. The original predicate remains checked by its same-instance true branch.",
+    "configuration": {
+      "primary-l1": {
+        "source_archive": 18158812039,
+        "probe": {
+          "point": {
+            "f": "rtl/multi_egress/tm_ingress.sv",
+            "l": "110",
+            "n": "33",
+            "t": "expr",
+            "page": "v_expr/tm_ingress__P0",
+            "o": "(winner[2]==0 && eligible[port+:1]==1) => 1",
+            "h": "ingress_candidate_top.dut.datapath.rx"
+          },
+          "count": 0
+        },
+        "checked_same_site_branch": {
+          "point": {
+            "f": "rtl/multi_egress/tm_ingress.sv",
+            "l": "110",
+            "n": "13",
+            "t": "branch",
+            "page": "v_branch/tm_ingress__P0",
+            "o": "if",
+            "S": "110",
+            "h": "ingress_candidate_top.dut.datapath.rx"
+          },
+          "count": 1972
+        },
+        "elaboration_excerpt_sha256": "7dc916b02fcbaa7e829c6b85bb0509898191a34cfad31cfc9789f4f68ce496c0"
+      },
+      "primary-l2": {
+        "source_archive": 18158682668,
+        "probe": {
+          "point": {
+            "f": "rtl/multi_egress/tm_ingress.sv",
+            "l": "110",
+            "n": "33",
+            "t": "expr",
+            "page": "v_expr/tm_ingress__P0_M2",
+            "o": "(winner[2]==0 && eligible[port+:1]==1) => 1",
+            "h": "ingress_candidate_top.dut.datapath.rx"
+          },
+          "count": 0
+        },
+        "checked_same_site_branch": {
+          "point": {
+            "f": "rtl/multi_egress/tm_ingress.sv",
+            "l": "110",
+            "n": "13",
+            "t": "branch",
+            "page": "v_branch/tm_ingress__P0_M2",
+            "o": "if",
+            "S": "110",
+            "h": "ingress_candidate_top.dut.datapath.rx"
+          },
+          "count": 1972
+        },
+        "elaboration_excerpt_sha256": "7dc916b02fcbaa7e829c6b85bb0509898191a34cfad31cfc9789f4f68ce496c0"
+      },
+      "small-l1": {
+        "source_archive": 18157048896,
+        "probe": {
+          "point": {
+            "f": "rtl/multi_egress/tm_ingress.sv",
+            "l": "110",
+            "n": "33",
+            "t": "expr",
+            "page": "v_expr/tm_ingress__P1",
+            "o": "(winner[1]==0 && eligible[port+:1]==1) => 1",
+            "h": "ingress_candidate_top.dut.datapath.rx"
+          },
+          "count": 0
+        },
+        "checked_same_site_branch": {
+          "point": {
+            "f": "rtl/multi_egress/tm_ingress.sv",
+            "l": "110",
+            "n": "13",
+            "t": "branch",
+            "page": "v_branch/tm_ingress__P1",
+            "o": "if",
+            "S": "110",
+            "h": "ingress_candidate_top.dut.datapath.rx"
+          },
+          "count": 290
+        },
+        "elaboration_excerpt_sha256": "73206b53bc726fa81752b4e2a16920613ef2be1c78b93fc92486337f8a47f828"
+      },
+      "small-l2": {
+        "source_archive": 18159190508,
+        "probe": {
+          "point": {
+            "f": "rtl/multi_egress/tm_ingress.sv",
+            "l": "110",
+            "n": "33",
+            "t": "expr",
+            "page": "v_expr/tm_ingress__P1_M2",
+            "o": "(winner[1]==0 && eligible[port+:1]==1) => 1",
+            "h": "ingress_candidate_top.dut.datapath.rx"
+          },
+          "count": 0
+        },
+        "checked_same_site_branch": {
+          "point": {
+            "f": "rtl/multi_egress/tm_ingress.sv",
+            "l": "110",
+            "n": "13",
+            "t": "branch",
+            "page": "v_branch/tm_ingress__P1_M2",
+            "o": "if",
+            "S": "110",
+            "h": "ingress_candidate_top.dut.datapath.rx"
+          },
+          "count": 290
+        },
+        "elaboration_excerpt_sha256": "73206b53bc726fa81752b4e2a16920613ef2be1c78b93fc92486337f8a47f828"
+      }
+    }
+  },
+  "paired_cell_generation": {
+    "run": 52909499131,
+    "dv_revision": "18141761e8b8d2ec79f3d89d13ca511b309f781e",
+    "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+    "effective_tree": "865c19a91229ec49e001e4baa3a542f6c25d1029",
+    "configuration": {
+      "primary-l1": {
+        "artifact": 18306602391,
+        "sha256": "d55c6b1f646bec949362a1842b89b74b2213c2ec76645c78e06af9c1cfc2ce13",
+        "proof": "tm20-343da77993e2"
+      },
+      "primary-l2": {
+        "artifact": 18307076497,
+        "sha256": "9bb3643b66c7fbef87be028075001f68e0610ae3bdf2a1f241d7bf242fb47179",
+        "proof": "tm20-fd810de4bd14"
+      },
+      "small-l1": {
+        "artifact": 18306744681,
+        "sha256": "d15e9edf3c1a3ed3a36c9241effa9bb6824ca7172de852342453a09e6513bd67",
+        "proof": "tm20-1920628797e2",
+        "mutant": "tm20-263c4afcc2b8",
+        "failure_step": 18,
+        "neighbor_step": 18
+      },
+      "small-l2": {
+        "artifact": 18307247543,
+        "sha256": "87bb69ccd3b6902f4ab7097785bef7ecf530e42194a8027951137d2245a569b4",
+        "proof": "tm20-7d77a373ca02",
+        "mutant": "tm20-4471f9cf89f6",
+        "failure_step": 18,
+        "neighbor_step": 18
+      }
+    },
+    "scope": "Independent accepted-write and physical-return trace for two arbitrary addresses. Event-derived bitmap transitions and adjacent accepted link identity passed under arbitrary legal scheduling. Pair activation needs a live matching predecessor. Global reference ownership and return attribution remain open."
   }
 }

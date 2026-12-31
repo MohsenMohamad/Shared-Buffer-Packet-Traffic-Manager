@@ -17,6 +17,19 @@ from multi_egress_ingress import (cases, DIRECTED_CASES, MUTATION_NEIGHBORS, MUT
 
 
 class IngressCollectionTests(unittest.TestCase):
+    def test_rotation_probe_requires_the_exact_checked_branch(self):
+        params = {'production_revision': '93aa7e8262b7733addc23b9d9189385547d41115',
+                  'profile': 'small', 'latency': 2}
+        point = {'f': 'rtl/multi_egress/tm_ingress.sv', 'l': '110', 'n': '33', 't': 'expr',
+                 'page': 'v_expr/tm_ingress__P1_M2', 'h': 'ingress_candidate_top.dut.datapath.rx',
+                 'o': '(winner[1]==0 && eligible[port+:1]==1) => 1'}
+        checked = {'v_branch/tm_ingress__P1_M2'}
+        self.assertIsNotNone(exclusion(point, params, checked))
+        self.assertIsNone(exclusion(point, params))
+        self.assertIsNone(exclusion(point, params, {'v_branch/tm_ingress__P1'}))
+        self.assertIsNone(exclusion(dict(point, h='other.rx'), params, checked))
+        self.assertIsNone(exclusion(dict(point, o='(eligible[port+:1]==0) => 0'), params, checked))
+
     def test_native_minimum_tree_excludes_only_contract_unreachable_points(self):
         registry = json.loads((ROOT / REGISTRY).read_text())
         params = {'production_revision': registry['production_revision'], 'profile': 'small'}

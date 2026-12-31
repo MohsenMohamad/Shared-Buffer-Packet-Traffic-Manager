@@ -829,6 +829,28 @@ jobs:
             admission_table_projection
             exit "$result"
           fi
+          protected_queue_spend() {
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group protected-queue-spend --formal prove --formal-depth 1 --timeout 180" || result=1
+            if [[ "$profile" == small ]]; then
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group protected-queue-spend-witness --formal bmc --formal-depth 5 --formal-mutation protected-demand-misses-exact-fit --timeout 180" || result=1
+            fi
+          }
+          if [[ "$INGRESS_FORMAL_FOCUS" == protected-queue-spend ]]; then
+            test "$group" = prefix
+            protected_queue_spend
+            exit "$result"
+          fi
+          queue_metadata_generation() {
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group queue-metadata-generation --formal prove --formal-depth 5 --timeout 180" || result=1
+            if [[ "$profile" == small ]]; then
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group queue-metadata-generation-witness --formal bmc --formal-depth 24 --formal-mutation queue-head-clears-live-metadata --timeout 180" || result=1
+            fi
+          }
+          if [[ "$INGRESS_FORMAL_FOCUS" == queue-metadata-generation ]]; then
+            test "$group" = descriptor
+            queue_metadata_generation
+            exit "$result"
+          fi
           cell_pool_population() {
             cell_options="$options --property-group cell-pool-population --timeout 180"
             make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$cell_options --formal prove --formal-depth 5" || result=1
@@ -1042,6 +1064,7 @@ jobs:
             ingress_descriptor_handoff
             descriptor_events
             rx_descriptor_ownership
+            queue_metadata_generation
             if [[ "$profile" == small ]]; then descriptor_ownership_small; fi
           fi
           if [[ "$group" == prefix ]]; then
@@ -1049,6 +1072,7 @@ jobs:
             admission_supply
             admission_comparator
             admission_table_projection
+            protected_queue_spend
           fi
           if [[ "$group" == credit ]]; then
             reserved_credit

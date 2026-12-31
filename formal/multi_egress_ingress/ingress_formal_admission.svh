@@ -183,9 +183,9 @@
         end
     end
     if (CHECK_GROUP inside {61, 62, 69, 70, 72, 73, 100, 101, 103, 104, 111, 112, 118, 119,
-                            123, 124, 127, 128, 129, 130, 134, 135, 137, 138, 154, 155}) begin : g_publication_identity_witness
-        localparam bit NEIGHBOR = CHECK_GROUP inside {62, 70, 73, 101, 104, 112, 119, 124, 128, 130, 135, 138, 155};
-        localparam bit TWO_CELLS = CHECK_GROUP inside {123, 124, 129, 130, 134, 135, 137, 138, 154, 155};
+                            123, 124, 127, 128, 129, 130, 134, 135, 137, 138, 154, 155, 159, 160}) begin : g_publication_identity_witness
+        localparam bit NEIGHBOR = CHECK_GROUP inside {62, 70, 73, 101, 104, 112, 119, 124, 128, 130, 135, 138, 155, 160};
+        localparam bit TWO_CELLS = CHECK_GROUP inside {123, 124, 129, 130, 134, 135, 137, 138, 154, 155, 159, 160};
         localparam admission_policy_t STATIC_POLICY = '{limit: cell_count_t'(N_CELL),
             ecn_threshold: cell_count_t'(1), default: '0};
         logic [1:0] startup = 0;
