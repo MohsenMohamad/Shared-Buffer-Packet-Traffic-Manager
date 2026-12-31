@@ -37,7 +37,7 @@ Reviewed prompt SHA-256 `ead91cd9af43a3242ef525c4c3e5ca3eb5fb8cca5b7c686cec060b6
 | 12. Production mutations, controls, intended first detector, legal neighbor and survivor disposition | Passed for all 35 scoped mechanisms | Thirty-two simulation mutants and eleven formal mutants passed, including one production lane mutant at the frozen sealed component boundary. The mechanism rows below distinguish exact demonstrated faults from prospective stimuli. [Mutation artifacts](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/51050590165) |
 | 13. FP-ALLOC old free, distinct simultaneous allocation, bitmap/count, old-owned returns and no same-edge reuse | Inconclusive | Old-free pool-selection and distinct offered ranks proved. The descriptor-pool lemma proves population equality and no return bypass in small/L1 and small/L2 under old-free commit and old-owned distinct return premises. The small descriptor composition discharges those premises. The cell-pool distinct old-owned return premise stays open. The cell allocator proof passed at both latencies in both profiles. |
 | 13. FP-DESC dense ranks, unique allocation, RX/queue/TX/abort lifetime and reuse | Passed for small L1/L2 | Joint induction preserves the small descriptor partition and exact bitmap population from reset. Both hosted latencies preserved old-state ranks, publication freshness, and distinct terminal returns. The deliberate dropped return failed and the legal neighbor reused the descriptor. Primary queue membership and metadata applicability remain open. [Small descriptor proof](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52768099201) |
-| 13. FP-CREDIT prefix arithmetic, deltas, conservation, cleanup hold/release | Inconclusive | Small stored-width delta induction, protected-minimum bound and installed cleanup release passed. Fixed prefix arithmetic at the legal admission boundary proved at both small latencies. Small integer held credit and U sum to the cell population at both latencies. The physical-free equations, primary integer held credit, primary fixed arithmetic and exact dynamic selection remain open. [Fixed boundary proof](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52143974946) [Dynamic boundary proof](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52143979410) |
+| 13. FP-CREDIT prefix arithmetic, deltas, conservation, cleanup hold/release | Inconclusive | Small stored-width delta induction, protected-minimum bound and installed cleanup release passed. Fixed prefix arithmetic and selection proved at the admission boundary in all four configurations. Small integer held credit and U sum to the cell population, and the advertised free counter equals U plus the reservation projection. Physical bitmap correspondence, primary integer held credit and dynamic classification remain open. [Fixed boundary proof](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52143974946) [Dynamic boundary proof](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52143979410) |
 | 13. Composed FP-TX publication, issue/due route, six slots, first presentation and final retirement | Inconclusive | Actual read arbitration, due routing, frame-role and ordered slot identity pass in all four configurations. The small descriptor proof discharges the old-queue binding shape and descriptor freshness premises. The active physical address and payload generation, live chain traversal and cell retirement composition remain open. [Data-slot proof](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52142498639) [Small descriptor proof](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52768099201) |
 | 13. Capture/stage occupancy, ordered service, simultaneous updates, publication, disposition and reset | Inconclusive | Capture/status FIFOs, stage pointers, drain isolation and assembled write position proved. Receive-suffix membership, partial occupancy and status generation ordering passed in both profiles and latencies. The publication proof preserves the relationship between the admitted length and the reserved cell count. [Publication shape](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52143269317) Composed reset and ordering still depend on downstream ownership. [Receive-suffix proof](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52139579147) |
 | 13. FMT-06 physical count at mark, ordered reclaim, rotation, exactly-once completion and deadline | Inconclusive | Installed mark count, original reservation, rotation, immediate terminal release and deadline from installed count proved in all four pairs. The physical-history count and first reclaim address proved in both profiles and latencies. Small reached the mark-edge covers. The focused primary covers reached the mark-edge write on every lane at step 22 at both latencies. The append-order proof ties installed links to adjacent accepted physical addresses. Both physical read ports prove the last accepted successor for an arbitrary address. Reclaim still needs the common pool ownership invariant to identify the live generation. [Old link memory proof](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52294946891) [Append ordering](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52293774326) [Primary covers](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52141429748) [Physical count](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52139907424) [Initial reclaim address](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52140497482) |
@@ -965,6 +965,21 @@ Those roles must preserve the joint old-ownership relation across
 release and reuse. The trace is an unreachable induction state with a
 missing helper invariant.
 
+Importing the checked ordinal bounds exposed an artificial status count
+of 15 in an eight-entry ring. At induction step 3 it let a new grant
+overwrite the RX tail's live slot 7. Adding the checked old status
+geometry and slot protection exposed the next dependency. At induction
+step 3 a cleanup context for descriptor 0 returned address 2 while an
+open RX tail of descriptor 7 still owned it. At step 4 the allocator
+selected the newly free address 2 as both the new write and the old
+append predecessor. The small L1 Bitwuzla depth-five base passed and
+induction returned UNKNOWN after 14 seconds. The required missing
+invariant ties each old cleanup and TX head to a live accepted address
+of its own descriptor and ordinal. Prove the current successor
+relationship across mark, binding and retirement together with
+exclusive physical-cell ownership, then discharge the bitmap and
+staging premises.
+
 ## Serviced capture framing and small final-stage service
 
 The capture FIFO relates empty, head, second and tail framing phases to
@@ -1019,10 +1034,14 @@ and requests for the same target queue. It avoids a copied packed
 array of provisional held credits. The selection cut walks the
 production classification table in serial cursor order. It compares the
 resolved mask, every dense decision and committed queue and demand, and
-the cursor update. Primary L2 passed both local unbounded cuts. Both
-small L1 negative controls failed their intended property at step 2,
-and the unchanged legal one-cell request reached the checked commit at
-step 2.
+the cursor update. Both unbounded cuts passed in all four hosted pairs. Both small latencies
+detected the two focused mutations at their intended properties and step 2.
+Each clean control passed and its legal one-cell neighbor reached the
+checked commit at step 2. The earlier fixed rejection-order proof uses
+these exact old queue and mask inputs. Composition closes fixed ordered
+admission at the boundary in both profiles. Dynamic still needs the
+independent shared and floor relationships.
+[Admission table and controls](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52829411237)
 
 The separate primary L2 sequential shared-demand diagnostic first found
 mask 3 containing an invalid route represented by queue zero before
@@ -1041,3 +1060,13 @@ followed by terminal delivery of the new tag reaches step 43 at L1 and
 44 at L2 in both profiles. The unbounded cell-generation proof remains
 separate from these covers.
 [Resource lifetime covers](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52828529987)
+
+## Remaining caller premises
+
+| Claim | Checked inputs | Remaining production relationship |
+| --- | --- | --- |
+| Physical generation and FMT-06 | Exact accepted append, physical mark count and address, installed cleanup deadline, old lookup storage, TX and cleanup pointer steps | Match the actual successor to a live cell of the same descriptor and next ordinal across early reuse. Derive distinct and old-owned physical return addresses from that relation. |
+| Physical population and staged acceptance | Old-free allocator selection, counter and bitmap transitions, exact reserved projection, small advertised integer sum | Apply the distinct old-owned return proof to obtain physical F and actual accepted service. |
+| Small status and native staging | Old ring roles, service budget, conditional stage and queue bounds | Discharge physical acceptance, then apply per-profile closed and partial stage bounds and the conditional small six-entry ring bound. |
+| Primary descriptor and held-credit population | RX role handoff, projection to pool and bindings, rank transition, per-queue credit updates | Establish old queue membership, order and metadata lifetime under fresh publication at primary geometry. |
+| Dynamic admission | Exact queue operands and dense selection, small scalar floor and shared-demand checks, protected-minimum reduction bound | Prove primary per-queue protected spend and exact floor, then connect the actual shared and held operands to their legal integer ranges at the caller. |

@@ -8405,10 +8405,11 @@
     "historical_independence_review": "OPEN",
     "final_tier_3": "PENDING",
     "blockers": [
-      "277 unexplained native points per primary latency and 69 per small latency. Physical write acceptance, composed staging occupancy and primary integer held-credit bounds still need checked evidence.",
-      "Directed physical staging geometry, descending links, port overlap, admission, reset and disposition witnesses passed. Reachability of composed full staging and the small full status ring remains open.",
-      "Small FP-DESC and integer U plus held-credit conservation passed at both latencies. Small FP-ALLOC, the physical-free FP-CREDIT equations and composed FP-TX need distinct live physical cell generations. FMT-06 needs the same ordered live reclaim in both profiles. Exact dynamic selection in both profiles and primary fixed selection and queue applicability remain open.",
-      "The post-freeze shaping expectations trace to the public contract and merged independent scheduler model. Exact designer-search content is unavailable, and the procedural deviation awaits explicit maintainer acceptance."
+      "277 unexplained native points per primary latency and 69 per small latency. Physical staging acceptance, primary held-credit bounds, exact rank or small status conditions and the rotation probe remain open.",
+      "The six-entry small disposition and composed stage bounds depend on physical acceptance. Full-stage and small full-ring directed alternatives retain their separately checked sealed evidence.",
+      "Small unbounded descriptor ownership, U plus held-credit conservation and advertised integer F equality passed. Fixed selection passed at the boundary in both profiles and latencies. Distinct current-generation cell returns, physical F correspondence, composed FP-ALLOC and FP-TX, FMT-06, primary queue membership and credit ranges, and dynamic admission remain open.",
+      "The exact post-freeze designer-search output is unavailable. The post-freeze shaping, TX and queue observations trace to contract and independent models. Maintainer acceptance remains pending.",
+      "Final Tier 3 awaits technical closure. The local route selects all four partitions, both strict comparisons and four native gates."
     ],
     "directed_obligations": "OPEN"
   },
@@ -14361,5 +14362,75 @@
       }
     },
     "scope": "Bounded drive through actual ingress pins, old free allocation, physical pool returns and terminal TX. The earlier reclaimed cell is written again while its previous descriptor still owes its final cell. A second epoch repeats the same cell and descriptor IDs. After reset cancels an issued read, the next epoch reaches an accepted terminal with its new tag."
+  },
+  "admission_selected_projection": {
+    "run": 52829411237,
+    "dv_revision": "3ee0e4bfe23fe0ee6a7857929cc588ecc00e48ce",
+    "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+    "effective_tree": "94df60ea6ac6e4661097b9fa27c8a87f77cfd723",
+    "configuration": {
+      "primary-l1": {
+        "artifact": 18274176084,
+        "sha256": "d5aeeb34632f278f2ec727b34d15a7c667b3641c5a9113ffd9ec700eba74e8c8",
+        "proof_executions": {
+          "admission-selected-table": "tm20-73500eaed01b",
+          "admission-queue-operands": "tm20-94473b028aa5"
+        }
+      },
+      "primary-l2": {
+        "artifact": 18273207700,
+        "sha256": "2b030b523d59174869ff95f0ad3f24f45251d77dfaf634d93c790c8b0d05cbad",
+        "proof_executions": {
+          "admission-selected-table": "tm20-e45f17bd9de1",
+          "admission-queue-operands": "tm20-00ec70ab2402"
+        }
+      },
+      "small-l1": {
+        "artifact": 18273756326,
+        "sha256": "758acc380f39f5e3cb6c4d84f5cbb8c9e1a2e290b772fac23b31bdc943c41e24",
+        "proof_executions": {
+          "admission-selected-table": "tm20-ad39ea1a3121",
+          "admission-queue-operands": "tm20-5913b44b1cc7"
+        },
+        "mutation_groups": {
+          "mask-loses-two-cell-queue-demand": {
+            "execution": "tm20-4eb08d2c7784",
+            "assertion": "a_one_queue_mask_demand",
+            "mutant_step": 2,
+            "legal_neighbor_step": 2
+          },
+          "selected-prefix-loses-two-cell-commit": {
+            "execution": "tm20-6f8e0141dbbf",
+            "assertion": "a_dense_grants_and_decisions_follow_selected_table",
+            "mutant_step": 2,
+            "legal_neighbor_step": 2
+          }
+        }
+      },
+      "small-l2": {
+        "artifact": 18273781095,
+        "sha256": "4756b8fc6217ed41085f48dc46826ba52028ba14d54fd3af14b9e745aaf7b160",
+        "proof_executions": {
+          "admission-selected-table": "tm20-8d47d5a758e4",
+          "admission-queue-operands": "tm20-b01d5fec6b1b"
+        },
+        "mutation_groups": {
+          "mask-loses-two-cell-queue-demand": {
+            "execution": "tm20-3cbd2b7357ae",
+            "assertion": "a_one_queue_mask_demand",
+            "mutant_step": 2,
+            "legal_neighbor_step": 2
+          },
+          "selected-prefix-loses-two-cell-commit": {
+            "execution": "tm20-2ca2595f4567",
+            "assertion": "a_dense_grants_and_decisions_follow_selected_table",
+            "mutant_step": 2,
+            "legal_neighbor_step": 2
+          }
+        }
+      }
+    },
+    "prior_fixed_scalar_run": 52503814198,
+    "scope": "Both new groups passed unboundedly in all four pairs. The old header fields, masked total and same-queue request arithmetic, ordered table resolution and dense projection compose with the prior scalar fixed rejection-order proof. Dynamic classification still needs the remaining primary shared/floor proof and a complete legal pre-edge operand argument."
   }
 }
