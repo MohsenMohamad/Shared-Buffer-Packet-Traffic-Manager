@@ -145,6 +145,9 @@ PROPERTY_GROUP = {
     'queue-metadata-generation-neighbor': 160,
     'protected-queue-spend-witness': 161,
     'protected-queue-spend-neighbor': 162,
+    'empty-dynamic-floor': 164,
+    'empty-dynamic-floor-witness': 167,
+    'empty-dynamic-floor-neighbor': 168,
 }
 TOP = 'ingress_production_formal'
 HARNESS = f'formal/multi_egress_ingress/{TOP}.sv'
@@ -188,6 +191,9 @@ def run_formal(run, args, combined, identity, source_set, profiles, latencies):
            'protected-queue-spend': ADMISSION_TOP,
            'protected-queue-spend-witness': ADMISSION_TOP,
            'protected-queue-spend-neighbor': ADMISSION_TOP,
+           'empty-dynamic-floor': ADMISSION_TOP,
+           'empty-dynamic-floor-witness': ADMISSION_TOP,
+           'empty-dynamic-floor-neighbor': ADMISSION_TOP,
            'dynamic-floor-comparator': ADMISSION_TOP,
            'dynamic-floor-witness': ADMISSION_TOP,
            'dynamic-floor-neighbor': ADMISSION_TOP,

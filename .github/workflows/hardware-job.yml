@@ -840,6 +840,17 @@ jobs:
             protected_queue_spend
             exit "$result"
           fi
+          empty_dynamic_floor() {
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group empty-dynamic-floor --formal prove --formal-depth 1 --timeout 180" || result=1
+            if [[ "$profile" == small ]]; then
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group empty-dynamic-floor-witness --formal bmc --formal-depth 5 --formal-mutation empty-dynamic-floor-rejects-equality --timeout 180" || result=1
+            fi
+          }
+          if [[ "$INGRESS_FORMAL_FOCUS" == empty-dynamic-floor ]]; then
+            test "$group" = prefix
+            empty_dynamic_floor
+            exit "$result"
+          fi
           queue_metadata_generation() {
             make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group queue-metadata-generation --formal prove --formal-depth 5 --timeout 180" || result=1
             if [[ "$profile" == small ]]; then
@@ -1073,6 +1084,7 @@ jobs:
             admission_comparator
             admission_table_projection
             protected_queue_spend
+            empty_dynamic_floor
           fi
           if [[ "$group" == credit ]]; then
             reserved_credit

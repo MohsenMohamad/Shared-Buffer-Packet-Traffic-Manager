@@ -1121,18 +1121,22 @@ head after an empty or singleton replacement or an old successor
 refill. Dispatch binds the observed old head. A head activated by an
 unseen descriptor gets no metadata provenance from this cut. Old queue
 membership and the proof that a refill chooses the correct next
-descriptor remain required. The primary L2 unbounded cut passed
-locally. At small L1, clearing the cached 65-byte metadata failed at
-step 17 and the 72-byte neighbor dispatched its old head at step 17.
+descriptor remain required. The unbounded cut passed in all four configurations. Both small clean
+controls passed. Clearing the cached 65-byte metadata failed at step 17
+and the unchanged 72-byte neighbor dispatched its old head at step 17
+at both latencies.
+[Observed publication metadata](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52910822686)
 
 The protected-spend step takes one symbolic target port and preceding
 mask. Group 146 supplies the exact sum after adding this request.
 Subtracting previous protected spend leaves the same protection as
 spending once against the joined demand. The cut also checks the
-production exemption of a positive fully protected request. Primary L1
-passed the combinational proof and the small equality mutation failed
-at step 1. Its one-cell request with two protected credits reached a
-legal grant at step 2.
+production exemption of a positive fully protected request. Unbounded
+combinational induction passed in all four configurations. Both small
+clean controls passed and the equality mutation failed at step 1. The
+one-cell request with two protected credits reached a legal grant at
+step 2 at both latencies.
+[Protected spend and exact-fit controls](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52910822863)
 
 Primary L2 masked summation still timed out. The symbolic mask reduced
 the cone but both the sequential depth-five check and the
@@ -1142,3 +1146,31 @@ arithmetic now has its own producer. Connect that result to the
 actual masked sum by proving the contribution of each queue’s
 representative before combining all groups. The primary exact floor
 and actual credit ranges still require discharge.
+
+## Empty dynamic queue
+
+Group 164 checks the actual production `permanent_limit` for an
+arbitrary classified port with zero old shared use and a positive
+shared-demand increment. The reference widens the multiply before
+taking the integer floor, preserves the available-credit comparison,
+and includes the bypass and zero-alpha branches. The equality control
+uses a legal unprotected one-cell request at alpha 256 and two shared
+credits. The unchanged neighboring offer sees three credits and
+reaches acceptance. This cut leaves the nonempty threshold with
+the composed masked sum and legal pre-edge operands open.
+
+## Physical induction diagnostics
+
+| Small L1 experiment | Reset base | Earliest inconsistent induction relationship |
+| --- | --- | --- |
+| Joint event ledger, assignment ordinals, adjacency and references | Pass through depth five | An out-of-range live TX ordinal and duplicate slot references with the same descriptor, ordinal and address coexist in old state. |
+| Add checked role and slot ordering cuts | Pass through depth five | Descriptor 1 returns linked successor address 15 before its still-live predecessor at address 10. An accepted chain edge loses the destination while its predecessor remains current. |
+| Track per-descriptor retired prefix and bound live ordinal | Pass through depth five | The return itself can disagree with the current live assignment and retired prefix. Rank requires an independent old-owner producer. |
+| Watch one descriptor's retirement ordinal without physical addresses | Pass at each tested depth | Early refinements allow an oversized TX frame, then installation of cleanup without a live RX owner. Importing checked frame geometry, roles and mark provenance shifts the failure to the active TX frame frontier at a binding. |
+
+Each reported induction result is UNKNOWN. The bounded base and
+induction traces do not establish a reachable production failure.
+The next cut needs the initial retired prefix at the transition from
+published/queued to bound and promoted, then evolution from accepted
+beat count and actual physical retirement. Apply that cut before
+reintroducing the joint address relation.

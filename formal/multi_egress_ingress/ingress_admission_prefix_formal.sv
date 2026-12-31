@@ -24,7 +24,8 @@ module ingress_admission_prefix_formal #(
     localparam bit CHECK_SELECTED_TABLE = CHECK_GROUP inside {147, 151, 152};
     localparam bit CHECK_TABLE_PROJECTION = CHECK_OPERAND_PROJECTION || CHECK_SELECTED_TABLE;
     localparam bit CHECK_SHARED_PROJECTION = CHECK_GROUP inside {156, 161, 162};
-    localparam bit CHECK_SCALAR_TABLE = CHECK_GROUP inside {85, 91} || CHECK_TABLE_PROJECTION || CHECK_SHARED_PROJECTION;
+    localparam bit CHECK_EMPTY_FLOOR = CHECK_GROUP inside {164, 167, 168};
+    localparam bit CHECK_SCALAR_TABLE = CHECK_GROUP inside {85, 91} || CHECK_TABLE_PROJECTION || CHECK_SHARED_PROJECTION || CHECK_EMPTY_FLOOR;
     typedef logic [N_Q-1:0][CELL_COUNT_W-1:0] credit_t;
     admission_decision_t [N_RX-1:0] decision, expected;
     logic [N_RX-1:0] reserve_commit, expected_commit;
@@ -123,7 +124,7 @@ module ingress_admission_prefix_formal #(
         int total, minima;
         history <= 1;
         if (!history) assume (!rst_n);
-        if (!(CHECK_GROUP inside {63, 66}) && !CHECK_RESOLVED && !CHECK_TABLE_PROJECTION && !CHECK_SHARED_PROJECTION)
+        if (!(CHECK_GROUP inside {63, 66}) && !CHECK_RESOLVED && !CHECK_TABLE_PROJECTION && !CHECK_SHARED_PROJECTION && !CHECK_EMPTY_FLOOR)
             assume (dynamic_policy == (CHECK_GROUP inside {55, 65} || CHECK_DYNAMIC_COST));
         if (!rst_n) assume (!active);
         else if (active && !CHECK_RESOLVED && !CHECK_SCALAR_TABLE) assume ($stable({dynamic_policy, policy}));
@@ -600,6 +601,43 @@ module ingress_admission_prefix_formal #(
                 always @(posedge clk)
                     assume (held[q] == 0 && policy[q] == admission_policy_t'{
                         minimum: q == 0 ? MINIMUM : '0, limit: cell_count_t'(N_CELL), default: '0});
+            end
+        end
+    end
+
+    if (CHECK_EMPTY_FLOOR) begin : g_empty_floor_projection
+        localparam int SUM_W = CELL_COUNT_W + 1;
+        localparam int PRODUCT_W = SUM_W + 13;
+        typedef logic [SUM_W-1:0] wide_count_t;
+        typedef logic [PRODUCT_W-1:0] wide_product_t;
+        wire wide_count_t minimum = wide_count_t'(dut.header[port_witness].minimum);
+        wire wide_count_t request = wide_count_t'(dut.header[port_witness].cells);
+        wire wide_count_t shared_before = wide_count_t'(dut.empty_shared_q);
+        wire wide_count_t excess = request > minimum ? request - minimum : '0;
+        wire wide_count_t shared_after = shared_before >= excess ? shared_before - excess : '0;
+        wire wide_product_t product = wide_product_t'(dut.header[port_witness].alpha) * wide_product_t'(shared_after);
+        wire accepts = excess == 0 || (excess <= shared_before && wide_product_t'(excess) <= (product >> 8));
+        always_comb if (dynamic_policy && dut.header[port_witness].route_valid &&
+                dut.header[port_witness].length_valid && (CHECK_GROUP == 164 || (history && rst_n && active)))
+            a_empty_dynamic_limit_uses_integer_floor: assert (dut.header[port_witness].permanent_limit == !accepts);
+        if (CHECK_GROUP inside {167, 168}) begin : g_boundary
+            localparam int EMPTY_SHARED = CHECK_GROUP == 167 ? 2 : 3;
+            for (genvar p = 0; p < N_RX; p++) begin : g_port
+                always @(posedge clk)
+                    assume (candidate[p] == (p == 0 ? header_candidate_t'{eligible: 1, stage_room: 1,
+                        metadata: '{length: 16'd64, default: '0}, default: '0} : '0));
+            end
+            for (genvar q = 0; q < N_Q; q++) begin : g_policy
+                always @(posedge clk) assume (held[q] == 0 &&
+                    policy[q] == admission_policy_t'{limit: cell_count_t'(N_CELL), alpha: 13'd256,
+                        minimum: q == N_Q-1 ? cell_count_t'(N_CELL-EMPTY_SHARED) : '0, default: '0});
+            end
+            always @(posedge clk) begin
+                assume (dynamic_policy && port_witness == 0 && free_desc == desc_count_t'(1) &&
+                    unreserved == cell_count_t'(N_CELL));
+                if (CHECK_GROUP == 168 && history && rst_n && active)
+                    c_neighbor_above_empty_floor_grants: cover (
+                        shared_before == EMPTY_SHARED && excess == 1 && reserve_commit[0]);
             end
         end
     end

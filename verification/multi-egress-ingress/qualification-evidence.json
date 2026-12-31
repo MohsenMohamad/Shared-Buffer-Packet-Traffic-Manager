@@ -14590,5 +14590,75 @@
       }
     },
     "scope": "Independent accepted-write and physical-return trace for two arbitrary addresses. Event-derived bitmap transitions and adjacent accepted link identity passed under arbitrary legal scheduling. Pair activation needs a live matching predecessor. Global reference ownership and return attribution remain open."
+  },
+  "protected_queue_spend": {
+    "run": 52910822863,
+    "dv_revision": "e2e619da64878a9670bcafe76468c3741ca7daa3",
+    "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+    "effective_tree": "6c28047270f271a618a53819c84a91e06b726721",
+    "configuration": {
+      "primary-l1": {
+        "artifact": 18308265458,
+        "sha256": "cededf9f536b4347b5176a4588691582a9c55385eeeab63dd5aa1ec84b368488",
+        "proof": "tm20-0e2b96f84d5b"
+      },
+      "primary-l2": {
+        "artifact": 18306573677,
+        "sha256": "fc7042752d3db9af22f41f286c1c2acdc749593d306775ef900997d26c4d0c5d",
+        "proof": "tm20-2a46e0400667"
+      },
+      "small-l1": {
+        "artifact": 18307836195,
+        "sha256": "db44e019e524be26032183f1645e6114a0abd74e3c551ab310703df255246aac",
+        "mutation_controls": "tm20-52a07942c1d5",
+        "failure_step": 1,
+        "neighbor_step": 2,
+        "proof": "tm20-b6398a1a6cef"
+      },
+      "small-l2": {
+        "artifact": 18308080211,
+        "sha256": "5c14df80ab599f132dd2a6ea0e10ece0c071e60ee69fc36836b3e0a5e969f588",
+        "mutation_controls": "tm20-1947624829d8",
+        "failure_step": 1,
+        "neighbor_step": 2,
+        "proof": "tm20-a535b7c59f50"
+      }
+    },
+    "scope": "Unbounded arbitrary target queue and preceding mask with the independently checked group 146 population increment. Incremental protected spend and the fully protected demand exemption at the production classifier."
+  },
+  "observed_queue_metadata": {
+    "run": 52910822686,
+    "dv_revision": "e2e619da64878a9670bcafe76468c3741ca7daa3",
+    "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+    "effective_tree": "6c28047270f271a618a53819c84a91e06b726721",
+    "configuration": {
+      "primary-l1": {
+        "artifact": 18308020551,
+        "sha256": "b2a62bbb516de01720dc326979c7f17fd3987673189563b9d3ec8ece53ac88c8",
+        "proof": "tm20-2f3e1fb5bf88"
+      },
+      "primary-l2": {
+        "artifact": 18308100408,
+        "sha256": "17498231f9141b35e160bbbffd7bf5785610afb23622ec58c4d9540136fbb0c3",
+        "proof": "tm20-72504c1c000d"
+      },
+      "small-l1": {
+        "artifact": 18307433752,
+        "sha256": "747c9818b243da78e5eae103771d0c5f36c902d9013bc2fe2d2e9a1db9afb896",
+        "proof": "tm20-4e7657a4470c",
+        "mutation_controls": "tm20-9229736e7b29",
+        "failure_step": 17,
+        "neighbor_step": 17
+      },
+      "small-l2": {
+        "artifact": 18307770952,
+        "sha256": "7eefb86c990d6bb980fc82287102fed8a23a6265caf41839b341fb2b10944a7e",
+        "mutation_controls": "tm20-743fa8728995",
+        "failure_step": 17,
+        "neighbor_step": 17,
+        "proof": "tm20-77a6f28776e1"
+      }
+    },
+    "scope": "Unbounded observed publication of an arbitrary descriptor and queue. Actual metadata RAM, observed cache and binding preserve the published value. Queue membership and ordered successor selection remain separate."
   }
 }

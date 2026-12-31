@@ -419,5 +419,14 @@
     "property": "a_new_demand_exempts_exactly_the_fully_protected_request",
     "neighbor_group": "protected-queue-spend-neighbor",
     "expected_step": 1
+  },
+  "empty-dynamic-floor-rejects-equality": {
+    "group": "empty-dynamic-floor-witness",
+    "path": "rtl/multi_egress/tm_ingress_admission.sv",
+    "before": "(new_shared_use <= available && (product_t'(excess) << ALPHA_FRACTION_BITS) <= product);",
+    "after": "(new_shared_use <= available && (product_t'(excess) << ALPHA_FRACTION_BITS) < product);",
+    "property": "a_empty_dynamic_limit_uses_integer_floor",
+    "neighbor_group": "empty-dynamic-floor-neighbor",
+    "expected_step": 1
   }
 }

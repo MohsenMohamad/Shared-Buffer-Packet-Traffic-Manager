@@ -64,7 +64,8 @@ INGRESS_FORMAL_FOCUS = {'tx-configured': 'tx', 'tx-witness': 'tx', 'physical-mar
                        'capture-phase': 'control', 'small-final-stage-service': 'control',
                        'small-status-bound': 'control', 'resource-lifetime-witnesses': 'tx',
                        'admission-table-projection': 'prefix', 'paired-cell-generations': 'allocate',
-                       'protected-queue-spend': 'prefix', 'queue-metadata-generation': 'descriptor'}
+                       'protected-queue-spend': 'prefix', 'queue-metadata-generation': 'descriptor',
+                       'empty-dynamic-floor': 'prefix'}
 
 
 def pr_revisions(event, root):
