@@ -974,6 +974,18 @@ jobs:
             primary_queue_order
             exit "$result"
           fi
+          primary_descriptor_ownership() {
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group primary-descriptor-publication-freshness --formal prove --formal-depth 5 --timeout 180" || result=1
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group primary-descriptor-ownership-step --formal bmc --formal-depth 2 --timeout 180" || result=1
+            for mode in bmc cover; do
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group primary-descriptor-ownership-reset --formal $mode --formal-depth 4 --timeout 180" || result=1
+            done
+          }
+          if [[ "$INGRESS_FORMAL_FOCUS" == primary-descriptor-ownership ]]; then
+            test "$group-$profile" = descriptor-primary
+            primary_descriptor_ownership
+            exit "$result"
+          fi
           resource_handoffs() {
             for handoff_group in rx-reservation-record integer-credit-step physical-write-credit-step physical-publication-head; do
               make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group $handoff_group --formal prove --formal-depth 5 --timeout 180" || result=1
@@ -1135,6 +1147,7 @@ jobs:
               published_frame_lifetime
             else
               primary_queue_order
+              primary_descriptor_ownership
             fi
           fi
           if [[ "$group" == prefix ]]; then

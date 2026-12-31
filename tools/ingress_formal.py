@@ -167,6 +167,9 @@ PROPERTY_GROUP = {
     'primary-queue-refill-witness': 184,
     'primary-queue-refill-neighbor': 185,
     'primary-queue-turnover': 186,
+    'primary-descriptor-ownership-step': 187,
+    'primary-descriptor-publication-freshness': 188,
+    'primary-descriptor-ownership-reset': 189,
 }
 TOP = 'ingress_production_formal'
 HARNESS = f'formal/multi_egress_ingress/{TOP}.sv'

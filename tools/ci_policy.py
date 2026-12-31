@@ -67,7 +67,8 @@ INGRESS_FORMAL_FOCUS = {'tx-configured': 'tx', 'tx-witness': 'tx', 'physical-mar
                        'protected-queue-spend': 'prefix', 'queue-metadata-generation': 'descriptor',
                        'empty-dynamic-floor': 'prefix', 'descriptor-retirement-ordinal': 'descriptor',
                        'written-publication-history': 'control', 'published-frame-lifetime': 'descriptor',
-                       'live-admission-arithmetic': 'prefix', 'primary-queue-order': 'descriptor'}
+                       'live-admission-arithmetic': 'prefix', 'primary-queue-order': 'descriptor',
+                       'primary-descriptor-ownership': 'descriptor'}
 
 
 def pr_revisions(event, root):
@@ -233,6 +234,7 @@ def plan(name, event, paths, revisions, root):
                         'descriptor-population-primary': ('primary',),
                         'descriptor-ownership-small': ('small',), 'descriptor-retirement-ordinal': ('small',),
                         'published-frame-lifetime': ('small',), 'primary-queue-order': ('primary',),
+                        'primary-descriptor-ownership': ('primary',),
                         'physical-empty-mark-witness': ('primary',), 'small-status-pressure': ('small',),
                         'small-final-stage-service': ('small',), 'small-status-bound': ('small',)}.get(
                 formal_focus, ('primary', 'small'))

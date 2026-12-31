@@ -1350,3 +1350,39 @@ changed metadata at step 8, and empty after drain at step 9.
 This is an inductive queue theorem under fresh publication. Composed
 primary descriptor ownership, actual old bitmap/rank use and credit
 conservation must discharge that premise before taking native credit.
+
+## Primary composed descriptor population
+
+The primary descriptor step consumes the old FIFO theorem and the
+already-qualified primary pool rank, bit and count transitions. The
+separate freshness cut uses the old exclusive descriptor partition and
+RX publication ownership to establish that the current publication is
+absent from the old queue and TX roles. It draws no conclusion from the
+current queue operation. Apply the FIFO theorem with that freshness
+fact before deriving the queue-to-TX transfer. Old TX and cleanup roles
+then make the actual terminal descriptor returns distinct and old-owned.
+The descriptor step asserts that those transitions preserve the old
+exclusive partition. Its reset check starts from actual reset and reaches
+the checked empty state at step 3.
+
+The projected rank constraints in the two-state check apply only on its
+old edge. Under the other induction hypothesis of exact old population,
+the primary rank theorem establishes them. The pool's bit transition
+then removes a distinct old-free member for each committed rank and
+adds a distinct old-owned member for each return. Because the sets are
+disjoint, its integer count delta is the exact population delta. Reset
+establishes both hypotheses. This composition avoids assuming the
+post-edge bitmap or current publication is already correct.
+
+Primary L1 passed the unbounded freshness cut, then the two-state
+preservation and reset checks. The original monolithic primary INIT
+proof reached a passing depth-five base and timed out in induction
+during step 3, with no counterexample. The final reset check includes
+an explicit exit witness so its base cannot pass with reset asserted
+throughout. The existing dropped cleanup handoff and legal reuse on
+the common descriptor partition qualify the transfer detector.
+
+The integer held-credit composition needs the logical transfer of
+the same owned reservation at publication and dispatch, the checked
+TX and cleanup release attribution, and no new grant against same-edge
+returns. The physical address qualifier is a separate obligation.

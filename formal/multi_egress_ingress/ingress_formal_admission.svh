@@ -471,10 +471,18 @@
         end
     end
 
-    if (CHECK_GROUP inside {105, 106, 108, 109}) begin : g_descriptor_partition_step
+    if (CHECK_GROUP inside {105, 106, 108, 109, 187, 188, 189}) begin : g_descriptor_partition_step
+        localparam bit FRESHNESS_ONLY = CHECK_GROUP inside {106, 188};
+        localparam bit COUNT_PROJECTION = CHECK_GROUP inside {187, 189};
+        localparam bit PRIMARY_STEP = CHECK_GROUP == 187;
+        localparam bit RESET_ONLY = CHECK_GROUP == 189;
+        wire old_edge = !PRIMARY_STEP || !history;
         wire [N_DESC-1:0] bitmap = dut.pooled.pools.descriptors.free_bits;
         wire old_free = bitmap[witness];
-        wire old_count_matches_bitmap = int'(dut.pool_free_desc) == $countones(bitmap);
+        // The primary bit and count partition already proves the exact
+        // rank interpretation given the old population equality. Import
+        // the resulting ranks only on the distinguished old edge.
+        wire old_count_matches_bitmap = COUNT_PROJECTION || int'(dut.pool_free_desc) == $countones(bitmap);
         wire appended = publication.present && publication.desc == witness;
         logic queued;
         tx_id_t queue_egress;
@@ -508,12 +516,12 @@
                     `TM20_PARTITION_LANE.granted_owner.desc == witness;
                 assign receive_owner[p][s] = live && !old_cleanup && `TM20_PARTITION_LANE.owner[s].desc == witness;
 
-                always @(posedge clk) if (history && rst_n) begin
+                always @(posedge clk) if ((history || PRIMARY_STEP) && rst_n && !RESET_ONLY) begin
                     // RX transfer over an arbitrary slot and descriptor (102).
                     assume (!publishes || receive_owner[p][s]);
-                    if (CHECK_GROUP != 106) begin
+                    if (!FRESHNESS_ONLY) begin
                         assume (!aborts || receive_owner[p][s] || installs);
-                        if ($past(rst_n))
+                        if (history && $past(rst_n))
                             assume (receive_owner[p][s] ==
                                 $past((receive_owner[p][s] || installs) && !(aborts || publishes)));
                         // A first-beat mark inserts at the tail. An in-progress
@@ -524,10 +532,10 @@
                 end
             end
 
-            always @(posedge clk) if (history && rst_n && CHECK_GROUP != 106) begin
+            always @(posedge clk) if ((history || PRIMARY_STEP) && rst_n && !FRESHNESS_ONLY && !RESET_ONLY) begin
                 // RX cleanup membership (102), summed over the one pending slot.
                 assume (!cleanup_retire[p] || cleanup_owner[p]);
-                if ($past(rst_n))
+                if (history && $past(rst_n))
                     assume (cleanup_owner[p] == $past((cleanup_owner[p] || cleanup_mark) && !cleanup_retire[p]));
             end
             `undef TM20_PARTITION_LANE
@@ -542,14 +550,16 @@
             assign tx_active[p] = current_frame.present && current_frame.desc == witness;
             assign tx_successor[p] = next_frame.present && next_frame.desc == witness;
             assign tx_retire[p] = dut.pooled.pools.desc_present[p] && dut.pooled.pools.return_desc[p] == witness;
-            always @(posedge clk) if (history && rst_n && CHECK_GROUP != 106) begin
+            always @(posedge clk) if ((history || PRIMARY_STEP) && rst_n && !FRESHNESS_ONLY && !RESET_ONLY) begin
                 // The ordered queue theorem applies to a prefix whose
                 // publications have been shown fresh along that prefix.
-                assume (!dispatched[p] || (queued && queue_egress == tx_id_t'(p)));
-                // Ordered frame-role handoff (49) and terminal attribution (68).
-                assume (tx_retire[p] == (terminal && tx_active[p]));
-                assume (!binding.present || !next_frame.present);
-                if ($past(rst_n)) begin
+                if (old_edge) begin
+                    assume (!dispatched[p] || (queued && queue_egress == tx_id_t'(p)));
+                    // Ordered frame-role handoff (49) and terminal attribution (68).
+                    assume (tx_retire[p] == (terminal && tx_active[p]));
+                    assume (!binding.present || !next_frame.present);
+                end
+                if (history && $past(rst_n)) begin
                     assume (tx_active[p] == $past(terminal ? tx_successor[p] || dispatched[p] :
                         tx_active[p] || (!current_frame.present && dispatched[p])));
                     assume (tx_successor[p] == $past(!terminal &&
@@ -566,7 +576,7 @@
                 else if (|cleanup_retire)
                     returned_once <= 1;
             end
-            always @(posedge clk) if (history && rst_n)
+            always @(posedge clk) if ((history || PRIMARY_STEP) && rst_n && !RESET_ONLY)
                 c_descriptor_return_then_reuse: cover (returned_once && (|allocated) && old_free);
         end
 
@@ -581,31 +591,39 @@
                 queued <= 0;
         end
 
-        always @(posedge clk) if (history && rst_n) begin
-            if (CHECK_GROUP == 106) begin
+        always @(posedge clk) if ((history || PRIMARY_STEP) && rst_n) begin
+            if (RESET_ONLY)
+                c_primary_descriptor_empty_after_reset: cover (history && !$past(rst_n) && old_partition && old_free);
+            if (FRESHNESS_ONLY) begin
                 // This must precede any use of the same edge's queue theorem.
                 a_publication_fresh_against_old_queue_and_tx: assert (!appended ||
                     !old_partition || (!queued && !(|tx_active) && !(|tx_successor)));
             end else begin
                 // Batch credit (82) and pre-edge rank population/selection (20).
-                if (initialized) begin
+                if (initialized && old_edge && !RESET_ONLY) begin
                     assume ($countones(dut.reserve_commit) <= int'(dut.pool_free_desc));
                     for (int rank = 0; rank < N_RX; rank++) begin
-                        assume (dut.rank_valid[rank] == (rank < $countones(bitmap)));
+                        if (COUNT_PROJECTION)
+                            assume (dut.rank_valid[rank] == (rank < int'(dut.pool_free_desc)));
+                        else
+                            assume (dut.rank_valid[rank] == (rank < $countones(bitmap)));
                         assume (!dut.rank_valid[rank] || bitmap[dut.rank_id[rank]]);
                         for (int earlier = 0; earlier < rank; earlier++)
                             assume (!(dut.rank_valid[rank] && dut.rank_valid[earlier]) ||
                                 dut.rank_id[rank] != dut.rank_id[earlier]);
                     end
                 end
-                if (old_partition && old_count_matches_bitmap) begin
+                if (PRIMARY_STEP && !history)
+                    assume (old_partition);
+                if (old_partition && old_count_matches_bitmap && old_edge && !RESET_ONLY) begin
                     a_commit_consumes_one_old_free_generation: assert ($onehot0(allocated) && (!(|allocated) || old_free));
                     a_distinct_old_owned_descriptor_returns: assert (
                         $countones(cleanup_retire) + $countones(tx_retire) <= 1 &&
                         (!((|cleanup_retire) || (|tx_retire)) || !old_free));
                 end
-                a_reset_creates_only_free_owner: assert ($past(rst_n) || (old_partition && old_free));
-                if ($past(rst_n && old_partition && old_count_matches_bitmap))
+                if (history && !PRIMARY_STEP)
+                    a_reset_creates_only_free_owner: assert ($past(rst_n) || (old_partition && old_free));
+                if (history && !RESET_ONLY && $past(rst_n && old_partition && old_count_matches_bitmap))
                     a_preserve_one_descriptor_owner: assert (old_partition);
             end
         end
