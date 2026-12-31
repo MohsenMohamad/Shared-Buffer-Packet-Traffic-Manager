@@ -724,14 +724,14 @@ population and old-owner validity.
 
 | Profile at either latency | Adjusted lines | Adjusted branches | Adjusted expressions | Adjusted rising | Adjusted falling | Unexplained |
 | --- | --- | --- | --- | --- | --- | --- |
-| Primary | 114/114 | 395/395 | 1,474/1,490 | 21,605/21,729 | 21,568/21,704 | 276 |
+| Primary | 114/114 | 395/395 | 1,474/1,488 | 21,605/21,649 | 21,568/21,624 | 114 |
 | Small | 76/76 | 243/243 | 710/720 | 10,689/10,715 | 10,673/10,705 | 68 |
 
 The small ownership proof justifies exactly two additional expressions at
 lines 217 and 220. The old advertised count matches the bitmap, so each
 committed rank is valid and distinct. The reservation-record proof also
 excludes the exact zero terminal cleanup release expression for both
-profiles. The primary rank expressions remain open. The staged-append proof
+profiles. The primary descriptor composition now justifies its two corresponding expressions. The staged-append proof
 excludes three exact assertions per physical ingress. The small composed
 credit bound excludes ten directions each way on the exact arithmetic fields.
 The raw archive point and hit sets are unchanged.
@@ -741,9 +741,7 @@ The raw archive point and hit sets are unchanged.
 The current maps count 100 primary and 54 small stage toggle directions
 per latency across the closed, receiving, aborted and stage-room fields.
 Their first missing premise is that an old staged offer has a selectable
-old-free cell. The 160 primary `after_reserve`, `excess` and `threshold_cost` directions
-still need legal pre-edge held and shared credit bounds. Small full disposition needs a bound on the
-age of the oldest unready status or a legal depth-eight witness. The
+old-free cell. The focused native review below closed the primary credit and rank dependencies. Small full disposition needs the composed occupancy bound. The
 evidence index records the archive identities, exact union and point-map
 digests, and the merge command. [Control witness artifacts](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52553464167)
 
@@ -1138,14 +1136,10 @@ one-cell request with two protected credits reached a legal grant at
 step 2 at both latencies.
 [Protected spend and exact-fit controls](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52910822863)
 
-Primary L2 masked summation still timed out. The symbolic mask reduced
+The earlier monolithic primary L2 masked summation timed out. The symbolic mask reduced
 the cone but both the sequential depth-five check and the
 combinational depth-one check for last-member aggregation reached
-their 55-second local limits with no counterexample. The queue-local
-arithmetic now has its own producer. Connect that result to the
-actual masked sum by proving the contribution of each queue’s
-representative before combining all groups. The primary exact floor
-and actual credit ranges still require discharge.
+their 55-second local limits with no counterexample. The smaller representative and live-floor cuts below discharged this earlier solver dependency.
 
 ## Empty dynamic queue
 
@@ -1375,8 +1369,7 @@ establishes both hypotheses. This composition avoids assuming the
 post-edge bitmap or current publication is already correct.
 
 Primary L1 passed the unbounded freshness cut, then the two-state
-preservation and reset checks. The original monolithic primary INIT
-proof reached a passing depth-five base and timed out in induction
+preservation and reset checks. The original combined primary induction reached a passing depth-five base and timed out in induction
 during step 3, with no counterexample. The final reset check includes
 an explicit exit witness so its base cannot pass with reset asserted
 throughout. The existing dropped cleanup handoff and legal reuse on
@@ -1386,3 +1379,72 @@ The integer held-credit composition needs the logical transfer of
 the same owned reservation at publication and dispatch, the checked
 TX and cleanup release attribution, and no new grant against same-edge
 returns. The physical address qualifier is a separate obligation.
+
+All primary FIFO and primary descriptor reset, transfer and freshness
+artifacts passed at both latencies. Together with the checked queue
+credit provenance and exact integer port steps, the primary logical
+credit stock now has the same inductive argument as small. A terminal
+TX or cleanup release debits its own old stock. The old admission batch
+is bounded by old U. Internal RX, queue and TX transfers preserve the
+sum of the per-queue stocks. Thus U plus total held credit stays N_CELL
+and every individual held value lies in 0..N_CELL. The shared operand is
+the nonnegative remainder after the protected deficit, so it is also at
+most N_CELL. This discharges the primary live-admission integer ranges.
+[Primary FIFO artifacts](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52955754482)
+[Primary descriptor artifacts](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52956260537)
+
+The exact primary native delta is two rank expressions and 160 arithmetic
+directions per latency. The focused check compared the old and new
+selectors on unchanged raw archive keys. Every new exclusion had zero
+hits. Every adjacent lower arithmetic direction had a hit in its own
+instance. The checked native rank expressions at both latencies retain
+valid-rank and distinct-ID hits. No simulation replay or broad union
+recount was used. Primary now has 114 unexplained points per latency,
+all dependent on physical acceptance and staging.
+
+## Small joint physical-cell preservation
+
+The passing small L1 two-state check assumes the old stored-state
+invariants together, proves the accepted events against those old
+invariants, and checks all corresponding next-state relations. The
+separate base reaches the empty initialized pool at step 4 and checks
+its relations through the startup window. The pair and descriptor
+observers record actual accepted writes and pool returns. An owned
+address belongs to one live descriptor ordinal and lies in that
+descriptor's unretired suffix. Every nonterminal member of that suffix
+has a current successor. The descriptor's registered and queued first
+address remains an owned ordinal-zero cell until its retirement. An
+old active frame's metadata may retain that first address after reuse.
+
+| Producer | Fact applied at the small physical edge |
+| --- | --- |
+| 38, 50, 122 and 171 | Accepted source, exact open chain ordinal and legal range, and the registered finalization's first address and extent from physical writes. |
+| Small descriptor ownership and group 174 | Exclusive RX, queue, active, successor and cleanup roles, fresh old-free grants, preserved publication and physical-bank metadata. |
+| 68, 92 and 165 | One-hot old TX slot selection, accepted slot/ordinal progress, full waiting successor, and ordered nonphysical retirement frontier. |
+| 17, 18 and 165 | Cleanup receives the assigned prefix, advances its own ordinal and releases the descriptor with its remaining count exhausted. |
+| 153 | Accepted physical writes equal allocator commits. The bitmap and event-derived assignment state start empty and follow the same write/return events. |
+
+Each pre-edge return is checked against its own still-live address and
+ordinal before that event clears ownership. Simultaneous return
+addresses are asserted distinct. The next state checks that all surviving
+assignments still have unique ordinals, the correct physical population
+and current RX, queue, TX and cleanup references. Allocation and return
+use different old categories. There is no lifetime counter or numerical
+address-order constraint. At L1 a disposable changed interior TX address
+failed the return-generation assertion at step 27. The clean control
+passed and the one-cell legal neighbor returned its own address at step
+26. The registered scoped route checks both small latencies. Primary
+physical ownership needs a symbolic reduction of these same invariants.
+
+The latest earlier arbitrary-old traces first exposed descriptor reuse
+while an old assignment still lived, then non-one-hot TX consumption
+and a queued descriptor with a nonzero retired prefix. The joint model
+adds the free-descriptor/assignment equivalence in the required
+direction, uses the proved old slot ring, and imports the independently
+proved zero retirement frontier until a consumer owns the descriptor.
+The final two-state cut checks required-link completeness as well as the
+identity of existing links. An earlier old-state diagnostic submitted
+ordinal three as a fourth small write. Group 50 already proves that
+live staged ordinal is outside the supported small geometry. This
+diagnostic and the preceding induction traces do not establish a
+reachable production failure.

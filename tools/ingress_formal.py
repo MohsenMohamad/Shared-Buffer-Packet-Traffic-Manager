@@ -170,6 +170,10 @@ PROPERTY_GROUP = {
     'primary-descriptor-ownership-step': 187,
     'primary-descriptor-publication-freshness': 188,
     'primary-descriptor-ownership-reset': 189,
+    'small-physical-ownership-step': 190,
+    'small-physical-ownership-reset': 191,
+    'small-physical-return-address-witness': 192,
+    'small-physical-return-address-neighbor': 193,
 }
 TOP = 'ingress_production_formal'
 HARNESS = f'formal/multi_egress_ingress/{TOP}.sv'
@@ -251,7 +255,8 @@ def run_formal(run, args, combined, identity, source_set, profiles, latencies):
                     'formal/multi_egress_ingress/ingress_formal_admission.svh',
                     'formal/multi_egress_ingress/ingress_formal_staging.svh',
                     'formal/multi_egress_ingress/ingress_formal_capture.svh',
-                    'formal/multi_egress_ingress/ingress_formal_cell_lifetimes.svh'])
+                    'formal/multi_egress_ingress/ingress_formal_cell_lifetimes.svh',
+                    'formal/multi_egress_ingress/ingress_formal_physical_ownership.svh'])
     includes = [directory for directory in declarations['include_dirs'] if directory.startswith('rtl/')]
     check_sources([combined / path for path in (*sources, *headers)], [combined / path for path in includes])
     inputs = WorktreeInputs(combined, GitInputs(combined, identity['combined_revision']))

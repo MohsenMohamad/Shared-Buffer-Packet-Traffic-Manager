@@ -1,0 +1,400 @@
+    // A plain reset case proves the base. The step case assumes only
+    // stored-state relations on the arbitrary old edge and checks them
+    // on the next edge. Transaction assertions are checked even at step zero.
+    `define TM20_PHYSICAL_INVARIANT(label, predicate) \
+        if (STEP && !history) assume (predicate); else label: assert (predicate);
+
+    if (CHECK_GROUP inside {190, 191, 192, 193} && PROFILE == SMALL) begin : g_small_physical_ownership
+        import tm_memory_tx_pkg::*;
+        import tm_scheduler_pkg::*;
+        localparam bit STEP = CHECK_GROUP == 190;
+        localparam bit COMPOSITION = CHECK_GROUP inside {190, 191};
+        logic [N_CELL-1:0] owned, linked;
+        desc_id_t [N_CELL-1:0] owner;
+        cell_count_t [N_CELL-1:0] ordinal;
+        cell_id_t [N_CELL-1:0] following;
+        logic [N_CELL-1:0] retired;
+        cell_count_t [N_RX-1:0] write_ordinal, reclaimed;
+        wire rx_id_t writer = dut.rx.write_grant.ingress;
+        cell_count_t [N_DESC-1:0] retired_prefix, written_extent;
+        cell_id_t [N_DESC-1:0] first_assignment;
+        queue_metadata_t [N_DESC-1:0] published_metadata;
+        qid_t [N_DESC-1:0] published_queue;
+        logic [N_DESC-1:0] published_live;
+        wire write_cell = ram_write.enable;
+        logic [N_RX-1:0] receive_prefix;
+        desc_id_t [N_RX-1:0] receive_desc, cleanup_descriptor;
+        wire queued_completion = dut.rx.publication_valid_q;
+        wire desc_id_t completed_desc = dut.rx.publication_q.desc;
+        for (genvar d = 0; d < N_DESC; d++) begin : g_retired_prefix
+            logic [N_RX-1:0] allocates;
+            logic [N_TX:0] returns, descriptor_returns;
+            logic [N_TX-1:0] first_live, next_live;
+            logic [N_RX-1:0] clearing_prefix, cleanup_live;
+            wire writing_this = write_cell && staged_desc[writer] == desc_id_t'(d);
+            wire publishing_this = publication.present && publication.desc == desc_id_t'(d);
+            wire final_waiting = queued_completion && completed_desc == desc_id_t'(d);
+            wire free_desc_now = dut.pooled.pools.descriptors.free_bits[d];
+            wire [N_CELL-1:0] current_generation;
+            for (genvar a = 0; a < N_CELL; a++) begin : g_live_cell
+                assign current_generation[a] = owned[a] && owner[a] == desc_id_t'(d);
+            end
+            for (genvar p = 0; p < N_TX; p++) begin : g_bound
+                wire queue_binding_t first = dut.pooled.system.active_owner[p];
+                wire queue_binding_t second = dut.pooled.system.next_owner[p];
+                wire [31:0] packet_beats = (int'(first.metadata.length) + 7) / 8;
+                wire [31:0] remaining_beats = int'(dut.pooled.system.remaining[p]);
+                wire tm_scheduler_pkg::slot_index_t active_bank = dut.pooled.system.active_index[p];
+                wire cell_count_t issued = active_bank == 0 ?
+                    dut.pooled.system.controller.g_tx[p].reader.traversal[0].position :
+                    dut.pooled.system.controller.g_tx[p].reader.traversal[1].position;
+                assign first_live[p] = first.present && first.desc == desc_id_t'(d);
+                assign next_live[p] = second.present && second.desc == desc_id_t'(d);
+                always @(posedge clk) if (STEP && rst_n) begin
+                    // Proven small descriptor FIFO and publication-to-bank
+                    // cut: logical owner and generation metadata only.
+                    assume (!first_live[p] || (published_live[d] &&
+                        first.metadata == published_metadata[d] && first.qid == published_queue[d]));
+                    assume (!next_live[p] || (published_live[d] &&
+                        second.metadata == published_metadata[d] && second.qid == published_queue[d]));
+                    if (first_live[p] && descriptor_returns[p]) begin
+                        // Group 165 via the active serializer and legal
+                        // publication shape: the terminal cell is last.
+                        assume (int'(retired_prefix[d]) + 1 == first.metadata.cells && returns[p]);
+                    end
+                    // Groups 165 and 68 connect the old descriptor
+                    // frontier to the accepted byte stream and reader issue.
+                    if (first_live[p])
+                        assume (remaining_beats > 0 && remaining_beats <= packet_beats &&
+                            int'(retired_prefix[d]) == (packet_beats - remaining_beats) / (CELL_W / DATA_W) &&
+                            issued >= retired_prefix[d]);
+                    assume (!next_live[p] || retired_prefix[d] == 0);
+                end
+            end
+            for (genvar p = 0; p < N_RX; p++) begin : g_rx_phase
+                assign clearing_prefix[p] = receive_prefix[p] && receive_desc[p] == desc_id_t'(d);
+                assign cleanup_live[p] = pending[p] && cleanup_descriptor[p] == desc_id_t'(d);
+                always @(posedge clk) if (COMPOSITION && rst_n && initialized && cleanup_live[p])
+                    `TM20_PHYSICAL_INVARIANT(a_cleanup_extent_equals_unreclaimed_suffix, 
+                        int'(written_extent[d]) == int'(retired_prefix[d]) + int'(cleanup_remaining[p]))
+            end
+            for (genvar p = 0; p < N_RX; p++) begin : g_grant
+                assign allocates[p] = dut.reserve_commit[p] && dut.grant_desc[p] == desc_id_t'(d);
+            end
+            for (genvar p = 0; p <= N_TX; p++) begin : g_return
+                assign returns[p] = dut.pooled.pools.cell_present[p] &&
+                    dut.pooled.pools.return_desc[p] == desc_id_t'(d);
+                assign descriptor_returns[p] = dut.pooled.pools.desc_present[p] &&
+                    dut.pooled.pools.return_desc[p] == desc_id_t'(d);
+            end
+            always @(posedge clk or negedge rst_n) begin
+                if (!rst_n)
+                    retired_prefix[d] <= '0;
+                else if ((|allocates) || (|descriptor_returns))
+                    retired_prefix[d] <= '0;
+                else if (|returns)
+                    retired_prefix[d] <= retired_prefix[d] + 1'b1;
+            end
+            always @(posedge clk or negedge rst_n) begin
+                if (!rst_n) begin
+                    published_live[d] <= 0;
+                    written_extent[d] <= '0;
+                end else begin
+                    if (|descriptor_returns)
+                        published_live[d] <= 0;
+                    else if (publishing_this)
+                        published_live[d] <= 1;
+
+                    if ((|allocates) || (|descriptor_returns))
+                        written_extent[d] <= '0;
+                    else if (writing_this)
+                        written_extent[d] <= write_ordinal[writer] + 1'b1;
+                end
+            end
+            always @(posedge clk) begin
+                if (writing_this && write_ordinal[writer] == 0)
+                    first_assignment[d] <= ram_write.address;
+                if (publishing_this) begin
+                    published_metadata[d] <= publication.metadata;
+                    published_queue[d] <= publication.qid;
+                end
+            end
+            always @(posedge clk) if (COMPOSITION && rst_n && initialized) begin
+                if (STEP) begin
+                    // Small FP-DESC controls the descriptor phase and grant.
+                    assume ($onehot0({first_live, next_live, cleanup_live, clearing_prefix}));
+                    assume (!(|allocates) || !(|{first_live, next_live, cleanup_live, clearing_prefix,
+                        descriptor_returns, returns, published_live[d], writing_this}));
+                    assume (!(|{first_live, next_live, cleanup_live, clearing_prefix, published_live[d]}) ||
+                        !dut.pooled.pools.descriptors.free_bits[d]);
+                    assume (!writing_this || !(|{first_live, next_live, cleanup_live, returns, published_live[d], final_waiting}));
+                    // Small FP-DESC and group 122 identify the one old RX
+                    // descriptor supplying both an open chain and the write.
+                    assume (!(writing_this && |clearing_prefix) || clearing_prefix[writer]);
+                    assume (!publishing_this || !(|{first_live, next_live, cleanup_live, returns, published_live[d]}));
+                    // Group 165 proves the descriptor starts at ordinal zero
+                    // before every consumer which can retire cells, including
+                    // time queued before a new active binding.
+                    assume (free_desc_now || (|{first_live, cleanup_live}) || retired_prefix[d] == 0);
+
+                end
+
+                // The compact phase relation determines when a new first
+                // write is legal and when a descriptor may lose its extent.
+                // It is checked jointly with the address population.
+                `TM20_PHYSICAL_INVARIANT(a_free_descriptor_has_no_physical_assignment, !free_desc_now ||
+                    (current_generation == '0 && written_extent[d] == '0 && retired_prefix[d] == '0))
+                `TM20_PHYSICAL_INVARIANT(a_physical_extent_stays_within_legal_frame,
+                    int'(written_extent[d]) <= FRAME_CELLS)
+                `TM20_PHYSICAL_INVARIANT(a_written_extent_stays_in_its_live_phase, written_extent[d] == 0 ||
+                    (!free_desc_now && (final_waiting || published_live[d] || (|{cleanup_live, clearing_prefix}))))
+                a_assignment_advances_the_current_extent: assert (!writing_this ||
+                    (written_extent[d] == write_ordinal[writer] && int'(write_ordinal[writer]) < FRAME_CELLS));
+                a_descriptor_return_retires_its_entire_prefix: assert (!(|descriptor_returns) ||
+                    int'(written_extent[d]) == int'(retired_prefix[d]) + int'(|returns));
+                `TM20_PHYSICAL_INVARIANT(a_live_prefix_has_exact_physical_population, 
+                    $countones(current_generation) == int'(written_extent[d]) - int'(retired_prefix[d]))
+                `TM20_PHYSICAL_INVARIANT(a_first_assignment_survives_until_ordinal_zero_retires, 
+                    written_extent[d] == 0 || retired_prefix[d] != 0 ||
+                    (current_generation[first_assignment[d]] && ordinal[first_assignment[d]] == 0))
+                `TM20_PHYSICAL_INVARIANT(a_registered_finalization_keeps_written_chain, !final_waiting ||
+                    (written_extent[d] != 0 && retired_prefix[d] == 0 &&
+                     dut.rx.publication_q.metadata.first_cell == first_assignment[d] &&
+                     dut.rx.publication_q.metadata.cells == written_extent[d]))
+                `TM20_PHYSICAL_INVARIANT(a_publication_keeps_recorded_chain_identity, !published_live[d] ||
+                    (published_metadata[d].first_cell == first_assignment[d] &&
+                     published_metadata[d].cells == written_extent[d]))
+                a_actual_publication_transfers_observed_chain: assert (!publishing_this ||
+                    (written_extent[d] != 0 && retired_prefix[d] == 0 &&
+                     publication.metadata.first_cell == first_assignment[d] &&
+                     publication.metadata.cells == written_extent[d]));
+            end
+            // Group 105 has exclusive old descriptor roles. The small lane
+            // frontier proof then identifies every actual retire ordinal.
+            always @(posedge clk) if (STEP && rst_n)
+                assume ($onehot0(returns));
+        end
+        wire cell_append_t append = dut.pooled.system.link_append;
+        wire tx_issue_t issue = dut.pooled.system.issue;
+
+        always_comb begin
+            retired = '0;
+            for (int p = 0; p <= N_TX; p++)
+                if (dut.pooled.pools.cell_present[p])
+                    retired[dut.pooled.pools.return_cell[p]] = 1;
+        end
+        for (genvar a = 0; a < N_CELL; a++) begin : g_cell
+            wire write_here = ram_write.enable && ram_write.address == cell_id_t'(a);
+            wire link_here = append.enable && append.predecessor == cell_id_t'(a);
+            always @(posedge clk or negedge rst_n) begin
+                if (!rst_n) begin
+                    owned[a] <= 0;
+                    linked[a] <= 0;
+                end else begin
+                    if (retired[a])
+                        owned[a] <= 0;
+                    else if (write_here)
+                        owned[a] <= 1;
+                    if (retired[a] || write_here)
+                        linked[a] <= 0;
+                    else if (link_here)
+                        linked[a] <= 1;
+                end
+            end
+            always @(posedge clk) begin
+                if (write_here) begin
+                    owner[a] <= staged_desc[writer];
+                    ordinal[a] <= write_ordinal[writer];
+                end
+                if (link_here)
+                    following[a] <= ram_write.address;
+            end
+            always @(posedge clk) if (rst_n) begin
+                `TM20_PHYSICAL_INVARIANT(a_current_assignment_is_still_in_the_unretired_suffix, !owned[a] ||
+                    (ordinal[a] < written_extent[owner[a]] && ordinal[a] >= retired_prefix[owner[a]]))
+                // A nonterminal unretired ordinal must have its current
+                // successor, not merely match the RAM when a link happens
+                // to have been observed in the arbitrary old state.
+                `TM20_PHYSICAL_INVARIANT(a_every_needed_successor_is_installed,
+                    linked[a] == (owned[a] && int'(ordinal[a]) + 1 < int'(written_extent[owner[a]])))
+                `TM20_PHYSICAL_INVARIANT(a_current_link_has_current_adjacent_pair, !linked[a] ||
+                    (owned[a] && owned[following[a]] && owner[a] == owner[following[a]] &&
+                     int'(ordinal[a])+1 == int'(ordinal[following[a]]) &&
+                     dut.pooled.system.links.successors[a] == following[a]))
+            end
+        end
+
+        // Exactly one physical address may hold a given unretired ordinal.
+        // This couples the occupancy and adjacency relations without imposing
+        // numerical order on any address.
+        for (genvar a = 0; a < N_CELL; a++) begin : g_assignment_uniqueness
+            for (genvar b = 0; b < a; b++) begin : g_pair
+                always @(posedge clk) if (COMPOSITION && rst_n && initialized && owned[a] && owned[b])
+                    `TM20_PHYSICAL_INVARIANT(a_two_owned_addresses_have_distinct_assignments, 
+                        {owner[a], ordinal[a]} != {owner[b], ordinal[b]})
+            end
+        end
+
+        function automatic logic identifies_cell(cell_id_t address, desc_id_t descriptor, cell_count_t index);
+            return owned[address] && owner[address] == descriptor && ordinal[address] == index;
+        endfunction
+
+        for (genvar p = 0; p < N_RX; p++) begin : g_rx
+            `define TM20_JOINT_LANE dut.rx.g_ingress[p].lane
+            wire opens = `TM20_JOINT_LANE.chain_q.present;
+            wire status_slot_t context_slot = `TM20_JOINT_LANE.chain_q.slot;
+            wire desc_id_t context_desc = `TM20_JOINT_LANE.owner[context_slot].desc;
+            wire cell_id_t prefix_first = `TM20_JOINT_LANE.chain_q.head;
+            wire cell_id_t prefix_tail = `TM20_JOINT_LANE.chain_q.tail;
+            assign receive_prefix[p] = opens;
+            assign receive_desc[p] = context_desc;
+            assign cleanup_descriptor[p] = `TM20_JOINT_LANE.cleanup_q.owner.desc;
+            wire cell_count_t prefix_count = `TM20_JOINT_LANE.chain_q.assigned;
+            assign write_ordinal[p] = `TM20_JOINT_LANE.staged_head.position;
+            wire local_reclaim = `TM20_JOINT_LANE.cleanup_take && cleanup_remaining[p] != 0;
+
+            always @(posedge clk or negedge rst_n) begin
+                if (!rst_n)
+                    reclaimed[p] <= '0;
+                else if (mark[p])
+                    reclaimed[p] <= '0;
+                else if (local_reclaim)
+                    reclaimed[p] <= reclaimed[p] + 1'b1;
+            end
+
+            always @(posedge clk) if (COMPOSITION && rst_n && initialized) begin
+                if (STEP) begin
+                    // Stage ordinal and live unready status bounds already
+                    // established independently in groups 10, 60 and 122.
+                    assume (int'(`TM20_JOINT_LANE.status_count_q) <= RX_DISPOSITION_DEPTH);
+                    assume (!opens || (int'(prefix_count) inside {[1:FRAME_CELLS]} &&
+                        int'(status_slot_t'(context_slot - `TM20_JOINT_LANE.status_head_q)) <
+                            int'(`TM20_JOINT_LANE.status_count_q) &&
+                        !`TM20_JOINT_LANE.status_ready_q[context_slot] &&
+                        (!`TM20_JOINT_LANE.owner_insert || `TM20_JOINT_LANE.status_tail_q != context_slot)));
+                    // Groups 50 and 122 relate every valid staged head
+                    // to its legal ordinal and exact old prefix.
+                    assume (!`TM20_JOINT_LANE.write_take ||
+                        (int'(write_ordinal[p]) < FRAME_CELLS &&
+                            write_ordinal[p] == (opens ? prefix_count : '0) &&
+                            (!opens || context_desc == staged_desc[p])));
+                end
+                `TM20_PHYSICAL_INVARIANT(a_open_rx_prefix_is_the_accepted_descriptor_history, !opens ||
+                    (written_extent[context_desc] == prefix_count &&
+                     first_assignment[context_desc] == prefix_first && retired_prefix[context_desc] == 0))
+                `TM20_PHYSICAL_INVARIANT(a_open_rx_endpoints_are_current, !opens ||
+                    (identifies_cell(prefix_first, context_desc, 0) &&
+                     identifies_cell(prefix_tail, context_desc, prefix_count-1'b1)))
+                if (STEP && pending[p])
+                    assume (retired_prefix[`TM20_JOINT_LANE.cleanup_q.owner.desc] == reclaimed[p]);
+                `TM20_PHYSICAL_INVARIANT(a_cleanup_frontier_names_current_generation, !pending[p] || cleanup_remaining[p] == 0 ||
+                    (identifies_cell(cleanup_head[p], `TM20_JOINT_LANE.cleanup_q.owner.desc, reclaimed[p]) &&
+                    (cleanup_remaining[p] == 1 || linked[cleanup_head[p]])))
+            end
+            `undef TM20_JOINT_LANE
+        end
+
+        for (genvar p = 0; p < N_TX; p++) begin : g_tx
+            `define TM20_JOINT_TX dut.pooled.system.controller.g_tx[p]
+            wire slot_index_t bank = dut.pooled.system.active_index[p];
+            wire queue_binding_t [1:0] phase = {dut.pooled.system.next_owner[p],dut.pooled.system.active_owner[p]};
+            for (genvar role = 0; role < 2; role++) begin : g_extent
+                // Groups 131 and 68 transport valid publication shape
+                // through the already-qualified small FIFO and ordered bind.
+                always @(posedge clk) if (STEP && rst_n && phase[role].present)
+                    assume (legal_published_shape(int'(phase[role].metadata.length), phase[role].metadata.cells));
+            end
+            for (genvar q = 0; q < p; q++) begin : g_other_port
+                wire queue_binding_t [1:0] other = {dut.pooled.system.next_owner[q],dut.pooled.system.active_owner[q]};
+                for (genvar a = 0; a < 2; a++) begin : g_phase
+                    for (genvar b = 0; b < 2; b++) begin : g_other_phase
+                        // The established small ownership partition gives
+                        // distinct active and successor descriptor lifetimes.
+                        always @(posedge clk) if (STEP && rst_n && phase[a].present && other[b].present)
+                            assume (phase[a].desc != other[b].desc);
+                    end
+                end
+            end
+            for (genvar s = 0; s < FRAME_SLOTS; s++) begin : g_pointer
+                wire queue_binding_t frame = bank == slot_index_t'(s) ?
+                    dut.pooled.system.active_owner[p] : dut.pooled.system.next_owner[p];
+                wire cell_id_t address = `TM20_JOINT_TX.reader.traversal[s].address;
+                wire cell_count_t index = `TM20_JOINT_TX.reader.traversal[s].position;
+                always @(posedge clk) if (COMPOSITION && rst_n && frame.present && index < frame.metadata.cells)
+                    `TM20_PHYSICAL_INVARIANT(a_reader_frontier_names_current_generation, 
+                        identifies_cell(address, frame.desc, index) &&
+                        (index+1'b1 == frame.metadata.cells || linked[address]))
+            end
+            for (genvar s = 0; s < DATA_SLOTS; s++) begin : g_slot
+                wire tx_cell_t reference = `TM20_JOINT_TX.slots.cell_ref[s];
+                wire queue_binding_t first = dut.pooled.system.active_owner[p];
+                wire queue_binding_t second = dut.pooled.system.next_owner[p];
+                always @(posedge clk) if (COMPOSITION && rst_n && `TM20_JOINT_TX.slots.state[s] != FREE) begin
+                    // Actual ordered slot attribution and live frame shapes
+                    // (68), discharged by small descriptor/queue ownership.
+                    if (STEP) assume ((first.present && reference.desc == first.desc &&
+                        reference.position < `TM20_JOINT_TX.reader.traversal[bank].position &&
+                        reference.position < first.metadata.cells) ||
+                        (second.present && reference.desc == second.desc &&
+                        reference.position < `TM20_JOINT_TX.reader.traversal[~bank].position &&
+                        reference.position < second.metadata.cells));
+                    `TM20_PHYSICAL_INVARIANT(a_buffer_slot_names_current_generation, 
+                        identifies_cell(reference.address, reference.desc, reference.position))
+                end
+                for (genvar k = 0; k < s; k++) begin : g_preceding
+                    wire tx_cell_t other = `TM20_JOINT_TX.slots.cell_ref[k];
+                    always @(posedge clk) if (STEP && rst_n &&
+                        `TM20_JOINT_TX.slots.state[s] != FREE && `TM20_JOINT_TX.slots.state[k] != FREE)
+                        assume ({other.desc, other.position} != {reference.desc, reference.position});
+                end
+            end
+            wire tx_cell_t head = `TM20_JOINT_TX.head_cell;
+            wire queue_binding_t active_frame = dut.pooled.system.active_owner[p];
+            // The qualified old TX slot ring maps each operation to one
+            // slot (68, 92). An accepted return always uses the buffered
+            // head, not an OR of multiple stale stored references.
+            always @(posedge clk) if (STEP && rst_n) begin
+                assume ($onehot(`TM20_JOINT_TX.slots.consume) && $onehot(`TM20_JOINT_TX.slots.insert));
+                for (int s = 0; s < DATA_SLOTS; s++)
+                    assume (!dut.pooled.pools.cell_present[p] || !`TM20_JOINT_TX.slots.consume[s] ||
+                        `TM20_JOINT_TX.slots.state[s] == BUFFERED);
+            end
+            always @(posedge clk) if (STEP && rst_n && dut.pooled.pools.cell_present[p]) begin
+                assume (active_frame.present && active_frame.desc == dut.pooled.pools.return_desc[p] &&
+                    head.desc == active_frame.desc && head.position == retired_prefix[active_frame.desc]);
+            end
+            `undef TM20_JOINT_TX
+        end
+
+        always @(posedge clk) if (COMPOSITION && rst_n && initialized) begin
+            `TM20_PHYSICAL_INVARIANT(a_allocated_cells_match_old_bitmap, owned == ~dut.pooled.pools.cells.free_bits)
+            a_assignment_consumes_an_old_free_cell: assert (!write_cell || !owned[ram_write.address]);
+            if (CHECK_GROUP == 191)
+                c_reset_reaches_empty_initialized_pool: cover (history && owned == '0 && (&dut.pooled.pools.cells.free_bits));
+            a_append_predecessor_has_expected_generation: assert (!append.enable ||
+                (write_ordinal[writer] != 0 && identifies_cell(append.predecessor, staged_desc[writer],
+                    write_ordinal[writer]-1'b1) && !linked[append.predecessor]));
+            a_publication_head_names_current_generation: assert (!publication.present ||
+                (identifies_cell(publication.metadata.first_cell, publication.desc, 0) &&
+                 (publication.metadata.cells == 1 || linked[publication.metadata.first_cell])));
+            a_read_issue_names_current_generation: assert (!issue.enable ||
+                identifies_cell(issue.cell_ref.address, issue.cell_ref.desc, issue.cell_ref.position));
+        end
+        for (genvar p = 0; p <= N_TX; p++) begin : g_return
+            wire cell_id_t addr = dut.pooled.pools.return_cell[p];
+            always @(posedge clk) if (rst_n && initialized && dut.pooled.pools.cell_present[p])
+                a_return_names_current_generation: assert (identifies_cell(addr, dut.pooled.pools.return_desc[p],
+                    retired_prefix[dut.pooled.pools.return_desc[p]]));
+            if (CHECK_GROUP == 193 && p == 0) begin : g_terminal_neighbor
+                always @(posedge clk) if (history && rst_n && initialized)
+                    c_neighbor_returns_its_single_live_assignment: cover (dut.pooled.pools.cell_present[p] &&
+                        dut.pooled.tx_final[p] && identifies_cell(addr, dut.pooled.pools.return_desc[p], 0));
+            end
+            for (genvar q = 0; q < p; q++) begin : g_other
+                always @(posedge clk) if (COMPOSITION && rst_n && initialized && dut.pooled.pools.cell_present[p])
+                    a_return_addresses_are_distinct: assert (!dut.pooled.pools.cell_present[q] ||
+                        dut.pooled.pools.return_cell[q] != addr);
+            end
+        end
+    end
+    `undef TM20_PHYSICAL_INVARIANT

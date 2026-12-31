@@ -256,6 +256,14 @@ def exclusion(point, parameters, reached_rotation_branches=()):
                 "(grant_desc[(32'h3 * prior)[2:0]+:3] != grant_desc[(32'h3 * lane)[2:0]+:3])==0) => 0"):
             return ('Small descriptor composition in run 52768099201 proves distinct committed old-free ranks '
                     'and the physical event map matches those ranks to the actual grants.')
+        if ports == 4 and rank_check and observation == '(rank_valid[ranks[1:0]+:1]==0) => 0':
+            return ('Primary descriptor composition in run 52956260537 establishes exact old population. '
+                    'The committed batch fits that count, so every consumed old rank is valid.')
+        if ports == 4 and (line, point.get('n')) == ('220', '80') and observation == (
+                "(reserve_commit[prior[1:0]+:1]==1 && "
+                "(grant_desc[(32'h8 * prior)[4:0]+:8] != grant_desc[(32'h8 * lane)[4:0]+:8])==0) => 0"):
+            return ('Primary descriptor composition in run 52956260537 proves distinct old-free committed '
+                    'ranks. The physical event map identifies the matching actual grants.')
         if (line, point.get('n')) == ('237', '58') and observation == (
                 f"(cleanup_done==1 && (cleanup_released != {capacity.bit_length()}'h0)==0) => 0"):
             return ('The reservation-record proof in run 52770404908 matches terminal cleanup to the '
@@ -413,17 +421,16 @@ def exclusion(point, parameters, reached_rotation_branches=()):
                 # include every earlier demand even if the actual batch rejects.
                 demand_bound = (earlier.bit_count() + 1) * max_frame_cells
                 shared_product_bound = 4096 * demand_bound
-                # The small composition establishes U + sum(H) == N_CELL.
-                # Primary still uses the full unsigned held width.
-                held_bound = capacity if ports == 2 else (1 << capacity.bit_length()) - 1
-                sum_bound = held_bound + demand_bound
+                # Each profile has the integer U + sum(H) invariant.
+                sum_bound = capacity + demand_bound
                 if signal == 'used_alpha':
                     bound = shared_product_bound
                     basis = f'At most {demand_bound} cells in this mask can consume shared credit. The legal alpha cap is 4096.'
                 else:
                     bound = (sum_bound << 8) + shared_product_bound if signal == 'threshold_cost' else sum_bound
-                    constraint = ('by composed integer conservation in run 52822623185' if ports == 2 else 'by width')
-                    basis = (f'Old held credit is at most {held_bound} {constraint} and validated demand for this mask '
+                    ownership_run = 52822623185 if ports == 2 else 52956260537
+                    basis = (f'Composed integer conservation bounds old held credit to {capacity} cells '
+                             f'(ownership run {ownership_run}). Validated demand for this mask '
                              f'is at most {demand_bound} cells. The legal alpha cap is 4096.')
                 if int(bit_index) >= bound.bit_length():
                     return f'{basis} The widened arithmetic bounds {signal} by {bound}.'

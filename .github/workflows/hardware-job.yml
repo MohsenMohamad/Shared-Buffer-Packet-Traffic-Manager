@@ -886,6 +886,18 @@ jobs:
             paired_cell_generations
             exit "$result"
           fi
+          small_physical_ownership() {
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group small-physical-ownership-step --formal bmc --formal-depth 2 --timeout 180" || result=1
+            for mode in bmc cover; do
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group small-physical-ownership-reset --formal $mode --formal-depth 6 --timeout 180" || result=1
+            done
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group small-physical-return-address-witness --formal bmc --formal-depth 38 --formal-mutation tx-retirement-changes-interior-address --timeout 180" || result=1
+          }
+          if [[ "$INGRESS_FORMAL_FOCUS" == small-physical-ownership ]]; then
+            test "$group-$profile" = allocate-small
+            small_physical_ownership
+            exit "$result"
+          fi
           descriptor_population_primary() {
             local population_options="$options --property-group descriptor-population-partition --timeout 180"
             make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$population_options --formal prove --formal-depth 5" || result=1
@@ -1131,6 +1143,7 @@ jobs:
             if [[ "$profile" == primary ]]; then
               descriptor_population_primary
             else
+              small_physical_ownership
               population_options="--candidate-revision $TM20_CANDIDATE --property-group descriptor-pool-population --profile $profile --latency $latency --timeout 600"
               make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$population_options --formal prove --formal-depth 3" || result=1
               make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$population_options --formal cover --formal-depth 12" || result=1

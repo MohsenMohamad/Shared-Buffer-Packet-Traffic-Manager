@@ -31,7 +31,7 @@ module ingress_production_formal #(
     localparam bit VARIABLE_SCHEDULER = CHECK_GROUP inside {10, 11, 15, 17, 23, 24, 36, 37, 38, 39, 40, 42, 43, 44, 46,
                                                           48, 49, 51, 53, 56, 60, 68, 74, 75, 76, 79, 88, 92, 99, 102,
                                                           105, 106, 107, 110, 113, 114, 117, 122, 125, 126, 131, 133,
-                                                          136, 139, 140, 141, 142, 143, 153, 158, 165, 171, 174, 187, 188, 189};
+                                                          136, 139, 140, 141, 142, 143, 153, 158, 165, 171, 174, 187, 188, 189, 190, 191};
     localparam int FRAME_CELLS = (MAX_FRAME_BYTES + 63) / 64;
     logic [N_RX-1:0] ingress_ready, capture_push;
     logic [N_RX-1:0][7:0] capture_class;
@@ -91,10 +91,12 @@ module ingress_production_formal #(
             reset_age <= reset_age == 2 ? 2 : reset_age + 2'd1;
         else
             reset_age <= 0;
-        if (CHECK_GROUP == 187)
+        if (CHECK_GROUP inside {187, 190})
             assume (rst_n);
+        if (CHECK_GROUP == 190)
+            assume (initialized);
         if (!history) begin
-            if (CHECK_GROUP != 187)
+            if (!(CHECK_GROUP inside {187, 190}))
                 assume (!rst_n);
         end else begin
             assume (witness == $past(witness));
@@ -840,4 +842,5 @@ module ingress_production_formal #(
     `include "ingress_formal_staging.svh"
     `include "ingress_formal_capture.svh"
     `include "ingress_formal_cell_lifetimes.svh"
+    `include "ingress_formal_physical_ownership.svh"
 endmodule

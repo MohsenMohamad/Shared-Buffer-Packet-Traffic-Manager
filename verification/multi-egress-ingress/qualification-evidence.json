@@ -11405,12 +11405,12 @@
     }
   },
   "native_current": {
-    "primary_unexplained_per_latency": 276,
+    "primary_unexplained_per_latency": 114,
     "small_unexplained_per_latency": 68,
     "expression": {
       "primary": [
         1474,
-        1490
+        1488
       ],
       "small": [
         710,
@@ -11419,9 +11419,9 @@
     },
     "unresolved_by_kind": {
       "primary": {
-        "expression": 16,
-        "rising": 124,
-        "falling": 136
+        "expression": 14,
+        "rising": 44,
+        "falling": 56
       },
       "small": {
         "expression": 10,
@@ -11434,7 +11434,7 @@
       "small": 54
     },
     "conditional_admission_toggle_directions": {
-      "primary": 160,
+      "primary": 0,
       "small": 0
     }
   },
@@ -14873,5 +14873,178 @@
       }
     },
     "scope": "Unique first representative, masked total, independent unsigned floor equivalence and production charge, products, comparison and precedence. Primary pre-edge accounting range remains a caller obligation."
+  },
+  "primary_fifo_order_and_metadata": {
+    "run": 52955754482,
+    "dv_revision": "3ce83e397e9b7cedc009050e05db397b002031be",
+    "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+    "effective_tree": "de807391f5480ac12330fd100d1ff26444838843",
+    "configuration": {
+      "primary-l1": {
+        "artifact": 18326635393,
+        "sha256": "a32c5f24d856a8b5592133690aab405476ca5d2c83e782c173d2f7625a44f706",
+        "executions": {
+          "formal-primary-queue-order-reset-bmc-primary-l1": "tm20-3ea415f3d2f8",
+          "formal-primary-queue-order-step-bmc-primary-l1": "tm20-696d51dc2583",
+          "formal-primary-queue-refill-witness-bmc-primary-l1": "tm20-72bc4b7c7298",
+          "formal-primary-queue-refill-witness-bmc-primary-l1-primary-queue-refills-old-head": "tm20-72bc4b7c7298",
+          "formal-primary-queue-refill-witness-bmc-primary-l1-primary-queue-refills-old-head-neighbor": "tm20-72bc4b7c7298",
+          "formal-primary-queue-refill-witness-bmc-primary-l1-primary-queue-refills-old-head-neighbor-cover": "tm20-72bc4b7c7298",
+          "formal-primary-queue-turnover-cover-primary-l1": "tm20-8c6a70daae4f"
+        },
+        "cover_steps": {
+          "c_neighbor_refills_the_old_nonterminal_queue": 7,
+          "c_queue_accepts_empty_publication": 4,
+          "c_queue_exchanges_an_old_singleton": 4,
+          "c_live_queue_refills_from_the_old_second_member": 7,
+          "c_queue_reuses_an_old_descriptor_with_new_metadata": 8,
+          "c_youngest_frame_drains_to_empty": 9
+        },
+        "failure_steps": {
+          "a_refill_uses_independent_next_fifo_member": 6
+        }
+      },
+      "primary-l2": {
+        "artifact": 18326406495,
+        "sha256": "15a05b7c4a38a1fe91f4f16824cc7a9936cc5e366283762f9e852dc0441521f5",
+        "executions": {
+          "formal-primary-queue-order-step-bmc-primary-l2": "tm20-2bbfc27faa94",
+          "formal-primary-queue-refill-witness-bmc-primary-l2": "tm20-81e30cdd7dcd",
+          "formal-primary-queue-refill-witness-bmc-primary-l2-primary-queue-refills-old-head": "tm20-81e30cdd7dcd",
+          "formal-primary-queue-refill-witness-bmc-primary-l2-primary-queue-refills-old-head-neighbor": "tm20-81e30cdd7dcd",
+          "formal-primary-queue-refill-witness-bmc-primary-l2-primary-queue-refills-old-head-neighbor-cover": "tm20-81e30cdd7dcd",
+          "formal-primary-queue-order-reset-bmc-primary-l2": "tm20-9b44b3eeaa23",
+          "formal-primary-queue-turnover-cover-primary-l2": "tm20-d27f6a6bacc0"
+        },
+        "cover_steps": {
+          "c_neighbor_refills_the_old_nonterminal_queue": 7,
+          "c_queue_accepts_empty_publication": 4,
+          "c_queue_exchanges_an_old_singleton": 4,
+          "c_live_queue_refills_from_the_old_second_member": 7,
+          "c_queue_reuses_an_old_descriptor_with_new_metadata": 8,
+          "c_youngest_frame_drains_to_empty": 9
+        },
+        "failure_steps": {
+          "a_refill_uses_independent_next_fifo_member": 6
+        }
+      }
+    },
+    "scope": "Actual primary queue under fresh publication. Reset plus arbitrary-old-edge preservation of FIFO membership, order, live adjacency, head selection and all metadata bits."
+  },
+  "primary_descriptor_ownership": {
+    "run": 52956260537,
+    "dv_revision": "aecc8a679d36f03560ecbbcf7f5786b0426d4e98",
+    "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+    "effective_tree": "06e80f30dfe3dafa136163b8487257651ce6708e",
+    "configuration": {
+      "primary-l1": {
+        "artifact": 18327010289,
+        "sha256": "6bd33f9aee511389266d7c5401ebaf4628ce08ef14fda2ff0c1c53ba8a9a0c30",
+        "executions": {
+          "formal-primary-descriptor-publication-freshness-prove-primary-l1": "tm20-6ccfaf884193",
+          "formal-primary-descriptor-ownership-reset-bmc-primary-l1": "tm20-88e4005d6353",
+          "formal-primary-descriptor-ownership-reset-cover-primary-l1": "tm20-c4a2e05c8029",
+          "formal-primary-descriptor-ownership-step-bmc-primary-l1": "tm20-e1bfbd729c44"
+        },
+        "cover_steps": {
+          "c_primary_descriptor_empty_after_reset": 3
+        },
+        "failure_steps": {}
+      },
+      "primary-l2": {
+        "artifact": 18325024155,
+        "sha256": "19099d39a8bae1be63e9ffd3bb5c8ae5d5ab63b1b860f5877e3851de32133564",
+        "executions": {
+          "formal-primary-descriptor-ownership-reset-bmc-primary-l2": "tm20-0ba77a9a4aab",
+          "formal-primary-descriptor-publication-freshness-prove-primary-l2": "tm20-66854a5eabf3",
+          "formal-primary-descriptor-ownership-reset-cover-primary-l2": "tm20-b0a31e864029",
+          "formal-primary-descriptor-ownership-step-bmc-primary-l2": "tm20-ceaf8cf5eaba"
+        },
+        "cover_steps": {
+          "c_primary_descriptor_empty_after_reset": 3
+        },
+        "failure_steps": {}
+      }
+    },
+    "scope": "Primary caller closes FIFO freshness with the old descriptor partition. The symbolic ownership reset and step close old-owned distinct descriptor returns and dense allocation with the qualified rank/population transitions. Existing live credit partitions use the resulting queue ownership and metadata."
+  },
+  "native_primary_descriptor_and_accounting": {
+    "configuration": {
+      "primary-l1": {
+        "archived_source_artifacts": [
+          18050860416,
+          18158812039
+        ],
+        "archived_source_sha256": [
+          "449dc768d53e1f412b25c182e0a827b75f624e617a8707fabcb5e7c2a9ec737f",
+          "3c677491680c1a26cfd49428305417218693d784ca76fe522348b0b7ce5bdbf0"
+        ],
+        "raw_population": 49507,
+        "original_hit_changes": 0,
+        "exclusion_counts": {
+          "expr": 2,
+          "0->1": 80,
+          "1->0": 80
+        },
+        "selection_sha256": "02b502fd6b9e79edb227d4d3c8a700a8b5a41383830559af5f421c2c8d92947c",
+        "adjacent_toggle_identities": 160,
+        "adjacent_toggle_hits": 160,
+        "adjacent_rank_observations": [
+          [
+            "((ranks < N_RX)==1 && rank_valid[ranks[1:0]+:1]==1 && (grant_desc[(32'h8 * lane)[4:0]+:8] == rank_id[(32'h8 * ranks)[4:0]+:8])==1) => 1",
+            81548
+          ],
+          [
+            "((grant_desc[(32'h8 * prior)[4:0]+:8] != grant_desc[(32'h8 * lane)[4:0]+:8])==1) => 1",
+            48828
+          ],
+          [
+            "(reserve_commit[prior[1:0]+:1]==0) => 1",
+            470
+          ]
+        ]
+      },
+      "primary-l2": {
+        "archived_source_artifacts": [
+          18049422393,
+          18158682668
+        ],
+        "archived_source_sha256": [
+          "8c8213802ad94327df8b733bfda2e8af51127e98111c4ac377d42396b40cd7c9",
+          "9f7481f1778c28e65e8c600257773db552af97858d5c37cea1614c3c2fe30f53"
+        ],
+        "raw_population": 49507,
+        "original_hit_changes": 0,
+        "exclusion_counts": {
+          "expr": 2,
+          "0->1": 80,
+          "1->0": 80
+        },
+        "selection_sha256": "44e77e17249b0f93d4438387d33312db222b40e172f6a86113ae5261d7430e0e",
+        "adjacent_toggle_identities": 160,
+        "adjacent_toggle_hits": 160,
+        "adjacent_rank_observations": [
+          [
+            "((ranks < N_RX)==1 && rank_valid[ranks[1:0]+:1]==1 && (grant_desc[(32'h8 * lane)[4:0]+:8] == rank_id[(32'h8 * ranks)[4:0]+:8])==1) => 1",
+            81487
+          ],
+          [
+            "((grant_desc[(32'h8 * prior)[4:0]+:8] != grant_desc[(32'h8 * lane)[4:0]+:8])==1) => 1",
+            48833
+          ],
+          [
+            "(reserve_commit[prior[1:0]+:1]==0) => 1",
+            469
+          ]
+        ]
+      }
+    },
+    "proof_runs": [
+      52955754482,
+      52956260537,
+      52822623185,
+      52954347828
+    ],
+    "scope": "Two exact primary rank expressions and 160 exact primary arithmetic directions per latency. Focused comparison of the raw archive keys preserves all previous hits. The adjacent lower arithmetic bit retains hits in both directions in every affected instance."
   }
 }
