@@ -1250,3 +1250,66 @@ phase and queue theorem must carry its payload into the scheduler, and
 the joint address proof must show that the published address is still
 owned while queued. The observer never selects a physical address from
 the publication it is checking.
+
+## Small publication to physical frame banks
+
+Apply the already qualified small FP-QUEUE/FP-ORDER theorem to the old
+descriptor partition from group 105. It supplies the actual old head and
+its full current metadata, the matching queue, and the legal destination
+egress. Group 49 supplies the ordered role change and group 105 supplies
+exclusive roles and terminal descriptor attribution. Group 174 checks the
+actual binding and physical slot write, and proves the active and successor
+metadata from the current publication through dispatch and promotion.
+Reset and physical descriptor return invalidate the recorded generation.
+No physical cell return can invalidate that generation record.
+
+The first base passed, but induction could dispatch the watched descriptor
+from egress 1 using a queue routed to egress 0. Including the queue
+theorem's destination relation discharges that caller fact. The revised
+small L1 base and induction passed. The 65-byte first-address mutation was
+detected at step 18, and the clean and 72-byte neighbor cases passed. A
+two-frame production cover reached promotion after successor prefetch at
+step 27 on small L1. The reader retained its advanced position and the
+published frame metadata. The bank metadata may retain a historical first
+address after physical cell retirement. Physical reference validity still
+needs the joint address-generation proof.
+
+The ingress, descriptor, queue, egress and two cell choices use separate
+inputs or static elaborated lanes. In the supported profiles the index
+cardinalities are powers of two. Small and primary use respectively 2 and
+4 lanes, 8 and 16 queues, 8 and 256 descriptors, and 16 and 1024 cells.
+The declared selector widths therefore cover every legal value, with no
+exclusions or truncating conversions between resource types.
+
+## Masked queue arithmetic and live floor
+
+Group 176 proves that the lowest masked member of an arbitrary valid
+queue is its sole protected contribution. The contribution is the
+minimum of exact masked demand for that queue and its old deficit.
+No member contributes twice, including multiple ingresses for the same
+queue. Group 180 proves the production subtraction against the sum of
+these first-member terms for every generated mask, including empty and
+hypothetical invalid masks. Group 146 supplies the exact demand
+populations. Each contribution is bounded by its disjoint queue demand,
+so the protected sum is at most the total request, at most
+`N_RX * ceil(MAX_FRAME_BYTES/64)`. The production batch width holds both
+the sum and nonnegative difference.
+
+Group 175 independently proves the unsigned identity
+`256 * E + D <= A` iff `D <= A` and
+`E <= floor((A - D)/256)`. It widens the addition and checks its carry
+bound at the legal maximum. Group 181 proves the widened queue charge,
+both alpha products, scaled cost width, live comparison and rejection
+precedence directly in the production table. For legal nonnegative
+operands and `X <= S`, the product difference
+`alpha * S - alpha * X = alpha * (S - X)` follows by distributivity
+without wrap. The already checked protected exemption and shared-use
+guard apply before the floor. Existing `mask-protected-demand` and
+`dynamic-rejects-equality` qualify the affected subtraction and
+strict comparison, with their recorded clean and legal-neighbor controls.
+
+All four new cuts passed locally at primary L2 as depth-one combinational
+proofs. Groups 66 and 147 connect the table to valid resolved grants and
+the serial cursor. The primary caller still needs the exact integer
+held/shared ranges from real credit ownership. No native exclusion is
+taken from a range defined only at the admission boundary.

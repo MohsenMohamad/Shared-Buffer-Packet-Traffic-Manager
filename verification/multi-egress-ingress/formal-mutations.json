@@ -449,5 +449,16 @@
     "expected_step": 16,
     "trigger": "The first accepted RAM write of a legal 65-byte frame is followed by its terminal write. The mutation changes only the published first-cell address.",
     "neighbor": "A legal 72-byte two-cell frame publishes the ordinal-zero address from its own accepted write."
+  },
+  "bind-changes-multicell-first-address": {
+    "group": "published-frame-bank-witness",
+    "path": "rtl/multi_egress/tm_frame_slots.sv",
+    "before": "slots[slot] <= slot_capture[slot];",
+    "after": "slots[slot] <= slot_capture[slot];\n                if (slot_capture[slot].metadata.length == 16'd65) slots[slot].metadata.first_cell <= slot_capture[slot].metadata.first_cell ^ 1'b1;",
+    "property": "a_committed_binding_reaches_its_physical_bank",
+    "neighbor_group": "published-frame-bank-neighbor",
+    "expected_step": 18,
+    "trigger": "A 65-byte frame dispatches its old head. The captured slot preserves descriptor and extent but changes the first physical address.",
+    "neighbor": "A legal 72-byte two-cell binding reaches its physical frame bank with the accepted first address."
   }
 }

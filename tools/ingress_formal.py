@@ -154,6 +154,14 @@ PROPERTY_GROUP = {
     'written-publication-history': 171,
     'written-publication-history-witness': 172,
     'written-publication-history-neighbor': 173,
+    'published-frame-lifetime': 174,
+    'live-floor-equivalence': 175,
+    'first-queue-contribution': 176,
+    'published-frame-bank-witness': 177,
+    'published-frame-bank-neighbor': 178,
+    'prefetched-published-frame': 179,
+    'masked-queue-sum': 180,
+    'live-floor-wiring': 181,
 }
 TOP = 'ingress_production_formal'
 HARNESS = f'formal/multi_egress_ingress/{TOP}.sv'
@@ -200,6 +208,10 @@ def run_formal(run, args, combined, identity, source_set, profiles, latencies):
            'empty-dynamic-floor': ADMISSION_TOP,
            'empty-dynamic-floor-witness': ADMISSION_TOP,
            'empty-dynamic-floor-neighbor': ADMISSION_TOP,
+           'live-floor-equivalence': ADMISSION_TOP,
+           'first-queue-contribution': ADMISSION_TOP,
+           'masked-queue-sum': ADMISSION_TOP,
+           'live-floor-wiring': ADMISSION_TOP,
            'dynamic-floor-comparator': ADMISSION_TOP,
            'dynamic-floor-witness': ADMISSION_TOP,
            'dynamic-floor-neighbor': ADMISSION_TOP,

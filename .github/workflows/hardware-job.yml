@@ -952,6 +952,16 @@ jobs:
             descriptor_retirement_ordinal
             exit "$result"
           fi
+          published_frame_lifetime() {
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group published-frame-lifetime --formal prove --formal-depth 5 --timeout 180" || result=1
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group published-frame-bank-witness --formal bmc --formal-depth 29 --formal-mutation bind-changes-multicell-first-address --timeout 180" || result=1
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group prefetched-published-frame --formal cover --formal-depth 52 --timeout 180" || result=1
+          }
+          if [[ "$INGRESS_FORMAL_FOCUS" == published-frame-lifetime ]]; then
+            test "$group-$profile" = descriptor-small
+            published_frame_lifetime
+            exit "$result"
+          fi
           resource_handoffs() {
             for handoff_group in rx-reservation-record integer-credit-step physical-write-credit-step physical-publication-head; do
               make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group $handoff_group --formal prove --formal-depth 5 --timeout 180" || result=1
@@ -1042,6 +1052,16 @@ jobs:
             admission_comparator
             exit "$result"
           fi
+          live_admission_arithmetic() {
+            for property_group in live-floor-equivalence first-queue-contribution masked-queue-sum live-floor-wiring; do
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group $property_group --formal prove --formal-depth 1 --timeout 180" || result=1
+            done
+          }
+          if [[ "$INGRESS_FORMAL_FOCUS" == live-admission-arithmetic ]]; then
+            test "$group" = prefix
+            live_admission_arithmetic
+            exit "$result"
+          fi
           written_publication_history() {
             make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group written-publication-history --formal prove --formal-depth 5 --timeout 180" || result=1
             if [[ "$profile" == small ]]; then
@@ -1100,6 +1120,7 @@ jobs:
             if [[ "$profile" == small ]]; then
               descriptor_ownership_small
               descriptor_retirement_ordinal
+              published_frame_lifetime
             fi
           fi
           if [[ "$group" == prefix ]]; then
@@ -1109,6 +1130,7 @@ jobs:
             admission_table_projection
             protected_queue_spend
             empty_dynamic_floor
+            live_admission_arithmetic
           fi
           if [[ "$group" == credit ]]; then
             reserved_credit

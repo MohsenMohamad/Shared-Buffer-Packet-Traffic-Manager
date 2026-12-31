@@ -353,3 +353,153 @@
             `undef TM20_PUBLICATION_LANE
         end
     end
+
+    if (CHECK_GROUP inside {174, 177, 178, 179} && PROFILE == SMALL) begin : g_published_frame_lifetime
+        `define TM20_LIFETIME_QUEUE dut.pooled.system.scheduler.queues
+        wire queue_head_t head = `TM20_LIFETIME_QUEUE.head[queue_witness];
+        wire publishes = publication.present && publication.desc == witness;
+        wire physical_head = head.present && head.desc == witness;
+        logic [N_TX-1:0] pops, active_here, waiting_here;
+        logic [N_TX:0] descriptor_returns;
+        for (genvar lane = 0; lane <= N_TX; lane++) begin : g_return
+            assign descriptor_returns[lane] = dut.pooled.pools.desc_present[lane] &&
+                dut.pooled.pools.return_desc[lane] == witness;
+        end
+        logic queued, generation_valid;
+        queue_binding_t published_generation;
+
+        always @(posedge clk or negedge rst_n) begin
+            if (!rst_n) begin
+                queued <= 0;
+                generation_valid <= 0;
+            end else begin
+                if (publishes)
+                    queued <= 1;
+                else if (|pops)
+                    queued <= 0;
+                if (publishes)
+                    generation_valid <= 1;
+                else if (|descriptor_returns)
+                    generation_valid <= 0;
+            end
+        end
+        always @(posedge clk) if (publishes)
+            published_generation <= publication;
+
+        for (genvar p = 0; p < N_TX; p++) begin : g_egress
+            wire queue_binding_t binding = dut.pooled.system.binding[p];
+            wire queue_binding_t first = dut.pooled.system.active_owner[p];
+            wire queue_binding_t second = dut.pooled.system.next_owner[p];
+            wire queue_head_t old_head = `TM20_LIFETIME_QUEUE.head[binding.qid];
+            wire terminal = egress[p].valid && egress_ready[p] && egress[p].beat.last;
+            wire tm_scheduler_pkg::slot_index_t active_bank = dut.pooled.system.active_index[p];
+            wire tm_scheduler_pkg::slot_index_t binding_bank = !first.present || terminal ? active_bank : ~active_bank;
+            wire queue_binding_t [tm_scheduler_pkg::FRAME_SLOTS-1:0] banks = dut.pooled.system.scheduler.slots[p];
+            wire pops_here = pops[p];
+            assign pops[p] = binding.present && binding.desc == witness;
+            assign active_here[p] = first.present && first.desc == witness;
+            assign waiting_here[p] = second.present && second.desc == witness;
+
+            if (CHECK_GROUP == 174) begin : g_proof
+                always @(posedge clk) if (history && rst_n) begin
+                    // Small FP-QUEUE/FP-ORDER under group 105's old partition
+                    // and fresh publication gives the live old head and its
+                    // metadata. Use it as the input of the binding transport.
+                    if (pops_here)
+                        assume (queued && int'(binding.qid) / N_CLASS == p &&
+                            binding.qid == published_generation.qid &&
+                            old_head.present && old_head.desc == witness &&
+                            old_head.metadata == published_generation.metadata);
+                    assume (descriptor_returns[p] == (active_here[p] && terminal));
+                    // Groups 49 and 105 supply valid role handoff. These
+                    // recurrences do not assume a bank's generation payload.
+                    assume (!binding.present || !second.present);
+                    if ($past(rst_n)) begin
+                        assume (active_here[p] == $past(terminal ? waiting_here[p] || pops_here :
+                            active_here[p] || (!first.present && pops_here)));
+                        assume (waiting_here[p] == $past(!terminal && (waiting_here[p] ||
+                            (first.present && pops_here))));
+                    end
+                    if (egress_witness == tx_id_t'(p)) begin
+                        a_dispatch_carries_the_live_publication: assert (!pops_here ||
+                            (generation_valid && binding.metadata == old_head.metadata));
+                        a_active_bank_carries_the_live_publication: assert (!active_here[p] ||
+                            (generation_valid && first == published_generation));
+                        a_successor_bank_carries_the_live_publication: assert (!waiting_here[p] ||
+                            (generation_valid && second == published_generation));
+                    end
+                end
+            end
+            always @(posedge clk) if (history && rst_n && egress_witness == tx_id_t'(p)) begin
+                if ($past(rst_n && pops_here))
+                    a_committed_binding_reaches_its_physical_bank: assert (
+                        banks[$past(binding_bank)] == $past(binding));
+                if (CHECK_GROUP == 178 && p == 0)
+                    c_neighbor_keeps_the_physical_bank_address: cover ($past(rst_n && pops_here) &&
+                        first.present && first.metadata.length == 72 && first == $past(binding));
+                if (CHECK_GROUP == 179 && p == 0)
+                    c_prefetched_successor_keeps_its_published_generation: cover (
+                        $past(rst_n && terminal && waiting_here[p] &&
+                            dut.pooled.system.controller.g_tx[p].reader.traversal[~active_bank].position != 0) &&
+                        active_here[p] && generation_valid && first == published_generation &&
+                        active_bank != $past(active_bank) &&
+                        dut.pooled.system.controller.g_tx[p].reader.traversal[active_bank].position != 0);
+            end
+        end
+
+        if (CHECK_GROUP == 174) begin : g_fifo_applicability
+            always @(posedge clk) if (history && rst_n) begin
+                // Apply the queue theorem to the watched queue independently
+                // of the watched egress, physical cell and descriptor.
+                assume (!physical_head || (queued && queue_witness == published_generation.qid &&
+                    head.metadata == published_generation.metadata));
+                // Ownership is a descriptor-phase premise, independent of the
+                // data fields checked here (small FP-DESC group 105).
+                assume ($onehot0({queued, active_here, waiting_here}));
+                assume (!publishes || !(|{queued, active_here, waiting_here}));
+                assume (!(|{queued, active_here, waiting_here}) || !dut.pooled.pools.descriptors.free_bits[witness]);
+                a_record_names_the_watched_publication: assert (!generation_valid ||
+                    (published_generation.present && published_generation.desc == witness));
+                a_live_frame_has_a_publication: assert (!(|{queued, active_here, waiting_here}) || generation_valid);
+                a_watched_fifo_head_has_a_live_publication: assert (!physical_head || generation_valid);
+                assume (!descriptor_returns[N_TX] || !(|{queued, active_here, waiting_here}));
+            end
+        end
+        `undef TM20_LIFETIME_QUEUE
+    end
+
+    if (CHECK_GROUP == 179 && PROFILE == SMALL) begin : g_prefetched_successor_fixture
+        logic [1:0] startup = 0;
+        logic [4:0] beats_sent;
+        ingress_t source;
+        localparam admission_policy_t STATIC_POLICY = '{limit: cell_count_t'(N_CELL),
+            ecn_threshold: cell_count_t'(1), default: '0};
+        always_comb begin
+            source = '0;
+            if (active && beats_sent < 16) begin
+                source.valid = 1;
+                source.metadata.length = 64;
+                source.metadata.tag_value = 16'(beats_sent[3]);
+                source.beat.keep = '1;
+                source.beat.last = beats_sent[2:0] == 7;
+            end
+        end
+        always @(posedge clk or negedge rst_n) begin
+            if (!rst_n)
+                beats_sent <= 0;
+            else if (source.valid && ingress_ready[0])
+                beats_sent <= beats_sent + 1'b1;
+        end
+        always @(posedge clk) begin
+            if (startup != 2)
+                startup <= startup + 1'b1;
+            assume (rst_n == (startup == 2) && run_enable == rst_n && !dynamic_policy);
+            assume (ingress[0] == source && egress_witness == 0 && witness == 1);
+        end
+        for (genvar p = 1; p < N_RX; p++) begin : g_idle_lane
+            always @(posedge clk) assume (ingress[p] == '0);
+        end
+        for (genvar q = 0; q < N_Q; q++) begin : g_queue
+            always @(posedge clk) assume (policy[q] == STATIC_POLICY);
+        end
+    end

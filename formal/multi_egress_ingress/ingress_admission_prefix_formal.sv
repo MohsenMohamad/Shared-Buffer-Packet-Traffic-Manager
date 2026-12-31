@@ -15,7 +15,10 @@ module ingress_admission_prefix_formal #(
     input admission_policy_t [N_Q-1:0] policy,
     input header_candidate_t [N_RX-1:0] candidate,
     input logic [N_RX-1:0] mask_witness,
-    input rx_id_t port_witness
+    input rx_id_t port_witness,
+    input qid_t queue_witness,
+    input logic [CELL_COUNT_W+13:0] allowance_witness, debit_witness,
+    input logic [CELL_COUNT_W:0] excess_witness
 );
     import tm_multi_fixed::*;
     localparam bit CHECK_RESOLVED = CHECK_GROUP inside {82, 83, 84};
@@ -25,7 +28,8 @@ module ingress_admission_prefix_formal #(
     localparam bit CHECK_TABLE_PROJECTION = CHECK_OPERAND_PROJECTION || CHECK_SELECTED_TABLE;
     localparam bit CHECK_SHARED_PROJECTION = CHECK_GROUP inside {156, 161, 162};
     localparam bit CHECK_EMPTY_FLOOR = CHECK_GROUP inside {164, 167, 168};
-    localparam bit CHECK_SCALAR_TABLE = CHECK_GROUP inside {85, 91} || CHECK_TABLE_PROJECTION || CHECK_SHARED_PROJECTION || CHECK_EMPTY_FLOOR;
+    localparam bit CHECK_LIVE_ARITHMETIC = CHECK_GROUP inside {175, 176, 180, 181};
+    localparam bit CHECK_SCALAR_TABLE = CHECK_GROUP inside {85, 91} || CHECK_TABLE_PROJECTION || CHECK_SHARED_PROJECTION || CHECK_EMPTY_FLOOR || CHECK_LIVE_ARITHMETIC;
     typedef logic [N_Q-1:0][CELL_COUNT_W-1:0] credit_t;
     admission_decision_t [N_RX-1:0] decision, expected;
     logic [N_RX-1:0] reserve_commit, expected_commit;
@@ -124,7 +128,7 @@ module ingress_admission_prefix_formal #(
         int total, minima;
         history <= 1;
         if (!history) assume (!rst_n);
-        if (!(CHECK_GROUP inside {63, 66}) && !CHECK_RESOLVED && !CHECK_TABLE_PROJECTION && !CHECK_SHARED_PROJECTION && !CHECK_EMPTY_FLOOR)
+        if (!(CHECK_GROUP inside {63, 66}) && !CHECK_RESOLVED && !CHECK_TABLE_PROJECTION && !CHECK_SHARED_PROJECTION && !CHECK_EMPTY_FLOOR && !CHECK_LIVE_ARITHMETIC)
             assume (dynamic_policy == (CHECK_GROUP inside {55, 65} || CHECK_DYNAMIC_COST));
         if (!rst_n) assume (!active);
         else if (active && !CHECK_RESOLVED && !CHECK_SCALAR_TABLE) assume ($stable({dynamic_policy, policy}));
@@ -638,6 +642,153 @@ module ingress_admission_prefix_formal #(
                 if (CHECK_GROUP == 168 && history && rst_n && active)
                     c_neighbor_above_empty_floor_grants: cover (
                         shared_before == EMPTY_SHARED && excess == 1 && reserve_commit[0]);
+            end
+        end
+    end
+    if (CHECK_GROUP == 175) begin : g_live_floor_equivalence
+        localparam int PRODUCT_W = CELL_COUNT_W + 14;
+        localparam int MAX_BATCH_CELLS = N_RX * ((MAX_FRAME_BYTES + 63) / 64);
+        localparam int MAX_ALPHA = 4096;
+        typedef logic [PRODUCT_W:0] cost_t;
+        wire cost_t available = cost_t'(allowance_witness);
+        wire cost_t debit = cost_t'(debit_witness);
+        wire cost_t excess = cost_t'(excess_witness);
+        wire cost_t cost = (excess << ALPHA_FRACTION_BITS) + debit;
+        wire cost_t remaining = debit <= available ? available - debit : '0;
+        wire cost_t floor_cells = remaining >> ALPHA_FRACTION_BITS;
+
+        // Unsigned and widened before either the debit addition or shift.
+        // The debit guard is needed even when excess is zero.
+        always_comb begin
+            a_scaled_comparison_is_the_integer_floor: assert (
+                (cost <= available) == (debit <= available && excess <= floor_cells));
+            if (available <= cost_t'(MAX_ALPHA * N_CELL) &&
+                    debit <= cost_t'(MAX_ALPHA * MAX_BATCH_CELLS) &&
+                    excess <= cost_t'(N_CELL + MAX_BATCH_CELLS))
+                a_legal_live_comparison_has_room_for_the_carry: assert (!cost[PRODUCT_W]);
+        end
+    end
+
+    if (CHECK_GROUP == 176) begin : g_first_queue_contribution
+        wire [N_RX-1:0] members, representatives, legal_member;
+        localparam int DEMAND_W = $clog2(N_RX * ((MAX_FRAME_BYTES + 63) / 64) + 1);
+        typedef logic [DEMAND_W-1:0] demand_t;
+        demand_t [N_RX-1:0] cells, spends;
+        demand_t member_demand, protected_spend;
+        for (genvar p = 0; p < N_RX; p++) begin : g_port
+            localparam logic [N_RX-1:0] EARLIER = (N_RX'(1) << p) - 1'b1;
+            wire cell_count_t deficit = dut.header[p].deficit;
+            wire demand_t demand = dut.used_on_queue[p][mask_witness];
+            assign legal_member[p] = !mask_witness[p] ||
+                (dut.header[p].route_valid && dut.header[p].length_valid);
+            assign members[p] = mask_witness[p] && dut.header[p].qid == queue_witness;
+            assign representatives[p] = members[p] && (members & EARLIER) == '0;
+            assign cells[p] = members[p] ? demand_t'(dut.header[p].cells) : '0;
+            assign spends[p] = representatives[p] ?
+                (deficit >= cell_count_t'(demand) ? demand : demand_t'(deficit)) : '0;
+        end
+        always_comb begin
+            member_demand = '0;
+            protected_spend = '0;
+            for (int p = 0; p < N_RX; p++) begin
+                member_demand += cells[p];
+                protected_spend += spends[p];
+            end
+        end
+        for (genvar p = 0; p < N_RX; p++) begin : g_selected
+            always_comb if ((&legal_member) && members[p]) begin
+                // Group 146 independently checks the exact target-queue
+                // reduction for this mask, and all valid headers of one
+                // queue see the same prepared minimum and held deficit.
+                a_mask_represents_each_contributing_queue_once: assert ($onehot(representatives));
+                a_representative_spends_only_its_queue_protection: assert (
+                    protected_spend == (dut.header[p].deficit >= cell_count_t'(member_demand) ?
+                        member_demand : demand_t'(dut.header[p].deficit)));
+            end
+        end
+        always_comb if (members == '0)
+            a_absent_queue_has_no_protected_spend: assert (protected_spend == 0);
+    end
+    if (CHECK_GROUP == 180) begin : g_masked_queue_sum
+        localparam int DEMAND_W = $clog2(N_RX * ((MAX_FRAME_BYTES + 63) / 64) + 1);
+        typedef logic [DEMAND_W-1:0] demand_t;
+        for (genvar mask = 0; mask < (1 << N_RX); mask++) begin : g_mask
+            demand_t [N_RX-1:0] terms;
+            demand_t protected_spend;
+            for (genvar p = 0; p < N_RX; p++) begin : g_lane
+                wire demand_t demand = dut.used_on_queue[p][mask];
+                wire cell_count_t deficit = dut.header[p].deficit;
+                logic has_predecessor;
+                always_comb begin
+                    has_predecessor = 0;
+                    for (int earlier = 0; earlier < p; earlier++)
+                        if ((mask & (1 << earlier)) != 0)
+                            has_predecessor |= dut.header[earlier].qid == dut.header[p].qid;
+                end
+                assign terms[p] = (mask & (1 << p)) == 0 || has_predecessor ? '0 :
+                    (deficit >= cell_count_t'(demand) ? demand : demand_t'(deficit));
+            end
+            always_comb begin
+                protected_spend = '0;
+                for (int p = 0; p < N_RX; p++)
+                    protected_spend += terms[p];
+                // Group 176 selects exactly one term for a legal queue,
+                // and group 146 supplies the exact total and queue demand.
+                a_masked_shared_uses_the_first_queue_terms: assert (
+                    dut.used_shared[mask] == dut.used_cells[mask] - protected_spend);
+            end
+        end
+    end
+
+    if (CHECK_GROUP == 181) begin : g_live_floor_wiring
+        localparam int PRODUCT_W = CELL_COUNT_W + 14;
+        typedef logic [PRODUCT_W:0] cost_t;
+        for (genvar p = 0; p < N_RX; p++) begin : g_port
+            for (genvar mask = 0; mask < (1 << N_RX); mask++) begin : g_mask
+                if ((mask & (1 << p)) == 0) begin : g_prefix
+                    localparam int JOINED = mask | (1 << p);
+                    `define TM20_FLOOR_SCENARIO dut.g_classify[p].g_earlier[mask].g_possible
+                    wire cost_t excess = cost_t'(`TM20_FLOOR_SCENARIO.excess);
+                    wire cost_t allowance = cost_t'(dut.g_classify[p].allowance);
+                    wire cost_t debit = cost_t'(`TM20_FLOOR_SCENARIO.used_alpha);
+                    wire cost_t widened = (excess << ALPHA_FRACTION_BITS) + debit;
+                    wire cost_t held_after = cost_t'(dut.header[p].old_held) +
+                        cost_t'(dut.used_on_queue[p][JOINED]);
+                    wire cost_t minimum = cost_t'(dut.header[p].minimum);
+                    wire cost_t new_excess = held_after > minimum ? held_after - minimum : '0;
+                    wire cost_t alpha = cost_t'(dut.header[p].alpha);
+                    wire cost_t old_shared = cost_t'(dut.shared);
+                    wire cost_t requested_shared = cost_t'(dut.used_shared[JOINED]);
+                    disposition_code_t expected_reason;
+                    wire too_much_shared = cell_count_t'(dut.used_shared[JOINED]) > dut.shared;
+                    always_comb begin
+                        // Bind the arithmetic cut to the production terms.
+                        // The protected exemption and shared-capacity
+                        // predicate precede the live integer comparison.
+                        a_live_queue_charge_uses_the_widened_operands: assert (
+                            cost_t'(`TM20_FLOOR_SCENARIO.after_reserve) == held_after && excess == new_excess);
+                        a_actual_live_products_use_the_shared_operands: assert (
+                            allowance == alpha * old_shared && debit == alpha * requested_shared);
+                        a_actual_live_threshold_has_no_truncation: assert (
+                            cost_t'(`TM20_FLOOR_SCENARIO.threshold_cost) == widened);
+                        a_actual_live_classifier_uses_scaled_comparison: assert (
+                            `TM20_FLOOR_SCENARIO.dynamic_limit == (!`TM20_FLOOR_SCENARIO.x_zero &&
+                                (too_much_shared || widened > allowance)));
+
+                        expected_reason = COMMITTED;
+                        if (!dut.header[p].route_valid) expected_reason = BAD_ROUTE;
+                        else if (!dut.header[p].length_valid) expected_reason = BAD_LENGTH;
+                        else if (dut.header[p].permanent_limit) expected_reason = QUEUE_LIMIT;
+                        else if (int'(free_desc) <= $countones(mask)) expected_reason = NO_DESCRIPTOR;
+                        else if (unreserved < cell_count_t'(dut.used_cells[JOINED])) expected_reason = NO_CELLS;
+                        else if (!`TM20_FLOOR_SCENARIO.x_zero &&
+                                (too_much_shared || widened > allowance)) expected_reason = QUEUE_LIMIT;
+                        if (dynamic_policy)
+                            a_dynamic_case_preserves_rejection_precedence: assert (
+                                dut.scenario_reason[p][mask] == expected_reason);
+                    end
+                    `undef TM20_FLOOR_SCENARIO
+                end
             end
         end
     end
