@@ -1150,8 +1150,8 @@ and actual credit ranges still require discharge.
 ## Empty dynamic queue
 
 Group 164 checks the actual production `permanent_limit` for an
-arbitrary classified port with zero old shared use and a positive
-shared-demand increment. The reference widens the multiply before
+arbitrary classified port evaluated against the configured empty shared
+pool, including the zero-demand boundary. The reference widens the multiply before
 taking the integer floor, preserves the available-credit comparison,
 and includes the bypass and zero-alpha branches. The equality control
 uses a legal unprotected one-cell request at alpha 256 and two shared
@@ -1170,7 +1170,20 @@ the composed masked sum and legal pre-edge operands open.
 
 Each reported induction result is UNKNOWN. The bounded base and
 induction traces do not establish a reachable production failure.
-The next cut needs the initial retired prefix at the transition from
-published/queued to bound and promoted, then evolution from accepted
-beat count and actual physical retirement. Apply that cut before
-reintroducing the joint address relation.
+The binding trace names descriptor 7 in both successor slots after a
+dispatch from unowned state. One successor then promotes with a retired
+count of three even though its active serializer starts at beat zero.
+
+The revised small cut imports exclusive descriptor phases and old
+queued dispatch destination from group 105, and ordered active and
+successor handoff from group 49. It proves that the event-derived
+descriptor retirement frontier is zero for queued and waiting owners,
+then follows accepted beat progress for an active owner or independently
+counted cell returns for cleanup. The retired prefix resets at every
+old-free grant. Both small latency proofs passed locally with legal
+scheduler configuration inputs enabled. The physical boundary checker
+detected a dropped interior-cell return on a 65-byte frame at L1 step
+27. A clean control passed and the neighbor returned the terminal cell
+of a 64-byte frame at step 26. The frontier uses descriptor and ordinal.
+Consumers still need to bind those values to the live physical cell
+address, including during cleanup lookup and early reuse.

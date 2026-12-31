@@ -943,6 +943,15 @@ jobs:
             descriptor_ownership_small
             exit "$result"
           fi
+          descriptor_retirement_ordinal() {
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group descriptor-retirement-ordinal --formal prove --formal-depth 5 --timeout 180" || result=1
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group descriptor-retirement-boundary-witness --formal bmc --formal-depth 38 --formal-mutation tx-drops-interior-cell-return --timeout 180" || result=1
+          }
+          if [[ "$INGRESS_FORMAL_FOCUS" == descriptor-retirement-ordinal ]]; then
+            test "$group-$profile" = descriptor-small
+            descriptor_retirement_ordinal
+            exit "$result"
+          fi
           resource_handoffs() {
             for handoff_group in rx-reservation-record integer-credit-step physical-write-credit-step physical-publication-head; do
               make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group $handoff_group --formal prove --formal-depth 5 --timeout 180" || result=1
@@ -1076,7 +1085,10 @@ jobs:
             descriptor_events
             rx_descriptor_ownership
             queue_metadata_generation
-            if [[ "$profile" == small ]]; then descriptor_ownership_small; fi
+            if [[ "$profile" == small ]]; then
+              descriptor_ownership_small
+              descriptor_retirement_ordinal
+            fi
           fi
           if [[ "$group" == prefix ]]; then
             admission_masks

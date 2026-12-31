@@ -148,6 +148,9 @@ PROPERTY_GROUP = {
     'empty-dynamic-floor': 164,
     'empty-dynamic-floor-witness': 167,
     'empty-dynamic-floor-neighbor': 168,
+    'descriptor-retirement-ordinal': 165,
+    'descriptor-retirement-boundary-witness': 169,
+    'descriptor-retirement-boundary-neighbor': 170,
 }
 TOP = 'ingress_production_formal'
 HARNESS = f'formal/multi_egress_ingress/{TOP}.sv'

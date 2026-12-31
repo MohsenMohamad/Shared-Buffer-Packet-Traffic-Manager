@@ -428,5 +428,15 @@
     "property": "a_empty_dynamic_limit_uses_integer_floor",
     "neighbor_group": "empty-dynamic-floor-neighbor",
     "expected_step": 1
+  },
+  "tx-drops-interior-cell-return": {
+    "group": "descriptor-retirement-boundary-witness",
+    "path": "rtl/multi_egress/tm_resource_pools.sv",
+    "before": "assign cell_present[lane] = tx_present[lane];",
+    "after": "assign cell_present[lane] = tx_present[lane] && tx_final[lane];",
+    "property": "a_accepted_cell_boundary_reaches_pool",
+    "neighbor_group": "descriptor-retirement-boundary-neighbor",
+    "trigger": "The first eight beats of a legal 65-byte frame are accepted. The interior cell return is suppressed at the physical pool input.",
+    "neighbor": "A legal 64-byte frame ends on the first cell boundary and returns that cell with terminal ownership intact."
   }
 }

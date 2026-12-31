@@ -102,3 +102,155 @@
                     tx_lookup.enable && tx_lookup.address == address[0]);
         end
     end
+
+    if (CHECK_GROUP == 165 && PROFILE == SMALL) begin : g_return_ordinal
+        localparam int BEATS_PER_CELL = CELL_W / DATA_W;
+        logic [N_TX:0] returns, completes;
+        logic [N_RX-1:0] grants, cleanup_live;
+        logic [N_TX-1:0] active_tx, waiting_tx, binds_tx;
+        logic descriptor_live;
+        cell_count_t retired_cells;
+        for (genvar p = 0; p < N_RX; p++) begin : g_grant
+            assign grants[p] = dut.reserve_commit[p] && dut.grant_desc[p] == witness;
+        end
+        for (genvar p = 0; p <= N_TX; p++) begin : g_ports
+            assign returns[p] = dut.pooled.pools.cell_present[p] && dut.pooled.pools.return_desc[p] == witness;
+            assign completes[p] = dut.pooled.pools.desc_present[p] && dut.pooled.pools.return_desc[p] == witness;
+        end
+        always @(posedge clk or negedge rst_n) begin
+            if (!rst_n) begin
+                descriptor_live <= 0;
+                retired_cells <= '0;
+            end else if (|grants) begin
+                descriptor_live <= 1;
+                retired_cells <= '0;
+            end else begin
+                if (|completes)
+                    descriptor_live <= 0;
+                if (|returns)
+                    retired_cells <= retired_cells + 1'b1;
+            end
+        end
+        for (genvar p = 0; p < N_RX; p++) begin : g_reclaim
+            `define TM20_ORD_RECLAIM dut.rx.g_ingress[p].lane
+            wire owned_here = pending[p] && `TM20_ORD_RECLAIM.cleanup_q.owner.desc == witness;
+            wire takes = `TM20_ORD_RECLAIM.cleanup_take && cleanup_remaining[p] != 0;
+            wire installs = mark[p] && abort_desc[p] == witness;
+            cell_count_t reclaimed;
+            assign cleanup_live[p] = owned_here;
+
+            always @(posedge clk or negedge rst_n) begin
+                if (!rst_n)
+                    reclaimed <= '0;
+                else if (installs)
+                    reclaimed <= '0;
+                else if (owned_here && takes)
+                    reclaimed <= reclaimed + 1'b1;
+            end
+            always @(posedge clk) if (history && rst_n) begin
+                // Installed cleanup identity and nonterminal retention (17).
+                assume (!(mark[p] && pending[p]));
+                // The small descriptor partition and group 102 give a live
+                // RX owner before the mark or an allocation on that edge.
+                if (installs) begin
+                    assume ((|grants) || !dut.pooled.pools.descriptors.free_bits[witness]);
+                    assume (!(|{cleanup_live, active_tx, returns, completes}));
+                end
+                if ($past(rst_n) && owned_here && !$past(owned_here))
+                    assume ($past(installs));
+                a_cleanup_frontier_matches_descriptor_retirement: assert (!owned_here ||
+                    (descriptor_live && retired_cells == reclaimed));
+                a_cleanup_physical_return_uses_installed_descriptor: assert (!(owned_here && takes) || returns[N_TX]);
+            end
+            `undef TM20_ORD_RECLAIM
+        end
+        for (genvar p = 0; p < N_TX; p++) begin : g_tx
+            wire queue_binding_t frame = dut.pooled.system.active_owner[p];
+            wire queue_binding_t successor = dut.pooled.system.next_owner[p];
+            wire queue_binding_t binds = dut.pooled.system.binding[p];
+            wire tx_cell_t head = dut.pooled.system.controller.g_tx[p].head_cell;
+            wire owner_here = frame.present && frame.desc == witness;
+            wire successor_here = successor.present && successor.desc == witness;
+            wire new_binding = binds.present && binds.desc == witness;
+            wire [31:0] packet_beats = (int'(frame.metadata.length)+7)/8;
+            wire [31:0] remaining = int'(dut.pooled.system.remaining[p]);
+            wire accepted = egress[p].valid && egress_ready[p];
+            wire terminal = accepted && egress[p].beat.last;
+            assign active_tx[p] = owner_here;
+            assign waiting_tx[p] = successor_here;
+            assign binds_tx[p] = new_binding;
+            always @(posedge clk) if (history && rst_n) begin
+                // Groups 49 and 68 supply old roles and beat progress. The
+                // small queue proof carries legal publication shape to binding.
+                assume (!frame.present || (legal_published_shape(int'(frame.metadata.length), frame.metadata.cells) &&
+                    remaining > 0 && remaining <= packet_beats));
+                // Use the proven ordered active/successor handoff from group
+                // 49 and small descriptor group 105 at each sampled edge.
+                assume (!binds.present || !successor.present);
+                if ($past(rst_n)) begin
+                    assume (owner_here == $past(terminal ? successor_here || new_binding :
+                        owner_here || (!frame.present && new_binding)));
+                    assume (successor_here == $past(!terminal && (successor_here ||
+                        (frame.present && new_binding))));
+                end
+                assume (completes[p] == (terminal && owner_here));
+                a_waiting_frame_has_no_retirement: assert (!successor_here ||
+                    (descriptor_live && retired_cells == 0));
+                assume (!owner_here || dut.pooled.tx_present[p] ==
+                    (accepted && (terminal || (packet_beats - remaining + 1) % BEATS_PER_CELL == 0)));
+                assume (!dut.pooled.tx_present[p] || frame.present && head.desc == frame.desc &&
+                    int'(head.position) == (packet_beats - remaining) / BEATS_PER_CELL &&
+                    (terminal || ((packet_beats - remaining + 1) % BEATS_PER_CELL == 0)));
+                if ($past(rst_n && owner_here && !terminal) && owner_here)
+                    assume (remaining == $past(remaining) - int'($past(accepted)));
+                if ($past(rst_n) && owner_here && !$past(owner_here))
+                    assume (remaining == packet_beats);
+
+                a_tx_physical_return_names_the_active_ordinal: assert (!returns[p] ||
+                    (owner_here && int'(head.position) == int'(retired_cells)));
+                a_active_frame_frontier_matches_descriptor_retirement: assert (!owner_here ||
+                    (descriptor_live && int'(retired_cells) == (packet_beats - remaining) / BEATS_PER_CELL));
+            end
+        end
+        always @(posedge clk) if (history && rst_n) begin
+            // Joint small descriptor ownership supplies phase exclusivity.
+            assume ($onehot0({cleanup_live, active_tx, waiting_tx}));
+            assume ($onehot0(binds_tx));
+            // A dispatch transfers an old queued descriptor, so the watched
+            // ID is not retiring, in a TX frame, or free on that edge (105).
+            if (|binds_tx)
+                assume (!dut.pooled.pools.descriptors.free_bits[witness] &&
+                    !(|{cleanup_live, active_tx, waiting_tx, returns, completes}));
+            assume (!(|grants) || dut.pooled.pools.descriptors.free_bits[witness]);
+            assume (!(|completes) || !dut.pooled.pools.descriptors.free_bits[witness]);
+            a_descriptor_observer_matches_bitmap: assert (
+                descriptor_live == !dut.pooled.pools.descriptors.free_bits[witness]);
+            a_preconsumer_descriptor_has_no_retirement: assert (!descriptor_live ||
+                (|{cleanup_live, active_tx}) || retired_cells == 0);
+        end
+    end
+
+    if (CHECK_GROUP inside {165, 169, 170} && PROFILE == SMALL) begin : g_physical_return_boundary
+        localparam int BEATS_PER_CELL = CELL_W / DATA_W;
+        for (genvar p = 0; p < N_TX; p++) begin : g_lane
+            wire queue_binding_t owner = dut.pooled.system.active_owner[p];
+            wire [31:0] total_beats = (int'(owner.metadata.length) + 7) / 8;
+            wire [31:0] remaining = int'(dut.pooled.system.remaining[p]);
+            wire accepts = egress[p].valid && egress_ready[p];
+            wire last = egress[p].beat.last;
+            wire needs_return = owner.present && accepts &&
+                (last || (total_beats - remaining + 1) % BEATS_PER_CELL == 0);
+            always @(posedge clk) if (history && rst_n) begin
+                // Use the accepted serializer boundary (68). Still check
+                // that the pool sees that boundary and the active descriptor.
+                if (CHECK_GROUP == 165)
+                    assume (needs_return == dut.pooled.tx_present[p]);
+                a_accepted_cell_boundary_reaches_pool: assert (
+                    dut.pooled.pools.cell_present[p] == needs_return &&
+                    (!needs_return || dut.pooled.pools.return_desc[p] == owner.desc));
+                if (CHECK_GROUP == 170 && p == 0)
+                    c_neighbor_returns_terminal_cell: cover (needs_return && last &&
+                        owner.metadata.length == 64 && dut.pooled.pools.cell_present[p]);
+            end
+        end
+    end
