@@ -14720,5 +14720,158 @@
       }
     },
     "scope": "Unbounded event-derived descriptor retirement count agrees with accepted TX beat progress or old cleanup progress. Binding and successor promotion start at ordinal zero under the proved small ownership partition. This claim does not attribute a physical address to a current chain generation."
+  },
+  "accepted_write_publication": {
+    "run": 52952842568,
+    "dv_revision": "a682f264add6a7a33d9db162194a0fdae836447d",
+    "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+    "effective_tree": "a42a5f3e5150b7800d82eeb07771ed832209586e",
+    "configuration": {
+      "primary-l1": {
+        "artifact": 18324482740,
+        "sha256": "f502bff28e6b43185c3d412d0b7bc4509994420531fec3df307cbc2844a40a60",
+        "executions": {
+          "formal-written-publication-history-prove-primary-l1": "tm20-e1a522f69aec"
+        }
+      },
+      "primary-l2": {
+        "artifact": 18325257326,
+        "sha256": "01a38a36e6c042974f0473b7e6e7dd99989b30f8fc3ef41fe7d2e46cf4aa6818",
+        "executions": {
+          "formal-written-publication-history-prove-primary-l2": "tm20-7a30403c6cd2"
+        }
+      },
+      "small-l1": {
+        "artifact": 18325640728,
+        "sha256": "53ed79faa43bee37ce898fd006e033c74ee2f77a98f3afff305ebcd28a95698a",
+        "executions": {
+          "formal-written-publication-history-prove-small-l1": "tm20-a1acd042473a",
+          "formal-written-publication-history-witness-bmc-small-l1": "tm20-c5843b0887df",
+          "formal-written-publication-history-witness-bmc-small-l1-publication-changes-multicell-first-address": "tm20-c5843b0887df",
+          "formal-written-publication-history-witness-bmc-small-l1-publication-changes-multicell-first-address-neighbor": "tm20-c5843b0887df",
+          "formal-written-publication-history-witness-bmc-small-l1-publication-changes-multicell-first-address-neighbor-cover": "tm20-c5843b0887df"
+        },
+        "cover_steps": {
+          "c_neighbor_publishes_accepted_write_history": 16
+        },
+        "failure_steps": {
+          "a_publication_is_the_completed_write_history": 16
+        }
+      },
+      "small-l2": {
+        "artifact": 18324353964,
+        "sha256": "ea89c3a898ff227bcfdf6dfb526d137c9a52f8f05ac1b35167609557dffcd0ff",
+        "executions": {
+          "formal-written-publication-history-prove-small-l2": "tm20-0302c0f30909",
+          "formal-written-publication-history-witness-bmc-small-l2": "tm20-9ef9d48393fb",
+          "formal-written-publication-history-witness-bmc-small-l2-publication-changes-multicell-first-address": "tm20-9ef9d48393fb",
+          "formal-written-publication-history-witness-bmc-small-l2-publication-changes-multicell-first-address-neighbor": "tm20-9ef9d48393fb",
+          "formal-written-publication-history-witness-bmc-small-l2-publication-changes-multicell-first-address-neighbor-cover": "tm20-9ef9d48393fb"
+        },
+        "cover_steps": {
+          "c_neighbor_publishes_accepted_write_history": 16
+        },
+        "failure_steps": {
+          "a_publication_is_the_completed_write_history": 16
+        }
+      }
+    },
+    "scope": "Ordinal-zero physical write through open RX prefix, terminal count, register and actual publication. Includes the assigned prefix on the abort edge."
+  },
+  "small_publication_to_frame_bank": {
+    "run": 52954348021,
+    "dv_revision": "be11b0087cbf42a3309d6c6d6705c137f28b5b07",
+    "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+    "effective_tree": "6c65edd2704634b1ec07a7c503bfc4649b4954cc",
+    "configuration": {
+      "small-l1": {
+        "artifact": 18325032887,
+        "sha256": "760635ba8d97cd1f7fc1a713e0e40794de8816f8827bba81d8ba991bf8a4d75b",
+        "executions": {
+          "formal-prefetched-published-frame-cover-small-l1": "tm20-4333aa0cb45f",
+          "formal-published-frame-bank-witness-bmc-small-l1": "tm20-e2888f0fee25",
+          "formal-published-frame-bank-witness-bmc-small-l1-bind-changes-multicell-first-address": "tm20-e2888f0fee25",
+          "formal-published-frame-bank-witness-bmc-small-l1-bind-changes-multicell-first-address-neighbor": "tm20-e2888f0fee25",
+          "formal-published-frame-bank-witness-bmc-small-l1-bind-changes-multicell-first-address-neighbor-cover": "tm20-e2888f0fee25",
+          "formal-published-frame-lifetime-prove-small-l1": "tm20-eff2c87f122e"
+        },
+        "cover_steps": {
+          "c_prefetched_successor_keeps_its_published_generation": 27,
+          "c_neighbor_keeps_the_physical_bank_address": 18
+        },
+        "failure_steps": {
+          "a_committed_binding_reaches_its_physical_bank": 18
+        }
+      },
+      "small-l2": {
+        "artifact": 18325721028,
+        "sha256": "5e8f93d64b7d63b925aec6b10a3db3ee52377ae0fc955f13a56c65423ca3f5f9",
+        "executions": {
+          "formal-published-frame-bank-witness-bmc-small-l2": "tm20-6b428ad92a63",
+          "formal-published-frame-bank-witness-bmc-small-l2-bind-changes-multicell-first-address": "tm20-6b428ad92a63",
+          "formal-published-frame-bank-witness-bmc-small-l2-bind-changes-multicell-first-address-neighbor": "tm20-6b428ad92a63",
+          "formal-published-frame-bank-witness-bmc-small-l2-bind-changes-multicell-first-address-neighbor-cover": "tm20-6b428ad92a63",
+          "formal-prefetched-published-frame-cover-small-l2": "tm20-7f1ab1007afd",
+          "formal-published-frame-lifetime-prove-small-l2": "tm20-de378e2d4611"
+        },
+        "cover_steps": {
+          "c_neighbor_keeps_the_physical_bank_address": 18,
+          "c_prefetched_successor_keeps_its_published_generation": 28
+        },
+        "failure_steps": {
+          "a_committed_binding_reaches_its_physical_bank": 18
+        }
+      }
+    },
+    "scope": "Current queued publication under proved small FP-QUEUE and FP-DESC through physical binding, active/successor banks and promotion. Prefetch cover preserves the advanced reader ordinal."
+  },
+  "live_admission_arithmetic": {
+    "run": 52954347828,
+    "dv_revision": "be11b0087cbf42a3309d6c6d6705c137f28b5b07",
+    "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+    "effective_tree": "6c65edd2704634b1ec07a7c503bfc4649b4954cc",
+    "configuration": {
+      "primary-l1": {
+        "artifact": 18325881609,
+        "sha256": "db0b1c8cc1112c8fc54cc9c48a819061252c5edc2979adec82cc36bda690552d",
+        "executions": {
+          "formal-first-queue-contribution-prove-primary-l1": "tm20-2c3b4779fe26",
+          "formal-masked-queue-sum-prove-primary-l1": "tm20-2f41671f0a4b",
+          "formal-live-floor-wiring-prove-primary-l1": "tm20-87aaaf94b1a0",
+          "formal-live-floor-equivalence-prove-primary-l1": "tm20-9777505d30b2"
+        }
+      },
+      "primary-l2": {
+        "artifact": 18324599100,
+        "sha256": "9379e09272d74985013efe869e3103ff1638ae006c4087928d89256874067a2a",
+        "executions": {
+          "formal-masked-queue-sum-prove-primary-l2": "tm20-171c51e6549b",
+          "formal-live-floor-equivalence-prove-primary-l2": "tm20-68c99580e884",
+          "formal-first-queue-contribution-prove-primary-l2": "tm20-84d29961474f",
+          "formal-live-floor-wiring-prove-primary-l2": "tm20-8ca19e6d24a0"
+        }
+      },
+      "small-l1": {
+        "artifact": 18325751981,
+        "sha256": "19985712e535501475e30898f32f35dc9ff19ac4c57d683476037e187dca97d9",
+        "executions": {
+          "formal-live-floor-wiring-prove-small-l1": "tm20-1fb5e28090c7",
+          "formal-masked-queue-sum-prove-small-l1": "tm20-24f174e124b8",
+          "formal-live-floor-equivalence-prove-small-l1": "tm20-6d03e19a2f5b",
+          "formal-first-queue-contribution-prove-small-l1": "tm20-96360369a17c"
+        }
+      },
+      "small-l2": {
+        "artifact": 18324094096,
+        "sha256": "fb235f2cd2ccb5791c2b7df9f67fad54e203f91aa252094f87ea8d34d20f6e49",
+        "executions": {
+          "formal-live-floor-equivalence-prove-small-l2": "tm20-0268afc84097",
+          "formal-live-floor-wiring-prove-small-l2": "tm20-35028f4e3c61",
+          "formal-masked-queue-sum-prove-small-l2": "tm20-435ba553c9cb",
+          "formal-first-queue-contribution-prove-small-l2": "tm20-8bae42a4ffa8"
+        }
+      }
+    },
+    "scope": "Unique first representative, masked total, independent unsigned floor equivalence and production charge, products, comparison and precedence. Primary pre-edge accounting range remains a caller obligation."
   }
 }

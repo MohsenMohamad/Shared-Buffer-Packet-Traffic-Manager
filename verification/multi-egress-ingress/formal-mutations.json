@@ -460,5 +460,16 @@
     "expected_step": 18,
     "trigger": "A 65-byte frame dispatches its old head. The captured slot preserves descriptor and extent but changes the first physical address.",
     "neighbor": "A legal 72-byte two-cell binding reaches its physical frame bank with the accepted first address."
+  },
+  "primary-queue-refills-old-head": {
+    "group": "primary-queue-refill-witness",
+    "path": "rtl/multi_egress/tm_queues.sv",
+    "before": ".publication_desc(publication.desc), .successor(successor[EGRESS]),",
+    "after": ".publication_desc(publication.desc), .successor(queue_state[queue_id].depth == desc_count_t'(2) ? queue_state[queue_id].head : successor[EGRESS]),",
+    "property": "a_refill_uses_independent_next_fifo_member",
+    "neighbor_group": "primary-queue-refill-neighbor",
+    "expected_step": 6,
+    "trigger": "A legal two-entry queue pops the oldest descriptor. The next head incorrectly retains the old descriptor.",
+    "neighbor": "A legal three-entry queue pops the oldest descriptor and refills from the independently recorded second member."
   }
 }

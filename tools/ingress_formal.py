@@ -162,6 +162,11 @@ PROPERTY_GROUP = {
     'prefetched-published-frame': 179,
     'masked-queue-sum': 180,
     'live-floor-wiring': 181,
+    'primary-queue-order-step': 182,
+    'primary-queue-order-reset': 183,
+    'primary-queue-refill-witness': 184,
+    'primary-queue-refill-neighbor': 185,
+    'primary-queue-turnover': 186,
 }
 TOP = 'ingress_production_formal'
 HARNESS = f'formal/multi_egress_ingress/{TOP}.sv'
@@ -172,6 +177,7 @@ STAGE_BOUND_TOP = 'ingress_stage_service_bound'
 POOL_HARNESS = f'formal/multi_egress_ingress/{POOL_TOP}.sv'
 LANE_TOP = 'ingress_lane_capacity_formal'
 ADMISSION_TOP = 'ingress_admission_prefix_formal'
+QUEUE_ORDER_TOP = 'ingress_queue_order_formal'
 FORMAL_MUTATIONS = 'verification/multi-egress-ingress/formal-mutations.json'
 
 
@@ -212,6 +218,11 @@ def run_formal(run, args, combined, identity, source_set, profiles, latencies):
            'first-queue-contribution': ADMISSION_TOP,
            'masked-queue-sum': ADMISSION_TOP,
            'live-floor-wiring': ADMISSION_TOP,
+           'primary-queue-order-step': QUEUE_ORDER_TOP,
+           'primary-queue-order-reset': QUEUE_ORDER_TOP,
+           'primary-queue-refill-witness': QUEUE_ORDER_TOP,
+           'primary-queue-refill-neighbor': QUEUE_ORDER_TOP,
+           'primary-queue-turnover': QUEUE_ORDER_TOP,
            'dynamic-floor-comparator': ADMISSION_TOP,
            'dynamic-floor-witness': ADMISSION_TOP,
            'dynamic-floor-neighbor': ADMISSION_TOP,
@@ -224,6 +235,10 @@ def run_formal(run, args, combined, identity, source_set, profiles, latencies):
         sources += [f'formal/multi_egress_ingress/{STAGE_BOUND_TOP}.sv']
     elif top == LANE_TOP:
         sources += ['rtl/multi_egress/tm_ingress_lane.sv', f'formal/multi_egress_ingress/{LANE_TOP}.sv']
+    elif top == QUEUE_ORDER_TOP:
+        queue_units = {'tm_queue_merge.sv', 'tm_queue_links.sv', 'tm_queue_head_cache.sv', 'tm_queues.sv'}
+        sources += [path for path in declarations['composed'] if path.rsplit('/', 1)[-1] in queue_units]
+        sources.append(f'formal/multi_egress_ingress/{QUEUE_ORDER_TOP}.sv')
     elif top == ADMISSION_TOP:
         sources += ['rtl/multi_egress/tm_ingress_admission.sv', f'formal/multi_egress_ingress/{ADMISSION_TOP}.sv']
     else:
@@ -287,7 +302,7 @@ def formal_case(run, args, combined, sources, dependencies, includes, engine,
         parameters['mutation'] = {**mutation, 'sha256': sha(replacement), 'source': str(replacement)}
     script = ' '.join([*(f'-I{combined / path}' for path in includes), *map(str, effective)])
     group = (f'-GCHECK_GROUP={PROPERTY_GROUP[args.property_group]} '
-             if top in (TOP, ADMISSION_TOP, DESCRIPTOR_POOL_TOP, CELL_POOL_TOP) else '')
+             if top in (TOP, ADMISSION_TOP, DESCRIPTOR_POOL_TOP, CELL_POOL_TOP, QUEUE_ORDER_TOP) else '')
     config.write_text(f'[options]\nmode {args.formal}\ndepth {args.formal_depth}\ntimeout {args.timeout}\n'
                       f'\n[engines]\n{engine}\n\n[script]\nread_slang --top {top} '
                       f'-GPROFILE={number} -GMEM_RD_LATENCY={latency} '

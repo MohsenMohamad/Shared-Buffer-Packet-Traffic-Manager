@@ -1313,3 +1313,40 @@ proofs. Groups 66 and 147 connect the table to valid resolved grants and
 the serial cursor. The primary caller still needs the exact integer
 held/shared ranges from real credit ownership. No native exclusion is
 taken from a range defined only at the admission boundary.
+
+## Primary FIFO reset and preservation
+
+The primary queue cut uses a descriptor-only circular FIFO for one
+arbitrary queue. Its expected dequeue follows scheduler selection and the
+independent occupancy. The production successor is checked against the
+next occupied position recorded by that FIFO. A global projection records
+each live published descriptor and its queue. The old inverse relation
+identifies the unique occupied position for a descriptor, and each
+occupied position maps back to its routed member. Publication freshness
+precedes the queue transition.
+
+The reset check establishes empty queues, no occupied positions and no
+live metadata. The symbolic edge check starts from the old invariant and
+preserves it for independent queue, descriptor, position and metadata-bit
+selectors. Its old head, tail, refill and foreign tail premises are
+instances of the same universal old relation. A foreign same-egress link
+write is allowed and cannot touch a live member of the observed queue
+because the old tail belongs to the foreign queue. At capacity the
+inverse relation injects all positions into all descriptor IDs. Hence
+every ID is a member and an additional fresh publication cannot overflow.
+The only remaining composed caller premise is that the actual published
+RX descriptor is fresh against every old FIFO.
+
+The first full primary reference duplicated the inverse and adjacency
+checks over every descriptor and timed out after 55 seconds in initial
+solver work. The direct two-state cut instantiates only the old positions
+used by the edge and passed from arbitrary old state at primary L1. The
+separate base passed. A corrupted depth-two refill failed at step 6.
+The clean check and depth-three neighbor passed and the neighbor reached
+the correct refill at step 7. The turnover cover reached empty insert and
+singleton exchange at step 4, refill at step 7, descriptor reuse with
+changed metadata at step 8, and empty after drain at step 9.
+
+This is an inductive queue theorem under fresh publication. Composed
+primary descriptor ownership, actual old bitmap/rank use and credit
+conservation must discharge that premise before taking native credit.
