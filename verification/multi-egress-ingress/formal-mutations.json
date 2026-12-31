@@ -392,5 +392,14 @@
     "property": "a_dense_grants_and_decisions_follow_selected_table",
     "expected_step": 2,
     "neighbor_group": "admission-selected-table-neighbor"
+  },
+  "live-link-flips-read-successor": {
+    "group": "paired-cell-link-witness",
+    "path": "rtl/multi_egress/tm_memory_tx_system.sv",
+    "before": "    tm_cell_links #(\n        .N_CELL(N_CELL), .cell_id_t(cell_id_t), .cell_append_t(cell_append_t),\n        .cell_lookup_t(cell_lookup_t)\n    ) links (\n        .clk, .append(link_append), .tx_lookup, .abort_lookup, .tx_next, .abort_next(cleanup_next)",
+    "after": "    cell_id_t stored_tx_next;\n    assign tx_next = stored_tx_next ^ cell_id_t'(issue.enable &&\n        active_owner[issue.egress].metadata.length == 16'd65);\n\n    tm_cell_links #(\n        .N_CELL(N_CELL), .cell_id_t(cell_id_t), .cell_append_t(cell_append_t),\n        .cell_lookup_t(cell_lookup_t)\n    ) links (\n        .clk, .append(link_append), .tx_lookup, .abort_lookup, .tx_next(stored_tx_next), .abort_next(cleanup_next)",
+    "property": "a_pair_link_reads_accepted_successor",
+    "neighbor_group": "paired-cell-link-neighbor",
+    "expected_step": 18
   }
 }

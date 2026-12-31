@@ -136,6 +136,9 @@ PROPERTY_GROUP = {
     'admission-queue-operands-neighbor': 150,
     'admission-selected-table-witness': 151,
     'admission-selected-table-neighbor': 152,
+    'paired-cell-generations': 153,
+    'paired-cell-link-witness': 154,
+    'paired-cell-link-neighbor': 155,
 }
 TOP = 'ingress_production_formal'
 HARNESS = f'formal/multi_egress_ingress/{TOP}.sv'
@@ -196,7 +199,8 @@ def run_formal(run, args, combined, identity, source_set, profiles, latencies):
     headers.extend(['formal/multi_egress_ingress/ingress_formal_tx.svh',
                     'formal/multi_egress_ingress/ingress_formal_admission.svh',
                     'formal/multi_egress_ingress/ingress_formal_staging.svh',
-                    'formal/multi_egress_ingress/ingress_formal_capture.svh'])
+                    'formal/multi_egress_ingress/ingress_formal_capture.svh',
+                    'formal/multi_egress_ingress/ingress_formal_cell_lifetimes.svh'])
     includes = [directory for directory in declarations['include_dirs'] if directory.startswith('rtl/')]
     check_sources([combined / path for path in (*sources, *headers)], [combined / path for path in includes])
     inputs = WorktreeInputs(combined, GitInputs(combined, identity['combined_revision']))

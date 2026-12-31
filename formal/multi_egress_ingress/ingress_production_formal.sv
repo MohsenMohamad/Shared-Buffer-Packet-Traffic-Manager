@@ -20,7 +20,7 @@ module ingress_production_formal #(
     input cell_payload_t alternate_ram_data,
     input logic [N_TX-1:0][2:0][20:0] alternate_frame_fields,
     input desc_id_t witness,
-    input cell_id_t link_witness,
+    input cell_id_t link_witness, adjacent_witness,
     input tm_scheduler_pkg::queue_schedule_t [N_Q-1:0] legal_queue_config,
     input tm_scheduler_pkg::port_schedule_t [N_TX-1:0] legal_port_config
 );
@@ -28,7 +28,7 @@ module ingress_production_formal #(
     localparam bit VARIABLE_SCHEDULER = CHECK_GROUP inside {10, 11, 15, 17, 23, 24, 36, 37, 38, 39, 40, 42, 43, 44, 46,
                                                           48, 49, 51, 53, 56, 60, 68, 74, 75, 76, 79, 88, 92, 99, 102,
                                                           105, 106, 107, 110, 113, 114, 117, 122, 125, 126, 131, 133,
-                                                          136, 139, 140, 141, 142, 143};
+                                                          136, 139, 140, 141, 142, 143, 153};
     localparam int FRAME_CELLS = (MAX_FRAME_BYTES + 63) / 64;
     logic [N_RX-1:0] ingress_ready, capture_push;
     logic [N_RX-1:0][7:0] capture_class;
@@ -92,8 +92,10 @@ module ingress_production_formal #(
             assume (!rst_n);
         else begin
             assume (witness == $past(witness));
-            if (CHECK_GROUP inside {56, 102, 126, 127, 128})
+            if (CHECK_GROUP inside {56, 102, 126, 127, 128, 153, 154, 155})
                 assume (link_witness == $past(link_witness));
+            if (CHECK_GROUP inside {153, 154, 155})
+                assume ($stable(adjacent_witness));
             if (rst_n && !$past(rst_n))
                 assume (reset_age == 2);
             // The focused prefix witness fixes RUN and the complete policy
@@ -827,4 +829,5 @@ module ingress_production_formal #(
     `include "ingress_formal_admission.svh"
     `include "ingress_formal_staging.svh"
     `include "ingress_formal_capture.svh"
+    `include "ingress_formal_cell_lifetimes.svh"
 endmodule

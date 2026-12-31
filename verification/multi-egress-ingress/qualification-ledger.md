@@ -1070,3 +1070,29 @@ separate from these covers.
 | Small status and native staging | Old ring roles, service budget, conditional stage and queue bounds | Discharge physical acceptance, then apply per-profile closed and partial stage bounds and the conditional small six-entry ring bound. |
 | Primary descriptor and held-credit population | RX role handoff, projection to pool and bindings, rank transition, per-queue credit updates | Establish old queue membership, order and metadata lifetime under fresh publication at primary geometry. |
 | Dynamic admission | Exact queue operands and dense selection, small scalar floor and shared-demand checks, protected-minimum reduction bound | Prove primary per-queue protected spend and exact floor, then connect the actual shared and held operands to their legal integer ranges at the caller. |
+
+## Physical assignment observations and adjacent generations
+
+The preserved small L1 trace first returns address 2 from a cleanup
+context for descriptor 0 while the open RX tail of descriptor 7 still
+owns that address. Its reset base passed and the trace began in an
+arbitrary induction state. The new cut separates the bitmap transition
+from attribution of a return to the current physical owner.
+
+The observer tracks two arbitrary physical addresses. Commitment is
+sampled at the actual RAM write, with the descriptor and ordinal from
+its selected stage entry. A pool return or reset invalidates that
+assignment. An expected append is derived from the accepted write and
+old RX tail. The edge is current only when the old predecessor was
+observed live at the preceding ordinal for that descriptor and the
+write established the target assignment. A later return or replacement
+invalidates the edge, so address reuse cannot revive the observation
+and no finite generation counter is used. The pair lemma checks the
+stored link and both lookup ports while this relationship is current.
+
+Small L1 passed unbounded induction at depth five. The clean focused
+case passed, the disposable changed successor failed the retained-link
+assertion at step 18, and the unchanged 72-byte neighbor reached lookup
+at step 18. This supplies link-storage and accepted-assignment cuts.
+The combined induction still must prove predecessor attribution and
+that a live TX or cleanup pointer uses the current required edge.
