@@ -1551,3 +1551,37 @@ old buffered generation determines the accepted retirement address, so
 later reuse cannot change a prior sample or satisfy an old slot lifetime.
 [Memory/TX store and slot qualification](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/49103475334)
 [Configured issue and due routing](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52014960725)
+
+## Primary physical consumer cuts
+
+The old return check uses independent descriptor, ordinal, physical
+address and selector values. With the qualified ordered consumer role,
+an old cleanup or TX reference is delivered to the actual pool. The
+short proof covers each TX port's interior and terminal event and a
+cleanup return. The separate real reset sequence captures the first
+accepted write of a 65-byte frame. The changed return address failed at
+steps 27 and 28. The 64-byte neighbor returned its accepted assignment
+at steps 26 and 27. [Primary return artifacts](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/53212537629)
+
+The next-edge consumer check retains a 24-entry ordinal table from
+actual accepted writes of one arbitrary descriptor. It uses independent
+ingress and egress witnesses. From the previous publication or abort
+prefix and the old adjacent link, it establishes the next TX-bank
+frontier, occupied data-slot address and cleanup frontier. The proof
+samples the old link RAM entry, and the assertion checks the actual
+reader or cleanup update. Arbitrary old-state covers exercise every lane
+and port. In the separate reset-based sequence the changed second-read
+address failed at step 19 in both latencies. The legal 72-byte neighbors
+reached the address from their second accepted writes at step 19.
+[Primary consumer artifacts](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/53213091694)
+
+The consumer cuts require the caller's reference to name a live ordinal
+and the old adjacent pair to remain assigned to its current descriptors.
+The primary pair check carries separate descriptor/ordinal witnesses,
+including two distinct ordinals of one descriptor. It compares the
+forward assignment addresses with the old allocation bitmap and checks
+the adjacent link through unrelated writes. For composition, the live
+assignment interval derived from the exact written extent and retired
+prefix must license these old-pair instantiations at every consumer and
+the selected RX tail. This step is necessary before applying physical
+population, staged acceptance and the final primary exclusions.

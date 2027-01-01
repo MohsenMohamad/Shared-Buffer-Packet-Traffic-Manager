@@ -657,3 +657,125 @@
                 c_primary_second_issue_preserves_neighbor_write: cover (known && issue.cell_ref.address == second_address);
         end
     end
+
+    if (CHECK_GROUP inside {201, 202} && PROFILE == PRIMARY) begin : g_primary_assignment_pair
+        localparam bit STEP = CHECK_GROUP == 201;
+        desc_id_t [1:0] descriptor;
+        cell_count_t [1:0] ordinal;
+        assign descriptor = {other_assignment_descriptor, witness};
+        assign ordinal = {other_assignment_ordinal, assignment_ordinal};
+        wire different = {descriptor[0], ordinal[0]} != {descriptor[1], ordinal[1]};
+        wire adjacent = descriptor[0] == descriptor[1] && int'(ordinal[0]) + 1 == int'(ordinal[1]);
+        wire [N_CELL-1:0] free_bits = dut.pooled.pools.cells.free_bits;
+        cell_id_t [1:0] address;
+        logic [1:0] live, writes;
+        wire rx_id_t writer = dut.rx.write_grant.ingress;
+        cell_count_t [N_RX-1:0] write_ordinal;
+        cell_count_t [N_RX-1:0] reclaimed;
+        cell_id_t [N_RX-1:0] open_tail;
+        for (genvar p = 0; p < N_RX; p++) begin : g_rx
+            assign write_ordinal[p] = dut.rx.g_ingress[p].lane.staged_head.position;
+            assign open_tail[p] = dut.rx.g_ingress[p].lane.chain_q.tail;
+            always @(posedge clk or negedge rst_n) begin
+                if (!rst_n)
+                    reclaimed[p] <= '0;
+                else if (mark[p])
+                    reclaimed[p] <= '0;
+                else if (dut.rx.g_ingress[p].lane.cleanup_take && cleanup_remaining[p] != 0)
+                    reclaimed[p] <= reclaimed[p] + 1'b1;
+            end
+        end
+        wire rx_id_t cleanup_lane = dut.rx.cleanup_grant.ingress;
+        wire cell_id_t [N_TX:0] expected_address;
+        wire cell_count_t [N_TX:0] expected_ordinal;
+        wire desc_id_t [N_TX:0] expected_descriptor;
+        assign expected_address[N_TX] = cleanup_head[cleanup_lane];
+        assign expected_descriptor[N_TX] = dut.cleanup_desc;
+        assign expected_ordinal[N_TX] = reclaimed[cleanup_lane];
+        for (genvar p = 0; p < N_TX; p++) begin : g_tx
+            wire tx_cell_t head = dut.pooled.system.controller.g_tx[p].head_cell;
+            assign expected_address[p] = head.address;
+            assign expected_descriptor[p] = head.desc;
+            assign expected_ordinal[p] = head.position;
+        end
+        for (genvar p = 0; p <= N_TX; p++) begin : g_return
+            always @(posedge clk) if (STEP && !history && rst_n && dut.pooled.pools.cell_present[p]) begin
+                // Apply the old bitmap relation to the live consumer's
+                // reference, before looking at the emitted pool address.
+                assume (!free_bits[expected_address[p]]);
+                a_primary_physical_return_keeps_preedge_consumer: assert (
+                    dut.pooled.pools.return_cell[p] == expected_address[p]);
+                a_primary_physical_return_uses_allocated_bit: assert (!free_bits[dut.pooled.pools.return_cell[p]]);
+            end
+        end
+        for (genvar k = 0; k < 2; k++) begin : g_pair_member
+            logic [N_TX:0] consumes;
+            assign writes[k] = ram_write.enable && staged_desc[writer] == descriptor[k] &&
+                write_ordinal[writer] == ordinal[k];
+            for (genvar p = 0; p <= N_TX; p++) begin : g_consumer
+                assign consumes[p] = dut.pooled.pools.cell_present[p] &&
+                    {expected_descriptor[p], expected_ordinal[p]} == {descriptor[k],ordinal[k]};
+                always @(posedge clk) if (STEP && !history && rst_n && dut.pooled.pools.cell_present[p]) begin
+                    // Instantiate the old injective assignment relation
+                    // at this independent watched pair and the caller's
+                    // pre-edge consumer. The emitted address is not input.
+                    if (live[k])
+                        assume (consumes[p] == (expected_address[p] == address[k]));
+                end
+            end
+            always @(posedge clk or negedge rst_n) begin
+                if (!rst_n)
+                    live[k] <= 0;
+                else if (writes[k])
+                    live[k] <= 1;
+                else if (|consumes)
+                    live[k] <= 0;
+            end
+            always @(posedge clk) if (rst_n && writes[k])
+                address[k] <= ram_write.address;
+
+            always @(posedge clk) if (rst_n) begin
+                assume (int'(ordinal[k]) < FRAME_CELLS);
+                if (STEP && !history) begin
+                    assume (!live[k] || !free_bits[address[k]]);
+                    // A staged receiver writes its next ordinal once in
+                    // the same generation before a consuming role exists.
+                    assume (!writes[k] || !live[k]);
+                    c_primary_writes_while_other_assignment_lives: cover (different && writes[k] && live[1-k]);
+                end else if (STEP) begin
+                    a_primary_live_assignment_has_allocated_bit: assert (!live[k] || !free_bits[address[k]]);
+                end
+            end
+        end
+        wire cell_append_t append = dut.pooled.system.link_append;
+        wire appends = ram_write.enable && write_ordinal[writer] != 0;
+        always @(posedge clk) if (STEP && rst_n) begin
+            if (!history) begin
+                assume (!different || live != '1 || address[0] != address[1]);
+                // The accepted-write proof ties an append to its old open
+                // tail. Instantiate the old assignment relation at that
+                // tail, independently of the actual link-RAM input mux.
+                if (appends && live[0])
+                    assume ((open_tail[writer] == address[0]) ==
+                        ({staged_desc[writer], write_ordinal[writer]-1'b1} == {descriptor[0],ordinal[0]}));
+                // A new generation cannot start while a later ordinal of
+                // the same descriptor's earlier generation remains live.
+                assume (!adjacent || !writes[0] || !live[1]);
+                if (adjacent && (&live))
+                    assume (dut.pooled.system.links.successors[address[0]] == address[1]);
+                a_primary_append_names_accepted_pair: assert (append.enable == appends &&
+                    (!appends || {append.predecessor, append.successor} == {open_tail[writer], ram_write.address}));
+                a_primary_new_assignment_takes_old_free_bit: assert (!ram_write.enable || free_bits[ram_write.address]);
+                c_primary_binds_live_adjacent_pair: cover (adjacent && live[0] && writes[1]);
+            end else begin
+                a_primary_distinct_live_assignments_keep_distinct_addresses: assert (
+                    !different || live != '1 || address[0] != address[1]);
+                a_primary_live_adjacent_link_keeps_accepted_successor: assert (!adjacent || live != '1 ||
+                    dut.pooled.system.links.successors[address[0]] == address[1]);
+            end
+        end
+        always @(posedge clk) if (!STEP && history && rst_n && !$past(rst_n)) begin
+            a_primary_reset_invalidates_both_assignments: assert (live == '0 && (&free_bits));
+            c_primary_reset_reaches_both_empty_assignments: cover (live == '0 && (&free_bits));
+        end
+    end

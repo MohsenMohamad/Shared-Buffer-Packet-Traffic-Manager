@@ -15300,5 +15300,137 @@
         ]
       }
     }
+  },
+  "primary_physical_return_mux": {
+    "run": 53212537629,
+    "dv_revision": "3791bdcd4004f8e726da711b7d72fd0e7447c661",
+    "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+    "effective_tree": "ea6c195d8f2d90d77bed03cbd05e57e406105dd0",
+    "configuration": {
+      "primary-l1": {
+        "artifact": 18430133434,
+        "sha256": "727ce8eb0b185baf5a9a4c2a66e7d785d4a4a749a82963b0b6384fc0e5f89f03",
+        "executions": {
+          "formal-primary-old-physical-return-bmc-primary-l1": "tm20-1f8c32b66cbe",
+          "formal-primary-first-physical-return-witness-bmc-primary-l1": "tm20-3b32aea5c096",
+          "formal-primary-first-physical-return-witness-bmc-primary-l1-primary-tx-retirement-changes-interior-address": "tm20-3b32aea5c096",
+          "formal-primary-first-physical-return-witness-bmc-primary-l1-primary-tx-retirement-changes-interior-address-neighbor": "tm20-3b32aea5c096",
+          "formal-primary-first-physical-return-witness-bmc-primary-l1-primary-tx-retirement-changes-interior-address-neighbor-cover": "tm20-3b32aea5c096",
+          "formal-primary-old-physical-return-cover-primary-l1": "tm20-8934e4d4bf35"
+        },
+        "covers": {
+          "g_primary_first_return_witness.g_egress[0].c_primary_neighbor_returns_its_single_live_assignment": 26,
+          "g_primary_physical_return.g_egress[2].c_old_tx_interior_return": 1,
+          "g_primary_physical_return.g_egress[3].c_old_tx_interior_return": 1,
+          "g_primary_physical_return.g_egress[3].c_old_tx_terminal_return": 1,
+          "g_primary_physical_return.g_egress[2].c_old_tx_terminal_return": 1,
+          "g_primary_physical_return.g_egress[0].c_old_tx_interior_return": 1,
+          "g_primary_physical_return.g_egress[0].c_old_tx_terminal_return": 1,
+          "g_primary_physical_return.g_egress[1].c_old_tx_interior_return": 1,
+          "g_primary_physical_return.g_egress[1].c_old_tx_terminal_return": 1,
+          "g_primary_physical_return.c_old_cleanup_return": 1
+        },
+        "expected_mutant_failures": {
+          "a_primary_first_return_matches_accepted_write": 27
+        }
+      },
+      "primary-l2": {
+        "artifact": 18429354638,
+        "sha256": "4d1c95c861d48aaa9a807a1db3e0c3e27099b022d4d884860ef377ae4a2100da",
+        "executions": {
+          "formal-primary-first-physical-return-witness-bmc-primary-l2": "tm20-a682ae9c7934",
+          "formal-primary-first-physical-return-witness-bmc-primary-l2-primary-tx-retirement-changes-interior-address": "tm20-a682ae9c7934",
+          "formal-primary-first-physical-return-witness-bmc-primary-l2-primary-tx-retirement-changes-interior-address-neighbor": "tm20-a682ae9c7934",
+          "formal-primary-first-physical-return-witness-bmc-primary-l2-primary-tx-retirement-changes-interior-address-neighbor-cover": "tm20-a682ae9c7934",
+          "formal-primary-old-physical-return-cover-primary-l2": "tm20-c611dd4e64f5",
+          "formal-primary-old-physical-return-bmc-primary-l2": "tm20-cdb56269b3ae"
+        },
+        "covers": {
+          "g_primary_first_return_witness.g_egress[0].c_primary_neighbor_returns_its_single_live_assignment": 27,
+          "g_primary_physical_return.g_egress[2].c_old_tx_interior_return": 1,
+          "g_primary_physical_return.g_egress[3].c_old_tx_interior_return": 1,
+          "g_primary_physical_return.g_egress[3].c_old_tx_terminal_return": 1,
+          "g_primary_physical_return.g_egress[2].c_old_tx_terminal_return": 1,
+          "g_primary_physical_return.g_egress[0].c_old_tx_interior_return": 1,
+          "g_primary_physical_return.g_egress[0].c_old_tx_terminal_return": 1,
+          "g_primary_physical_return.g_egress[1].c_old_tx_interior_return": 1,
+          "g_primary_physical_return.g_egress[1].c_old_tx_terminal_return": 1,
+          "g_primary_physical_return.c_old_cleanup_return": 1
+        },
+        "expected_mutant_failures": {
+          "a_primary_first_return_matches_accepted_write": 28
+        }
+      }
+    },
+    "scope": "Arbitrary old edge at production geometry. Given the old ordered consumer already names the written assignment, the actual TX and cleanup addresses at the pool match it. The reset-based clean, mutant and legal neighbor cases track the first accepted write separately."
+  },
+  "primary_physical_consumer_frontiers": {
+    "run": 53213091694,
+    "dv_revision": "bbe4e329fd6393ee2be39bb3b9537d1039e16e23",
+    "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+    "effective_tree": "4d51de3fb122138d979e151d5b011a5d50f46463",
+    "configuration": {
+      "primary-l1": {
+        "artifact": 18430778446,
+        "sha256": "3854df6d824569ee5d35c0a5dbdd7e09735a5bc8944046e38e34eaf0a9ec83b4",
+        "executions": {
+          "formal-primary-consumer-assignments-cover-primary-l1": "tm20-3835d390f0a4",
+          "formal-primary-consumer-assignments-bmc-primary-l1": "tm20-9da011c3e8f0",
+          "formal-primary-second-read-address-witness-bmc-primary-l1": "tm20-dcb3016a953c",
+          "formal-primary-second-read-address-witness-bmc-primary-l1-primary-tx-walk-changes-looked-up-address": "tm20-dcb3016a953c",
+          "formal-primary-second-read-address-witness-bmc-primary-l1-primary-tx-walk-changes-looked-up-address-neighbor": "tm20-dcb3016a953c",
+          "formal-primary-second-read-address-witness-bmc-primary-l1-primary-tx-walk-changes-looked-up-address-neighbor-cover": "tm20-dcb3016a953c"
+        },
+        "covers": {
+          "g_primary_consumer_assignment.g_cleanup[1].c_primary_walks_nonterminal_cleanup_assignment": 1,
+          "g_primary_consumer_assignment.g_egress[0].$11.c_primary_issues_nonterminal_assignment": 1,
+          "g_primary_consumer_assignment.g_egress[3].$11.c_primary_issues_nonterminal_assignment": 1,
+          "g_primary_consumer_assignment.g_egress[1].$11.c_primary_issues_nonterminal_assignment": 1,
+          "g_primary_consumer_assignment.g_cleanup[3].c_primary_walks_nonterminal_cleanup_assignment": 1,
+          "g_primary_consumer_assignment.g_egress[2].$11.c_primary_issues_nonterminal_assignment": 1,
+          "g_primary_consumer_assignment.g_cleanup[0].c_primary_walks_nonterminal_cleanup_assignment": 1,
+          "g_primary_consumer_assignment.g_cleanup[2].c_primary_walks_nonterminal_cleanup_assignment": 1,
+          "g_primary_consumer_assignment.g_cleanup[3].c_primary_installs_assignment_on_abort_edge": 1,
+          "g_primary_consumer_assignment.g_cleanup[1].c_primary_installs_assignment_on_abort_edge": 1,
+          "g_primary_consumer_assignment.g_cleanup[2].c_primary_installs_assignment_on_abort_edge": 1,
+          "g_primary_consumer_assignment.g_cleanup[0].c_primary_installs_assignment_on_abort_edge": 1,
+          "g_primary_reader_address_witness.c_primary_second_issue_preserves_neighbor_write": 19
+        },
+        "expected_mutant_failures": {
+          "a_primary_second_issue_names_accepted_write": 19
+        }
+      },
+      "primary-l2": {
+        "artifact": 18429644634,
+        "sha256": "80976202be8520573a1961c76fd9f8267fba44f68eba7cc83052d2012d6ccfd5",
+        "executions": {
+          "formal-primary-consumer-assignments-cover-primary-l2": "tm20-03d6f2e0c795",
+          "formal-primary-second-read-address-witness-bmc-primary-l2": "tm20-94eb0c056b71",
+          "formal-primary-second-read-address-witness-bmc-primary-l2-primary-tx-walk-changes-looked-up-address": "tm20-94eb0c056b71",
+          "formal-primary-second-read-address-witness-bmc-primary-l2-primary-tx-walk-changes-looked-up-address-neighbor": "tm20-94eb0c056b71",
+          "formal-primary-second-read-address-witness-bmc-primary-l2-primary-tx-walk-changes-looked-up-address-neighbor-cover": "tm20-94eb0c056b71",
+          "formal-primary-consumer-assignments-bmc-primary-l2": "tm20-c4ea6c589ad8"
+        },
+        "covers": {
+          "g_primary_consumer_assignment.g_cleanup[1].c_primary_walks_nonterminal_cleanup_assignment": 1,
+          "g_primary_consumer_assignment.g_egress[0].$11.c_primary_issues_nonterminal_assignment": 1,
+          "g_primary_consumer_assignment.g_egress[3].$11.c_primary_issues_nonterminal_assignment": 1,
+          "g_primary_consumer_assignment.g_egress[1].$11.c_primary_issues_nonterminal_assignment": 1,
+          "g_primary_consumer_assignment.g_cleanup[3].c_primary_walks_nonterminal_cleanup_assignment": 1,
+          "g_primary_consumer_assignment.g_egress[2].$11.c_primary_issues_nonterminal_assignment": 1,
+          "g_primary_consumer_assignment.g_cleanup[0].c_primary_walks_nonterminal_cleanup_assignment": 1,
+          "g_primary_consumer_assignment.g_cleanup[2].c_primary_walks_nonterminal_cleanup_assignment": 1,
+          "g_primary_consumer_assignment.g_cleanup[3].c_primary_installs_assignment_on_abort_edge": 1,
+          "g_primary_consumer_assignment.g_cleanup[1].c_primary_installs_assignment_on_abort_edge": 1,
+          "g_primary_consumer_assignment.g_cleanup[2].c_primary_installs_assignment_on_abort_edge": 1,
+          "g_primary_consumer_assignment.g_cleanup[0].c_primary_installs_assignment_on_abort_edge": 1,
+          "g_primary_reader_address_witness.c_primary_second_issue_preserves_neighbor_write": 19
+        },
+        "expected_mutant_failures": {
+          "a_primary_second_issue_names_accepted_write": 19
+        }
+      }
+    },
+    "scope": "At production geometry and arbitrary legal runtime scheduling, an arbitrary old consumer frontier and correct old adjacent link preserve the event-derived address through issue, buffered slots, promotion and abort cleanup. The reset-based exerciser compares against the actual second write."
   }
 }

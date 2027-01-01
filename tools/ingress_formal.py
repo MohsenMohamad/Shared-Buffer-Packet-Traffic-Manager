@@ -181,6 +181,8 @@ PROPERTY_GROUP = {
     'primary-consumer-assignments': 198,
     'primary-second-read-address-witness': 199,
     'primary-second-read-address-neighbor': 200,
+    'primary-paired-assignment-step': 201,
+    'primary-paired-assignment-reset': 202,
 }
 TOP = 'ingress_production_formal'
 HARNESS = f'formal/multi_egress_ingress/{TOP}.sv'

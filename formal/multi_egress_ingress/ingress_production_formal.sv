@@ -20,8 +20,10 @@ module ingress_production_formal #(
     input cell_payload_t alternate_ram_data,
     input logic [N_TX-1:0][2:0][20:0] alternate_frame_fields,
     input desc_id_t witness,
+    input desc_id_t other_assignment_descriptor,
     input cell_id_t link_witness, adjacent_witness,
     input cell_count_t assignment_ordinal, assignment_extent,
+    input cell_count_t other_assignment_ordinal,
     input rx_id_t ingress_witness,
     input qid_t queue_witness,
     input tx_id_t egress_witness,
@@ -33,7 +35,7 @@ module ingress_production_formal #(
                                                           48, 49, 51, 53, 56, 60, 68, 74, 75, 76, 79, 88, 92, 99, 102,
                                                           105, 106, 107, 110, 113, 114, 117, 122, 125, 126, 131, 133,
                                                           136, 139, 140, 141, 142, 143, 153, 158, 165, 171, 174, 187, 188, 189,
-                                                          190, 191, 194, 198};
+                                                          190, 191, 194, 198, 201};
     localparam int FRAME_CELLS = (MAX_FRAME_BYTES + 63) / 64;
     logic [N_RX-1:0] ingress_ready, capture_push;
     logic [N_RX-1:0][7:0] capture_class;
@@ -93,12 +95,12 @@ module ingress_production_formal #(
             reset_age <= reset_age == 2 ? 2 : reset_age + 2'd1;
         else
             reset_age <= 0;
-        if (CHECK_GROUP inside {187, 190, 195, 198})
+        if (CHECK_GROUP inside {187, 190, 195, 198, 201})
             assume (rst_n);
-        if (CHECK_GROUP inside {190, 195, 198})
+        if (CHECK_GROUP inside {190, 195, 198, 201})
             assume (initialized);
         if (!history) begin
-            if (!(CHECK_GROUP inside {187, 190, 195, 198}))
+            if (!(CHECK_GROUP inside {187, 190, 195, 198, 201}))
                 assume (!rst_n);
         end else begin
             assume (witness == $past(witness));
@@ -112,6 +114,8 @@ module ingress_production_formal #(
                 assume ($stable(adjacent_witness));
             if (CHECK_GROUP == 198)
                 assume ($stable({ingress_witness, egress_witness}));
+            if (CHECK_GROUP inside {201, 202})
+                assume ($stable({other_assignment_descriptor, assignment_ordinal, other_assignment_ordinal}));
             if (rst_n && !$past(rst_n))
                 assume (reset_age == 2);
             // The focused prefix witness fixes RUN and the complete policy
