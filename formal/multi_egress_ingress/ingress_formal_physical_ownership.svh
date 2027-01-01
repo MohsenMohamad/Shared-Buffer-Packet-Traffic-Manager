@@ -779,3 +779,195 @@
             c_primary_reset_reaches_both_empty_assignments: cover (live == '0 && (&free_bits));
         end
     end
+
+    if (CHECK_GROUP inside {203, 204, 205} && PROFILE == PRIMARY) begin : g_primary_assignment_interval
+        wire rx_id_t writer = dut.rx.write_grant.ingress;
+        wire wrote = ram_write.enable && staged_desc[writer] == witness;
+        cell_count_t [N_RX-1:0] write_ordinal, reclaimed;
+        logic [N_RX-1:0] allocates;
+        logic [N_TX:0] retires, completes, retires_watched_ordinal;
+        cell_count_t accepted_extent, retired_prefix;
+        logic live_assignment;
+        for (genvar p = 0; p < N_RX; p++) begin : g_rx
+            assign write_ordinal[p] = dut.rx.g_ingress[p].lane.staged_head.position;
+            assign allocates[p] = dut.reserve_commit[p] && dut.grant_desc[p] == witness;
+            always @(posedge clk or negedge rst_n) begin
+                if (!rst_n)
+                    reclaimed[p] <= '0;
+                else if (mark[p])
+                    reclaimed[p] <= '0;
+                else if (dut.rx.g_ingress[p].lane.cleanup_take && cleanup_remaining[p] != 0)
+                    reclaimed[p] <= reclaimed[p] + 1'b1;
+            end
+        end
+        cell_count_t [N_TX:0] retiring_ordinal;
+        for (genvar p = 0; p <= N_TX; p++) begin : g_return
+            if (p == N_TX)
+                assign retiring_ordinal[p] = reclaimed[dut.rx.cleanup_grant.ingress];
+            else
+                assign retiring_ordinal[p] = dut.pooled.system.controller.g_tx[p].head_cell.position;
+            assign retires[p] = dut.pooled.pools.cell_present[p] && dut.pooled.pools.return_desc[p] == witness;
+            assign completes[p] = dut.pooled.pools.desc_present[p] && dut.pooled.pools.return_desc[p] == witness;
+            assign retires_watched_ordinal[p] = retires[p] && retiring_ordinal[p] == assignment_ordinal;
+        end
+
+        // The two ledgers have separate state transitions. The first counts
+        // written and retired cells. The second observes the watched ordinal
+        // by its actual accepted write and the old consuming ordinal.
+        always @(posedge clk or negedge rst_n) begin
+            if (!rst_n) begin
+                accepted_extent <= '0;
+                retired_prefix <= '0;
+                live_assignment <= 0;
+            end else if ((|allocates) || (|completes)) begin
+                accepted_extent <= '0;
+                retired_prefix <= '0;
+                live_assignment <= 0;
+            end else begin
+                if (wrote)
+                    accepted_extent <= accepted_extent + 1'b1;
+                if (|retires)
+                    retired_prefix <= retired_prefix + 1'b1;
+                if (|retires_watched_ordinal)
+                    live_assignment <= 0;
+                else if (wrote && write_ordinal[writer] == assignment_ordinal)
+                    live_assignment <= 1;
+            end
+        end
+        always @(posedge clk) if ((history || CHECK_GROUP == 204) && rst_n) begin
+            assume (int'(assignment_ordinal) < FRAME_CELLS);
+            // RX prefix producer 122/171 and the descriptor phase map:
+            // this lifetime writes a contiguous, bounded ordinal prefix.
+            if (CHECK_GROUP == 203)
+                assume (!wrote || (write_ordinal[writer] == accepted_extent && int'(accepted_extent) < FRAME_CELLS));
+            // The nonphysical retirement frontier supplies oldest ordinal.
+            assume ($onehot0(retires));
+            for (int p = 0; p <= N_TX; p++) begin
+                assume (!retires[p] || retiring_ordinal[p] == retired_prefix);
+                if (CHECK_GROUP == 203)
+                    assume (!retires[p] || retired_prefix < accepted_extent);
+            end
+            assume (!(|allocates) || (!wrote && !(|{retires, completes})));
+            assume (!(|completes) || !wrote);
+            assume (!wrote || !(|retires));
+            if (CHECK_GROUP == 203) begin
+                assume (!(|completes) || int'(accepted_extent) == int'(retired_prefix) + int'(|retires));
+                a_primary_written_and_retired_prefixes_are_ordered: assert (
+                    retired_prefix <= accepted_extent && int'(accepted_extent) <= FRAME_CELLS);
+                a_primary_live_interval_matches_accepted_ordinal: assert (live_assignment ==
+                    (assignment_ordinal >= retired_prefix && assignment_ordinal < accepted_extent));
+                c_primary_consumes_the_watched_ordinal: cover (live_assignment && (|retires_watched_ordinal));
+            end else if (!history) begin
+                assume (retired_prefix <= accepted_extent && int'(accepted_extent) <= FRAME_CELLS);
+            end
+        end
+
+        if (CHECK_GROUP == 205) begin : g_extent_reset
+            always @(posedge clk) if (history && rst_n && !$past(rst_n)) begin
+                a_primary_extent_reset_is_empty: assert (accepted_extent == 0 && retired_prefix == 0 && !live_assignment);
+                c_primary_extent_restarts_empty: cover (accepted_extent == 0 && retired_prefix == 0 && !live_assignment);
+            end
+        end
+
+        if (CHECK_GROUP == 204) begin : g_extent_by_role
+            `define TM20_ROLE_EXTENT(label, predicate) \
+                if (!history) assume (predicate); else label: assert (predicate);
+            logic [N_RX-1:0] receives, aborts;
+            logic published;
+            cell_count_t published_extent;
+            wire publishes = publication.present && publication.desc == witness;
+            wire final_waiting = dut.rx.publication_valid_q && dut.rx.publication_q.desc == witness;
+            always @(posedge clk or negedge rst_n) begin
+                if (!rst_n)
+                    published <= 0;
+                else if ((|allocates) || (|completes))
+                    published <= 0;
+                else if (publishes)
+                    published <= 1;
+            end
+            always @(posedge clk) if (rst_n && publishes)
+                published_extent <= publication.metadata.cells;
+
+            for (genvar p = 0; p < N_RX; p++) begin : g_rx
+                `define TM20_EXTENT_LANE dut.rx.g_ingress[p].lane
+                wire owns_prefix = `TM20_EXTENT_LANE.chain_q.present &&
+                    `TM20_EXTENT_LANE.owner[`TM20_EXTENT_LANE.chain_q.slot].desc == witness;
+                wire installed = mark[p] && abort_desc[p] == witness;
+                wire selected = wrote && writer == rx_id_t'(p);
+                assign receives[p] = owns_prefix;
+                assign aborts[p] = pending[p] && `TM20_EXTENT_LANE.cleanup_q.owner.desc == witness;
+                always @(posedge clk) if (rst_n && initialized) begin
+                    // The accepted write follows its own old open prefix
+                    // (122/171), or begins at zero in a fresh receive slot.
+                    if (selected)
+                        assume (write_ordinal[p] == (owns_prefix ? `TM20_EXTENT_LANE.chain_q.assigned : '0) &&
+                            int'(write_ordinal[p]) < FRAME_CELLS);
+                    assume (!aborts[p] || !mark[p]);
+                    if (installed) begin
+                        // The marked descriptor owns its whole receive
+                        // prefix, including any concurrent accepted write.
+                        assume (!(|receives) || owns_prefix);
+                        assume (!wrote || selected);
+                        assume ((!owns_prefix && !selected) || (`TM20_EXTENT_LANE.chain_after_write.present &&
+                            `TM20_EXTENT_LANE.chain_after_write.slot == `TM20_EXTENT_LANE.abort_slot));
+                        assume (!`TM20_EXTENT_LANE.chain_after_write.present ||
+                            `TM20_EXTENT_LANE.chain_after_write.slot != `TM20_EXTENT_LANE.abort_slot ||
+                            owns_prefix || selected);
+                    end
+                    `TM20_ROLE_EXTENT(a_primary_rx_extent_is_accepted_prefix, !owns_prefix ||
+                        `TM20_EXTENT_LANE.chain_q.assigned == accepted_extent)
+                    `TM20_ROLE_EXTENT(a_primary_cleanup_extent_is_accepted_prefix, !aborts[p] ||
+                        int'(cleanup_remaining[p]) + int'(reclaimed[p]) == int'(accepted_extent))
+                end
+                `undef TM20_EXTENT_LANE
+            end
+            for (genvar p = 0; p < N_TX; p++) begin : g_tx
+                wire queue_binding_t frame = dut.pooled.system.active_owner[p];
+                wire [31:0] beats = (int'(frame.metadata.length) + 7) / 8;
+                always @(posedge clk) if (rst_n && initialized && (retires[p] || completes[p])) begin
+                    // Ordered retirement and the publication-to-bank proof
+                    // supply an active publication and its exact ordinal.
+                    assume (published && frame.present && frame.desc == witness &&
+                        frame.metadata.cells == published_extent && retiring_ordinal[p] < frame.metadata.cells);
+                    a_primary_tx_retirement_inside_accepted_extent: assert (retiring_ordinal[p] < accepted_extent);
+                    if (completes[p]) begin
+                        // The accepted terminal beat has one beat left, so
+                        // its cell ordinal includes any partial last cell.
+                        assume (retires[p] && legal_published_shape(int'(frame.metadata.length), frame.metadata.cells) &&
+                            int'(retiring_ordinal[p]) == (int'(beats) - 1) / (CELL_W / DATA_W));
+                        a_primary_terminal_tx_consumes_last_assignment: assert (
+                            int'(retired_prefix) + 1 == int'(accepted_extent));
+                    end
+                end
+            end
+            always @(posedge clk) if (rst_n && initialized) begin
+                assume ($onehot0({receives, aborts, final_waiting, published}));
+                assume (!wrote || !(|{aborts,final_waiting,published}));
+                // The unique logical receive role agrees with the staged
+                // writer. A generation cannot retire while in that role.
+                assume (!wrote || !(|receives) || receives[writer]);
+                assume (!(|receives) || (retired_prefix == 0 && !(|{retires,completes})));
+                assume (!publishes || final_waiting);
+                if (retires[N_TX])
+                    assume (aborts[dut.rx.cleanup_grant.ingress] && cleanup_remaining[dut.rx.cleanup_grant.ingress] != 0 &&
+                        retiring_ordinal[N_TX] == reclaimed[dut.rx.cleanup_grant.ingress]);
+                if (completes[N_TX]) begin
+                    assume (aborts[dut.rx.cleanup_grant.ingress] && cleanup_remaining[dut.rx.cleanup_grant.ingress] <= 1 &&
+                        reclaimed[dut.rx.cleanup_grant.ingress] == retired_prefix &&
+                        retires[N_TX] == (cleanup_remaining[dut.rx.cleanup_grant.ingress] == 1));
+                    a_primary_terminal_abort_consumes_entire_assignment: assert (
+                        int'(retired_prefix) + int'(|retires) == int'(accepted_extent));
+                end
+                `TM20_ROLE_EXTENT(a_primary_extent_has_a_lifetime_role, accepted_extent == 0 ||
+                    (|{receives, aborts, final_waiting, published}))
+                `TM20_ROLE_EXTENT(a_primary_finalization_keeps_accepted_extent, !final_waiting ||
+                    dut.rx.publication_q.metadata.cells == accepted_extent)
+                `TM20_ROLE_EXTENT(a_primary_publication_keeps_accepted_extent, !published || published_extent == accepted_extent)
+                a_primary_next_write_extends_accepted_prefix: assert (!wrote ||
+                    write_ordinal[writer] == accepted_extent && int'(accepted_extent) < FRAME_CELLS);
+                a_primary_cleanup_retirement_inside_accepted_extent: assert (!retires[N_TX] ||
+                    retiring_ordinal[N_TX] < accepted_extent);
+            end
+            `undef TM20_ROLE_EXTENT
+        end
+    end

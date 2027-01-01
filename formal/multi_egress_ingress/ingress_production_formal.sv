@@ -95,12 +95,12 @@ module ingress_production_formal #(
             reset_age <= reset_age == 2 ? 2 : reset_age + 2'd1;
         else
             reset_age <= 0;
-        if (CHECK_GROUP inside {187, 190, 195, 198, 201})
+        if (CHECK_GROUP inside {187, 190, 195, 198, 201, 204})
             assume (rst_n);
-        if (CHECK_GROUP inside {190, 195, 198, 201})
+        if (CHECK_GROUP inside {190, 195, 198, 201, 204})
             assume (initialized);
         if (!history) begin
-            if (!(CHECK_GROUP inside {187, 190, 195, 198, 201}))
+            if (!(CHECK_GROUP inside {187, 190, 195, 198, 201, 204}))
                 assume (!rst_n);
         end else begin
             assume (witness == $past(witness));
@@ -116,6 +116,8 @@ module ingress_production_formal #(
                 assume ($stable({ingress_witness, egress_witness}));
             if (CHECK_GROUP inside {201, 202})
                 assume ($stable({other_assignment_descriptor, assignment_ordinal, other_assignment_ordinal}));
+            if (CHECK_GROUP == 203)
+                assume ($stable(assignment_ordinal));
             if (rst_n && !$past(rst_n))
                 assume (reset_age == 2);
             // The focused prefix witness fixes RUN and the complete policy

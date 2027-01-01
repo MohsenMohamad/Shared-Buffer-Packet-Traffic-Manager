@@ -15432,5 +15432,48 @@
       }
     },
     "scope": "At production geometry and arbitrary legal runtime scheduling, an arbitrary old consumer frontier and correct old adjacent link preserve the event-derived address through issue, buffered slots, promotion and abort cleanup. The reset-based exerciser compares against the actual second write."
+  },
+  "primary_paired_assignment_preservation": {
+    "run": 53213754501,
+    "dv_revision": "ecc893717883319a050e92c7e509fef0a1a82fcc",
+    "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+    "effective_tree": "2b91182ca122750ce931e051a6dd2bbdcaac0edf",
+    "configuration": {
+      "primary-l1": {
+        "artifact": 18431670919,
+        "sha256": "893cb3065c3acdeee879169ef3141641b98a366adde4bdf676715b395b5b7dfc",
+        "executions": {
+          "formal-primary-paired-assignment-step-bmc-primary-l1": "tm20-334a633d376c",
+          "formal-primary-paired-assignment-reset-bmc-primary-l1": "tm20-63a283be51e6",
+          "formal-primary-paired-assignment-reset-cover-primary-l1": "tm20-a45373c36434",
+          "formal-primary-paired-assignment-step-cover-primary-l1": "tm20-e544a43d23b0"
+        },
+        "covers": {
+          "g_primary_assignment_pair.c_primary_reset_reaches_both_empty_assignments": 3,
+          "g_primary_assignment_pair.g_pair_member[1].c_primary_writes_while_other_assignment_lives": 1,
+          "g_primary_assignment_pair.g_pair_member[0].c_primary_writes_while_other_assignment_lives": 1,
+          "g_primary_assignment_pair.c_primary_binds_live_adjacent_pair": 1
+        },
+        "expected_mutant_failures": {}
+      },
+      "primary-l2": {
+        "artifact": 18430906959,
+        "sha256": "c4d6ba7f8454818395f6c56fe183eb2ad200e828e036b975e13d193454421474",
+        "executions": {
+          "formal-primary-paired-assignment-reset-bmc-primary-l2": "tm20-737e4abfe7cd",
+          "formal-primary-paired-assignment-step-bmc-primary-l2": "tm20-9364ca6f966e",
+          "formal-primary-paired-assignment-reset-cover-primary-l2": "tm20-b9e345d91f62",
+          "formal-primary-paired-assignment-step-cover-primary-l2": "tm20-d215873eba4c"
+        },
+        "covers": {
+          "g_primary_assignment_pair.c_primary_reset_reaches_both_empty_assignments": 3,
+          "g_primary_assignment_pair.g_pair_member[1].c_primary_writes_while_other_assignment_lives": 1,
+          "g_primary_assignment_pair.g_pair_member[0].c_primary_writes_while_other_assignment_lives": 1,
+          "g_primary_assignment_pair.c_primary_binds_live_adjacent_pair": 1
+        },
+        "expected_mutant_failures": {}
+      }
+    },
+    "scope": "Reset and arbitrary-old-edge preservation for two independent descriptor and ordinal pairs. With old consumer and RX tail references tied to live ordinals, the two assignments keep distinct allocated addresses, late reuse and the exact stored adjacent link."
   }
 }

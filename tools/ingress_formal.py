@@ -183,6 +183,9 @@ PROPERTY_GROUP = {
     'primary-second-read-address-neighbor': 200,
     'primary-paired-assignment-step': 201,
     'primary-paired-assignment-reset': 202,
+    'primary-live-assignment-interval': 203,
+    'primary-assignment-extent-step': 204,
+    'primary-assignment-extent-reset': 205,
 }
 TOP = 'ingress_production_formal'
 HARNESS = f'formal/multi_egress_ingress/{TOP}.sv'

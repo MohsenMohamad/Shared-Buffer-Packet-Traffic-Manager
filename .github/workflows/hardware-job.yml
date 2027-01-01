@@ -940,6 +940,18 @@ jobs:
             primary_paired_assignments
             exit "$result"
           fi
+          primary_assignment_extent() {
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group primary-live-assignment-interval --formal prove --formal-depth 6 --timeout 180" || result=1
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group primary-assignment-extent-step --formal bmc --formal-depth 2 --timeout 180" || result=1
+            for mode in bmc cover; do
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group primary-assignment-extent-reset --formal $mode --formal-depth 6 --timeout 180" || result=1
+            done
+          }
+          if [[ "$INGRESS_FORMAL_FOCUS" == primary-assignment-extent ]]; then
+            test "$group-$profile" = allocate-primary
+            primary_assignment_extent
+            exit "$result"
+          fi
           descriptor_population_primary() {
             local population_options="$options --property-group descriptor-population-partition --timeout 180"
             make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$population_options --formal prove --formal-depth 5" || result=1
@@ -1193,6 +1205,7 @@ jobs:
               descriptor_population_primary
               primary_physical_return
               primary_paired_assignments
+              primary_assignment_extent
             else
               small_physical_ownership
               population_options="--candidate-revision $TM20_CANDIDATE --property-group descriptor-pool-population --profile $profile --latency $latency --timeout 600"
