@@ -504,3 +504,156 @@
             end
         end
     end
+
+    if (CHECK_GROUP == 198 && PROFILE == PRIMARY) begin : g_primary_consumer_assignment
+        import tm_memory_tx_pkg::*;
+        import tm_scheduler_pkg::*;
+        localparam int ORDINAL_WIDTH = $clog2(FRAME_CELLS);
+        typedef logic [ORDINAL_WIDTH-1:0] ordinal_index_t;
+        cell_id_t [FRAME_CELLS-1:0] written_address;
+        cell_count_t [N_RX-1:0] write_ordinal;
+        wire rx_id_t writer = dut.rx.write_grant.ingress;
+        wire write_here = ram_write.enable && staged_desc[writer] == witness;
+        always @(posedge clk) if (rst_n && write_here && int'(write_ordinal[writer]) < FRAME_CELLS)
+            written_address[ordinal_index_t'(write_ordinal[writer])] <= ram_write.address;
+
+        for (genvar p = 0; p < N_RX; p++) begin : g_cleanup
+            `define TM20_PRIMARY_CLEANUP dut.rx.g_ingress[p].lane
+            assign write_ordinal[p] = `TM20_PRIMARY_CLEANUP.staged_head.position;
+            wire watched = pending[p] && `TM20_PRIMARY_CLEANUP.cleanup_q.owner.desc == witness;
+            wire takes = `TM20_PRIMARY_CLEANUP.cleanup_take && cleanup_remaining[p] != 0;
+            wire installs = mark[p] && abort_desc[p] == witness;
+            wire installs_prefix = installs && `TM20_PRIMARY_CLEANUP.chain_after_write.present &&
+                `TM20_PRIMARY_CLEANUP.chain_after_write.slot == `TM20_PRIMARY_CLEANUP.abort_slot;
+            cell_count_t reclaimed;
+            always @(posedge clk or negedge rst_n) begin
+                if (!rst_n)
+                    reclaimed <= '0;
+                else if (installs)
+                    reclaimed <= '0;
+                else if (watched && takes)
+                    reclaimed <= reclaimed + 1'b1;
+            end
+            wire consistent = !watched || cleanup_remaining[p] == 0 ||
+                (int'(reclaimed) + int'(cleanup_remaining[p]) <= FRAME_CELLS &&
+                 cleanup_head[p] == written_address[ordinal_index_t'(reclaimed)]);
+            always @(posedge clk) if (rst_n && ingress_witness == rx_id_t'(p)) begin
+                if (!history) begin
+                    assume (consistent);
+                    assume (!watched || (!write_here && !mark[p]));
+                    // Accepted-write publication and abort proofs supply
+                    // the ordered prefix through the mark, including a
+                    // first accepted assignment made on the mark edge.
+                    if (installs_prefix) begin
+                        assume (int'(`TM20_PRIMARY_CLEANUP.chain_after_write.assigned) inside {[1:FRAME_CELLS]});
+                        assume (`TM20_PRIMARY_CLEANUP.chain_after_write.head ==
+                            ((write_here && write_ordinal[writer] == 0) ? ram_write.address : written_address[0]));
+                    end
+                    if (watched && takes && cleanup_remaining[p] > 1)
+                        assume (dut.pooled.system.links.successors[cleanup_head[p]] ==
+                            written_address[ordinal_index_t'(reclaimed + 1'b1)]);
+                    c_primary_walks_nonterminal_cleanup_assignment: cover (watched && takes && cleanup_remaining[p] > 1);
+                    c_primary_installs_assignment_on_abort_edge: cover (installs_prefix && write_here && write_ordinal[writer] == 0);
+                end else begin
+                    a_primary_cleanup_frontier_keeps_accepted_assignment: assert (consistent);
+                end
+            end
+            `undef TM20_PRIMARY_CLEANUP
+        end
+
+        wire tx_issue_t issue = dut.pooled.system.issue;
+        wire cell_lookup_t lookup = dut.pooled.system.tx_lookup;
+        for (genvar p = 0; p < N_TX; p++) begin : g_egress
+            `define TM20_PRIMARY_TX dut.pooled.system.controller.g_tx[p]
+            wire queue_binding_t binding = dut.pooled.system.binding[p];
+            wire slot_index_t active_bank = dut.pooled.system.active_index[p];
+            wire issue_here = issue.enable && issue.egress == tx_id_t'(p);
+            wire watched_issue = issue_here && issue.cell_ref.desc == witness;
+            wire bind_here = binding.present && binding.desc == witness;
+            for (genvar bank = 0; bank < FRAME_SLOTS; bank++) begin : g_reader
+                wire queue_binding_t frame = active_bank == slot_index_t'(bank) ?
+                    dut.pooled.system.active_owner[p] : dut.pooled.system.next_owner[p];
+                wire watched = frame.present && frame.desc == witness;
+                wire cell_count_t position = `TM20_PRIMARY_TX.reader.traversal[bank].position;
+                wire cell_id_t address = `TM20_PRIMARY_TX.reader.traversal[bank].address;
+                wire is_unread = position < frame.metadata.cells;
+                wire consistent = !watched || !is_unread ||
+                    address == written_address[ordinal_index_t'(position)];
+                always @(posedge clk) if (rst_n && egress_witness == tx_id_t'(p)) begin
+                    if (!history) begin
+                        assume (!watched || int'(frame.metadata.cells) inside {[1:FRAME_CELLS]});
+                        assume (consistent);
+                        // A published frame or its physical binding has
+                        // left the RX generation. FP-DESC gives no write.
+                        assume (!(watched || bind_here) || !write_here);
+                        // Instantiate the old adjacent-link relation for
+                        // the reader that uses this bank before the edge.
+                        if (watched && is_unread && int'(position) + 1 < int'(frame.metadata.cells) &&
+                                issue_here && `TM20_PRIMARY_TX.reader.read_index == slot_index_t'(bank))
+                            assume (dut.pooled.system.links.successors[address] ==
+                                written_address[ordinal_index_t'(position + 1'b1)]);
+                    end else begin
+                        a_primary_unread_frontier_keeps_accepted_assignment: assert (consistent);
+                    end
+                end
+            end
+            for (genvar s = 0; s < DATA_SLOTS; s++) begin : g_data_slot
+                wire tx_cell_t ref_cell = `TM20_PRIMARY_TX.slots.cell_ref[s];
+                wire live = `TM20_PRIMARY_TX.slots.state[s] != FREE && ref_cell.desc == witness;
+                wire consistent = !live || (int'(ref_cell.position) < FRAME_CELLS &&
+                    ref_cell.address == written_address[ordinal_index_t'(ref_cell.position)]);
+                always @(posedge clk) if (rst_n && egress_witness == tx_id_t'(p)) begin
+                    if (!history) begin
+                        assume (consistent);
+                        // Existing ordered-slot proof associates every
+                        // nonfree slot with a currently bound generation.
+                        assume (!live || !write_here);
+                    end else begin
+                        a_primary_live_slot_keeps_accepted_assignment: assert (consistent);
+                    end
+                end
+            end
+            always @(posedge clk) if (!history && rst_n && egress_witness == tx_id_t'(p)) begin
+                // Accepted publication and ordered FIFO fix the first
+                // written address independently from the reader position.
+                assume (!bind_here || binding.metadata.first_cell == written_address[0]);
+                // Group 68 establishes which bank supplies the next
+                // unread cell. Keep these premises about role and ordinal.
+                if (watched_issue) begin
+                    automatic queue_binding_t owner = `TM20_PRIMARY_TX.reader.active_unread ?
+                        dut.pooled.system.active_owner[p] : dut.pooled.system.next_owner[p];
+                    automatic slot_index_t bank = `TM20_PRIMARY_TX.reader.read_index;
+                    assume (owner.present && owner.desc == witness &&
+                        issue.cell_ref.position == `TM20_PRIMARY_TX.reader.traversal[bank].position &&
+                        issue.cell_ref.position < owner.metadata.cells);
+                    a_primary_issue_names_accepted_assignment: assert (int'(issue.cell_ref.position) < FRAME_CELLS &&
+                        issue.cell_ref.address == written_address[ordinal_index_t'(issue.cell_ref.position)]);
+                    c_primary_issues_nonterminal_assignment: cover (lookup.enable);
+                end
+            end
+            `undef TM20_PRIMARY_TX
+        end
+    end
+
+    if (CHECK_GROUP inside {199, 200} && PROFILE == PRIMARY) begin : g_primary_reader_address_witness
+        wire tx_issue_t issue = dut.pooled.system.issue;
+        wire second_write = ram_write.enable && dut.rx.write_grant.ingress == 0 &&
+            staged_desc[0] == witness && dut.rx.g_ingress[0].lane.staged_head.position == 1;
+        cell_id_t second_address;
+        logic known;
+        always @(posedge clk or negedge rst_n) begin
+            if (!rst_n) begin
+                known <= 0;
+                second_address <= '0;
+            end else if (second_write) begin
+                known <= 1;
+                second_address <= ram_write.address;
+            end
+        end
+        always @(posedge clk) if (history && rst_n && issue.enable &&
+                issue.cell_ref.desc == witness && issue.cell_ref.position == 1) begin
+            a_primary_second_issue_names_accepted_write: assert (known && issue.cell_ref.address == second_address);
+            if (CHECK_GROUP == 200)
+                c_primary_second_issue_preserves_neighbor_write: cover (known && issue.cell_ref.address == second_address);
+        end
+    end

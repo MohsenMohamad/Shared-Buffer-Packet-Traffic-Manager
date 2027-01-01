@@ -32,7 +32,8 @@ module ingress_production_formal #(
     localparam bit VARIABLE_SCHEDULER = CHECK_GROUP inside {10, 11, 15, 17, 23, 24, 36, 37, 38, 39, 40, 42, 43, 44, 46,
                                                           48, 49, 51, 53, 56, 60, 68, 74, 75, 76, 79, 88, 92, 99, 102,
                                                           105, 106, 107, 110, 113, 114, 117, 122, 125, 126, 131, 133,
-                                                          136, 139, 140, 141, 142, 143, 153, 158, 165, 171, 174, 187, 188, 189, 190, 191, 194};
+                                                          136, 139, 140, 141, 142, 143, 153, 158, 165, 171, 174, 187, 188, 189,
+                                                          190, 191, 194, 198};
     localparam int FRAME_CELLS = (MAX_FRAME_BYTES + 63) / 64;
     logic [N_RX-1:0] ingress_ready, capture_push;
     logic [N_RX-1:0][7:0] capture_class;
@@ -92,12 +93,12 @@ module ingress_production_formal #(
             reset_age <= reset_age == 2 ? 2 : reset_age + 2'd1;
         else
             reset_age <= 0;
-        if (CHECK_GROUP inside {187, 190, 195})
+        if (CHECK_GROUP inside {187, 190, 195, 198})
             assume (rst_n);
-        if (CHECK_GROUP inside {190, 195})
+        if (CHECK_GROUP inside {190, 195, 198})
             assume (initialized);
         if (!history) begin
-            if (!(CHECK_GROUP inside {187, 190, 195}))
+            if (!(CHECK_GROUP inside {187, 190, 195, 198}))
                 assume (!rst_n);
         end else begin
             assume (witness == $past(witness));
@@ -109,6 +110,8 @@ module ingress_production_formal #(
                 assume ($stable({queue_witness, egress_witness}));
             if (CHECK_GROUP inside {153, 154, 155})
                 assume ($stable(adjacent_witness));
+            if (CHECK_GROUP == 198)
+                assume ($stable({ingress_witness, egress_witness}));
             if (rst_n && !$past(rst_n))
                 assume (reset_age == 2);
             // The focused prefix witness fixes RUN and the complete policy

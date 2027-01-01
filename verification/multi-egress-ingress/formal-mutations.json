@@ -491,5 +491,15 @@
     "neighbor_group": "primary-first-physical-return-neighbor",
     "trigger": "A legal 65-byte frame in the primary profile retires its first accepted assignment at the wrong address.",
     "neighbor": "A legal 64-byte frame in the primary profile retires its only cell at the address captured at the accepted write."
+  },
+  "primary-tx-walk-changes-looked-up-address": {
+    "group": "primary-second-read-address-witness",
+    "path": "rtl/multi_egress/tm_tx_reader.sv",
+    "before": "traversal[slot].address <= next_link;",
+    "after": "traversal[slot].address <= next_link ^ cell_id_t'(active_owner.metadata.length == 16'd65);",
+    "property": "a_primary_second_issue_names_accepted_write",
+    "neighbor_group": "primary-second-read-address-neighbor",
+    "trigger": "On a legal 65-byte frame, the primary TX reader issues its second cell from a different address than the accepted second write.",
+    "neighbor": "On a legal 72-byte frame, the primary TX reader follows the committed successor and issues the second cell at its accepted write address."
   }
 }

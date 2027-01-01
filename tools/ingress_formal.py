@@ -178,6 +178,9 @@ PROPERTY_GROUP = {
     'primary-old-physical-return': 195,
     'primary-first-physical-return-witness': 196,
     'primary-first-physical-return-neighbor': 197,
+    'primary-consumer-assignments': 198,
+    'primary-second-read-address-witness': 199,
+    'primary-second-read-address-neighbor': 200,
 }
 TOP = 'ingress_production_formal'
 HARNESS = f'formal/multi_egress_ingress/{TOP}.sv'

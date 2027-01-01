@@ -663,6 +663,17 @@ jobs:
             tx_premises
             exit "$result"
           fi
+          primary_consumer_assignments() {
+            for mode in bmc cover; do
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group primary-consumer-assignments --formal $mode --formal-depth 2 --timeout 180" || result=1
+            done
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group primary-second-read-address-witness --formal bmc --formal-depth 32 --formal-mutation primary-tx-walk-changes-looked-up-address --timeout 180" || result=1
+          }
+          if [[ "$INGRESS_FORMAL_FOCUS" == primary-consumer-assignments ]]; then
+            test "$group-$profile" = tx-primary
+            primary_consumer_assignments
+            exit "$result"
+          fi
           stage_position_range() {
             range_options="--candidate-revision $TM20_CANDIDATE --property-group stage-position-range --profile $profile --latency $latency --timeout 180"
             make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$range_options --formal prove --formal-depth 4" || result=1
@@ -1219,6 +1230,9 @@ jobs:
             tx_slot_lifetime
             tx_read_owner_handoff
             tx_premises
+            if [[ "$profile" == primary ]]; then
+              primary_consumer_assignments
+            fi
             resource_lifetime_witnesses
           fi
           if [[ "$group" == cleanup-mark ]]; then
