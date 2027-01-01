@@ -233,7 +233,7 @@ class IngressCollectionTests(unittest.TestCase):
         self.assertIsNotNone(exclusion(dict(point, l='371', o="(cleanup_done==1 && (cleanup_q[10:0] <= 11'h1)==0) => 0"), params))
         self.assertIsNone(exclusion(dict(point, l='371', o="(cleanup_done==1 && (cleanup_q[10:0] <= 11'h1)==1) => 1"), params))
 
-    def test_small_native_stage_rules_keep_other_elaborations_and_adjacent_directions(self):
+    def test_native_stage_rules_keep_other_elaborations_and_adjacent_directions(self):
         params = {'production_revision': '93aa7e8262b7733addc23b9d9189385547d41115',
                   'profile': 'small', 'latency': 2}
         lane = {'f': 'rtl/multi_egress/tm_ingress_lane.sv', 'l': '81', 'n': '19', 't': 'toggle',
@@ -248,6 +248,13 @@ class IngressCollectionTests(unittest.TestCase):
         room = dict(lane, l='17', n='31', o='candidate.stage_room:1->0')
         self.assertIsNotNone(exclusion(room, params))
         self.assertIsNone(exclusion(dict(room, o='candidate.stage_room:0->1'), params))
+        primary = dict(params, profile='primary')
+        lane = dict(lane, page='v_toggle/tm_ingress_lane__P0_M2', h=lane['h'].replace('[1]', '[3]'))
+        self.assertIsNotNone(exclusion(lane, primary))
+        after_write = dict(lane, l='102', n='19', o='closed_after_write[1]:0->1')
+        self.assertIsNone(exclusion(after_write, primary))
+        self.assertIsNotNone(exclusion(dict(after_write, o='closed_after_write[2]:0->1'), primary))
+        self.assertIsNone(exclusion(dict(lane, l='92', n='20', o='status_count_q[3]:0->1'), primary))
 
     def test_frozen_simulation_selection_keeps_replay_and_soak_obligations(self):
         registry = json.loads((ROOT / REGISTRY).read_text())

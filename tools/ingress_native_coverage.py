@@ -211,7 +211,7 @@ def admission_toggle_exclusion(line, observation, ports, max_frame_cells):
     return None
 
 
-def small_stage_exclusion(point, latency):
+def stage_service_exclusion(point, ports, latency):
     if latency not in (1, 2):
         return None
     rx = 'ingress_candidate_top.dut.datapath.rx'
@@ -219,31 +219,35 @@ def small_stage_exclusion(point, latency):
     kind, observation = point['t'], point['o']
     suffix = '_M2' if latency == 2 else ''
     module = file.removeprefix('rtl/multi_egress/').removesuffix('.sv')
-    if point.get('page') != f'v_{kind}/{module}__P1{suffix}':
+    if point.get('page') != f'v_{kind}/{module}__P{int(ports == 2)}{suffix}':
         return None
     site = point.get('l'), point.get('n')
     hierarchy = point.get('h')
-    stage = 'The proved small staged-entry maximum is two, below the four-entry hardware capacity.'
+    stage_maximum = 2 if ports == 2 else 3
+    stage = f'The proved staged-entry maximum is {stage_maximum}, below the four-entry hardware capacity.'
     room = f'{stage} A native initialization rise remains possible, and the derived stage-room bit never falls.'
+    candidate_room = rf'candidate\[[0-{ports - 1}]\]\.stage_room:1->0'
+    free_width, candidate_index = (5, 6) if ports == 2 else (11, 7)
     if file == 'rtl/multi_egress/tm_ingress.sv' and hierarchy == rx:
         if kind == 'expr' and site == ('228', '59') and observation in (
-                "(write_offer==1 && (free_cells != 5'h0)==0) => 0", '(write_offer==1 && write_accept==0) => 0'):
-            return ('Small ownership and staged-credit conservation prove that an old staged offer has '
+                f"(write_offer==1 && (free_cells != {free_width}'h0)==0) => 0", '(write_offer==1 && write_accept==0) => 0'):
+            return ('Physical ownership and staged-credit conservation prove that an old staged offer has '
                     'reserved credit and a physical free address, so the selected write is accepted.')
-        if kind == 'toggle' and site == ('66', '35') and re.fullmatch(r'candidate\[[01]\]\.stage_room:1->0', observation):
+        if kind == 'toggle' and site == ('66', '35') and re.fullmatch(candidate_room, observation):
             return room
     if file == 'rtl/multi_egress/tm_ingress_admission.sv' and hierarchy == f'{rx}.admission':
-        if kind == 'toggle' and site == ('16', '41') and re.fullmatch(r'candidate\[[01]\]\.stage_room:1->0', observation):
+        if kind == 'toggle' and site == ('16', '41') and re.fullmatch(candidate_room, observation):
             return room
         if (kind == 'expr' and site == ('220', '21') and
-                re.fullmatch(r"\(candidate\[\(32'h35 \* 32'sh([01])\)\[6:0\]\+:53\]\[50\]==0 && "
-                             r"candidate\[\(32'h35 \* 32'sh\1\)\[6:0\]\+:53\]\[51\]==0\) => 0", observation)):
+                re.fullmatch(rf"\(candidate\[\(32'h35 \* 32'sh([0-{ports - 1}])\)\[{candidate_index}:0\]\+:53\]\[50\]==0 && "
+                             rf"candidate\[\(32'h35 \* 32'sh\1\)\[{candidate_index}:0\]\+:53\]\[51\]==0\) => 0", observation)):
             return f'{stage} The admission candidate always has stage room.'
-    if file != 'rtl/multi_egress/tm_ingress_lane.sv' or hierarchy not in {f'{rx}.g_ingress[{p}].lane' for p in range(2)}:
+    if file != 'rtl/multi_egress/tm_ingress_lane.sv' or hierarchy not in {f'{rx}.g_ingress[{p}].lane' for p in range(ports)}:
         return None
     disposition = 'The proved small disposition population is at most six, below the eight-entry hardware capacity.'
     if kind == 'expr':
-        if site == ('137', '32') and observation == '((status_count_q < STATUS_DEPTH[3:0])==0 && status_pop==0) => 0':
+        if (ports == 2 and site == ('137', '32') and
+                observation == '((status_count_q < STATUS_DEPTH[3:0])==0 && status_pop==0) => 0'):
             return disposition
         if ((site == ('139', '62') and observation == '((stage_used < STAGE_DEPTH[2:0])==0 && write_take==0) => 0') or
                 (site == ('156', '58') and observation == '(bad_format==0 && (word_q != 3\'h0)==0 && candidate[50]==0) => 0')):
@@ -255,12 +259,14 @@ def small_stage_exclusion(point, latency):
             ('76', '19'): ('closed_q', '[2]', stage),
             ('76', '29'): ('stage_used', '[2]', stage),
             ('81', '19'): ('receiving_closed_q', '[12]', 'The proved service budget leaves at most one closed cell of the receiving generation.'),
-            ('92', '20'): ('status_count_q', '[3]', disposition),
-            ('102', '19'): ('closed_after_write', '[12]', 'The proved small service transition leaves at most one entry after the write take.'),
+            ('102', '19'): ('closed_after_write', '[12]' if ports == 2 else '[2]',
+                            f'The proved service transition leaves at most {ports // 2} closed cells after the write take.'),
             ('102', '39'): ('receiving_after_write', '[12]', 'The proved receiving suffix leaves at most one cell after the write take.'),
             ('103', '19'): ('invalidated_closed', '[12]', 'The proved receiving suffix invalidates at most one closed cell.'),
             ('103', '39'): ('aborted_unwritten', '[12]', 'The proved receiving suffix discards at most one unwritten closed cell.'),
         }
+        if ports == 2:
+            fields['92', '20'] = ('status_count_q', '[3]', disposition)
         field = fields.get(site)
         if field and re.fullmatch(rf'{field[0]}\[{field[1]}\]:(?:0->1|1->0)', observation):
             return field[2]
@@ -275,10 +281,9 @@ def exclusion(point, parameters, reached_rotation_branches=()):
     if capacity is None:
         return None
     ports, max_frame_cells = (2, 3) if capacity == 16 else (4, 24)
-    if ports == 2:
-        stage_reason = small_stage_exclusion(point, parameters.get('latency'))
-        if stage_reason:
-            return stage_reason
+    stage_reason = stage_service_exclusion(point, ports, parameters.get('latency'))
+    if stage_reason:
+        return stage_reason
     line, kind, observation = point.get('l'), point['t'], point['o']
     if (kind == 'toggle' and (point['f'], line, point.get('h')) ==
             ('rtl/multi_egress/tm_ingress.sv', '76', 'ingress_candidate_top.dut.datapath.rx') and

@@ -11405,12 +11405,12 @@
     }
   },
   "native_current": {
-    "primary_unexplained_per_latency": 114,
+    "primary_unexplained_per_latency": 0,
     "small_unexplained_per_latency": 0,
     "expression": {
       "primary": [
         1474,
-        1488
+        1474
       ],
       "small": [
         710,
@@ -11419,9 +11419,9 @@
     },
     "unresolved_by_kind": {
       "primary": {
-        "expression": 14,
-        "rising": 44,
-        "falling": 56
+        "expression": 0,
+        "rising": 0,
+        "falling": 0
       },
       "small": {
         "expression": 0,
@@ -11430,14 +11430,14 @@
       }
     },
     "staging_toggle_directions": {
-      "primary": 100,
+      "primary": 0,
       "small": 0
     },
     "conditional_admission_toggle_directions": {
       "primary": 0,
       "small": 0
     },
-    "unexplained_all_latencies": 228
+    "unexplained_all_latencies": 0
   },
   "native_positive_cleanup_review": {
     "configuration": {
@@ -15475,5 +15475,305 @@
       }
     },
     "scope": "Reset and arbitrary-old-edge preservation for two independent descriptor and ordinal pairs. With old consumer and RX tail references tied to live ordinals, the two assignments keep distinct allocated addresses, late reuse and the exact stored adjacent link."
+  },
+  "primary_live_assignment_extent": {
+    "run": 53214631209,
+    "dv_revision": "a89c5bcda28c5d2880e1092d2d4536984de455c7",
+    "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+    "effective_tree": "b5cef6323ea046486ec3be34cf2097702aeba1c0",
+    "configuration": {
+      "primary-l1": {
+        "artifact": 18431890861,
+        "sha256": "ae15809ef5a139dd6ce395c5a80ceddd13942f6421512ae64da1301efdf99f0e",
+        "executions": {
+          "formal-primary-assignment-extent-reset-bmc-primary-l1": "tm20-1f182e19719e",
+          "formal-primary-assignment-extent-reset-cover-primary-l1": "tm20-6fcb4635a5f9",
+          "formal-primary-assignment-extent-step-bmc-primary-l1": "tm20-be68341e5e33",
+          "formal-primary-live-assignment-interval-prove-primary-l1": "tm20-f3ae6368d403"
+        },
+        "covers": {
+          "g_primary_assignment_interval.g_extent_reset.c_primary_extent_restarts_empty": 3
+        },
+        "expected_mutant_failures": {},
+        "k_induction": [
+          "formal-primary-live-assignment-interval-prove-primary-l1"
+        ]
+      },
+      "primary-l2": {
+        "artifact": 18430713227,
+        "sha256": "9e892b7d73d33f7843c7bb1556f2941b0d2746e737705aa5e78de9b483b0a51c",
+        "executions": {
+          "formal-primary-live-assignment-interval-prove-primary-l2": "tm20-64413018fb20",
+          "formal-primary-assignment-extent-reset-cover-primary-l2": "tm20-81eaec9e20a5",
+          "formal-primary-assignment-extent-step-bmc-primary-l2": "tm20-cd003fa2787a",
+          "formal-primary-assignment-extent-reset-bmc-primary-l2": "tm20-e68d5a293270"
+        },
+        "covers": {
+          "g_primary_assignment_interval.g_extent_reset.c_primary_extent_restarts_empty": 3
+        },
+        "expected_mutant_failures": {},
+        "k_induction": [
+          "formal-primary-live-assignment-interval-prove-primary-l2"
+        ]
+      }
+    },
+    "scope": "Reset and arbitrary-old-edge preservation connect the extent of accepted writes to RX, finalization, published/bound TX and cleanup roles. The bounded terminal checks discharge the disappearing last ordinal for ordinary or cleanup completion. Unbounded induction on the normalized accepted-event interval proves old-liveness of an arbitrary descriptor ordinal."
+  },
+  "primary_stage_residues": {
+    "run": 53214967701,
+    "dv_revision": "b89ddc8801084a5a2a61468a5642a1bf81dbaa3c",
+    "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+    "effective_tree": "e775e3165c90836e3c8cb93ce1923935aa6c76fe",
+    "configuration": {
+      "primary-l1": {
+        "artifact": 18432121188,
+        "sha256": "d100f05e7facc080f4926a3d061a5dc80da4a8952970e981f530964131d909ca",
+        "executions": {
+          "formal-primary-stage-residue-bound-prove-primary-l1": "tm20-f880560ea6ae"
+        },
+        "covers": {},
+        "expected_mutant_failures": {},
+        "k_induction": [
+          "formal-primary-stage-residue-bound-prove-primary-l1"
+        ]
+      },
+      "primary-l2": {
+        "artifact": 18431862428,
+        "sha256": "2e3bb6889902fd1392721a05487f46c2eac48972f51e17e8998e94272dcc9b27",
+        "executions": {
+          "formal-primary-stage-residue-bound-prove-primary-l2": "tm20-b1af7f0c692f"
+        },
+        "covers": {},
+        "expected_mutant_failures": {},
+        "k_induction": [
+          "formal-primary-stage-residue-bound-prove-primary-l2"
+        ]
+      }
+    },
+    "scope": "Unbounded primary four-lane stage residue proof. The established accepted service and two-closed bound permit at most three total staged entries, at most two after take, and one receiving suffix entry or removal."
+  },
+  "native_primary_physical_acceptance_and_staging": {
+    "primary-l1": {
+      "archived_source_artifacts": [
+        18050860416,
+        18158812039
+      ],
+      "archived_source_sha256": [
+        "449dc768d53e1f412b25c182e0a827b75f624e617a8707fabcb5e7c2a9ec737f",
+        "3c677491680c1a26cfd49428305417218693d784ca76fe522348b0b7ce5bdbf0"
+      ],
+      "raw_population": 49507,
+      "original_hit_changes": 0,
+      "exclusion_counts": {
+        "expr": 14,
+        "1->0": 56,
+        "0->1": 44
+      },
+      "selection_sha256": "ead7ac1043730b4d5bc9c5f6e6338e6313e2646eda22a7777871796ea8b8bd63",
+      "adjacent_toggle_identities": 56,
+      "adjacent_toggle_hits": 56,
+      "adjacent_stage_room_rises": 12,
+      "stage_room_rising_hits": 12,
+      "adjusted": {
+        "expr": [
+          1474,
+          1474
+        ],
+        "0->1": [
+          21605,
+          21605
+        ],
+        "1->0": [
+          21568,
+          21568
+        ],
+        "line": [
+          114,
+          114
+        ],
+        "branch": [
+          395,
+          395
+        ]
+      }
+    },
+    "primary-l2": {
+      "archived_source_artifacts": [
+        18049422393,
+        18158682668
+      ],
+      "archived_source_sha256": [
+        "8c8213802ad94327df8b733bfda2e8af51127e98111c4ac377d42396b40cd7c9",
+        "9f7481f1778c28e65e8c600257773db552af97858d5c37cea1614c3c2fe30f53"
+      ],
+      "raw_population": 49507,
+      "original_hit_changes": 0,
+      "exclusion_counts": {
+        "expr": 14,
+        "1->0": 56,
+        "0->1": 44
+      },
+      "selection_sha256": "0c23938dcdb6d949324377ce7b5e9336130b2426cbcab152e4efea0551342a8d",
+      "adjacent_toggle_identities": 56,
+      "adjacent_toggle_hits": 56,
+      "adjacent_stage_room_rises": 12,
+      "stage_room_rising_hits": 12,
+      "adjusted": {
+        "expr": [
+          1474,
+          1474
+        ],
+        "0->1": [
+          21605,
+          21605
+        ],
+        "1->0": [
+          21568,
+          21568
+        ],
+        "line": [
+          114,
+          114
+        ],
+        "branch": [
+          395,
+          395
+        ]
+      }
+    }
+  },
+  "native_final_independent_legal_union": {
+    "primary-l1": {
+      "raw_population": 49507,
+      "all_raw_observed": 45199,
+      "checked_baseline_cases": 145,
+      "unexplained": 0,
+      "adjust_counts": {
+        "0->1": 21605,
+        "1->0": 21568,
+        "expr": 1474,
+        "branch": 395,
+        "line": 114
+      },
+      "source_artifacts": [
+        18050860416,
+        18158812039
+      ],
+      "source_case_inventory": [
+        [
+          51048635302,
+          52144348670,
+          52143822248,
+          52144502614,
+          52294234245
+        ],
+        [
+          "store-primary-l1-native_status_lanes-17",
+          "store-primary-l1-native_minimum_levels-17"
+        ]
+      ],
+      "observed_identity_sha256": "f4bdd41d0aea55b6454f57a74efc04f79d0ccf83b0b97a34292f52eef21cfdb9",
+      "excluded_identity_sha256": "2b7566377e556e5132326941d48ebefa20a05ee08f42a3d5836222c8abe3ed10"
+    },
+    "primary-l2": {
+      "raw_population": 49507,
+      "all_raw_observed": 45199,
+      "checked_baseline_cases": 145,
+      "unexplained": 0,
+      "adjust_counts": {
+        "expr": 1474,
+        "0->1": 21605,
+        "1->0": 21568,
+        "line": 114,
+        "branch": 395
+      },
+      "source_artifacts": [
+        18049422393,
+        18158682668
+      ],
+      "source_case_inventory": [
+        [
+          51048635302,
+          52144348670,
+          52143822248,
+          52144502614,
+          52294234245
+        ],
+        [
+          "store-primary-l2-native_status_lanes-17",
+          "store-primary-l2-native_minimum_levels-17"
+        ]
+      ],
+      "observed_identity_sha256": "bfb29e73850491746a2bcbe9664a906c42f1b39bf7dfd88588d440dd8b7e6061",
+      "excluded_identity_sha256": "d452f56018ed61440f6bb059da33612b84292c76942a90f9533cd5b457e9747f"
+    },
+    "small-l1": {
+      "raw_population": 23769,
+      "all_raw_observed": 22434,
+      "checked_baseline_cases": 140,
+      "unexplained": 0,
+      "adjust_counts": {
+        "0->1": 10689,
+        "1->0": 10673,
+        "branch": 243,
+        "expr": 710,
+        "line": 76
+      },
+      "source_artifacts": [
+        18049588556,
+        18118215720,
+        18157048896
+      ],
+      "source_case_inventory": [
+        [
+          51048635302,
+          52144348670,
+          52143018499,
+          52144502614
+        ],
+        [
+          "store-small-l1-native_reserved_boundary-17"
+        ],
+        [
+          "store-small-l1-native_status_lanes-17"
+        ]
+      ],
+      "observed_identity_sha256": "b8c83cbb28536acc489950de5519a554413e306a228531e9a5884bba204fac35",
+      "excluded_identity_sha256": "e5af0ff5dae566280789c0591d7d45d2eb79f11f273c24f6235c39f1f7e00d20"
+    },
+    "small-l2": {
+      "raw_population": 23769,
+      "all_raw_observed": 22434,
+      "checked_baseline_cases": 140,
+      "unexplained": 0,
+      "adjust_counts": {
+        "1->0": 10673,
+        "0->1": 10689,
+        "expr": 710,
+        "line": 76,
+        "branch": 243
+      },
+      "source_artifacts": [
+        18049617177,
+        18116827897,
+        18159190508
+      ],
+      "source_case_inventory": [
+        [
+          51048635302,
+          52144348670,
+          52143018499,
+          52144502614
+        ],
+        [
+          "store-small-l2-native_reserved_boundary-17"
+        ],
+        [
+          "store-small-l2-native_status_lanes-17"
+        ]
+      ],
+      "observed_identity_sha256": "aa9381c15098645dfa793ea48b2795e998177f08c0955163a5863ce72916e3a1",
+      "excluded_identity_sha256": "3c72f55dadab18fe02e590b208f099f783128e79c8274fb4ec6ce6ddfa77b272"
+    }
   }
 }
