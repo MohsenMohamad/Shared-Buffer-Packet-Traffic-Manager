@@ -175,6 +175,9 @@ PROPERTY_GROUP = {
     'small-physical-return-address-witness': 192,
     'small-physical-return-address-neighbor': 193,
     'small-receiving-suffix-bound': 194,
+    'primary-old-physical-return': 195,
+    'primary-first-physical-return-witness': 196,
+    'primary-first-physical-return-neighbor': 197,
 }
 TOP = 'ingress_production_formal'
 HARNESS = f'formal/multi_egress_ingress/{TOP}.sv'

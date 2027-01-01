@@ -398,3 +398,109 @@
         end
     end
     `undef TM20_PHYSICAL_INVARIANT
+
+    if (CHECK_GROUP == 195 && PROFILE == PRIMARY) begin : g_primary_physical_return
+        import tm_memory_tx_pkg::*;
+        // Instantiate the old assignment relation for independent
+        // descriptor, physical address, and ordinal witnesses.
+        logic [N_RX-1:0] cleanup_owner, cleanup_takes_cell;
+        logic [N_TX-1:0] tx_owner;
+        logic [N_TX:0] returns;
+
+        for (genvar p = 0; p < N_RX; p++) begin : g_ingress
+            `define TM20_RETURN_LANE dut.rx.g_ingress[p].lane
+            assign cleanup_owner[p] = pending[p] && `TM20_RETURN_LANE.cleanup_q.owner.desc == witness;
+            assign cleanup_takes_cell[p] = cleanup_owner[p] && `TM20_RETURN_LANE.cleanup_take &&
+                cleanup_remaining[p] != 0;
+            always @(posedge clk) if (!history && rst_n && cleanup_owner[p] && cleanup_remaining[p] != 0) begin
+                // Instantiate the joint old relation at the cleanup frontier.
+                assume (assignment_ordinal < assignment_extent && int'(assignment_extent) <= FRAME_CELLS);
+                assume (cleanup_head[p] == link_witness);
+            end
+            `undef TM20_RETURN_LANE
+        end
+        for (genvar p = 0; p <= N_TX; p++) begin : g_port
+            assign returns[p] = dut.pooled.pools.cell_present[p] && dut.pooled.pools.return_desc[p] == witness;
+        end
+        for (genvar p = 0; p < N_TX; p++) begin : g_egress
+            `define TM20_RETURN_TX dut.pooled.system.controller.g_tx[p]
+            wire queue_binding_t active_owner = dut.pooled.system.active_owner[p];
+            wire tx_cell_t head = `TM20_RETURN_TX.head_cell;
+            assign tx_owner[p] = active_owner.present && active_owner.desc == witness;
+            always @(posedge clk) if (!history && rst_n) begin
+                // Group 68 gives the old one-hot FIFO selection. Group
+                // 165 supplies the accepted retirement ordinal separately
+                // from the physical address being checked here.
+                if (returns[p]) begin
+                    assume ($onehot(`TM20_RETURN_TX.slots.consume));
+                    assume (tx_owner[p] && head.position == assignment_ordinal &&
+                        assignment_ordinal < assignment_extent && int'(assignment_extent) <= FRAME_CELLS);
+                end
+                for (int slot = 0; slot < DATA_SLOTS; slot++) begin
+                    automatic tx_cell_t reference = `TM20_RETURN_TX.slots.cell_ref[slot];
+                    if (returns[p] && `TM20_RETURN_TX.slots.consume[slot])
+                        assume (`TM20_RETURN_TX.slots.state[slot] == BUFFERED &&
+                            reference.desc == witness && reference.position == assignment_ordinal &&
+                            reference.address == link_witness);
+                end
+                if (returns[p]) begin
+                    a_primary_tx_returns_the_accepted_assignment: assert (
+                        dut.pooled.pools.return_cell[p] == link_witness);
+                    c_old_tx_interior_return: cover (assignment_ordinal + 1'b1 < assignment_extent);
+                    c_old_tx_terminal_return: cover (assignment_ordinal + 1'b1 == assignment_extent);
+                end
+            end
+            `undef TM20_RETURN_TX
+        end
+
+        always @(posedge clk) if (!history && rst_n) begin
+            // The composed descriptor partition makes these old consumer
+            // roles exclusive. Group 17 identifies the selected cleanup.
+            assume ($onehot0({cleanup_owner, tx_owner}));
+            a_primary_cleanup_event_reaches_pool: assert (returns[N_TX] == (|cleanup_takes_cell));
+            if (returns[N_TX])
+                a_primary_cleanup_returns_the_accepted_assignment: assert (
+                    dut.pooled.pools.return_cell[N_TX] == link_witness);
+            c_old_cleanup_return: cover (returns[N_TX]);
+            a_primary_descriptor_retires_at_most_once_on_one_edge: assert ($onehot0(returns));
+        end
+    end
+
+    if (CHECK_GROUP inside {196, 197} && PROFILE == PRIMARY) begin : g_primary_first_return_witness
+        localparam int FRAME_BYTES = CHECK_GROUP == 196 ? 65 : 64;
+        cell_id_t first_address;
+        logic known;
+        logic [N_RX-1:0] accepted_first;
+        for (genvar p = 0; p < N_RX; p++) begin : g_ingress
+            assign accepted_first[p] = ram_write.enable && dut.rx.write_grant.ingress == rx_id_t'(p) &&
+                staged_desc[p] == witness && dut.rx.g_ingress[p].lane.staged_head.position == 0;
+        end
+        logic [N_TX:0] descriptor_returns;
+        for (genvar p = 0; p <= N_TX; p++) begin : g_pool_return
+            assign descriptor_returns[p] = dut.pooled.pools.desc_present[p] &&
+                dut.pooled.pools.return_desc[p] == witness;
+        end
+        always @(posedge clk or negedge rst_n) begin
+            if (!rst_n) begin
+                known <= 0;
+                first_address <= '0;
+            end else if (|descriptor_returns) begin
+                known <= 0;
+            end else if (|accepted_first) begin
+                known <= 1;
+                first_address <= ram_write.address;
+            end
+        end
+        for (genvar p = 0; p < N_TX; p++) begin : g_egress
+            wire queue_binding_t frame = dut.pooled.system.active_owner[p];
+            wire tx_cell_t head = dut.pooled.system.controller.g_tx[p].head_cell;
+            wire first_return = known && frame.present && frame.desc == witness &&
+                frame.metadata.length == FRAME_BYTES && head.position == 0 && dut.pooled.pools.cell_present[p];
+            always @(posedge clk) if (history && rst_n && first_return) begin
+                a_primary_first_return_matches_accepted_write: assert (dut.pooled.pools.return_cell[p] == first_address);
+                if (CHECK_GROUP == 197 && p == 0)
+                    c_primary_neighbor_returns_its_single_live_assignment: cover (
+                        dut.pooled.tx_final[p] && dut.pooled.pools.return_cell[p] == first_address);
+            end
+        end
+    end

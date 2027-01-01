@@ -907,6 +907,17 @@ jobs:
             small_physical_ownership
             exit "$result"
           fi
+          primary_physical_return() {
+            for mode in bmc cover; do
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group primary-old-physical-return --formal $mode --formal-depth 2 --timeout 180" || result=1
+            done
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group primary-first-physical-return-witness --formal bmc --formal-depth 36 --formal-mutation primary-tx-retirement-changes-interior-address --timeout 180" || result=1
+          }
+          if [[ "$INGRESS_FORMAL_FOCUS" == primary-physical-return ]]; then
+            test "$group-$profile" = allocate-primary
+            primary_physical_return
+            exit "$result"
+          fi
           descriptor_population_primary() {
             local population_options="$options --property-group descriptor-population-partition --timeout 180"
             make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$population_options --formal prove --formal-depth 5" || result=1
@@ -1158,6 +1169,7 @@ jobs:
             make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="--candidate-revision $TM20_CANDIDATE --property-group pool-selection --profile $profile --latency $latency --formal prove --formal-depth 4 --timeout 600" || result=1
             if [[ "$profile" == primary ]]; then
               descriptor_population_primary
+              primary_physical_return
             else
               small_physical_ownership
               population_options="--candidate-revision $TM20_CANDIDATE --property-group descriptor-pool-population --profile $profile --latency $latency --timeout 600"

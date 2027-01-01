@@ -481,5 +481,15 @@
     "neighbor_group": "small-physical-return-address-neighbor",
     "trigger": "The first accepted cell of a 65-byte frame retires. The actual pool return names an address other than the accepted assignment at ordinal zero.",
     "neighbor": "A 64-byte frame finishes at its first physical cell and returns the accepted address."
+  },
+  "primary-tx-retirement-changes-interior-address": {
+    "group": "primary-first-physical-return-witness",
+    "path": "rtl/multi_egress/tm_resource_pools.sv",
+    "before": "assign return_cell[lane] = tx_cell[lane];",
+    "after": "assign return_cell[lane] = tx_final[lane] ? tx_cell[lane] : tx_cell[lane] ^ cell_id_t'(1);",
+    "property": "a_primary_first_return_matches_accepted_write",
+    "neighbor_group": "primary-first-physical-return-neighbor",
+    "trigger": "A legal 65-byte frame in the primary profile retires its first accepted assignment at the wrong address.",
+    "neighbor": "A legal 64-byte frame in the primary profile retires its only cell at the address captured at the accepted write."
   }
 }

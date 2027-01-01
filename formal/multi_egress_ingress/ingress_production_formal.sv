@@ -21,6 +21,7 @@ module ingress_production_formal #(
     input logic [N_TX-1:0][2:0][20:0] alternate_frame_fields,
     input desc_id_t witness,
     input cell_id_t link_witness, adjacent_witness,
+    input cell_count_t assignment_ordinal, assignment_extent,
     input rx_id_t ingress_witness,
     input qid_t queue_witness,
     input tx_id_t egress_witness,
@@ -91,12 +92,12 @@ module ingress_production_formal #(
             reset_age <= reset_age == 2 ? 2 : reset_age + 2'd1;
         else
             reset_age <= 0;
-        if (CHECK_GROUP inside {187, 190})
+        if (CHECK_GROUP inside {187, 190, 195})
             assume (rst_n);
-        if (CHECK_GROUP == 190)
+        if (CHECK_GROUP inside {190, 195})
             assume (initialized);
         if (!history) begin
-            if (!(CHECK_GROUP inside {187, 190}))
+            if (!(CHECK_GROUP inside {187, 190, 195}))
                 assume (!rst_n);
         end else begin
             assume (witness == $past(witness));
