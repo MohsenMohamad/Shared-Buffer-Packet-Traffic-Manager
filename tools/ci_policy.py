@@ -71,7 +71,8 @@ INGRESS_FORMAL_FOCUS = {'tx-configured': 'tx', 'tx-witness': 'tx', 'physical-mar
                        'primary-descriptor-ownership': 'descriptor', 'small-physical-ownership': 'allocate',
                        'primary-frame-frontiers': 'descriptor', 'small-stage-residues': 'control',
                        'primary-physical-return': 'allocate', 'primary-consumer-assignments': 'tx',
-                       'primary-paired-assignments': 'allocate', 'primary-assignment-extent': 'allocate'}
+                       'primary-paired-assignments': 'allocate', 'primary-assignment-extent': 'allocate',
+                       'primary-stage-residues': 'control'}
 
 
 def pr_revisions(event, root):
@@ -242,6 +243,7 @@ def plan(name, event, paths, revisions, root):
                         'primary-consumer-assignments': ('primary',),
                         'primary-paired-assignments': ('primary',),
                         'primary-assignment-extent': ('primary',),
+                        'primary-stage-residues': ('primary',),
                         'physical-empty-mark-witness': ('primary',), 'small-status-pressure': ('small',),
                         'small-final-stage-service': ('small',), 'small-status-bound': ('small',),
                         'small-stage-residues': ('small',)}.get(

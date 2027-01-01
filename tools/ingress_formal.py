@@ -186,6 +186,7 @@ PROPERTY_GROUP = {
     'primary-live-assignment-interval': 203,
     'primary-assignment-extent-step': 204,
     'primary-assignment-extent-reset': 205,
+    'primary-stage-residue-bound': 206,
 }
 TOP = 'ingress_production_formal'
 HARNESS = f'formal/multi_egress_ingress/{TOP}.sv'

@@ -1334,3 +1334,59 @@
             `undef TM20_SUFFIX_LANE
         end
     end
+
+    if (CHECK_GROUP == 206 && PROFILE == PRIMARY) begin : g_primary_stage_residues
+        logic [N_RX-1:0] completed_heads;
+        wire offered = dut.rx.write_grant.present;
+        wire rx_id_t cursor = dut.rx.write_cursor_q;
+        wire rx_id_t grant_lane = dut.rx.write_grant.ingress;
+        wire rx_id_t grant_rank = grant_lane - cursor;
+        always @(posedge clk) if (history && rst_n) begin
+            // Exact production offer rotation (24) and accepted write from
+            // the old free population and reserved-credit proofs (114).
+            assume (offered == (active && (|completed_heads)));
+            assume (!offered || dut.write_accept);
+            if ($past(rst_n))
+                assume (cursor == ($past(offered) ? $past(grant_lane) + rx_id_t'(1) : $past(cursor)));
+        end
+        for (genvar p = 0; p < N_RX; p++) begin : g_lane
+            `define TM20_PRIMARY_STAGE dut.rx.g_ingress[p].lane
+            wire [2:0] closed = `TM20_PRIMARY_STAGE.closed_q;
+            wire [2:0] receiving_closed = `TM20_PRIMARY_STAGE.receiving_closed_q;
+            wire [2:0] word = `TM20_PRIMARY_STAGE.word_q;
+            wire takes = `TM20_PRIMARY_STAGE.write_take;
+            wire receiving = `TM20_PRIMARY_STAGE.receiving_live;
+            wire nonterminal_close = `TM20_PRIMARY_STAGE.assembly_close && !`TM20_PRIMARY_STAGE.head.beat.last;
+            wire rx_id_t distance = rx_id_t'(p) - cursor;
+            wire [31:0] drain_budget = N_RX * (int'(closed) - 1) + int'(distance) + 1;
+            assign completed_heads[p] = closed != 0;
+            always @(posedge clk) if (history && rst_n) begin
+                // Conditional service induction bounds all closed entries
+                // by two. The actual lane supplies ring/suffix and framing
+                // geometry (9/10/23) and exact round-robin selection (24).
+                assume (closed <= 2);
+                assume (takes == (offered && grant_lane == rx_id_t'(p)));
+                assume (!takes || closed != 0);
+                assume (!offered || closed == 0 || grant_rank <= distance);
+                assume (receiving_closed <= closed && (receiving || receiving_closed == 0));
+                assume (`TM20_PRIMARY_STAGE.same_receive_write ==
+                    (takes && receiving && receiving_closed != 0 && receiving_closed == closed));
+                assume (!receiving || int'(closed) - int'(takes) >= int'(`TM20_PRIMARY_STAGE.aborted_unwritten));
+                assume (!nonterminal_close || word == 7);
+                a_primary_closed_work_keeps_running: assert (closed == 0 || active);
+                // Each waiting edge decreases the cyclic service budget by
+                // at least one. A nonterminal closure is eight words apart
+                // and arrives after the previous completed entries drain.
+                a_primary_word_and_pending_service_fit_eight_edges: assert (
+                    closed == 0 || int'(word) + int'(drain_budget) <= 8);
+                a_primary_nonterminal_closure_drains_older_entries: assert (!nonterminal_close || closed == 0 ||
+                    (closed == 1 && takes));
+                a_primary_stage_use_leaves_room: assert (`TM20_PRIMARY_STAGE.stage_used <= 3);
+                a_primary_closed_after_write_fits_two: assert (`TM20_PRIMARY_STAGE.closed_after_write <= 2);
+                a_primary_receiving_suffix_fits_one: assert (receiving_closed <= 1 &&
+                    `TM20_PRIMARY_STAGE.receiving_after_write <= 1 &&
+                    `TM20_PRIMARY_STAGE.invalidated_closed <= 1 && `TM20_PRIMARY_STAGE.aborted_unwritten <= 1);
+            end
+            `undef TM20_PRIMARY_STAGE
+        end
+    end

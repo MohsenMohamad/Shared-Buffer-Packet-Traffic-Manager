@@ -35,7 +35,7 @@ module ingress_production_formal #(
                                                           48, 49, 51, 53, 56, 60, 68, 74, 75, 76, 79, 88, 92, 99, 102,
                                                           105, 106, 107, 110, 113, 114, 117, 122, 125, 126, 131, 133,
                                                           136, 139, 140, 141, 142, 143, 153, 158, 165, 171, 174, 187, 188, 189,
-                                                          190, 191, 194, 198, 201};
+                                                          190, 191, 194, 198, 201, 206};
     localparam int FRAME_CELLS = (MAX_FRAME_BYTES + 63) / 64;
     logic [N_RX-1:0] ingress_ready, capture_push;
     logic [N_RX-1:0][7:0] capture_class;
