@@ -31,6 +31,7 @@ module ingress_stage_service_bound #(
             c_two_closed: cover (closed == 2);
             if (LANES == 2) begin
                 a_small_total_bound: assert (4'(closed) + 4'(partial) <= 2);
+                a_small_after_write_at_most_one: assert (after_take <= 1);
                 c_small_partial_and_closed: cover (closed == 1 && partial);
             end else begin
                 c_primary_partial_and_two_closed: cover (closed == 2 && partial);

@@ -1283,3 +1283,54 @@
             end
         end
     end
+
+    if (CHECK_GROUP == 194 && PROFILE == SMALL) begin : g_receiving_suffix_service
+        wire offered = dut.rx.write_grant.present;
+        wire rx_id_t cursor = dut.rx.write_cursor_q;
+        for (genvar p = 0; p < N_RX; p++) begin : g_lane
+            `define TM20_SUFFIX_LANE dut.rx.g_ingress[p].lane
+            wire selected = offered && dut.rx.write_grant.ingress == rx_id_t'(p);
+            wire priority_here = cursor == rx_id_t'(p);
+            wire [2:0] closed = `TM20_SUFFIX_LANE.closed_q;
+            wire [2:0] receiving_closed = `TM20_SUFFIX_LANE.receiving_closed_q;
+            wire [2:0] word = `TM20_SUFFIX_LANE.word_q;
+            wire receiving = `TM20_SUFFIX_LANE.receiving_live;
+            wire takes = `TM20_SUFFIX_LANE.write_take;
+            wire same_receiver = `TM20_SUFFIX_LANE.same_receive_write;
+            wire closes = `TM20_SUFFIX_LANE.assembly_close;
+            wire final_beat = `TM20_SUFFIX_LANE.head.beat.last;
+            wire nonterminal_close = closes && !final_beat;
+            wire [31:0] budget = 2 * (int'(closed) - int'(receiving_closed) + 1) - int'(priority_here);
+            always @(posedge clk) if (history && rst_n) begin
+                // Old stage geometry (9/10), accepted round-robin service
+                // (24 and small physical ownership), and old frame framing (23).
+                assume (int'(`TM20_SUFFIX_LANE.stage_used) <= 2);
+                assume (receiving_closed <= closed && (receiving || receiving_closed == 0));
+                assume (!takes || closed != 0);
+                assume (same_receiver == (takes && receiving && receiving_closed != 0 &&
+                    receiving_closed == closed));
+                assume (!receiving || int'(closed) - int'(takes) >= int'(`TM20_SUFFIX_LANE.aborted_unwritten));
+                assume (offered == (active && (dut.rx.g_ingress[0].lane.closed_q != 0 ||
+                    dut.rx.g_ingress[1].lane.closed_q != 0)));
+                assume (!offered || dut.write_accept);
+                assume (takes == selected);
+                assume (!active || closed == 0 || !priority_here || selected);
+                if ($past(rst_n))
+                    assume (cursor == ($past(offered) ? $past(dut.rx.write_grant.ingress) + rx_id_t'(1) :
+                        $past(cursor)));
+                assume (!nonterminal_close || word == 7);
+                // A newly closed nonterminal cell has at most two writes
+                // ahead including its own. Priority saves one edge. With
+                // an older suffix entry still present the remaining service
+                // budget and current assembly word share that finite window.
+                a_pending_stage_keeps_the_running_epoch: assert (closed == 0 || active);
+                a_receiving_has_at_most_one_closed_cell: assert (receiving_closed <= 1);
+                a_pending_receive_cell_drains_before_next_closure: assert (
+                    receiving_closed == 0 || int'(word) + int'(budget) <= 4);
+                a_receive_suffix_removal_counts_fit_one_cell: assert (
+                    `TM20_SUFFIX_LANE.receiving_after_write <= 1 &&
+                    `TM20_SUFFIX_LANE.invalidated_closed <= 1 && `TM20_SUFFIX_LANE.aborted_unwritten <= 1);
+            end
+            `undef TM20_SUFFIX_LANE
+        end
+    end

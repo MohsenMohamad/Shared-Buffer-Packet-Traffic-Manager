@@ -174,6 +174,7 @@ PROPERTY_GROUP = {
     'small-physical-ownership-reset': 191,
     'small-physical-return-address-witness': 192,
     'small-physical-return-address-neighbor': 193,
+    'small-receiving-suffix-bound': 194,
 }
 TOP = 'ingress_production_formal'
 HARNESS = f'formal/multi_egress_ingress/{TOP}.sv'

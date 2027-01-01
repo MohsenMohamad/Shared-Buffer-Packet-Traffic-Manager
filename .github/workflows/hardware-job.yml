@@ -690,6 +690,15 @@ jobs:
             stage_service
             exit "$result"
           fi
+          small_receiving_suffix_bound() {
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group small-receiving-suffix-bound --formal prove --formal-depth 5 --timeout 180" || result=1
+          }
+          if [[ "$INGRESS_FORMAL_FOCUS" == small-stage-residues ]]; then
+            test "$group-$profile" = control-small
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group stage-service-bound --formal prove --formal-depth 5 --timeout 180" || result=1
+            small_receiving_suffix_bound
+            exit "$result"
+          fi
           reserved_projection() {
             make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group credit-event-projection --formal prove --formal-depth 5 --timeout 180" || result=1
             make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group credit-event-witness --formal bmc --formal-depth 20 --formal-mutation wrong-routed-demand --timeout 180" || result=1
@@ -1136,6 +1145,7 @@ jobs:
             if [[ "$profile" == small ]]; then
               small_final_stage_service
               small_status_bound
+              small_receiving_suffix_bound
             fi
           fi
           if [[ "$group" == cleanup ]]; then
