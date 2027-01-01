@@ -103,7 +103,7 @@
         end
     end
 
-    if (CHECK_GROUP == 165 && PROFILE == SMALL) begin : g_return_ordinal
+    if (CHECK_GROUP == 165) begin : g_return_ordinal
         localparam int BEATS_PER_CELL = CELL_W / DATA_W;
         logic [N_TX:0] returns, completes;
         logic [N_RX-1:0] grants, cleanup_live;
@@ -150,7 +150,7 @@
             always @(posedge clk) if (history && rst_n) begin
                 // Installed cleanup identity and nonterminal retention (17).
                 assume (!(mark[p] && pending[p]));
-                // The small descriptor partition and group 102 give a live
+                // The composed descriptor partition and group 102 give a live
                 // RX owner before the mark or an allocation on that edge.
                 if (installs) begin
                     assume ((|grants) || !dut.pooled.pools.descriptors.free_bits[witness]);
@@ -181,11 +181,11 @@
             assign binds_tx[p] = new_binding;
             always @(posedge clk) if (history && rst_n) begin
                 // Groups 49 and 68 supply old roles and beat progress. The
-                // small queue proof carries legal publication shape to binding.
+                // queue proof carries legal publication shape to binding.
                 assume (!frame.present || (legal_published_shape(int'(frame.metadata.length), frame.metadata.cells) &&
                     remaining > 0 && remaining <= packet_beats));
                 // Use the proven ordered active/successor handoff from group
-                // 49 and small descriptor group 105 at each sampled edge.
+                // 49 and composed descriptor ownership at each sampled edge.
                 assume (!binds.present || !successor.present);
                 if ($past(rst_n)) begin
                     assume (owner_here == $past(terminal ? successor_here || new_binding :
@@ -213,11 +213,11 @@
             end
         end
         always @(posedge clk) if (history && rst_n) begin
-            // Joint small descriptor ownership supplies phase exclusivity.
+            // Composed descriptor ownership supplies phase exclusivity.
             assume ($onehot0({cleanup_live, active_tx, waiting_tx}));
             assume ($onehot0(binds_tx));
             // A dispatch transfers an old queued descriptor, so the watched
-            // ID is not retiring, in a TX frame, or free on that edge (105).
+            // ID is not retiring, in a TX frame, or free on that edge.
             if (|binds_tx)
                 assume (!dut.pooled.pools.descriptors.free_bits[witness] &&
                     !(|{cleanup_live, active_tx, waiting_tx, returns, completes}));
@@ -230,7 +230,7 @@
         end
     end
 
-    if (CHECK_GROUP inside {165, 169, 170} && PROFILE == SMALL) begin : g_physical_return_boundary
+    if (CHECK_GROUP inside {165, 169, 170}) begin : g_physical_return_boundary
         localparam int BEATS_PER_CELL = CELL_W / DATA_W;
         for (genvar p = 0; p < N_TX; p++) begin : g_lane
             wire queue_binding_t owner = dut.pooled.system.active_owner[p];
@@ -354,7 +354,7 @@
         end
     end
 
-    if (CHECK_GROUP inside {174, 177, 178, 179} && PROFILE == SMALL) begin : g_published_frame_lifetime
+    if (CHECK_GROUP inside {174, 177, 178, 179}) begin : g_published_frame_lifetime
         `define TM20_LIFETIME_QUEUE dut.pooled.system.scheduler.queues
         wire queue_head_t head = `TM20_LIFETIME_QUEUE.head[queue_witness];
         wire publishes = publication.present && publication.desc == witness;
@@ -402,7 +402,7 @@
 
             if (CHECK_GROUP == 174) begin : g_proof
                 always @(posedge clk) if (history && rst_n) begin
-                    // Small FP-QUEUE/FP-ORDER under group 105's old partition
+                    // FP-QUEUE/FP-ORDER under the composed old partition
                     // and fresh publication gives the live old head and its
                     // metadata. Use it as the input of the binding transport.
                     if (pops_here)
@@ -454,7 +454,7 @@
                 assume (!physical_head || (queued && queue_witness == published_generation.qid &&
                     head.metadata == published_generation.metadata));
                 // Ownership is a descriptor-phase premise, independent of the
-                // data fields checked here (small FP-DESC group 105).
+                // data fields checked here (composed FP-DESC).
                 assume ($onehot0({queued, active_here, waiting_here}));
                 assume (!publishes || !(|{queued, active_here, waiting_here}));
                 assume (!(|{queued, active_here, waiting_here}) || !dut.pooled.pools.descriptors.free_bits[witness]);
@@ -468,7 +468,7 @@
         `undef TM20_LIFETIME_QUEUE
     end
 
-    if (CHECK_GROUP == 179 && PROFILE == SMALL) begin : g_prefetched_successor_fixture
+    if (CHECK_GROUP == 179) begin : g_prefetched_successor_fixture
         logic [1:0] startup = 0;
         logic [4:0] beats_sent;
         ingress_t source;

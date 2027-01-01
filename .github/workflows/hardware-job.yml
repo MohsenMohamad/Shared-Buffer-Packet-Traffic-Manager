@@ -974,6 +974,12 @@ jobs:
             published_frame_lifetime
             exit "$result"
           fi
+          if [[ "$INGRESS_FORMAL_FOCUS" == primary-frame-frontiers ]]; then
+            test "$group-$profile" = descriptor-primary
+            descriptor_retirement_ordinal
+            published_frame_lifetime
+            exit "$result"
+          fi
           primary_queue_order() {
             for property_group in primary-queue-order-step primary-queue-order-reset; do
               make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group $property_group --formal bmc --formal-depth 2 --timeout 180" || result=1
@@ -1161,6 +1167,8 @@ jobs:
             else
               primary_queue_order
               primary_descriptor_ownership
+              descriptor_retirement_ordinal
+              published_frame_lifetime
             fi
           fi
           if [[ "$group" == prefix ]]; then

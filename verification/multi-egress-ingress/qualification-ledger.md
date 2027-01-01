@@ -1448,3 +1448,43 @@ ordinal three as a fourth small write. Group 50 already proves that
 live staged ordinal is outside the supported small geometry. This
 diagnostic and the preceding induction traces do not establish a
 reachable production failure.
+
+Both small proof configurations passed the actual reset and the
+arbitrary-old-edge preservation checks. Both reset covers reached the
+empty initialized pool at step 4. The changed interior return address
+failed the corresponding old-generation assertion at steps 27 and 28.
+The clean controls passed, and the legal neighbors retired their one
+cell at steps 26 and 27. The artifact index records the checked execution
+identities and digests.
+[Small physical ownership artifacts](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52957604018)
+
+The small physical relation discharges the old-owned and distinct-return
+premises of the physical bitmap population proof. Each accepted write
+removes an old-free bit. Each checked return sets its own old-owned bit
+once, and no accepted write can select that returned address on the same
+edge. Counting the actual reset population and those disjoint edge deltas
+gives the exact physical free count F. The proved reservation projection
+and integer restoration give F = U + R. The staged-offer proof then
+selects an actual old-free cell on every ready reserved offer. The
+existing production covers include a credited write with U = 0 and
+concurrent admission and returns.
+
+This supplies the missing small accepted-service premise. The stage
+bound carries the checked arrival spacing, partial-cell reset and
+aborted-suffix geometry through the two-lane round-robin service. It
+bounds total staged occupancy by two. The ordered status proof bounds
+the six-entry disposition occupancy using those same premises. Five is
+the deepest checked production witness. The separately frozen sealed
+full-ring tests retain their component scope.
+
+## Primary frame frontiers
+
+The primary FIFO and descriptor composition now supplies the same
+publication freshness, full old-head metadata, destination and exclusive
+role facts used by the small frontier proofs. The two input widths,
+queue routing and frame length limits still come from the actual
+elaboration. The primary L1 lifts of frame-bank continuity and
+descriptor retirement each passed unbounded induction locally. These
+checks identify which accepted ordinal is retired and which publication
+is in each frame bank. The primary address relation must still connect
+those ordinals to the live physical assignments.

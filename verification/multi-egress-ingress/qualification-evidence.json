@@ -15046,5 +15046,60 @@
       52954347828
     ],
     "scope": "Two exact primary rank expressions and 160 exact primary arithmetic directions per latency. Focused comparison of the raw archive keys preserves all previous hits. The adjacent lower arithmetic bit retains hits in both directions in every affected instance."
+  },
+  "small_joint_physical_ownership": {
+    "run": 52957604018,
+    "dv_revision": "014e2e154997126448b8f87bb5469a4e2f30233d",
+    "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+    "effective_tree": "9257e9eb0361fefb9e250d2c72f58fa8f06ddb30",
+    "configuration": {
+      "small-l1": {
+        "artifact": 18327520324,
+        "sha256": "3c9514c9eaa25fa9fb76600234d6152e353c471191273b558a715bf1b54da5d3",
+        "executions": {
+          "formal-small-physical-return-address-witness-bmc-small-l1": "tm20-0cd90871180e",
+          "formal-small-physical-return-address-witness-bmc-small-l1-tx-retirement-changes-interior-address": "tm20-0cd90871180e",
+          "formal-small-physical-return-address-witness-bmc-small-l1-tx-retirement-changes-interior-address-neighbor": "tm20-0cd90871180e",
+          "formal-small-physical-return-address-witness-bmc-small-l1-tx-retirement-changes-interior-address-neighbor-cover": "tm20-0cd90871180e",
+          "formal-small-physical-ownership-reset-cover-small-l1": "tm20-1e78c0c0b73a",
+          "formal-small-physical-ownership-reset-bmc-small-l1": "tm20-9cc426d7b711",
+          "formal-small-physical-ownership-step-bmc-small-l1": "tm20-cc5d82972ac5"
+        },
+        "covers": {
+          "c_neighbor_returns_its_single_live_assignment": 26,
+          "c_reset_reaches_empty_initialized_pool": 4
+        },
+        "expected_mutant_failure": {
+          "a_return_names_current_generation": 27
+        }
+      },
+      "small-l2": {
+        "artifact": 18327101312,
+        "sha256": "0cc9332addb3c696347b46f4374e9649c77eb04a8845da93692357bdad646b61",
+        "executions": {
+          "formal-small-physical-ownership-reset-bmc-small-l2": "tm20-57bb9612adc5",
+          "formal-small-physical-return-address-witness-bmc-small-l2": "tm20-9718d8b9081e",
+          "formal-small-physical-return-address-witness-bmc-small-l2-tx-retirement-changes-interior-address": "tm20-9718d8b9081e",
+          "formal-small-physical-return-address-witness-bmc-small-l2-tx-retirement-changes-interior-address-neighbor": "tm20-9718d8b9081e",
+          "formal-small-physical-return-address-witness-bmc-small-l2-tx-retirement-changes-interior-address-neighbor-cover": "tm20-9718d8b9081e",
+          "formal-small-physical-ownership-reset-cover-small-l2": "tm20-b4a13ed99f38",
+          "formal-small-physical-ownership-step-bmc-small-l2": "tm20-ba7eed60e58b"
+        },
+        "covers": {
+          "c_neighbor_returns_its_single_live_assignment": 27,
+          "c_reset_reaches_empty_initialized_pool": 4
+        },
+        "expected_mutant_failure": {
+          "a_return_names_current_generation": 28
+        }
+      }
+    },
+    "scope": "Actual small reset and preservation from an arbitrary old initialized state. Accepted assignments, RX prefix, registered publication, current TX and cleanup, and distinct old-owned returns preserve the physical assignment and bitmap relationship.",
+    "dependent_proofs": {
+      "physical_bitmap_population": 52348945902,
+      "staged_offers_and_reserved_credit": 52770404908,
+      "small_disposition_upper_bound": 52827726974,
+      "cleanup_installed_deadline": 52824861898
+    }
   }
 }
