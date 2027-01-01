@@ -11406,7 +11406,7 @@
   },
   "native_current": {
     "primary_unexplained_per_latency": 114,
-    "small_unexplained_per_latency": 68,
+    "small_unexplained_per_latency": 0,
     "expression": {
       "primary": [
         1474,
@@ -11414,7 +11414,7 @@
       ],
       "small": [
         710,
-        720
+        710
       ]
     },
     "unresolved_by_kind": {
@@ -11424,19 +11424,20 @@
         "falling": 56
       },
       "small": {
-        "expression": 10,
-        "rising": 26,
-        "falling": 32
+        "expression": 0,
+        "rising": 0,
+        "falling": 0
       }
     },
     "staging_toggle_directions": {
       "primary": 100,
-      "small": 54
+      "small": 0
     },
     "conditional_admission_toggle_directions": {
       "primary": 0,
       "small": 0
-    }
+    },
+    "unexplained_all_latencies": 228
   },
   "native_positive_cleanup_review": {
     "configuration": {
@@ -15100,6 +15101,204 @@
       "staged_offers_and_reserved_credit": 52770404908,
       "small_disposition_upper_bound": 52827726974,
       "cleanup_installed_deadline": 52824861898
+    }
+  },
+  "primary_frame_frontiers": {
+    "run": 53210594321,
+    "dv_revision": "0492d81eb66a175518df2b669beecce9c43ab9e0",
+    "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+    "effective_tree": "300a846de2323828081ba3e660de967d41d79ddf",
+    "configuration": {
+      "primary-l1": {
+        "artifact": 18429758721,
+        "sha256": "d0562045b47460e6801854419b3b38f220a55dc7e6fa43a8c27099c1a853ec83",
+        "executions": {
+          "formal-published-frame-bank-witness-bmc-primary-l1": "tm20-22386f06ae26",
+          "formal-published-frame-bank-witness-bmc-primary-l1-bind-changes-multicell-first-address": "tm20-22386f06ae26",
+          "formal-published-frame-bank-witness-bmc-primary-l1-bind-changes-multicell-first-address-neighbor": "tm20-22386f06ae26",
+          "formal-published-frame-bank-witness-bmc-primary-l1-bind-changes-multicell-first-address-neighbor-cover": "tm20-22386f06ae26",
+          "formal-descriptor-retirement-boundary-witness-bmc-primary-l1": "tm20-593a544c566e",
+          "formal-descriptor-retirement-boundary-witness-bmc-primary-l1-tx-drops-interior-cell-return": "tm20-593a544c566e",
+          "formal-descriptor-retirement-boundary-witness-bmc-primary-l1-tx-drops-interior-cell-return-neighbor": "tm20-593a544c566e",
+          "formal-descriptor-retirement-boundary-witness-bmc-primary-l1-tx-drops-interior-cell-return-neighbor-cover": "tm20-593a544c566e",
+          "formal-descriptor-retirement-ordinal-prove-primary-l1": "tm20-c7adbec8f6be",
+          "formal-prefetched-published-frame-cover-primary-l1": "tm20-d8f1a6bf059a",
+          "formal-published-frame-lifetime-prove-primary-l1": "tm20-fe090d98973b"
+        },
+        "covers": {
+          "c_neighbor_keeps_the_physical_bank_address": 18,
+          "c_neighbor_returns_terminal_cell": 26,
+          "c_prefetched_successor_keeps_its_published_generation": 27
+        },
+        "expected_mutant_failures": {
+          "a_committed_binding_reaches_its_physical_bank": 18,
+          "a_accepted_cell_boundary_reaches_pool": 27
+        },
+        "k_induction": [
+          "formal-descriptor-retirement-ordinal-prove-primary-l1",
+          "formal-published-frame-lifetime-prove-primary-l1"
+        ]
+      },
+      "primary-l2": {
+        "artifact": 18429789416,
+        "sha256": "50a0673525bc63a4c3d568d1325d3f1ca2c5b85e6bc26e3d75856f27d50adfe1",
+        "executions": {
+          "formal-published-frame-bank-witness-bmc-primary-l2": "tm20-10afba615094",
+          "formal-published-frame-bank-witness-bmc-primary-l2-bind-changes-multicell-first-address": "tm20-10afba615094",
+          "formal-published-frame-bank-witness-bmc-primary-l2-bind-changes-multicell-first-address-neighbor": "tm20-10afba615094",
+          "formal-published-frame-bank-witness-bmc-primary-l2-bind-changes-multicell-first-address-neighbor-cover": "tm20-10afba615094",
+          "formal-descriptor-retirement-ordinal-prove-primary-l2": "tm20-11002b6c8319",
+          "formal-descriptor-retirement-boundary-witness-bmc-primary-l2": "tm20-4c24351527e3",
+          "formal-descriptor-retirement-boundary-witness-bmc-primary-l2-tx-drops-interior-cell-return": "tm20-4c24351527e3",
+          "formal-descriptor-retirement-boundary-witness-bmc-primary-l2-tx-drops-interior-cell-return-neighbor": "tm20-4c24351527e3",
+          "formal-descriptor-retirement-boundary-witness-bmc-primary-l2-tx-drops-interior-cell-return-neighbor-cover": "tm20-4c24351527e3",
+          "formal-published-frame-lifetime-prove-primary-l2": "tm20-993c0ef18574",
+          "formal-prefetched-published-frame-cover-primary-l2": "tm20-f67742fdeb86"
+        },
+        "covers": {
+          "c_neighbor_keeps_the_physical_bank_address": 18,
+          "c_neighbor_returns_terminal_cell": 27,
+          "c_prefetched_successor_keeps_its_published_generation": 28
+        },
+        "expected_mutant_failures": {
+          "a_committed_binding_reaches_its_physical_bank": 18,
+          "a_accepted_cell_boundary_reaches_pool": 28
+        },
+        "k_induction": [
+          "formal-descriptor-retirement-ordinal-prove-primary-l2",
+          "formal-published-frame-lifetime-prove-primary-l2"
+        ]
+      }
+    },
+    "scope": "Production publication and ordered FIFO through active and waiting successor frame banks, and logical serializer retirement through actual pool return event and ordinal. Current physical cell and link identity across retirement and reuse is still separate."
+  },
+  "small_stage_residues": {
+    "run": 53211281986,
+    "dv_revision": "0cfbe89505ff028eed83beff994fdff87c458cff",
+    "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+    "effective_tree": "052c1279a043da10b95a2663af5e00844f528da7",
+    "configuration": {
+      "small-l1": {
+        "artifact": 18430825007,
+        "sha256": "98d5124be37653f136d0ec029210f681321b06a44af2fa8131cfcf6e69f3bef7",
+        "executions": {
+          "formal-stage-service-bound-prove-small-l1": "tm20-017df6893192",
+          "formal-small-receiving-suffix-bound-prove-small-l1": "tm20-1f68ee20983e"
+        },
+        "covers": {},
+        "expected_mutant_failures": {},
+        "k_induction": [
+          "formal-small-receiving-suffix-bound-prove-small-l1"
+        ]
+      },
+      "small-l2": {
+        "artifact": 18429428979,
+        "sha256": "27630d7bc7f0e05775fefb43156fad8cf62d3d01389018b654a13e85f7865547",
+        "executions": {
+          "formal-stage-service-bound-prove-small-l2": "tm20-50c6e3585834",
+          "formal-small-receiving-suffix-bound-prove-small-l2": "tm20-a9c628f73a9a"
+        },
+        "covers": {},
+        "expected_mutant_failures": {},
+        "k_induction": [
+          "formal-small-receiving-suffix-bound-prove-small-l2"
+        ]
+      }
+    },
+    "scope": "ABC PDR bounds the small conditional service projection: staged use <= 2 and closed after write <= 1. Production unbounded induction proves pending running epoch, receiving suffix and each receive removal count <= 1. Apply the actual accepted-service result only for small."
+  },
+  "native_small_physical_staging_and_disposition": {
+    "small-l1": {
+      "archived_source_artifacts": [
+        18049588556,
+        18118215720,
+        18157048896
+      ],
+      "archived_source_sha256": [
+        "62c61e15c6dd4cebb411ef6d83887938ad10ed76e578ab9fb3b7ed5bde117469",
+        "c90fb59ca7032d16f32314bd2e1db77f0c9e42b151ab3a7564749edb66f33b66",
+        "6826a871827f7feba512955d8c05321340be4d6999be3b58388e0eea8e72029b"
+      ],
+      "raw_population": 23769,
+      "original_hit_changes": 0,
+      "exclusion_counts": {
+        "expr": 10,
+        "1->0": 32,
+        "0->1": 26
+      },
+      "selection_sha256": "196d8c221ee19d558eee4cb4ac257fa2a1308a89903f52847e411e8249dca89e",
+      "adjacent_toggle_identities": 32,
+      "adjacent_toggle_hits": 32,
+      "adjacent_stage_room_rises": 6,
+      "stage_room_rising_hits": 6,
+      "adjusted": {
+        "expr": [
+          710,
+          710
+        ],
+        "0->1": [
+          10689,
+          10689
+        ],
+        "1->0": [
+          10673,
+          10673
+        ],
+        "line": [
+          76,
+          76
+        ],
+        "branch": [
+          243,
+          243
+        ]
+      }
+    },
+    "small-l2": {
+      "archived_source_artifacts": [
+        18049617177,
+        18116827897,
+        18159190508
+      ],
+      "archived_source_sha256": [
+        "67e0f7ccadc216c5845f892345f02a89f39c53038b3a5822e4cdc1e531fe47de",
+        "d387535835efbdc5149e91f8c07efe2db48fff7397910cffcae9f955c7c60b3b",
+        "84dcbcbc99e51b71462c92056d86e5de4b081eb7b3c145cc5b0be80381ffde99"
+      ],
+      "raw_population": 23769,
+      "original_hit_changes": 0,
+      "exclusion_counts": {
+        "expr": 10,
+        "1->0": 32,
+        "0->1": 26
+      },
+      "selection_sha256": "d9fa0f8bd82e5946ee01036b101f7b3b6ddfc891e01f993218508fdd781addad",
+      "adjacent_toggle_identities": 32,
+      "adjacent_toggle_hits": 32,
+      "adjacent_stage_room_rises": 6,
+      "stage_room_rising_hits": 6,
+      "adjusted": {
+        "expr": [
+          710,
+          710
+        ],
+        "0->1": [
+          10689,
+          10689
+        ],
+        "1->0": [
+          10673,
+          10673
+        ],
+        "line": [
+          76,
+          76
+        ],
+        "branch": [
+          243,
+          243
+        ]
+      }
     }
   }
 }
