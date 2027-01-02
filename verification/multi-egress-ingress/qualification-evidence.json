@@ -16847,5 +16847,281 @@
         }
       }
     }
+  },
+  "tx_payload_tier3_recovery": {
+    "run": 53298084462,
+    "dv_revision": "4e8c9ba45d52ea660553b1717be3f5c1f2ce479b",
+    "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+    "effective_tree": "34e4a22193a26696180f853aa9e6aec3dcb63094",
+    "configuration": {
+      "primary-l1": {
+        "artifact": 18466455297,
+        "sha256": "6a6e9ed0a60b5a20f90adf2a9d9b7f5d74aa02f593447276abaaa00e2be16ee4",
+        "executions": {
+          "formal-tx-full-retirement-all-egress-witness-cover-primary-l1": {
+            "execution": "tm20-4204fff863d8",
+            "result": "PASS",
+            "reached_covers": {
+              "g_full_tx_retirement_witness.g_egress[0].genblk2.c_full_tx_due_capture_and_old_cell_retirement": 53,
+              "g_full_tx_retirement_witness.g_egress[3].genblk2.c_full_tx_due_capture_and_old_cell_retirement": 53,
+              "g_full_tx_retirement_witness.g_egress[2].genblk2.c_full_tx_due_capture_and_old_cell_retirement": 53,
+              "g_full_tx_retirement_witness.g_egress[1].genblk2.c_full_tx_due_capture_and_old_cell_retirement": 53
+            }
+          },
+          "formal-tx-held-final-all-egress-witness-cover-primary-l1": {
+            "execution": "tm20-c925d348754f",
+            "result": "PASS",
+            "reached_covers": {
+              "g_tx_output_boundary.g_lane[1].g_return.c_stalled_last_beat": 26,
+              "g_tx_output_boundary.g_lane[2].g_return.c_stalled_last_beat": 26,
+              "g_tx_output_boundary.g_lane[3].g_return.c_stalled_last_beat": 26,
+              "g_tx_output_boundary.g_lane[0].g_return.c_stalled_last_beat": 26,
+              "g_tx_output_boundary.g_lane[2].g_return.c_accepted_last_beat": 27,
+              "g_tx_output_boundary.g_lane[0].g_return.c_accepted_last_beat": 27,
+              "g_tx_output_boundary.g_lane[1].g_return.c_accepted_last_beat": 27,
+              "g_tx_output_boundary.g_lane[3].g_return.c_accepted_last_beat": 27
+            }
+          },
+          "formal-tx-payload-preservation-bmc-primary-l1": {
+            "execution": "tm20-09bf028f1d83",
+            "result": "PASS"
+          }
+        }
+      },
+      "primary-l2": {
+        "artifact": 18466240720,
+        "sha256": "14ba66e069cdc769157cf49d4a08798b2e5b39f5ded2aed7da2fff67b7d235b9",
+        "executions": {
+          "formal-tx-full-retirement-all-egress-witness-cover-primary-l2": {
+            "execution": "tm20-42cf00787d87",
+            "result": "PASS",
+            "reached_covers": {
+              "g_full_tx_retirement_witness.g_egress[3].genblk2.c_full_tx_due_capture_and_old_cell_retirement": 53,
+              "g_full_tx_retirement_witness.g_egress[2].genblk2.c_full_tx_due_capture_and_old_cell_retirement": 53,
+              "g_full_tx_retirement_witness.g_egress[0].genblk2.c_full_tx_due_capture_and_old_cell_retirement": 53,
+              "g_full_tx_retirement_witness.g_egress[1].genblk2.c_full_tx_due_capture_and_old_cell_retirement": 53
+            }
+          },
+          "formal-tx-held-final-all-egress-witness-cover-primary-l2": {
+            "execution": "tm20-1959604cc410",
+            "result": "PASS",
+            "reached_covers": {
+              "g_tx_output_boundary.g_lane[3].g_return.c_stalled_last_beat": 27,
+              "g_tx_output_boundary.g_lane[1].g_return.c_stalled_last_beat": 27,
+              "g_tx_output_boundary.g_lane[0].g_return.c_stalled_last_beat": 27,
+              "g_tx_output_boundary.g_lane[2].g_return.c_stalled_last_beat": 27,
+              "g_tx_output_boundary.g_lane[1].g_return.c_accepted_last_beat": 28,
+              "g_tx_output_boundary.g_lane[0].g_return.c_accepted_last_beat": 28,
+              "g_tx_output_boundary.g_lane[2].g_return.c_accepted_last_beat": 28,
+              "g_tx_output_boundary.g_lane[3].g_return.c_accepted_last_beat": 28
+            }
+          },
+          "formal-tx-payload-preservation-bmc-primary-l2": {
+            "execution": "tm20-a286dcb38b0b",
+            "result": "PASS"
+          }
+        }
+      },
+      "small-l1": {
+        "artifact": 18466330307,
+        "sha256": "31b42352b27b701a5182fee8379b6e27a9507955dd96b39c0c330af0b38ce26b",
+        "executions": {
+          "formal-tx-full-retirement-all-egress-witness-cover-small-l1": {
+            "execution": "tm20-5a1000571c37",
+            "result": "PASS",
+            "reached_covers": {
+              "g_full_tx_retirement_witness.g_egress[0].genblk2.c_full_tx_due_capture_and_old_cell_retirement": 53,
+              "g_full_tx_retirement_witness.g_egress[1].genblk2.c_full_tx_due_capture_and_old_cell_retirement": 53
+            }
+          },
+          "formal-tx-held-final-all-egress-witness-cover-small-l1": {
+            "execution": "tm20-22b3cad56010",
+            "result": "PASS",
+            "reached_covers": {
+              "g_tx_output_boundary.g_lane[1].g_return.c_stalled_last_beat": 26,
+              "g_tx_output_boundary.g_lane[0].g_return.c_stalled_last_beat": 26,
+              "g_tx_output_boundary.g_lane[0].g_return.c_accepted_last_beat": 27,
+              "g_tx_output_boundary.g_lane[1].g_return.c_accepted_last_beat": 27
+            }
+          },
+          "formal-tx-payload-capture-witness-bmc-small-l1": {
+            "execution": "tm20-b9982a6361cc",
+            "result": "PASS"
+          },
+          "formal-tx-payload-capture-witness-bmc-small-l1-tx-corrupts-one-zero-payload-bit": {
+            "execution": "tm20-b9982a6361cc",
+            "result": "PASS",
+            "detected_assertions": {
+              "a_captured_payload_matches_due_sample": 19
+            }
+          },
+          "formal-tx-payload-capture-witness-bmc-small-l1-tx-corrupts-one-zero-payload-bit-neighbor": {
+            "execution": "tm20-b9982a6361cc",
+            "result": "PASS"
+          },
+          "formal-tx-payload-capture-witness-bmc-small-l1-tx-corrupts-one-zero-payload-bit-neighbor-cover": {
+            "execution": "tm20-b9982a6361cc",
+            "result": "PASS",
+            "reached_covers": {
+              "g_tx_payload_preservation.g_egress[0].g_slot[0].c_neighbor_preserves_a_nonzero_due_sample": 19
+            }
+          },
+          "formal-tx-payload-preservation-bmc-small-l1": {
+            "execution": "tm20-bc208e4c0d39",
+            "result": "PASS"
+          }
+        }
+      },
+      "small-l2": {
+        "artifact": 18465333561,
+        "sha256": "e6cc8df6652100c0ae9dec6a6824e80cdc0c18a82874670cacdfff0c3a24e304",
+        "executions": {
+          "formal-tx-full-retirement-all-egress-witness-cover-small-l2": {
+            "execution": "tm20-6f8fa0dc4c83",
+            "result": "PASS",
+            "reached_covers": {
+              "g_full_tx_retirement_witness.g_egress[0].genblk2.c_full_tx_due_capture_and_old_cell_retirement": 53,
+              "g_full_tx_retirement_witness.g_egress[1].genblk2.c_full_tx_due_capture_and_old_cell_retirement": 53
+            }
+          },
+          "formal-tx-held-final-all-egress-witness-cover-small-l2": {
+            "execution": "tm20-6f119bb5b18e",
+            "result": "PASS",
+            "reached_covers": {
+              "g_tx_output_boundary.g_lane[1].g_return.c_stalled_last_beat": 27,
+              "g_tx_output_boundary.g_lane[0].g_return.c_stalled_last_beat": 27,
+              "g_tx_output_boundary.g_lane[0].g_return.c_accepted_last_beat": 28,
+              "g_tx_output_boundary.g_lane[1].g_return.c_accepted_last_beat": 28
+            }
+          },
+          "formal-tx-payload-capture-witness-bmc-small-l2": {
+            "execution": "tm20-5a89fd646c52",
+            "result": "PASS"
+          },
+          "formal-tx-payload-capture-witness-bmc-small-l2-tx-corrupts-one-zero-payload-bit": {
+            "execution": "tm20-5a89fd646c52",
+            "result": "PASS",
+            "detected_assertions": {
+              "a_captured_payload_matches_due_sample": 20
+            }
+          },
+          "formal-tx-payload-capture-witness-bmc-small-l2-tx-corrupts-one-zero-payload-bit-neighbor": {
+            "execution": "tm20-5a89fd646c52",
+            "result": "PASS"
+          },
+          "formal-tx-payload-capture-witness-bmc-small-l2-tx-corrupts-one-zero-payload-bit-neighbor-cover": {
+            "execution": "tm20-5a89fd646c52",
+            "result": "PASS",
+            "reached_covers": {
+              "g_tx_payload_preservation.g_egress[0].g_slot[0].c_neighbor_preserves_a_nonzero_due_sample": 20
+            }
+          },
+          "formal-tx-payload-preservation-bmc-small-l2": {
+            "execution": "tm20-7de709d39606",
+            "result": "PASS"
+          }
+        }
+      }
+    }
+  },
+  "primary_zero_unreserved_write": {
+    "run": 53298245795,
+    "dv_revision": "0f191aac35c6f3045e6396bb5ebfa62c1f3b3890",
+    "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+    "effective_tree": "dc373e889a518dcced7c7b71b91f963dd21f3121",
+    "configuration": {
+      "primary-l1": {
+        "artifact": 18465848500,
+        "sha256": "06daa91e1c64de39a8ee1a41990b86474c0541f299aa9e20815cfffabcbde443",
+        "executions": {
+          "store-primary-l1-build": {
+            "execution": "tm20-fc0fe769f736",
+            "result": "PASS"
+          },
+          "store-primary-l1-native_credit_pressure-17": {
+            "execution": "tm20-fc0fe769f736",
+            "result": "PASS",
+            "credited_write_witnesses": [
+              {
+                "queue": 8,
+                "edge": 8078,
+                "old_reserved": 16
+              },
+              {
+                "queue": 10,
+                "edge": 24465,
+                "old_reserved": 16
+              },
+              {
+                "queue": 11,
+                "edge": 40852,
+                "old_reserved": 16
+              },
+              {
+                "queue": 12,
+                "edge": 57239,
+                "old_reserved": 16
+              },
+              {
+                "queue": 14,
+                "edge": 73626,
+                "old_reserved": 16
+              },
+              {
+                "queue": 15,
+                "edge": 90013,
+                "old_reserved": 16
+              }
+            ]
+          }
+        }
+      },
+      "primary-l2": {
+        "artifact": 18465688246,
+        "sha256": "8319c969aee75412732ff817f68ae5e93a6eca3c5ae4e2fe37d312237f7854fe",
+        "executions": {
+          "store-primary-l2-build": {
+            "execution": "tm20-eaf6fdeef9a9",
+            "result": "PASS"
+          },
+          "store-primary-l2-native_credit_pressure-17": {
+            "execution": "tm20-eaf6fdeef9a9",
+            "result": "PASS",
+            "credited_write_witnesses": [
+              {
+                "queue": 8,
+                "edge": 8078,
+                "old_reserved": 16
+              },
+              {
+                "queue": 10,
+                "edge": 24465,
+                "old_reserved": 16
+              },
+              {
+                "queue": 11,
+                "edge": 40852,
+                "old_reserved": 16
+              },
+              {
+                "queue": 12,
+                "edge": 57239,
+                "old_reserved": 16
+              },
+              {
+                "queue": 14,
+                "edge": 73626,
+                "old_reserved": 16
+              },
+              {
+                "queue": 15,
+                "edge": 90013,
+                "old_reserved": 16
+              }
+            ]
+          }
+        }
+      }
+    }
   }
 }

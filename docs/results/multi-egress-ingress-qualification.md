@@ -20,6 +20,8 @@
 - **Primary frame frontiers.** Both latencies passed unbounded bank and retirement-ordinal induction. The wrong bank address and omitted interior return were detected, and legal prefetched successors reached steps 27 and 28. [Frame frontiers](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/53210594321)
 - **Primary physical preservation cuts.** Both latencies passed the old-consumer return, next-edge TX and cleanup address, paired allocated-bit and adjacent-link checks with their stated live-reference premises. The reset-based wrong-return and wrong-second-read mutants failed at the intended assertions. The legal neighbors passed. [Returns](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/53212537629) [Consumers](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/53213091694) [Paired links](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/53213754501)
 - **Primary extent and service.** Reset and next-edge checks connect the written extent to the current RX, publication, TX and cleanup generation. The unbounded interval and staged-service proofs establish at most three staged entries and one receiving suffix entry. The final 114 missing native identities per latency were accounted for without changing the raw databases. [Extent proof](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/53214631209) [Service proof](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/53214967701)
+- **TX payload and retirement.** All four configurations passed the arbitrary-old payload preservation check. Every egress reached held and accepted final beats and a full-ring capture with concurrent retirement. A one-bit payload mutant tripped the intended due-sample assertion at small L1 and L2. Its all-ones legal neighbors passed. [Scoped TX artifacts](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/53298084462)
+- **Credit at zero shared supply.** At each primary latency, six checked queue epochs accepted a physical write with zero old unreserved cells and 16 old reserved cells. The independently checked small proof cover also reaches an accepted write at zero unreserved cells. [Primary credit artifacts](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/53298245795)
 
 ## Open items
 
@@ -35,6 +37,8 @@ make multi-egress-ingress-candidate RUN_ARGS="--candidate-revision $rtl --profil
 make multi-egress-ingress-candidate RUN_ARGS="--candidate-revision $rtl --profile small --latency 2 --property-group small-receiving-suffix-bound --formal prove --formal-depth 5"
 make multi-egress-ingress-candidate RUN_ARGS="--candidate-revision $rtl --profile primary --latency 2 --property-group published-frame-lifetime --formal prove --formal-depth 5"
 make multi-egress-ingress-candidate RUN_ARGS="--candidate-revision $rtl --profile primary --latency 2 --property-group primary-paired-assignment-step --formal bmc --formal-depth 2"
+make multi-egress-ingress-candidate RUN_ARGS="--candidate-revision $rtl --profile primary --latency 2 --property-group tx-payload-preservation --formal bmc --formal-depth 2"
+make multi-egress-ingress-candidate RUN_ARGS="--candidate-revision $rtl --profile primary --boundary store --latency 1 --workload native_credit_pressure --timeout 300"
 python3 tools/check_repository.py
 python3 tools/check_light.py
 ```

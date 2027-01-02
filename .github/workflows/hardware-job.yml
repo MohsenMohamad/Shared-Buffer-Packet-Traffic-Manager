@@ -1142,7 +1142,9 @@ jobs:
             for ownership_group in staged-chain-order rx-held-credit-transfer tx-held-credit-transfer held-credit-port-routing; do
               make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group $ownership_group --formal prove --formal-depth 5 --timeout 180" || result=1
             done
-            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group full-tx-retirement-witness --formal cover --formal-depth 64 --timeout 180" || result=1
+            if [[ "$INGRESS_FORMAL_FOCUS" == resource-ownership ]]; then
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group full-tx-retirement-witness --formal cover --formal-depth 64 --timeout 180" || result=1
+            fi
             if [[ "$profile" == small ]]; then
               make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group staged-chain-order-witness --formal bmc --formal-depth 20 --formal-mutation append-changes-predecessor --timeout 180" || result=1
               make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group rx-held-credit-witness --formal bmc --formal-depth 21 --formal-mutation rx-slot-changes-charged-queue --timeout 180" || result=1

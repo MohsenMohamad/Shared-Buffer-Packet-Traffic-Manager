@@ -1714,10 +1714,35 @@ sequence reached contention at 11, first-old-free reuse and cancellation
 at 12, and a later completion of the same descriptor at 13.
 [Primary cleanup artifacts](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/53297324610)
 
+The arbitrary-old TX payload step passed in all four configurations.
+The ordered slot proof supplies one-hot ring positions and disjoint due and
+new reservations. The caller's RUN rule supplies continued enable on
+an old stalled offer. The checker samples the full due RAM word and
+checks the actual slot update, holds other payloads, and compares the
+actual serialized data and complete stalled offer. The registered
+memory-store and due-routing proofs carry the sampled accepted ingress
+bytes into that check. Every egress reached the held final and following
+accepted final at steps 26–27 for L1 and 27–28 for L2. Every egress also
+reached full-slot capture with old-cell retirement at step 53. The zero
+payload mutant violated the expected due sample at steps 19 and 20 for
+small L1 and L2. Its all-ones legal neighbors reached the checked
+sample without corruption. [TX artifacts](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/53298084462)
+
+The primary production credit-pressure sequence passed at both memory
+latencies. Each run records an accepted physical write with old U = 0
+and old R = 16 in six separate queue epochs. The checked queues were
+8, 10, 11, 12, 14 and 15. Each epoch then drained under the independent
+pool and packet scoreboards. [Primary credit artifacts](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/53298245795)
+
 The normal primary L1 native job now has a 150-minute budget for the
 same baseline and replay identities. The completed regression still has
-36 missing executions and no fresh primary L1 aggregate. The analytic
-scope of the independently reviewed legal archives is unaffected.
+36 missing executions and no fresh primary L1 aggregate. The independent
+legal archive recount accounts for every point.
+The first missing identity in registered order is
+`store-primary-l1-targeted_primary_prefix_directed-17`. The remaining
+population is listed in the evidence index. A scoped supplemental
+execution of those identities would still require the retained native
+databases for the 120 completed baselines and an exact verified union.
 
 The recovery results qualify their changed proof routes. The complete
 Tier 3 run retains its failed disposition and independence acceptance
