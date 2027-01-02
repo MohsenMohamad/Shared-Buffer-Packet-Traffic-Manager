@@ -44,7 +44,7 @@ Reviewed prompt SHA-256 `ead91cd9af43a3242ef525c4c3e5ca3eb5fb8cca5b7c686cec060b6
 | 13. Arbitrary resets, overlapping traffic, stalled sinks, no fairness, DRR and shaping | Passed by composition | The configured admission, TX, allocation and staging checks retain arbitrary legal configuration, input overlap and stalls. The extent and return projections consume the old qualified binding, grant and consumer events. Their state equations use no scheduling policy fields. [Configured TX](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52014960725) [Primary application](#applying-the-primary-physical-composition) |
 | 13. Nonvacuous covers, assumption discharge and formal mutation qualification | Passed in scoped proofs and controls | The return, reset, prefetch, reuse, full slot and credit covers retain their recorded bounds. Same-edge physical returns with admission reached in all four pairs. U=0 credited writes reached at both small latencies, and the acceptance theorem admits U=0 in both profiles. New bank, successor and return-address mutants passed their clean and legal-neighbor controls. [Evidence index](qualification-evidence.json) |
 | 14. Tiered registration, exact source publication, preparation split and scoped execution | Passed for deployed scopes | Scoped hosted jobs verified. Tier 3 selects four simulation partitions, both strict comparisons and four native gates. Native gates require the exact baseline set and check the union of source points and hits. The primary abort formal gate uses the checked focused cover routes. |
-| 14. Final Tier 3 | Open | Request once after all mandatory applicable obligations close. |
+| 14. Final Tier 3 | Failed | Run 53215669535 used the frozen repaired RTL and DV revision `4cdb442`. Both split comparisons and three fresh native gates passed. Formal timeouts and inconclusive results and the cancelled primary L1 native gate block final acceptance. [Tier 3 audit](#tier-3-execution-and-recovery) |
 | 15. Failure capture, classification, source-free reproduction, neighbor and repaired candidate confirmation | Passed for the two recorded RTL defects | Abort prefix and rejected-drain failures and evidence are retained in the bug log. The repairs passed the affected campaign. Additional DV and infrastructure gaps above remain open. [Bug log](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/blob/e30daf5c9693562bfa8d7cad13126c9993b4ed8c/docs/bugs.md) |
 | 16. Results, evidence, final verdict, both PRs draft and unmerged | Open | Current verdict HOLD. No subsequent block has started. Merged-source confirmation is demonstrably inapplicable before merge. |
 
@@ -1664,3 +1664,43 @@ No coverage from mutations enters this union.
 
 The fresh Tier 3 jobs must independently accept the complete registered
 simulation, comparison and native gates on the final source revision.
+
+## Tier 3 execution and recovery
+
+The complete run bound the repaired production candidate to effective
+tree `a7aaf2f3d2d3ce1778ce259876c28e1fb6ae8491`. Its 14 simulation
+jobs contain all 1,718 registered baseline cases and 150 cold replays,
+including the four partition shards. Both strict comparisons have
+zero applicable misses for 277 directed, 348 random and 1,006 combined
+bins each. Fresh native gates independently accepted the expected
+adjusted populations in primary L2 and both small latencies. Primary L1
+reached the 90-minute job limit after 120 baselines and nine replays.
+The archived legal-only recount still has zero unexplained points for
+that latency. [Final run](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/53215669535)
+
+The 32 failing formal jobs retained logs for all failed cases. They
+contain 45 timeouts and 17 inconclusive proof results. The audit found
+no failed reset-base result among those executions. The broad
+single-group induction shells account for most failures. The remaining
+cases include primary capture and staged-ring work, bounded primary
+drain and read-service covers, and the large primary admission
+arithmetic partitions. The evidence index lists every exact failed
+execution by job and distinguishes those results from fresh passes
+inside the same job.
+
+The small L2 cleanup-mark base passed. Its induction trace first
+allowed observed writes against an already marked descriptor. The last
+mismatch used descriptor 0 in two simultaneous marks and an old
+two-cell receipt alongside a fresh three-cell grant. The production
+descriptor partition prohibits that state. The lane-local accepted
+reservation and written-prefix histories now carry the mark. The
+cleanup scheduler assertions remain active, and the no-overlap check
+uses independently established old-free grant and live RX ownership.
+All four scoped proof configurations passed unbounded induction.
+In both small latencies the altered 64-byte reserve-and-mark case
+failed the intended assertion at step 10. The legal 65-byte neighbor
+retained its installed count at step 11. [Cleanup-mark artifacts](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/53295354264)
+
+The recovery results qualify their changed proof routes. The complete
+Tier 3 run retains its failed disposition and independence acceptance
+is pending.

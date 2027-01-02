@@ -189,6 +189,10 @@ PROPERTY_GROUP = {
     'primary-stage-residue-bound': 206,
     'cleanup-mark-reservation-witness': 207,
     'cleanup-mark-reservation-neighbor': 208,
+    'primary-stage-wrap-witness': 209,
+    'primary-capture-fifo-step': 210,
+    'primary-capture-fifo-reset': 211,
+    'primary-drain-overlap-witness': 212,
 }
 TOP = 'ingress_production_formal'
 HARNESS = f'formal/multi_egress_ingress/{TOP}.sv'

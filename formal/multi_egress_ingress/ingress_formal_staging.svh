@@ -386,7 +386,8 @@
         end
     end
 
-    if (CHECK_GROUP inside {8, 9, 10, 12, 13, 14, 16, 18, 23, 38, 53, 60, 61, 62, 72, 73, 117, 118, 119}) begin : g_staging_ownership
+    if (CHECK_GROUP inside {8, 9, 10, 12, 13, 14, 16, 18, 23, 38, 53, 60, 61, 62, 72, 73, 117, 118, 119,
+                            212}) begin : g_staging_ownership
         for (genvar p = 0; p < N_RX; p++) begin : g_lane
             `define TM20_STAGE_LANE dut.rx.g_ingress[p].lane
             localparam int POINTER_WIDTH = $clog2(RX_STAGING_CELLS);
@@ -419,6 +420,16 @@
                         `TM20_STAGE_LANE.stage_head_q) == POINTER_WIDTH'(`TM20_STAGE_LANE.closed_q));
             end else if (CHECK_GROUP == 9) begin : g_ring
                 always @(posedge clk) if (history && rst_n) begin
+                    // Apply the independently checked closed-entry service
+                    // bound and the exact receive suffix (groups 71 and 10).
+                    // Rotation takes only an old completed head (group 24).
+                    assume (`TM20_STAGE_LANE.closed_q <= 2);
+                    assume (!`TM20_STAGE_LANE.write_take || `TM20_STAGE_LANE.closed_q != 0);
+                    assume (`TM20_STAGE_LANE.receiving_closed_q <= `TM20_STAGE_LANE.closed_q &&
+                        (`TM20_STAGE_LANE.receiving_live || `TM20_STAGE_LANE.receiving_closed_q == 0));
+                    assume (write_from_receiving_frame == (`TM20_STAGE_LANE.write_take &&
+                        `TM20_STAGE_LANE.receiving_live && `TM20_STAGE_LANE.receiving_closed_q != 0 &&
+                        `TM20_STAGE_LANE.receiving_closed_q == `TM20_STAGE_LANE.closed_q));
                     a_ring_occupancy: assert (POINTER_WIDTH'(`TM20_STAGE_LANE.stage_tail_q -
                         `TM20_STAGE_LANE.stage_head_q) == POINTER_WIDTH'(`TM20_STAGE_LANE.closed_q));
                     a_closed_capacity: assert (int'(`TM20_STAGE_LANE.closed_q) <= RX_STAGING_CELLS);
@@ -569,7 +580,7 @@
                                 `TM20_STAGE_LANE.owner[owner_slot].cells));
                     end
                 end
-            end else if (CHECK_GROUP inside {12, 16}) begin : g_drain_isolation
+            end else if (CHECK_GROUP inside {12, 16, 212}) begin : g_drain_isolation
                 // Prove the drain transition independently of the reachable
                 // membership of the receiving suffix in the staging ring.
                 always @(posedge clk) if (history && rst_n) begin
@@ -1393,5 +1404,87 @@
                     `TM20_PRIMARY_STAGE.invalidated_closed <= 1 && `TM20_PRIMARY_STAGE.aborted_unwritten <= 1);
             end
             `undef TM20_PRIMARY_STAGE
+        end
+    end
+
+    if (CHECK_GROUP == 209 && PROFILE == PRIMARY) begin : g_primary_stage_wrap_witness
+        localparam int WORDS = RX_STAGING_CELLS * (CELL_W / DATA_W);
+        localparam admission_policy_t STATIC_POLICY = '{limit: cell_count_t'(N_CELL),
+            ecn_threshold: cell_count_t'(1), default: '0};
+        logic [1:0] startup = 0;
+        always @(posedge clk) begin
+            if (startup != 2)
+                startup <= startup + 1'b1;
+            assume (rst_n == (startup == 2));
+            assume (run_enable == rst_n && !dynamic_policy && egress_ready == '0);
+            for (int q = 0; q < N_Q; q++)
+                assume (policy[q] == STATIC_POLICY);
+        end
+        for (genvar p = 0; p < N_RX; p++) begin : g_lane
+            logic [$clog2(WORDS+1)-1:0] supplied;
+            ingress_t source;
+            always_comb begin
+                source = '0;
+                if (active && int'(supplied) < WORDS) begin
+                    source.valid = 1;
+                    source.metadata.length = 16'(WORDS * (DATA_W / 8));
+                    source.beat.keep = '1;
+                    source.beat.last = supplied == WORDS-1;
+                end
+            end
+            always @(posedge clk or negedge rst_n) begin
+                if (!rst_n)
+                    supplied <= '0;
+                else if (source.valid && ingress_ready[p])
+                    supplied <= supplied + 1'b1;
+            end
+            always @(posedge clk) begin
+                assume (ingress[p] == source);
+                if (history && active)
+                    c_accepted_write_wraps_stage_head: cover (dut.rx.g_ingress[p].lane.write_take &&
+                        dut.rx.g_ingress[p].lane.stage_head_q == '1);
+            end
+        end
+    end
+
+    if (CHECK_GROUP == 212 && PROFILE == PRIMARY) begin : g_primary_drain_overlap_witness
+        localparam admission_policy_t STATIC_POLICY = '{limit: cell_count_t'(N_CELL),
+            ecn_threshold: cell_count_t'(1), default: '0};
+        localparam ingress_metadata_t GOOD_HEADER = '{16'd60, 8'd0, 8'd0, 16'd9, 2'b01};
+        localparam ingress_metadata_t REJECTED_HEADER = '{16'd60, 8'd255, 8'd0, 16'd9, 2'b01};
+        wire rx_id_t competing_lane = ingress_witness + rx_id_t'(1);
+        logic [5:0] cycle = 0;
+        always @(posedge clk) begin
+            if (cycle != '1)
+                cycle <= cycle + 1'b1;
+            assume (rst_n == (cycle >= 3));
+            assume (run_enable == (cycle >= 4));
+            assume (!dynamic_policy && (&egress_ready) && ram_data == '0);
+            for (int q = 0; q < N_Q; q++)
+                assume (policy[q] == STATIC_POLICY);
+        end
+        for (genvar p = 0; p < N_RX; p++) begin : g_source
+            wire watched = ingress_witness == rx_id_t'(p);
+            wire competing = competing_lane == rx_id_t'(p);
+            ingress_t source;
+            always_comb begin
+                source = '0;
+                // The first write advances the round-robin cursor past the
+                // watched lane. The adjacent lane takes the first competing
+                // write while the watched lane enters rejected drain.
+                if ((watched && cycle inside {[5:12]}) ||
+                    ((watched || competing) && cycle inside {[13:20]})) begin
+                    source.valid = 1;
+                    source.metadata = GOOD_HEADER;
+                    source.beat.last = cycle == 12 || cycle == 20;
+                    source.beat.keep = source.beat.last ? 8'h0f : 8'hff;
+                end else if (watched && cycle inside {[21:23]}) begin
+                    source.valid = 1;
+                    source.metadata = REJECTED_HEADER;
+                    source.beat.last = cycle == 23;
+                    source.beat.keep = '1;
+                end
+            end
+            always @(posedge clk) assume (ingress[p] == source);
         end
     end

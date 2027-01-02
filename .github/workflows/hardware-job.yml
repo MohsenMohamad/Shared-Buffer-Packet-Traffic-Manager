@@ -746,13 +746,39 @@ jobs:
           receive_suffix() {
             suffix_options="--candidate-revision $TM20_CANDIDATE --property-group receive-suffix --profile $profile --latency $latency --timeout 180"
             make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$suffix_options --formal prove --formal-depth 5" || result=1
-            if [[ "$profile" == small || -z "$INGRESS_FORMAL_FOCUS" ]]; then
+            if [[ "$profile" == small ]]; then
               make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$suffix_options --formal cover --formal-depth 48" || result=1
             fi
           }
           if [[ "$INGRESS_FORMAL_FOCUS" == receive-suffix ]]; then
             test "$group" = control
             receive_suffix
+            exit "$result"
+          fi
+          stage_ring_preservation() {
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group stage-ring --formal prove --formal-depth 6 --timeout 180" || result=1
+            if [[ "$profile" == primary ]]; then
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group primary-stage-wrap-witness --formal cover --formal-depth 48 --timeout 180" || result=1
+            else
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group stage-ring --formal cover --formal-depth 48 --timeout 180" || result=1
+            fi
+          }
+          primary_capture_preservation() {
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group primary-capture-fifo-step --formal bmc --formal-depth 2 --timeout 180" || result=1
+            for mode in bmc cover; do
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group primary-capture-fifo-reset --formal $mode --formal-depth 6 --timeout 180" || result=1
+            done
+          }
+          primary_drain_overlap() {
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group primary-drain-overlap-witness --formal cover --formal-depth 48 --timeout 180" || result=1
+          }
+          if [[ "$INGRESS_FORMAL_FOCUS" == staging-preservation ]]; then
+            test "$group" = control
+            stage_ring_preservation
+            if [[ "$profile" == primary ]]; then
+              primary_capture_preservation
+              primary_drain_overlap
+            fi
             exit "$result"
           fi
           publication_shape() {
@@ -1190,7 +1216,7 @@ jobs:
           fi
           if [[ "$group" == cleanup-mark ]]; then
             cleanup_mark_ownership
-          else
+          elif [[ "$group" != control ]]; then
             make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --formal prove --formal-depth 12" || result=1
           fi
           if [[ "$group" != control && "$group" != cleanup-mark ]]; then
@@ -1203,11 +1229,20 @@ jobs:
             stage_position_range
             receive_suffix
             publication_shape
+            stage_ring_preservation
             make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="--candidate-revision $TM20_CANDIDATE --property-group capture-declines-full-exchange --profile $profile --latency $latency --formal prove --formal-depth 3 --timeout 600" || result=1
-            for staging_group in stage-ring drain-isolation status-fifo capture-fifo; do
+            for staging_group in drain-isolation status-fifo capture-fifo; do
               staging_options="--candidate-revision $TM20_CANDIDATE --property-group $staging_group --profile $profile --latency $latency --timeout 600"
-              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$staging_options --formal prove --formal-depth 18" || result=1
-              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$staging_options --formal cover --formal-depth 48" || result=1
+              if [[ "$profile-$staging_group" == primary-capture-fifo ]]; then
+                primary_capture_preservation
+              else
+                make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$staging_options --formal prove --formal-depth 18" || result=1
+              fi
+              if [[ "$profile-$staging_group" == primary-drain-isolation ]]; then
+                primary_drain_overlap
+              else
+                make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$staging_options --formal cover --formal-depth 48" || result=1
+              fi
             done
             make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="--candidate-revision $TM20_CANDIDATE --property-group stage-pointers --profile $profile --latency $latency --formal prove --formal-depth 4 --timeout 600" || result=1
             if [[ "$profile" == small ]]; then

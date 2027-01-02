@@ -15775,5 +15775,833 @@
       "observed_identity_sha256": "aa9381c15098645dfa793ea48b2795e998177f08c0955163a5863ce72916e3a1",
       "excluded_identity_sha256": "3c72f55dadab18fe02e590b208f099f783128e79c8274fb4ec6ce6ddfa77b272"
     }
+  },
+  "final_tier3": {
+    "run": 53215669535,
+    "dv_revision": "4cdb4421dd5e49a60a937642b30b0398ff3fe026",
+    "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+    "effective_tree": "a7aaf2f3d2d3ce1778ce259876c28e1fb6ae8491",
+    "result": "FAIL",
+    "events": {
+      "success": 121,
+      "failure": 33,
+      "cancelled": 1,
+      "skipped": 3
+    },
+    "planned_matrix_jobs": 147,
+    "created_at": "2027-01-01T23:22:23Z",
+    "finished_at": "2027-01-02T01:51:37Z",
+    "formal_case_results": {
+      "TIMEOUT": 45,
+      "INCONCLUSIVE": 17
+    },
+    "formal_jobs": [
+      {
+        "id": 164794601622,
+        "name": "block-gate-ingress-formal-control-primary-1 / run",
+        "pass_count": 16,
+        "failures": [
+          {
+            "case": "formal-control-prove-primary-l1",
+            "result": "TIMEOUT"
+          },
+          {
+            "case": "formal-receive-suffix-cover-primary-l1",
+            "result": "TIMEOUT"
+          },
+          {
+            "case": "formal-stage-ring-prove-primary-l1",
+            "result": "TIMEOUT"
+          },
+          {
+            "case": "formal-stage-ring-cover-primary-l1",
+            "result": "TIMEOUT"
+          },
+          {
+            "case": "formal-drain-isolation-cover-primary-l1",
+            "result": "TIMEOUT"
+          },
+          {
+            "case": "formal-capture-fifo-prove-primary-l1",
+            "result": "TIMEOUT"
+          }
+        ]
+      },
+      {
+        "id": 164794601830,
+        "name": "block-gate-ingress-formal-credit-primary-1 / run",
+        "pass_count": 17,
+        "failures": [
+          {
+            "case": "formal-credit-prove-primary-l1",
+            "result": "TIMEOUT"
+          },
+          {
+            "case": "formal-credit-cover-primary-l1",
+            "result": "TIMEOUT"
+          }
+        ]
+      },
+      {
+        "id": 164794601939,
+        "name": "block-gate-ingress-formal-control-small-1 / run",
+        "pass_count": 35,
+        "failures": [
+          {
+            "case": "formal-control-prove-small-l1",
+            "result": "INCONCLUSIVE"
+          },
+          {
+            "case": "formal-stage-ring-prove-small-l1",
+            "result": "INCONCLUSIVE"
+          }
+        ]
+      },
+      {
+        "id": 164794601983,
+        "name": "block-gate-ingress-formal-control-primary-2 / run",
+        "pass_count": 16,
+        "failures": [
+          {
+            "case": "formal-control-prove-primary-l2",
+            "result": "TIMEOUT"
+          },
+          {
+            "case": "formal-receive-suffix-cover-primary-l2",
+            "result": "TIMEOUT"
+          },
+          {
+            "case": "formal-stage-ring-prove-primary-l2",
+            "result": "TIMEOUT"
+          },
+          {
+            "case": "formal-stage-ring-cover-primary-l2",
+            "result": "TIMEOUT"
+          },
+          {
+            "case": "formal-drain-isolation-cover-primary-l2",
+            "result": "TIMEOUT"
+          },
+          {
+            "case": "formal-capture-fifo-prove-primary-l2",
+            "result": "TIMEOUT"
+          }
+        ]
+      },
+      {
+        "id": 164794602107,
+        "name": "block-gate-ingress-formal-prefix-primary-1 / run",
+        "pass_count": 14,
+        "failures": [
+          {
+            "case": "formal-prefix-prove-primary-l1",
+            "result": "TIMEOUT"
+          },
+          {
+            "case": "formal-admission-mask-arithmetic-prove-primary-l1",
+            "result": "TIMEOUT"
+          },
+          {
+            "case": "formal-admission-mask-fixed-prove-primary-l1",
+            "result": "TIMEOUT"
+          }
+        ]
+      },
+      {
+        "id": 164794602149,
+        "name": "block-gate-ingress-formal-cleanupmark-small-2 / run",
+        "pass_count": 7,
+        "failures": [
+          {
+            "case": "formal-cleanup-mark-prove-small-l2",
+            "result": "INCONCLUSIVE"
+          }
+        ]
+      },
+      {
+        "id": 164794602163,
+        "name": "block-gate-ingress-formal-cleanupmark-primary-1 / run",
+        "pass_count": 8,
+        "failures": [
+          {
+            "case": "formal-cleanup-mark-prove-primary-l1",
+            "result": "INCONCLUSIVE"
+          }
+        ]
+      },
+      {
+        "id": 164794602181,
+        "name": "block-gate-ingress-formal-credit-small-1 / run",
+        "pass_count": 42,
+        "failures": [
+          {
+            "case": "formal-credit-prove-small-l1",
+            "result": "INCONCLUSIVE"
+          },
+          {
+            "case": "formal-credit-cover-small-l1",
+            "result": "TIMEOUT"
+          }
+        ]
+      },
+      {
+        "id": 164794602194,
+        "name": "block-gate-ingress-formal-allocate-small-1 / run",
+        "pass_count": 22,
+        "failures": [
+          {
+            "case": "formal-allocate-prove-small-l1",
+            "result": "INCONCLUSIVE"
+          }
+        ]
+      },
+      {
+        "id": 164794602279,
+        "name": "block-gate-ingress-formal-cleanup-primary-2 / run",
+        "pass_count": 4,
+        "failures": [
+          {
+            "case": "formal-cleanup-prove-primary-l2",
+            "result": "TIMEOUT"
+          },
+          {
+            "case": "formal-cleanup-cover-primary-l2",
+            "result": "TIMEOUT"
+          }
+        ]
+      },
+      {
+        "id": 164794602324,
+        "name": "block-gate-ingress-formal-descriptor-primary-1 / run",
+        "pass_count": 27,
+        "failures": [
+          {
+            "case": "formal-descriptor-prove-primary-l1",
+            "result": "TIMEOUT"
+          }
+        ]
+      },
+      {
+        "id": 164794602429,
+        "name": "block-gate-ingress-formal-descriptor-small-2 / run",
+        "pass_count": 40,
+        "failures": [
+          {
+            "case": "formal-descriptor-prove-small-l2",
+            "result": "INCONCLUSIVE"
+          }
+        ]
+      },
+      {
+        "id": 164794602537,
+        "name": "block-gate-ingress-formal-tx-primary-2 / run",
+        "pass_count": 21,
+        "failures": [
+          {
+            "case": "formal-tx-prove-primary-l2",
+            "result": "TIMEOUT"
+          },
+          {
+            "case": "formal-tx-cover-primary-l2",
+            "result": "TIMEOUT"
+          },
+          {
+            "case": "formal-tx-read-service-cover-primary-l2",
+            "result": "TIMEOUT"
+          }
+        ]
+      },
+      {
+        "id": 164794602557,
+        "name": "block-gate-ingress-formal-allocate-primary-1 / run",
+        "pass_count": 24,
+        "failures": [
+          {
+            "case": "formal-allocate-prove-primary-l1",
+            "result": "TIMEOUT"
+          },
+          {
+            "case": "formal-allocate-cover-primary-l1",
+            "result": "TIMEOUT"
+          }
+        ]
+      },
+      {
+        "id": 164794602632,
+        "name": "block-gate-ingress-formal-tx-small-2 / run",
+        "pass_count": 29,
+        "failures": [
+          {
+            "case": "formal-tx-prove-small-l2",
+            "result": "INCONCLUSIVE"
+          },
+          {
+            "case": "formal-tx-cover-small-l2",
+            "result": "TIMEOUT"
+          }
+        ]
+      },
+      {
+        "id": 164794602639,
+        "name": "block-gate-ingress-formal-prefix-small-2 / run",
+        "pass_count": 49,
+        "failures": [
+          {
+            "case": "formal-prefix-prove-small-l2",
+            "result": "TIMEOUT"
+          }
+        ]
+      },
+      {
+        "id": 164794602706,
+        "name": "block-gate-ingress-formal-descriptor-primary-2 / run",
+        "pass_count": 27,
+        "failures": [
+          {
+            "case": "formal-descriptor-prove-primary-l2",
+            "result": "TIMEOUT"
+          }
+        ]
+      },
+      {
+        "id": 164794602782,
+        "name": "block-gate-ingress-formal-credit-small-2 / run",
+        "pass_count": 42,
+        "failures": [
+          {
+            "case": "formal-credit-prove-small-l2",
+            "result": "INCONCLUSIVE"
+          },
+          {
+            "case": "formal-credit-cover-small-l2",
+            "result": "TIMEOUT"
+          }
+        ]
+      },
+      {
+        "id": 164794602898,
+        "name": "block-gate-ingress-formal-cleanup-small-2 / run",
+        "pass_count": 13,
+        "failures": [
+          {
+            "case": "formal-cleanup-prove-small-l2",
+            "result": "INCONCLUSIVE"
+          }
+        ]
+      },
+      {
+        "id": 164794602903,
+        "name": "block-gate-ingress-formal-cleanupmark-small-1 / run",
+        "pass_count": 7,
+        "failures": [
+          {
+            "case": "formal-cleanup-mark-prove-small-l1",
+            "result": "INCONCLUSIVE"
+          }
+        ]
+      },
+      {
+        "id": 164794602929,
+        "name": "block-gate-ingress-formal-credit-primary-2 / run",
+        "pass_count": 17,
+        "failures": [
+          {
+            "case": "formal-credit-prove-primary-l2",
+            "result": "TIMEOUT"
+          },
+          {
+            "case": "formal-credit-cover-primary-l2",
+            "result": "TIMEOUT"
+          }
+        ]
+      },
+      {
+        "id": 164794603009,
+        "name": "block-gate-ingress-formal-prefix-small-1 / run",
+        "pass_count": 49,
+        "failures": [
+          {
+            "case": "formal-prefix-prove-small-l1",
+            "result": "TIMEOUT"
+          }
+        ]
+      },
+      {
+        "id": 164794603062,
+        "name": "block-gate-ingress-formal-cleanup-small-1 / run",
+        "pass_count": 13,
+        "failures": [
+          {
+            "case": "formal-cleanup-prove-small-l1",
+            "result": "INCONCLUSIVE"
+          }
+        ]
+      },
+      {
+        "id": 164794603063,
+        "name": "block-gate-ingress-formal-tx-primary-1 / run",
+        "pass_count": 21,
+        "failures": [
+          {
+            "case": "formal-tx-prove-primary-l1",
+            "result": "TIMEOUT"
+          },
+          {
+            "case": "formal-tx-cover-primary-l1",
+            "result": "TIMEOUT"
+          },
+          {
+            "case": "formal-tx-read-service-cover-primary-l1",
+            "result": "TIMEOUT"
+          }
+        ]
+      },
+      {
+        "id": 164794603082,
+        "name": "block-gate-ingress-formal-allocate-primary-2 / run",
+        "pass_count": 24,
+        "failures": [
+          {
+            "case": "formal-allocate-prove-primary-l2",
+            "result": "TIMEOUT"
+          },
+          {
+            "case": "formal-allocate-cover-primary-l2",
+            "result": "TIMEOUT"
+          }
+        ]
+      },
+      {
+        "id": 164794603115,
+        "name": "block-gate-ingress-formal-control-small-2 / run",
+        "pass_count": 35,
+        "failures": [
+          {
+            "case": "formal-control-prove-small-l2",
+            "result": "INCONCLUSIVE"
+          },
+          {
+            "case": "formal-stage-ring-prove-small-l2",
+            "result": "INCONCLUSIVE"
+          }
+        ]
+      },
+      {
+        "id": 164794603116,
+        "name": "block-gate-ingress-formal-prefix-primary-2 / run",
+        "pass_count": 14,
+        "failures": [
+          {
+            "case": "formal-prefix-prove-primary-l2",
+            "result": "TIMEOUT"
+          },
+          {
+            "case": "formal-admission-mask-arithmetic-prove-primary-l2",
+            "result": "TIMEOUT"
+          },
+          {
+            "case": "formal-admission-mask-fixed-prove-primary-l2",
+            "result": "TIMEOUT"
+          }
+        ]
+      },
+      {
+        "id": 164794603118,
+        "name": "block-gate-ingress-formal-descriptor-small-1 / run",
+        "pass_count": 40,
+        "failures": [
+          {
+            "case": "formal-descriptor-prove-small-l1",
+            "result": "INCONCLUSIVE"
+          }
+        ]
+      },
+      {
+        "id": 164794603315,
+        "name": "block-gate-ingress-formal-cleanupmark-primary-2 / run",
+        "pass_count": 8,
+        "failures": [
+          {
+            "case": "formal-cleanup-mark-prove-primary-l2",
+            "result": "TIMEOUT"
+          }
+        ]
+      },
+      {
+        "id": 164794603355,
+        "name": "block-gate-ingress-formal-cleanup-primary-1 / run",
+        "pass_count": 4,
+        "failures": [
+          {
+            "case": "formal-cleanup-prove-primary-l1",
+            "result": "TIMEOUT"
+          },
+          {
+            "case": "formal-cleanup-cover-primary-l1",
+            "result": "TIMEOUT"
+          }
+        ]
+      },
+      {
+        "id": 164794603387,
+        "name": "block-gate-ingress-formal-tx-small-1 / run",
+        "pass_count": 29,
+        "failures": [
+          {
+            "case": "formal-tx-prove-small-l1",
+            "result": "INCONCLUSIVE"
+          },
+          {
+            "case": "formal-tx-cover-small-l1",
+            "result": "TIMEOUT"
+          }
+        ]
+      },
+      {
+        "id": 164794603411,
+        "name": "block-gate-ingress-formal-allocate-small-2 / run",
+        "pass_count": 22,
+        "failures": [
+          {
+            "case": "formal-allocate-prove-small-l2",
+            "result": "INCONCLUSIVE"
+          }
+        ]
+      }
+    ],
+    "simulation_jobs": [
+      {
+        "job": "block-gate-ingress-sim-ram-primary-2-first / run",
+        "id": 164794600388,
+        "conclusion": "success",
+        "baseline_pass": 73,
+        "replay_pass": 8,
+        "missing": [],
+        "available": true
+      },
+      {
+        "job": "block-gate-ingress-sim-ram-primary-2-second / run",
+        "id": 164794600404,
+        "conclusion": "success",
+        "baseline_pass": 73,
+        "replay_pass": 5,
+        "missing": [],
+        "available": true
+      },
+      {
+        "job": "block-gate-ingress-sim-store-primary-1-second / run",
+        "id": 164794600411,
+        "conclusion": "success",
+        "baseline_pass": 73,
+        "replay_pass": 5,
+        "missing": [],
+        "available": true
+      },
+      {
+        "job": "block-gate-ingress-sim-store-primary-1-first / run",
+        "id": 164794600444,
+        "conclusion": "success",
+        "baseline_pass": 73,
+        "replay_pass": 8,
+        "missing": [],
+        "available": true
+      },
+      {
+        "job": "block-gate-ingress-sim-ram-primary-1 / run",
+        "id": 164794607163,
+        "conclusion": "success",
+        "baseline_pass": 146,
+        "replay_pass": 13,
+        "missing": [],
+        "available": true
+      },
+      {
+        "job": "block-gate-ingress-sim-standalone-primary-0 / run",
+        "id": 164794607198,
+        "conclusion": "success",
+        "baseline_pass": 143,
+        "replay_pass": 13,
+        "missing": [],
+        "available": true
+      },
+      {
+        "job": "block-gate-ingress-sim-pools-primary-0 / run",
+        "id": 164794607245,
+        "conclusion": "success",
+        "baseline_pass": 144,
+        "replay_pass": 13,
+        "missing": [],
+        "available": true
+      },
+      {
+        "job": "block-gate-ingress-sim-store-small-2 / run",
+        "id": 164794607269,
+        "conclusion": "success",
+        "baseline_pass": 142,
+        "replay_pass": 12,
+        "missing": [],
+        "available": true
+      },
+      {
+        "job": "block-gate-ingress-sim-store-small-1 / run",
+        "id": 164794607528,
+        "conclusion": "success",
+        "baseline_pass": 142,
+        "replay_pass": 12,
+        "missing": [],
+        "available": true
+      },
+      {
+        "job": "block-gate-ingress-sim-ram-small-2 / run",
+        "id": 164794607656,
+        "conclusion": "success",
+        "baseline_pass": 142,
+        "replay_pass": 12,
+        "missing": [],
+        "available": true
+      },
+      {
+        "job": "block-gate-ingress-sim-ram-small-1 / run",
+        "id": 164794607810,
+        "conclusion": "success",
+        "baseline_pass": 142,
+        "replay_pass": 12,
+        "missing": [],
+        "available": true
+      },
+      {
+        "job": "block-gate-ingress-sim-pools-small-0 / run",
+        "id": 164794607817,
+        "conclusion": "success",
+        "baseline_pass": 140,
+        "replay_pass": 12,
+        "missing": [],
+        "available": true
+      },
+      {
+        "job": "block-gate-ingress-sim-store-primary-2 / run",
+        "id": 164794607855,
+        "conclusion": "success",
+        "baseline_pass": 146,
+        "replay_pass": 13,
+        "missing": [],
+        "available": true
+      },
+      {
+        "job": "block-gate-ingress-sim-standalone-small-0 / run",
+        "id": 164794608238,
+        "conclusion": "success",
+        "baseline_pass": 139,
+        "replay_pass": 12,
+        "missing": [],
+        "available": true
+      }
+    ],
+    "comparisons": {
+      "store-primary-l1": {
+        "artifact": 18434649224,
+        "sha256": "7741ba0ac079073f8e232ad0dc9da710cfac0124f110accae52fa38235e19af4",
+        "coverage": [
+          "D raw_required=296 raw_missing=19 applicable_required=277 applicable_missing=0",
+          "R raw_required=350 raw_missing=2 applicable_required=348 applicable_missing=0",
+          "C raw_required=1017 raw_missing=11 applicable_required=1006 applicable_missing=0"
+        ]
+      },
+      "external-ram-primary-l2": {
+        "artifact": 18435088277,
+        "sha256": "5efaa894f6713bff1dc6fc117c43c53ed35e93211f0480784973b462ab6df38c",
+        "coverage": [
+          "D raw_required=296 raw_missing=19 applicable_required=277 applicable_missing=0",
+          "R raw_required=350 raw_missing=2 applicable_required=348 applicable_missing=0",
+          "C raw_required=1017 raw_missing=11 applicable_required=1006 applicable_missing=0"
+        ]
+      }
+    },
+    "native_passed": {
+      "primary-l2": {
+        "artifact": 18438275112,
+        "sha256": "cc194b0bd6c06dfdcf09543410c245093287040625213b1dbda3001050e59108",
+        "revision": {
+          "dv_revision": "4cdb4421dd5e49a60a937642b30b0398ff3fe026",
+          "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+          "effective_tree": "a7aaf2f3d2d3ce1778ce259876c28e1fb6ae8491"
+        },
+        "cases": 168,
+        "exclusion_count": 4111,
+        "unexplained": 0,
+        "adjusted": {
+          "line": 114,
+          "branch": 395,
+          "expr": 1474,
+          "toggle_0_to_1": 21605,
+          "toggle_1_to_0": 21568
+        }
+      },
+      "small-l1": {
+        "artifact": 18436711753,
+        "sha256": "f640d995b0e942a5d71c07ac51846b54d98c4c871e5f5fd48b9999b8d16fd662",
+        "revision": {
+          "dv_revision": "4cdb4421dd5e49a60a937642b30b0398ff3fe026",
+          "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+          "effective_tree": "a7aaf2f3d2d3ce1778ce259876c28e1fb6ae8491"
+        },
+        "cases": 162,
+        "exclusion_count": 1138,
+        "unexplained": 0,
+        "adjusted": {
+          "line": 76,
+          "branch": 243,
+          "expr": 710,
+          "toggle_0_to_1": 10689,
+          "toggle_1_to_0": 10673
+        }
+      },
+      "small-l2": {
+        "artifact": 18436650011,
+        "sha256": "205fc251895db4eec41d739dfc86fd63cb81ab40e69a002943eba823999efdef",
+        "revision": {
+          "dv_revision": "4cdb4421dd5e49a60a937642b30b0398ff3fe026",
+          "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+          "effective_tree": "a7aaf2f3d2d3ce1778ce259876c28e1fb6ae8491"
+        },
+        "cases": 162,
+        "exclusion_count": 1138,
+        "unexplained": 0,
+        "adjusted": {
+          "line": 76,
+          "branch": 243,
+          "expr": 710,
+          "toggle_0_to_1": 10689,
+          "toggle_1_to_0": 10673
+        }
+      }
+    },
+    "native_primary_l1": {
+      "job": "block-gate-ingress-native-primary-1 / run",
+      "id": 164794607440,
+      "conclusion": "cancelled",
+      "baseline_pass": 120,
+      "replay_pass": 9,
+      "missing": [
+        "store-primary-l1-targeted_primary_prefix_directed-17",
+        "store-primary-l1-targeted_primary_prefix_random-17",
+        "store-primary-l1-targeted_primary_prefix_random-17-replay",
+        "store-primary-l1-targeted_primary_prefix_random-53",
+        "store-primary-l1-targeted_reset_directed-17",
+        "store-primary-l1-targeted_reset_random-17",
+        "store-primary-l1-targeted_reset_random-17-replay",
+        "store-primary-l1-targeted_reset_random-53",
+        "store-primary-l1-targeted_overlap_directed-17",
+        "store-primary-l1-targeted_overlap_random-17",
+        "store-primary-l1-targeted_overlap_random-17-replay",
+        "store-primary-l1-targeted_overlap_random-53",
+        "store-primary-l1-closure_hazards-17",
+        "store-primary-l1-closure_hazards-17-replay",
+        "store-primary-l1-contention-907",
+        "store-primary-l1-native_configuration-17",
+        "store-primary-l1-status_depth_pressure-17",
+        "store-primary-l1-format_lifetime-17",
+        "store-primary-l1-status_full_pressure-17",
+        "store-primary-l1-reset_staging_reuse-17",
+        "store-primary-l1-disposition_order-17",
+        "store-primary-l1-admission_boundaries-17",
+        "store-primary-l1-staging_geometry-17",
+        "store-primary-l1-format_reset-17",
+        "store-primary-l1-format_turnover-17",
+        "store-primary-l1-status_double_completion-17",
+        "store-primary-l1-publication_singleton-17",
+        "store-primary-l1-three_link_overlap-17",
+        "store-primary-l1-reset_pending_grant-17",
+        "store-primary-l1-abort_cell_reuse-17",
+        "store-primary-l1-reset_transport_reuse-17",
+        "store-primary-l1-native_credit_pressure-17",
+        "store-primary-l1-native_stage_pressure-17",
+        "store-primary-l1-native_status_lanes-17",
+        "store-primary-l1-native_threshold_pressure-17",
+        "store-primary-l1-native_minimum_levels-17"
+      ],
+      "available": true
+    },
+    "first_blocking_artifact": {
+      "id": 18432995615,
+      "sha256": "879ddc970c7b4f7bd8fd3086d0aca69523e87b40e7b4c12f162501fb6325a587",
+      "execution": "tm20-555f061febc2",
+      "case": "formal-cleanup-mark-prove-small-l2",
+      "base": "PASS",
+      "induction": "UNKNOWN",
+      "counterexample_reachable": false
+    }
+  },
+  "cleanup_mark_tier3_recovery": {
+    "run": 53295354264,
+    "dv_revision": "5ac4d10edfd523a9ec8905f0ddb74eeb08d73857",
+    "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+    "effective_tree": "6517d9663062b264c7d2c8500df2f46d4b93289f",
+    "configuration": {
+      "primary-l1": {
+        "artifact": 18465385154,
+        "sha256": "584d84adbe8c116f12728c04a71021ed485f2fa94880fe5766d910d71f2e8d31",
+        "executions": {
+          "formal-cleanup-mark-prove-primary-l1": "tm20-26209cc3c2c3"
+        },
+        "k_induction": [
+          "formal-cleanup-mark-prove-primary-l1"
+        ],
+        "mutant_failures": {},
+        "neighbor_covers": {}
+      },
+      "primary-l2": {
+        "artifact": 18464289879,
+        "sha256": "6bbe4571e0335daebebbbc9d7400fb7906a4d34a59316204701669366675f3fe",
+        "executions": {
+          "formal-cleanup-mark-prove-primary-l2": "tm20-b525d4181f1e"
+        },
+        "k_induction": [
+          "formal-cleanup-mark-prove-primary-l2"
+        ],
+        "mutant_failures": {},
+        "neighbor_covers": {}
+      },
+      "small-l1": {
+        "artifact": 18463599351,
+        "sha256": "47d79f90801fe7c4ac2d5639d0358b3144d85e6f05659c00ee8a746c84d58ddd",
+        "executions": {
+          "formal-cleanup-mark-reservation-witness-bmc-small-l1": "tm20-fc808f0ac12e",
+          "formal-cleanup-mark-reservation-witness-bmc-small-l1-cleanup-mark-inflates-fresh-reservation": "tm20-fc808f0ac12e",
+          "formal-cleanup-mark-reservation-witness-bmc-small-l1-cleanup-mark-inflates-fresh-reservation-neighbor": "tm20-fc808f0ac12e",
+          "formal-cleanup-mark-reservation-witness-bmc-small-l1-cleanup-mark-inflates-fresh-reservation-neighbor-cover": "tm20-fc808f0ac12e",
+          "formal-cleanup-mark-prove-small-l1": "tm20-fe3eec76ca7a"
+        },
+        "k_induction": [
+          "formal-cleanup-mark-prove-small-l1"
+        ],
+        "mutant_failures": {
+          "a_mark_has_original_reservation": 10
+        },
+        "neighbor_covers": {
+          "c_neighbor_keeps_mark_reservation": 11
+        }
+      },
+      "small-l2": {
+        "artifact": 18464786454,
+        "sha256": "8f48d9d3d514debc99e7147d18310ef77452050cb583cad34d7c869e4d04bb15",
+        "executions": {
+          "formal-cleanup-mark-reservation-witness-bmc-small-l2": "tm20-b1b122fa8d00",
+          "formal-cleanup-mark-reservation-witness-bmc-small-l2-cleanup-mark-inflates-fresh-reservation": "tm20-b1b122fa8d00",
+          "formal-cleanup-mark-reservation-witness-bmc-small-l2-cleanup-mark-inflates-fresh-reservation-neighbor": "tm20-b1b122fa8d00",
+          "formal-cleanup-mark-reservation-witness-bmc-small-l2-cleanup-mark-inflates-fresh-reservation-neighbor-cover": "tm20-b1b122fa8d00",
+          "formal-cleanup-mark-prove-small-l2": "tm20-f40d36f6c53c"
+        },
+        "k_induction": [
+          "formal-cleanup-mark-prove-small-l2"
+        ],
+        "mutant_failures": {
+          "a_mark_has_original_reservation": 10
+        },
+        "neighbor_covers": {
+          "c_neighbor_keeps_mark_reservation": 11
+        }
+      }
+    }
   }
 }
