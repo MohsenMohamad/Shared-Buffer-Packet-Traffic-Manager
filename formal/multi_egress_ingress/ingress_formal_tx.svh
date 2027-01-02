@@ -179,31 +179,37 @@
             c_old_singleton_exchange: cover (|singleton_exchange);
     end
 
-    if (CHECK_GROUP == 45) begin : g_held_final_witness
+    if (CHECK_GROUP inside {45, 215, 216, 217}) begin : g_held_final_witness
         localparam admission_policy_t STATIC_POLICY = '{limit: cell_count_t'(N_CELL),
             ecn_threshold: cell_count_t'(1), default: '0};
         logic [1:0] startup = 0;
         logic [3:0] sent;
         logic held_last;
-        wire first_final_offer = egress[0].valid && egress[0].beat.last && !held_last;
+        wire tx_id_t destination = CHECK_GROUP == 217 ? egress_witness : '0;
+        wire first_final_offer = egress[destination].valid && egress[destination].beat.last && !held_last;
         ingress_t source;
 
         always_comb begin
             source = '0;
             if (active && sent < 8) begin
                 source.valid = 1;
-                source.metadata.length = 16'd60;
+                source.metadata.length = CHECK_GROUP inside {45, 217} ? 16'd60 : 16'd64;
+                source.metadata.destination = 8'(destination);
                 source.beat.last = sent == 7;
-                source.beat.keep = sent == 7 ? 8'h0f : 8'hff;
+                source.beat.keep = CHECK_GROUP inside {45, 217} && sent == 7 ? 8'h0f : 8'hff;
+                source.beat.data = CHECK_GROUP == 216 ? '1 : '0;
             end
         end
         always @(posedge clk) begin
             if (startup != 2)
                 startup <= startup + 1'b1;
             assume (rst_n == (startup == 2));
-            assume (run_enable == rst_n && !dynamic_policy && ram_data == '0);
+            assume (run_enable == rst_n && !dynamic_policy && ram_data == (CHECK_GROUP == 216 ? '1 : '0));
             assume (ingress[0] == source);
-            assume (egress_ready == N_TX'(!first_final_offer));
+            if (CHECK_GROUP == 217)
+                assume (egress_ready == ~(N_TX'(first_final_offer) << destination));
+            else
+                assume (egress_ready == N_TX'(!first_final_offer));
         end
         always @(posedge clk or negedge rst_n) begin
             if (!rst_n) begin
@@ -224,12 +230,61 @@
         end
     end
 
+    if (CHECK_GROUP inside {214, 215, 216}) begin : g_tx_payload_preservation
+        import tm_memory_tx_pkg::*;
+        wire tx_issue_t issue = dut.pooled.system.issue;
+        wire tx_capture_t due = dut.pooled.system.capture;
+        for (genvar p = 0; p < N_TX; p++) begin : g_egress
+            `define TM20_PAYLOAD_TX dut.pooled.system.controller.g_tx[p]
+            wire stalls = egress[p].valid && !egress_ready[p];
+            always @(posedge clk) if (CHECK_GROUP == 214 && rst_n) begin
+                if (!history) begin
+                    // The ordered ring binds both old one-hot positions
+                    // independently of the stored data (68).
+                    assume ($onehot(`TM20_PAYLOAD_TX.slots.consume) && $onehot(`TM20_PAYLOAD_TX.slots.insert));
+                    // A valid offer precludes idle. The caller may take
+                    // RUN low only on an idle edge (legal_caller).
+                    assume (!stalls || run_enable);
+                end else if ($past(rst_n && stalls)) begin
+                    a_stalled_offer_keeps_the_complete_old_beat: assert (egress[p] == $past(egress[p]));
+                end
+            end
+            for (genvar s = 0; s < DATA_SLOTS; s++) begin : g_slot
+                wire captures = due.enable && due.egress == tx_id_t'(p) && due.slot == data_slot_t'(s);
+                wire reserves = issue.enable && issue.egress == tx_id_t'(p) && issue.slot == data_slot_t'(s);
+                wire cell_payload_t payload = `TM20_PAYLOAD_TX.slots.payload[s];
+                wire [$clog2(CELL_W/DATA_W)-1:0] position = `TM20_PAYLOAD_TX.serializer.beat_index;
+                always @(posedge clk) if (rst_n) begin
+                    if (CHECK_GROUP == 214 && !history) begin
+                        // Due responses and new reservations belong to
+                        // disjoint old slot states (25/68).
+                        assume (!captures || `TM20_PAYLOAD_TX.slots.state[s] == OUTSTANDING);
+                        assume (!reserves || `TM20_PAYLOAD_TX.slots.state[s] == FREE);
+                        if (egress[p].valid && `TM20_PAYLOAD_TX.slots.consume[s])
+                            a_offer_serializes_the_oldest_buffered_payload: assert (
+                                egress[p].beat.data == DATA_W'(payload >> (DATA_W * int'(position))));
+                    end
+                    if (history && $past(rst_n)) begin
+                        if ($past(captures)) begin
+                            a_captured_payload_matches_due_sample: assert (payload == $past(ram_data));
+                            if (CHECK_GROUP == 216 && p == 0 && s == 0)
+                                c_neighbor_preserves_a_nonzero_due_sample: cover (payload == $past(ram_data) && (&payload));
+                        end else if (CHECK_GROUP == 214) begin
+                            a_payload_holds_without_its_own_due_response: assert ($stable(payload));
+                        end
+                    end
+                end
+            end
+            `undef TM20_PAYLOAD_TX
+        end
+    end
+
     // These boundary properties leave ownership of the buffered chain and
     // its oldest slot to the separate composed transport proof.
-    if (CHECK_GROUP inside {42, 43, 45}) begin : g_tx_output_boundary
+    if (CHECK_GROUP inside {42, 43, 45, 217}) begin : g_tx_output_boundary
         for (genvar p = 0; p < N_TX; p++) begin : g_lane
             wire accepted = egress[p].valid && egress_ready[p];
-            if (CHECK_GROUP inside {42, 45}) begin : g_return
+            if (CHECK_GROUP inside {42, 45, 217}) begin : g_return
                 always @(posedge clk) if (history && rst_n) begin
                     a_physical_return_requires_accept: assert (
                         !(dut.pooled.tx_present[p] || dut.pooled.tx_final[p]) || accepted);
@@ -484,21 +539,28 @@
         end
     end
 
-    if (CHECK_GROUP == 132) begin : g_full_tx_retirement_witness
+    if (CHECK_GROUP inside {132, 218}) begin : g_full_tx_retirement_witness
         import tm_memory_tx_pkg::*;
         localparam admission_policy_t WITNESS_POLICY = '{limit: cell_count_t'(N_CELL),
             ecn_threshold: cell_count_t'(1), default: '0};
         logic [1:0] startup = 0;
         logic [5:0] sent;
         logic [2:0] accepted_before_hold;
-        logic [DATA_SLOTS-1:0] occupied;
+        logic [N_TX-1:0][DATA_SLOTS-1:0] occupied;
         ingress_t source;
         wire tx_capture_t capture = dut.pooled.system.capture;
-        wire capture_here = capture.enable && capture.egress == 0;
-        wire release_hold = (&occupied) && capture_here;
+        wire tx_id_t destination = CHECK_GROUP == 218 ? egress_witness : '0;
+        wire capture_here = capture.enable && capture.egress == destination;
+        wire release_hold = (&occupied[destination]) && capture_here;
 
-        for (genvar slot = 0; slot < DATA_SLOTS; slot++) begin : g_slot
-            assign occupied[slot] = dut.pooled.system.controller.g_tx[0].slots.state[slot] != FREE;
+        for (genvar p = 0; p < N_TX; p++) begin : g_egress
+            for (genvar slot = 0; slot < DATA_SLOTS; slot++) begin : g_slot
+                assign occupied[p][slot] = dut.pooled.system.controller.g_tx[p].slots.state[slot] != FREE;
+            end
+            if (CHECK_GROUP == 218 || p == 0)
+                always @(posedge clk) if (history && active)
+                    c_full_tx_due_capture_and_old_cell_retirement: cover (destination == tx_id_t'(p) && release_hold &&
+                        dut.pooled.tx_present[p] && egress[p].valid && egress_ready[p]);
         end
         for (genvar p = 1; p < N_RX; p++) begin : g_idle_source
             always @(posedge clk) assume (ingress[p] == '0);
@@ -511,6 +573,7 @@
             if (active && sent < 41) begin
                 source.valid = 1;
                 source.metadata.length = sent < 17 ? 16'd129 : 16'd192;
+                source.metadata.destination = 8'(destination);
                 source.beat.last = sent == 16 || sent == 40;
                 source.beat.keep = sent == 16 ? 8'h01 : 8'hff;
             end
@@ -522,7 +585,7 @@
             end else begin
                 if (source.valid && ingress_ready[0])
                     sent <= sent + 1'b1;
-                if (egress[0].valid && egress_ready[0] && accepted_before_hold < 7)
+                if (egress[destination].valid && egress_ready[destination] && accepted_before_hold < 7)
                     accepted_before_hold <= accepted_before_hold + 1'b1;
             end
         end
@@ -531,10 +594,9 @@
                 startup <= startup + 1'b1;
             assume (rst_n == (startup == 2));
             assume (run_enable == rst_n && !dynamic_policy && ingress[0] == source);
-            assume (egress_ready == N_TX'(accepted_before_hold < 7 || release_hold));
-            if (history && active)
-                c_full_tx_due_capture_and_old_cell_retirement: cover ((&occupied) && capture_here &&
-                    dut.pooled.tx_present[0] && egress[0].valid && egress_ready[0]);
+            assume (egress_ready == (N_TX'(accepted_before_hold < 7 || release_hold) << destination));
+            if (CHECK_GROUP == 218)
+                assume (ram_data == '0);
         end
     end
 

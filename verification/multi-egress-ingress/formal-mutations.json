@@ -511,5 +511,15 @@
     "neighbor_group": "cleanup-mark-reservation-neighbor",
     "trigger": "A 64-byte request with an early terminal beat is reserved and marked on the same edge. The mark carries one additional cell beyond its accepted reservation.",
     "neighbor": "The adjacent 65-byte request with the same early terminal beat installs exactly its accepted reservation."
+  },
+  "tx-corrupts-one-zero-payload-bit": {
+    "group": "tx-payload-capture-witness",
+    "path": "rtl/multi_egress/tm_tx_slots.sv",
+    "before": "payload[slot] <= capture_data;",
+    "after": "payload[slot] <= capture_data ^ payload_t'(capture_data == '0);",
+    "property": "a_captured_payload_matches_due_sample",
+    "neighbor_group": "tx-payload-capture-neighbor",
+    "trigger": "A valid 64-byte zero payload flips one bit on capture of its due response.",
+    "neighbor": "A valid 64-byte all-ones payload is accepted, written, issued and captured without a changed bit."
   }
 }

@@ -194,6 +194,11 @@ PROPERTY_GROUP = {
     'primary-capture-fifo-reset': 211,
     'primary-drain-overlap-witness': 212,
     'cleanup-reuse-and-contention-witness': 213,
+    'tx-payload-preservation': 214,
+    'tx-payload-capture-witness': 215,
+    'tx-payload-capture-neighbor': 216,
+    'tx-held-final-all-egress-witness': 217,
+    'tx-full-retirement-all-egress-witness': 218,
 }
 TOP = 'ingress_production_formal'
 HARNESS = f'formal/multi_egress_ingress/{TOP}.sv'

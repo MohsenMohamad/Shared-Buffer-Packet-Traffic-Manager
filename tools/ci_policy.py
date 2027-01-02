@@ -73,7 +73,8 @@ INGRESS_FORMAL_FOCUS = {'tx-configured': 'tx', 'tx-witness': 'tx', 'physical-mar
                        'primary-physical-return': 'allocate', 'primary-consumer-assignments': 'tx',
                        'primary-paired-assignments': 'allocate', 'primary-assignment-extent': 'allocate',
                        'primary-stage-residues': 'control', 'cleanup-mark-ownership': 'cleanupmark',
-                       'staging-preservation': 'control', 'cleanup-terminal-recovery': 'cleanup'}
+                       'staging-preservation': 'control', 'cleanup-terminal-recovery': 'cleanup',
+                       'tx-payload-preservation': 'tx'}
 
 
 def pr_revisions(event, root):

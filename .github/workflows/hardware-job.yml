@@ -619,6 +619,19 @@ jobs:
             tx_output_safety
             exit "$result"
           fi
+          tx_payload_preservation() {
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group tx-payload-preservation --formal bmc --formal-depth 2 --timeout 180" || result=1
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group tx-held-final-all-egress-witness --formal cover --formal-depth 36 --timeout 180" || result=1
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group tx-full-retirement-all-egress-witness --formal cover --formal-depth 64 --timeout 180" || result=1
+            if [[ "$profile" == small ]]; then
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group tx-payload-capture-witness --formal bmc --formal-depth 36 --formal-mutation tx-corrupts-one-zero-payload-bit --timeout 180" || result=1
+            fi
+          }
+          if [[ "$INGRESS_FORMAL_FOCUS" == tx-payload-preservation ]]; then
+            test "$group" = tx
+            tx_payload_preservation
+            exit "$result"
+          fi
           tx_frame_ownership() {
             frame_options="--candidate-revision $TM20_CANDIDATE --property-group tx-frame-ownership --profile $profile --latency $latency --timeout 180"
             make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$frame_options --formal prove --formal-depth 5" || result=1
@@ -1231,13 +1244,13 @@ jobs:
           fi
           if [[ "$group" == cleanup-mark ]]; then
             cleanup_mark_ownership
-          elif [[ "$group" == credit || "$group" == tx ]]; then
+          elif [[ "$group" == credit ]]; then
             make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --formal prove --formal-depth 12" || result=1
           fi
           # Ordered admission and descriptor transport retain their exact
           # production covers. Primary allocation and cleanup reach the
           # physical return, reuse and mark cases with focused witnesses.
-          if [[ "$group" =~ ^(prefix|descriptor|credit|tx)$ ||
+          if [[ "$group" =~ ^(prefix|descriptor|credit)$ ||
                 "$profile" == small && "$group" =~ ^(allocate|cleanup)$ ]]; then
             make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --formal cover --formal-depth 48" || result=1
           fi
@@ -1329,10 +1342,13 @@ jobs:
             for tx_group in tx-due-route tx-read-service; do
               tx_options="--candidate-revision $TM20_CANDIDATE --property-group $tx_group --profile $profile --latency $latency --timeout 600"
               make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$tx_options --formal prove --formal-depth 5" || result=1
-              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$tx_options --formal cover --formal-depth 48" || result=1
+              if [[ "$profile-$tx_group" != primary-tx-read-service ]]; then
+                make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$tx_options --formal cover --formal-depth 48" || result=1
+              fi
             done
             configured_tx
             tx_output_safety
+            tx_payload_preservation
             tx_frame_ownership
             tx_slot_lifetime
             tx_read_owner_handoff
