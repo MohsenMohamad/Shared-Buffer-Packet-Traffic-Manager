@@ -120,7 +120,7 @@ def request(name, event, paths):
         split_only = inputs.get('ingress_split_only') in (True, 'true')
         native_configuration = inputs.get('ingress_native_configuration_only') in (True, 'true')
         if archive_run:
-            patterns = {'ingress-simulation': r'(?:[1-9][0-9]*(?::[1-9][0-9]*){0,6}|small-structural-[1-9][0-9]*(?::[1-9][0-9]*){5}|directed|composition|format-reset|format-turnover|component-composition|status-double-completion|abort-cell-reuse|reset-transport-reuse|reset-pending-grant|disposition-order|standalone-lifetime|admission-boundaries(?:-composed)?|staging-geometry)',
+            patterns = {'ingress-simulation': r'(?:[1-9][0-9]*(?::[1-9][0-9]*){0,6}|small-structural-[1-9][0-9]*(?::[1-9][0-9]*){5}|directed|composition|format-reset|format-turnover|component-composition|status-double-completion|abort-cell-reuse|reset-transport-reuse|reset-pending-grant|disposition-order|standalone-lifetime|admission-boundaries(?:-composed)?|staging-geometry|zero-unreserved-write)',
                         'ingress-native': r'(?:[1-9][0-9]*(?::[1-9][0-9]*){1,8}|credit-pressure(?:-primary)?|directed-witnesses|threshold-pressure|stage-pressure|reserved-boundary|control-directions)',
                         'ingress-performance': r'shaping',
                         'ingress-formal': rf'(?:{"|".join(INGRESS_FORMAL_FOCUS)})',
@@ -278,7 +278,7 @@ def plan(name, event, paths, revisions, root):
                                    'component-composition', 'status-double-completion', 'abort-cell-reuse',
                                    'reset-transport-reuse', 'reset-pending-grant', 'disposition-order',
                                    'standalone-lifetime', 'admission-boundaries', 'admission-boundaries-composed',
-                                   'staging-geometry')
+                                   'staging-geometry', 'zero-unreserved-write')
         if directed_only:
             ingress_scans = []
             if source in ('composition', 'reset-transport-reuse', 'admission-boundaries-composed'):
@@ -291,6 +291,8 @@ def plan(name, event, paths, revisions, root):
                 blocks = [gate for gate in blocks if not gate.startswith('ingress-sim-standalone-')]
             if source == 'standalone-lifetime':
                 blocks = [gate for gate in blocks if gate.startswith('ingress-sim-standalone-')]
+            if source == 'zero-unreserved-write':
+                blocks = [gate for gate in blocks if gate.startswith('ingress-sim-store-primary-')]
         elif source:
             ingress_archive = source.removeprefix('small-structural-')
             if ':' in source:

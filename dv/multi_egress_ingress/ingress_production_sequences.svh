@@ -1616,15 +1616,36 @@
                 int qid = queues[i];
                 int remaining = capacity;
                 int cells_per_frame = max_frame / 64;
+                bit check_last_reservation = ports > 2 && !threshold_case;
+                bit wrote_with_zero_unreserved = 0;
                 sample_edge();
                 while (remaining != 0) begin
                     int cells = remaining >= cells_per_frame ? cells_per_frame : remaining;
-                    send_tail(qid % ports, 0, 64 * cells, plan, frame_index++, 0, qid);
+                    int lane = qid % ports;
+                    if (check_last_reservation && remaining == cells) begin
+                        for (int beat = 0; beat < 8 * cells; beat++) begin
+                            offers[lane] = wire_word(64 * cells, beat, plan, frame_index, 0, qid);
+                            sample_edge();
+                            if (!wrote_with_zero_unreserved && observed.pins.old.pool.unreserved == 0 &&
+                                observed.pins.old.pool.reserved_free != 0 && observed.pins.write_accept &&
+                                observed.pins.ram_write.present && int'(observed.pins.write_grant.ingress_port) == lane) begin
+                                wrote_with_zero_unreserved = 1;
+                                `uvm_info("CREDITED_WRITE_AT_ZERO_U", $sformatf("queue=%0d edge=%0d old_reserved=%0d",
+                                          qid, observed.pins.pre_edge, observed.pins.old.pool.reserved_free), UVM_LOW)
+                            end
+                        end
+                        offers[lane] = '0;
+                        frame_index++;
+                    end else begin
+                        send_tail(lane, 0, 64 * cells, plan, frame_index++, 0, qid);
+                    end
                     remaining -= cells;
                 end
                 sample_edge();
                 if (int'(observed.pins.old.pool.held[qid]) != capacity || observed.pins.old.pool.unreserved != 0)
                     `uvm_fatal("NATIVE_CREDIT_PRESSURE", "The blocked queue did not hold the complete cell pool")
+                if (check_last_reservation && !wrote_with_zero_unreserved)
+                    `uvm_fatal("CREDITED_WRITE_AT_ZERO_U", "The final primary reservation did not exercise a physical write at old U equal to zero")
                 if (threshold_case) begin
                     for (int lane = 0; lane < ports; lane++) begin
                         offers[lane] = wire_word(max_frame, 0, plan, frame_index++, 0, qid);

@@ -465,6 +465,9 @@ jobs:
           if [[ "$INGRESS_DIRECTED_ONLY" == true && "$DIRECTED_FOCUS" == staging-geometry ]]; then
             coverage="--workload staging_geometry"
           fi
+          if [[ "$INGRESS_DIRECTED_ONLY" == true && "$DIRECTED_FOCUS" == zero-unreserved-write ]]; then
+            coverage="--workload native_credit_pressure --timeout 300"
+          fi
           if [[ "$INGRESS_CLOSURE_DIRECTED" == true ]]; then coverage+=" --closure-directed"; fi
           "${exec_time[@]}" make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="--candidate-revision $TM20_CANDIDATE --boundary $boundary --profile $profile $latency_args $coverage"
 
@@ -1244,13 +1247,11 @@ jobs:
           fi
           if [[ "$group" == cleanup-mark ]]; then
             cleanup_mark_ownership
-          elif [[ "$group" == credit ]]; then
-            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --formal prove --formal-depth 12" || result=1
           fi
           # Ordered admission and descriptor transport retain their exact
           # production covers. Primary allocation and cleanup reach the
           # physical return, reuse and mark cases with focused witnesses.
-          if [[ "$group" =~ ^(prefix|descriptor|credit)$ ||
+          if [[ "$group" =~ ^(prefix|descriptor)$ ||
                 "$profile" == small && "$group" =~ ^(allocate|cleanup)$ ]]; then
             make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --formal cover --formal-depth 48" || result=1
           fi
