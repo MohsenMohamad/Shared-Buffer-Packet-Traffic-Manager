@@ -296,3 +296,197 @@ The toolchain cleanup previously deleted the handoff after consumer failure.
 Cleanup now follows a successful aggregate of all requested checks. Failed-job
 reruns use the successful producer's original artifact identity and rerun
 installation validation. [Full retry with checkout failure](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/50402003987)
+
+## Ingress stage tail rewinds a prefix that committed on the abort edge
+
+Independent production simulation first detected `WRITE_GRANT` on edge 135
+in the small profile with L=1 and the production store, workload `mixed`,
+seed 17. The RTL candidate was `f7a135ede38edb34b040cead6d8fb83d6237243b`
+and DV was `dbff1fdd542b4bae093aef0a5801f83dc55b52fd`.
+The observer recorded lane 1's malformed TLAST and accepted prefix write
+on edge 122. A later 64-byte frame closed on edge 134. On edge 135 the
+writer selected a non-final stale stage entry. The new frame required a
+final position-zero write. [Accepted writes and abort](spec/ingress.md#write-and-publication)
+
+An abort concurrently accepting its own closed head advances the stage
+head. The tail rewind counts that accepted head in addition to the closed
+entries actually invalidated. The head and tail then refer to different
+addresses with zero closed entries. The next close writes at the tail and
+the next grant reads the stale head. Repair belongs on RTL PR #56.
+
+Reproduce with an empty small/L=1 datapath with local
+reset and RUN per contract, a static limit of 16, no shaping and ready
+egress. On one ingress offer a 129-byte frame for destination/class 0/0.
+Offer eight full beats without gaps, then an early TLAST on the ninth
+full beat. The first closed cell competes while that ninth beat is
+serviced. After accepting the malformed TLAST, offer a legal 64-byte
+frame immediately, using the same tag and different payload. Expect one
+FRAME_ERROR, one COMMITTED and exact delivery of the second payload.
+On the ninth-beat service edge, the candidate commits the prefix. Its
+cleanup returns that cell. The successor must write its new final cell,
+publish the following edge and reach egress. For the legal neighbor put
+the early TLAST on the first beat, before any prefix can commit.
+
+The two-frame small/L=1 storage witness reproduced `WRITE_GRANT` at
+edge 24. The hosted run reproduced that edge in all 12 boundary and
+configuration pairs. The first-beat-abort neighbor passed in each pair.
+
+Bitwuzla BMC with bound 18 independently reached the empty-stage pointer
+violation on lane 1 at step 15 on the same RTL candidate.
+
+RTL owner repair `93aa7e8262b7733addc23b9d9189385547d41115` passed both
+unchanged witnesses on production storage at L=1 and L=2 in both profiles.
+The small trace still committed its prefix at edge 14 and delivered the
+successor. Small/L=1 mixed 17 matched the original sampled inputs through
+edge 135 and completed through drain at `bedbf7e/faaa122`. Independent
+Bitwuzla control BMC passed at depth 18. The L=1 witness retests used DV
+`8a4824b054cf65565a9cb95621ac09d8a3b1f39d`, effective tree
+`b470cf935747f9375e58b40cf2036b86a6a15bae`. The overlap and its neighbor
+subsequently passed all 12 boundary/profile/latency pairs. The last pair,
+external RAM primary/L=2, used DV `61551858e5ed64fc81b044d7e8e1c4f079715285`
+and effective tree `d317fe53d4a430dafd5e4f81287a65d3b0927a36`.
+[Qualification evidence](results/multi-egress-ingress-qualification.md)
+
+## Rejected-frame drain consumes the previous frame's staging suffix count
+
+The existing hosted contention workload, seed 131, stopped in the embedded
+`assert_stage_suffix` at the start of edge 715 on ingress 1 in small/L=1.
+The primary/L=1 run failed on ingress 3 at edge 3817. No abort-prefix
+write preceded either failure. The raw captures show two frames closing
+together, an unrelated writer taking the first grant, a new header
+rejecting on the delayed lane, and that lane's older final cell writing
+on the next edge while the rejected frame drains.
+[Hosted production evidence](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/50501293678)
+
+On small edge 712 the affected lane closes its good frame. Admission
+rejects its successor on edge 713. The affected lane's old final write on
+edge 714 finds the same stored receive slot while service is in drain.
+The receiver had already cleared its count of closed cells belonging to
+the completed receive context. The write classifies itself as a write
+for that context and subtracts one from zero. The design must preserve
+older staged owners while discarding the rejected stream.
+[Ingress service and staging](spec/ingress.md#service-and-space)
+
+To reproduce on an empty initialized small datapath, use default static
+limits and keep both egresses ready. Simultaneously send an eight-beat
+60-byte frame on both ingresses. Use full keep for the first seven beats
+and keep `0f` with TLAST on the eighth. Immediately follow ingress 1
+with a frame whose raw destination is 255, holding TLAST low on the
+first two full beats and raising it on the third. Leave ingress 0 idle
+after its good frame. Both old writes must complete from their original
+contexts, the rejected stream must drain, and both good frames must
+commit and deliver. For the legal neighbor raise the rejected frame's
+TLAST on its first beat so its drain is complete before the second old
+write.
+
+The reduced witness reproduced on small/L=1 with production storage.
+The independent `RECEIVING_STAGE_SUFFIX` observer stopped at edge 15
+on ingress 1 with zero completed cells, a receive suffix of seven and
+drain asserted. The first-beat TLAST neighbor checked 36 edges and
+delivered both good frames. The witness used DV
+`3d302ba136a835a46082342b938a6f8ffda57441` and effective tree
+`e89f62eb51552911613b5bd8564c0373be6d4700`.
+
+RTL owner repair `93aa7e8262b7733addc23b9d9189385547d41115` passed both
+unchanged witnesses on production storage at L=1 and L=2 in both profiles.
+The small trace still accepted the older final write on ingress 1 at edge
+15 while the rejected stream drained, delivered both good frames and
+checked all three dispositions. Contention 131 passed through drain in
+both L=1 storage profiles with DV `8a4824b054cf65565a9cb95621ac09d8a3b1f39d`,
+effective tree `b470cf935747f9375e58b40cf2036b86a6a15bae`. Production
+Bitwuzla induction proved the drain-count transition in both L=1 profiles
+at `6889c32/a47203f` and both L=2 profiles in `tm20-9ddc94a84b73`.
+The overlap and its neighbor passed all 12 boundary/profile/latency pairs.
+The last pair, external RAM primary/L=2, used DV
+`61551858e5ed64fc81b044d7e8e1c4f079715285` and effective tree
+`d317fe53d4a430dafd5e4f81287a65d3b0927a36`. General receiving ownership
+proof remains open. [Qualification evidence](results/multi-egress-ingress-qualification.md)
+
+## TM20 fixed scheduler settings failed formal elaboration
+
+The receiving-physical-count proof stopped at elaboration in all four
+profile and latency pairs. Slang interpreted nested assignment patterns
+for the packed scheduler configuration arrays as scalar assignments.
+The independent harness now assigns each queue and port struct by index.
+Local elaboration passed for the physical-count, fixed control and
+configurable TX groups. The hosted failure remains available with its
+source identity and diagnostics.
+[Physical-count run](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52015655593)
+
+## TM20 overlap coverage lacked queue and link identities
+
+The production coverage observer recorded whether a publication and
+pop shared an egress. It did not distinguish a pop from the same queue
+or require the old queue to contain exactly one descriptor. The link
+cross likewise counted port enables without comparing the three
+addresses. The new witnesses check same-queue singleton replacement and
+simultaneous append, TX lookup and abort lookup with distinct addresses.
+The independent packet, transport and ingress scoreboards still check
+ordering, link data and delivery. See the [coverage registry](../dv/ingress_preparation/coverage-registry.md).
+
+## TM20 live drain polling needed a physical idle check
+
+The stimulus polled the DUT's idle output to end an epoch. The end-of-run
+scoreboards checked for remaining ownership. They could not distinguish
+a false idle advertisement from a later shutdown consequence on the
+first incorrect edge. The production scoreboard now checks an asserted
+idle output against the independent ownership ledger before the source
+acts on it. The focused witness holds egress while the ingress status
+drains and uses rejected-only traffic as its legal neighbor.
+
+The clean control passed in the first scoped campaign. The disposable
+build stopped before compilation because its source allowlist did not
+include the composed datapath file that drives idle. That exact
+registered source is now allowed for the disposable copy.
+[Initial scoped run](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52064958558)
+
+## TM20 arithmetic stimuli reached service before the intended detector
+
+The protected-minimum and alpha-rounding faults changed the discard bit
+on the first decision edge. The frozen scoreboard samples service before
+checking the decision and therefore reported `SERVICE`. Both controls
+and adjacent-boundary neighbors passed. The revised activating headers
+terminate early, so both outcomes must discard while the arithmetic
+decision still differs. The original results carry no qualification
+credit. [Arithmetic trial](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52065796037)
+
+## TM20 held-final witness policy needed an explicit type
+
+The focused held-final harness stopped at Slang elaboration because an
+assignment pattern appeared directly in a packed-array element comparison.
+An explicitly typed policy constant now supplies the same legal static
+configuration. The unbounded TX boundary proofs use their own legal
+scheduler environment. [Elaboration failure](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52105747266)
+
+## TM20 descriptor rank check terminated ahead of the independent scoreboard
+
+The disposable descriptor-pool fault exposed the descriptor returned on
+that same edge in the old-free rank list. The embedded rank assertion
+terminated before the independent oracle could sample its verdict. A
+paired replay retained the condition as a logged censor and matched the
+captured prefix. The oracle then reported `RANK_FREE` at edge 7. Both the
+clean activation and the different queue-credit outcome passed.
+[Scoped trial](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52138740743)
+
+## TM20 credit pressure offered traffic on the RUN command edge
+
+The native credit-pressure source required acceptance of its first beat on
+edge 4, before registered RUN made capture ready. The corrected sequence
+commits RUN on an idle edge before placing the first offer. The native audit
+rejected the initial run because it contained no successful witness database.
+[First credit-pressure trial](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52142229417)
+
+The small-profile rerun passed. Primary reached the first full queue and
+drained it, then its second queue repeated the RUN-edge offer at edge
+16,391. The source now sends an idle RUN edge at the start of each queue
+epoch. Only the changed primary cases need another trace.
+[Follow-up trial](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52143018499)
+
+## TM20 small full-disposition coverage used the wrong evidence source
+
+The acceptance gate required live small-profile full-ring observations.
+The frozen coverage registry assigns both directed small logical capacity
+identities to sealed structural checks. The gate now requires both
+passing fixture records and retains their raw denominators. Primary
+full-ring hold and exchange still require checked production observations.
+[Small archive acceptance](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/52144239893)

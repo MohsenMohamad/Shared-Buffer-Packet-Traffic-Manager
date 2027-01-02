@@ -8,6 +8,32 @@ on:
       artifact:
         required: true
         type: string
+      ingress-collection:
+        type: boolean
+        default: false
+      ingress-part:
+        type: string
+      ingress-scan:
+        type: boolean
+        default: false
+      ingress-require-coverage:
+        type: boolean
+        default: false
+      ingress-directed-only:
+        type: boolean
+        default: false
+      ingress-closure-directed:
+        type: boolean
+        default: false
+      ingress-formal-focus:
+        type: string
+      ingress-observation-run:
+        type: string
+      ingress-native-configuration:
+        type: boolean
+        default: false
+      ingress-native-archive:
+        type: string
 permissions:
   contents: read
   actions: read
@@ -15,14 +41,17 @@ jobs:
   run:
     name: run
     runs-on: ubuntu-24.04
-    timeout-minutes: ${{ inputs.gate == 'scheduler-small' && 180 || startsWith(inputs.gate, 'scheduler-formal-') && 90 || 45 }}
+    # Primary L1 completed 129 of 165 executions at the 90-minute limit.
+    # Keep its registered inputs intact and leave time for the native merge.
+    timeout-minutes: ${{ inputs.gate == 'scheduler-small' && 180 || inputs.gate == 'ingress-native-primary-1' && 150 || startsWith(inputs.gate, 'scheduler-formal-') && 90 || startsWith(inputs.gate, 'ingress-') && 90 || 45 }}
     env:
       CXX: g++-14
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: ${{ !startsWith(inputs.gate, 'scheduler-') }}
         with:
-          fetch-depth: ${{ inputs.gate == 'designer-scheduler' && '0' || '1' }}
+          ref: ${{ (startsWith(inputs.gate, 'ingress-') || inputs.gate == 'smoke-ingress') && (github.event.pull_request.head.sha || github.sha) || '' }}
+          fetch-depth: ${{ (inputs.gate == 'designer-scheduler' || startsWith(inputs.gate, 'ingress-') || inputs.gate == 'smoke-ingress') && '0' || '1' }}
       - name: Acquire complete scheduler history before sparse checkout
         if: ${{ startsWith(inputs.gate, 'scheduler-') }}
         env:
@@ -218,6 +247,1168 @@ jobs:
             python3 dv/designer/multi_egress_scheduler_sta.py --profile "$profile" --original \
               --fixture scheduler --fixture scheduler-queue --measure-only
           done
+      - name: Acquire pinned TM20 production inputs
+        if: ${{ startsWith(inputs.gate, 'ingress-') || inputs.gate == 'smoke-ingress' }}
+        run: |
+          candidate=$(jq -er '.production_revision | select(test("^[a-f0-9]{40}$"))' verification/multi-egress-ingress/campaigns.json)
+          git cat-file -e "$candidate^{commit}" 2>/dev/null ||
+            git fetch --no-tags origin "$candidate"
+          git cat-file -e "$candidate:rtl/multi_egress/tm_ingress.sv"
+          printf 'TM20_CANDIDATE=%s\n' "$candidate" >> "$GITHUB_ENV"
+
+      - name: Smoke the composed production ingress binding
+        id: campaign-ingress-smoke
+        if: ${{ inputs.gate == 'smoke-ingress' }}
+        run: |
+          make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="--candidate-revision $TM20_CANDIDATE --profile small --boundary store --latency 1 --workload abort_neighbor"
+
+      - name: Resolve the archived ingress observation identity
+        if: ${{ inputs.ingress-scan }}
+        id: ingress-observations
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INGRESS_GATE: ${{ inputs.gate }}
+          ARCHIVE_RUN: ${{ inputs.ingress-observation-run }}
+        run: |
+          resolve_extension() {
+            local prefix="$1" source_run="$2" source_dv
+            [[ "$source_run" =~ ^[1-9][0-9]*$ ]]
+            source_dv=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$source_run" --jq \
+              'select(.path == ".github/workflows/toolchain.yml" and .event == "workflow_dispatch" and .conclusion == "success") | .head_sha')
+            [[ "$source_dv" =~ ^[a-f0-9]{40}$ ]]
+            printf '%s_run=%s\n%s_dv=%s\n%s_name=%s\n' "$prefix" "$source_run" \
+              "$prefix" "$source_dv" "$prefix" "toolchain-$INGRESS_GATE-$source_dv" >> "$GITHUB_OUTPUT"
+          }
+          revision=$(git rev-parse HEAD)
+          if [[ -n "$ARCHIVE_RUN" ]]; then
+            IFS=: read -r ARCHIVE_RUN EXTENSION_RUN COMPOSITION_RUN FORMAT_RESET_RUN TURNOVER_RUN COMPONENT_RUN STATUS_DOUBLE_RUN <<< "$ARCHIVE_RUN"
+            [[ "$ARCHIVE_RUN" =~ ^[1-9][0-9]*$ ]]
+            revision=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$ARCHIVE_RUN" --jq \
+              'select(.path == ".github/workflows/toolchain.yml" and .event == "workflow_dispatch" and .status == "completed") | .head_sha')
+            [[ "$revision" =~ ^[0-9a-f]{40}$ ]]
+            pattern="toolchain-$INGRESS_GATE-$revision"
+            if [[ -n "$EXTENSION_RUN" ]]; then
+              resolve_extension extension "$EXTENSION_RUN"
+            fi
+            if [[ -n "$COMPOSITION_RUN" && "$INGRESS_GATE" =~ ^ingress-sim-(store|ram)- ]]; then
+              resolve_extension composition "$COMPOSITION_RUN"
+            fi
+            if [[ -n "$COMPONENT_RUN" && "$INGRESS_GATE" =~ ^ingress-sim-(pools|standalone)- ]]; then
+              resolve_extension composition "$COMPONENT_RUN"
+            fi
+            if [[ -n "$FORMAT_RESET_RUN" ]]; then
+              resolve_extension format_reset "$FORMAT_RESET_RUN"
+            fi
+            if [[ -n "$TURNOVER_RUN" ]]; then
+              resolve_extension turnover "$TURNOVER_RUN"
+            fi
+            if [[ -n "$STATUS_DOUBLE_RUN" && "$INGRESS_GATE" == *-primary-* ]]; then
+              resolve_extension status_double "$STATUS_DOUBLE_RUN"
+            fi
+          else
+            ARCHIVE_RUN="$GITHUB_RUN_ID"
+            pattern="toolchain-$INGRESS_GATE-$revision-{first,second}"
+          fi
+          printf 'run=%s\nrevision=%s\npattern=%s\n' "$ARCHIVE_RUN" "$revision" "$pattern" >> "$GITHUB_OUTPUT"
+
+      - name: Receive checked ingress observations
+        if: ${{ inputs.ingress-scan }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: ${{ steps.ingress-observations.outputs.pattern }}
+          path: .build/ingress-observations
+          github-token: ${{ github.token }}
+          run-id: ${{ steps.ingress-observations.outputs.run }}
+
+      - name: Receive checked directed extension observations
+        if: ${{ steps.ingress-observations.outputs.extension_run != '' }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ steps.ingress-observations.outputs.extension_name }}
+          path: .build/ingress-observations-extension
+          github-token: ${{ github.token }}
+          run-id: ${{ steps.ingress-observations.outputs.extension_run }}
+
+      - name: Receive checked composition observations
+        if: ${{ steps.ingress-observations.outputs.composition_run != '' }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ steps.ingress-observations.outputs.composition_name }}
+          path: .build/ingress-observations-composition
+          github-token: ${{ github.token }}
+          run-id: ${{ steps.ingress-observations.outputs.composition_run }}
+
+      - name: Receive checked framing reset observations
+        if: ${{ steps.ingress-observations.outputs.format_reset_run != '' }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ steps.ingress-observations.outputs.format_reset_name }}
+          path: .build/ingress-observations-format-reset
+          github-token: ${{ github.token }}
+          run-id: ${{ steps.ingress-observations.outputs.format_reset_run }}
+
+      - name: Receive checked framing turnover observations
+        if: ${{ steps.ingress-observations.outputs.turnover_run != '' }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ steps.ingress-observations.outputs.turnover_name }}
+          path: .build/ingress-observations-turnover
+          github-token: ${{ github.token }}
+          run-id: ${{ steps.ingress-observations.outputs.turnover_run }}
+
+      - name: Receive checked full-ring completion observations
+        if: ${{ steps.ingress-observations.outputs.status_double_run != '' }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ steps.ingress-observations.outputs.status_double_name }}
+          path: .build/ingress-observations-status-double
+          github-token: ${{ github.token }}
+          run-id: ${{ steps.ingress-observations.outputs.status_double_run }}
+
+      - name: Run production ingress simulation shard
+        id: campaign-ingress-simulation
+        if: ${{ contains(fromJSON('["ingress-sim-standalone-primary-0","ingress-sim-standalone-small-0","ingress-sim-pools-primary-0","ingress-sim-pools-small-0","ingress-sim-ram-primary-1","ingress-sim-ram-primary-2","ingress-sim-ram-small-1","ingress-sim-ram-small-2","ingress-sim-store-primary-1","ingress-sim-store-primary-2","ingress-sim-store-small-1","ingress-sim-store-small-2"]'), inputs.gate) }}
+        env:
+          INGRESS_GATE: ${{ inputs.gate }}
+          INGRESS_COLLECTION: ${{ inputs.ingress-collection }}
+          INGRESS_PART: ${{ inputs.ingress-part }}
+          INGRESS_SCAN: ${{ inputs.ingress-scan }}
+          INGRESS_REQUIRE_COVERAGE: ${{ inputs.ingress-require-coverage }}
+          INGRESS_DIRECTED_ONLY: ${{ inputs.ingress-directed-only }}
+          DIRECTED_FOCUS: ${{ inputs.ingress-observation-run }}
+          INGRESS_CLOSURE_DIRECTED: ${{ inputs.ingress-closure-directed }}
+          OBSERVATION_RUN: ${{ steps.ingress-observations.outputs.run }}
+          OBSERVATION_DV: ${{ steps.ingress-observations.outputs.revision }}
+          OBSERVATION_WHOLE: ${{ inputs.ingress-observation-run != '' }}
+          OBSERVATION_EXTENSION_RUN: ${{ steps.ingress-observations.outputs.extension_run }}
+          OBSERVATION_EXTENSION_DV: ${{ steps.ingress-observations.outputs.extension_dv }}
+          OBSERVATION_COMPOSITION_RUN: ${{ steps.ingress-observations.outputs.composition_run }}
+          OBSERVATION_COMPOSITION_DV: ${{ steps.ingress-observations.outputs.composition_dv }}
+          OBSERVATION_FORMAT_RESET_RUN: ${{ steps.ingress-observations.outputs.format_reset_run }}
+          OBSERVATION_FORMAT_RESET_DV: ${{ steps.ingress-observations.outputs.format_reset_dv }}
+          OBSERVATION_TURNOVER_RUN: ${{ steps.ingress-observations.outputs.turnover_run }}
+          OBSERVATION_TURNOVER_DV: ${{ steps.ingress-observations.outputs.turnover_dv }}
+          OBSERVATION_STATUS_DOUBLE_RUN: ${{ steps.ingress-observations.outputs.status_double_run }}
+          OBSERVATION_STATUS_DOUBLE_DV: ${{ steps.ingress-observations.outputs.status_double_dv }}
+        timeout-minutes: ${{ inputs.ingress-part != '' && 80 || 90 }}
+        run: |
+          IFS=- read -r block suite boundary profile latency <<< "$INGRESS_GATE"
+          latency_args=""
+          if [[ "$boundary" == ram ]]; then boundary=external-ram; fi
+          if [[ "$latency" != 0 ]]; then latency_args="--latency $latency"; fi
+          coverage=--functional-comparison
+          if [[ "$INGRESS_COLLECTION" == true || -n "$INGRESS_PART" || "$INGRESS_SCAN" == true ]]; then
+            if [[ -n "$INGRESS_PART" ]]; then
+              coverage="--simulation-part $INGRESS_PART"
+            elif [[ "$INGRESS_SCAN" == true ]]; then
+              coverage="--functional-archive .build/ingress-observations --archive-dv $OBSERVATION_DV --archive-run $OBSERVATION_RUN"
+              if [[ "$OBSERVATION_WHOLE" == true ]]; then coverage+=" --archive-whole"; fi
+              if [[ "$INGRESS_REQUIRE_COVERAGE" == true ]]; then coverage+=" --require-archive-coverage"; fi
+              if [[ -n "$OBSERVATION_EXTENSION_RUN" ]]; then
+                coverage+=" --archive-extension .build/ingress-observations-extension $OBSERVATION_EXTENSION_DV $OBSERVATION_EXTENSION_RUN"
+              fi
+              if [[ -n "$OBSERVATION_COMPOSITION_RUN" ]]; then
+                coverage+=" --archive-composition .build/ingress-observations-composition $OBSERVATION_COMPOSITION_DV $OBSERVATION_COMPOSITION_RUN"
+              fi
+              if [[ -n "$OBSERVATION_FORMAT_RESET_RUN" ]]; then
+                coverage+=" --archive-format-reset .build/ingress-observations-format-reset $OBSERVATION_FORMAT_RESET_DV $OBSERVATION_FORMAT_RESET_RUN"
+              fi
+              if [[ -n "$OBSERVATION_TURNOVER_RUN" ]]; then
+                coverage+=" --archive-format-turnover .build/ingress-observations-turnover $OBSERVATION_TURNOVER_DV $OBSERVATION_TURNOVER_RUN"
+              fi
+              if [[ -n "$OBSERVATION_STATUS_DOUBLE_RUN" ]]; then
+                coverage+=" --archive-status-double .build/ingress-observations-status-double $OBSERVATION_STATUS_DOUBLE_DV $OBSERVATION_STATUS_DOUBLE_RUN"
+              fi
+            else
+              coverage=--functional-collection
+            fi
+            mkdir -p .build/runs
+            {
+              nproc
+              free -b
+              df -B1 .
+            } | tee .build/runs/ingress-runner-before.txt
+            trap '{ free -b; df -B1 .; du -sb .build/runs; } | tee .build/runs/ingress-runner-after.txt' EXIT
+            exec_time=(/usr/bin/time -v -o .build/runs/ingress-resources.txt)
+          else
+            exec_time=()
+          fi
+          if [[ "$INGRESS_DIRECTED_ONLY" == true ]]; then coverage="--workload qualification_witnesses"; fi
+          if [[ "$INGRESS_DIRECTED_ONLY" == true && "$DIRECTED_FOCUS" =~ ^(composition|component-composition)$ ]]; then
+            coverage="--workload composition_witnesses"
+          fi
+          if [[ "$INGRESS_DIRECTED_ONLY" == true && "$DIRECTED_FOCUS" == format-reset ]]; then
+            coverage="--workload format_reset"
+          fi
+          if [[ "$INGRESS_DIRECTED_ONLY" == true && "$DIRECTED_FOCUS" == format-turnover ]]; then
+            coverage="--workload format_turnover"
+          fi
+          if [[ "$INGRESS_DIRECTED_ONLY" == true && "$DIRECTED_FOCUS" == status-double-completion ]]; then
+            coverage="--workload status_double_completion"
+          fi
+          if [[ "$INGRESS_DIRECTED_ONLY" == true && "$DIRECTED_FOCUS" == abort-cell-reuse ]]; then
+            coverage="--workload abort_cell_reuse"
+          fi
+          if [[ "$INGRESS_DIRECTED_ONLY" == true && "$DIRECTED_FOCUS" == reset-transport-reuse ]]; then
+            coverage="--workload reset_transport_reuse"
+          fi
+          if [[ "$INGRESS_DIRECTED_ONLY" == true && "$DIRECTED_FOCUS" == reset-pending-grant ]]; then
+            coverage="--workload reset_pending_grant"
+          fi
+          if [[ "$INGRESS_DIRECTED_ONLY" == true && "$DIRECTED_FOCUS" == disposition-order ]]; then
+            coverage="--workload disposition_order"
+          fi
+          if [[ "$INGRESS_DIRECTED_ONLY" == true && "$DIRECTED_FOCUS" == standalone-lifetime ]]; then
+            coverage="--workload standalone_lifetime"
+          fi
+          if [[ "$INGRESS_DIRECTED_ONLY" == true && "$DIRECTED_FOCUS" =~ ^admission-boundaries(-composed)?$ ]]; then
+            coverage="--workload admission_boundaries"
+          fi
+          if [[ "$INGRESS_DIRECTED_ONLY" == true && "$DIRECTED_FOCUS" == staging-geometry ]]; then
+            coverage="--workload staging_geometry"
+          fi
+          if [[ "$INGRESS_DIRECTED_ONLY" == true && "$DIRECTED_FOCUS" == zero-unreserved-write ]]; then
+            coverage="--workload native_credit_pressure --timeout 300"
+          fi
+          if [[ "$INGRESS_CLOSURE_DIRECTED" == true ]]; then coverage+=" --closure-directed"; fi
+          "${exec_time[@]}" make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="--candidate-revision $TM20_CANDIDATE --boundary $boundary --profile $profile $latency_args $coverage"
+
+      - name: Score the four aligned performance sequences
+        id: campaign-ingress-performance
+        if: ${{ contains(fromJSON('["ingress-perf-primary-1","ingress-perf-primary-2"]'), inputs.gate) }}
+        env:
+          INGRESS_GATE: ${{ inputs.gate }}
+        run: |
+          make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="--candidate-revision $TM20_CANDIDATE --latency ${INGRESS_GATE##*-} --performance"
+
+      - name: Collect and classify production ingress native points
+        id: campaign-ingress-native
+        if: ${{ contains(fromJSON('["ingress-native-primary-1","ingress-native-primary-2","ingress-native-small-1","ingress-native-small-2"]'), inputs.gate) }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INGRESS_GATE: ${{ inputs.gate }}
+          NATIVE_CONFIGURATION_ONLY: ${{ inputs.ingress-native-configuration }}
+          NATIVE_ARCHIVE: ${{ inputs.ingress-native-archive }}
+          INGRESS_CLOSURE_DIRECTED: ${{ inputs.ingress-closure-directed }}
+        run: |
+          profile_latency=${INGRESS_GATE#ingress-native-}
+          if [[ -z "$NATIVE_ARCHIVE" || "$NATIVE_ARCHIVE" =~ ^credit-pressure(-primary)?$ || "$NATIVE_ARCHIVE" =~ ^(directed-witnesses|threshold-pressure|stage-pressure|reserved-boundary|control-directions)$ ]]; then
+            workload=""
+            if [[ "$NATIVE_ARCHIVE" =~ ^credit-pressure(-primary)?$ ]]; then
+              workload="--workload native_credit_pressure --timeout 300"
+            elif [[ "$NATIVE_ARCHIVE" == directed-witnesses ]]; then
+              workload="--workload native_directed_witnesses"
+            elif [[ "$NATIVE_ARCHIVE" == threshold-pressure ]]; then
+              workload="--workload native_threshold_pressure --timeout 180"
+            elif [[ "$NATIVE_ARCHIVE" == stage-pressure ]]; then
+              workload="--workload native_stage_pressure --timeout 180"
+            elif [[ "$NATIVE_ARCHIVE" == reserved-boundary ]]; then
+              workload="--workload native_reserved_boundary --timeout 180"
+            elif [[ "$NATIVE_ARCHIVE" == control-directions ]]; then
+              workload="--workload native_control_directions --timeout 180"
+            elif [[ "$NATIVE_CONFIGURATION_ONLY" == true ]]; then
+              workload="--workload native_configuration"
+            elif [[ "$INGRESS_CLOSURE_DIRECTED" == true ]]; then
+              workload="--closure-directed"
+            fi
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="--candidate-revision $TM20_CANDIDATE --boundary store --profile ${profile_latency%-*} --latency ${profile_latency##*-} --native-coverage $workload"
+            exit
+          fi
+          [[ "$NATIVE_ARCHIVE" =~ ^[1-9][0-9]*:[1-9][0-9]*(:[1-9][0-9]*){0,7}$ ]]
+          IFS=: read -r baseline extension pressure primary_pressure witnesses threshold stage reserved controls <<< "$NATIVE_ARCHIVE"
+          if [[ -n "$primary_pressure" && "$profile_latency" == primary-* ]]; then
+            pressure="$primary_pressure"
+          fi
+          archives=("$baseline" "$extension")
+          extra_archives=()
+          if [[ -n "$pressure" ]]; then
+            archives+=("$pressure")
+            extra_archives+=(--pressure ".build/ingress-native-archives/$pressure")
+          fi
+          if [[ -n "$witnesses" ]]; then
+            archives+=("$witnesses")
+            extra_archives+=(--witnesses ".build/ingress-native-archives/$witnesses")
+          fi
+          if [[ -n "$threshold" && "$profile_latency" == primary-* ]]; then
+            archives+=("$threshold")
+            extra_archives+=(--threshold ".build/ingress-native-archives/$threshold")
+          fi
+          if [[ -n "$stage" ]]; then
+            archives+=("$stage")
+            extra_archives+=(--stage ".build/ingress-native-archives/$stage")
+          fi
+          if [[ -n "$reserved" && "$profile_latency" == small-* ]]; then
+            archives+=("$reserved")
+            extra_archives+=(--reserved ".build/ingress-native-archives/$reserved")
+          fi
+          if [[ -n "$controls" ]]; then
+            archives+=("$controls")
+            extra_archives+=(--controls ".build/ingress-native-archives/$controls")
+          fi
+          mkdir -p .build/ingress-native-archives
+          for run in "${archives[@]}"; do
+            revision=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" --jq \
+              'select(.path == ".github/workflows/toolchain.yml" and .event == "workflow_dispatch" and .status == "completed") | .head_sha')
+            [[ "$revision" =~ ^[0-9a-f]{40}$ ]]
+            gh run download "$run" --name "toolchain-$INGRESS_GATE-$revision" --dir ".build/ingress-native-archives/$run"
+            printf '%s\n' "$revision" > ".build/ingress-native-archives/$run/revision"
+          done
+          python3 tools/ingress_native_coverage.py \
+            --baseline ".build/ingress-native-archives/$baseline" --extension ".build/ingress-native-archives/$extension" \
+            "${extra_archives[@]}" \
+            --profile "${profile_latency%-*}" --latency "${profile_latency##*-}" --rtl "$TM20_CANDIDATE" \
+            --output ".build/runs/tm20-native-archive/store-$profile_latency-native-review"
+
+      - name: Score supplemental ingress performance workloads
+        id: campaign-ingress-supplemental
+        if: ${{ contains(fromJSON('["ingress-supplemental-small-1","ingress-supplemental-small-2","ingress-supplemental-primary-1","ingress-supplemental-primary-2"]'), inputs.gate) }}
+        env:
+          INGRESS_GATE: ${{ inputs.gate }}
+          PERFORMANCE_FOCUS: ${{ inputs.ingress-observation-run }}
+        run: |
+          profile_latency=${INGRESS_GATE#ingress-supplemental-}
+          scope="--supplemental-performance"
+          if [[ "$PERFORMANCE_FOCUS" == shaping ]]; then scope+=" --shaping-only"; fi
+          make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="--candidate-revision $TM20_CANDIDATE --profile ${profile_latency%-*} --latency ${profile_latency##*-} $scope"
+
+      - name: Prove production ingress property group and reach covers
+        id: campaign-ingress-formal
+        if: ${{ contains(fromJSON('["ingress-formal-allocate-small-1","ingress-formal-allocate-small-2","ingress-formal-allocate-primary-1","ingress-formal-allocate-primary-2","ingress-formal-credit-small-1","ingress-formal-credit-small-2","ingress-formal-credit-primary-1","ingress-formal-credit-primary-2","ingress-formal-cleanup-small-1","ingress-formal-cleanup-small-2","ingress-formal-cleanup-primary-1","ingress-formal-cleanup-primary-2","ingress-formal-control-small-1","ingress-formal-control-small-2","ingress-formal-control-primary-1","ingress-formal-control-primary-2","ingress-formal-tx-small-1","ingress-formal-tx-small-2","ingress-formal-tx-primary-1","ingress-formal-tx-primary-2","ingress-formal-prefix-small-1","ingress-formal-prefix-small-2","ingress-formal-prefix-primary-1","ingress-formal-prefix-primary-2","ingress-formal-descriptor-small-1","ingress-formal-descriptor-small-2","ingress-formal-descriptor-primary-1","ingress-formal-descriptor-primary-2","ingress-formal-cleanupmark-small-1","ingress-formal-cleanupmark-primary-1","ingress-formal-cleanupmark-small-2","ingress-formal-cleanupmark-primary-2"]'), inputs.gate) }}
+        env:
+          INGRESS_GATE: ${{ inputs.gate }}
+          INGRESS_FORMAL_FOCUS: ${{ inputs.ingress-formal-focus }}
+        run: |
+          IFS=- read -r block suite group profile latency <<< "$INGRESS_GATE"
+          if [[ "$group" == cleanupmark ]]; then group=cleanup-mark; fi
+          options="--candidate-revision $TM20_CANDIDATE --property-group $group --profile $profile --latency $latency --timeout 600"
+          result=0
+          configured_tx_witness() {
+            witness_options="--candidate-revision $TM20_CANDIDATE --property-group tx-configured-witness --profile $profile --latency $latency --timeout 300"
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$witness_options --formal cover --formal-depth 64" || result=1
+          }
+          configured_tx() {
+            for tx_group in tx-due-configured tx-read-configured; do
+              tx_options="--candidate-revision $TM20_CANDIDATE --property-group $tx_group --profile $profile --latency $latency --timeout 300"
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$tx_options --formal prove --formal-depth 5" || result=1
+              if [[ "$profile" == small ]]; then
+                make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$tx_options --formal cover --formal-depth 48" || result=1
+              fi
+            done
+            if [[ "$profile" == primary ]]; then configured_tx_witness; fi
+          }
+          receiving_count() {
+            count_options="--candidate-revision $TM20_CANDIDATE --property-group receiving-physical-count --profile $profile --latency $latency --timeout 300"
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$count_options --formal prove --formal-depth 5" || result=1
+            if [[ "$profile" == primary ]]; then
+              for witness in physical-prefix-witness physical-empty-mark-witness; do
+                make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group $witness --formal cover --formal-depth 32 --timeout 180" || result=1
+              done
+            else
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$count_options --formal cover --formal-depth 48" || result=1
+            fi
+          }
+          physical_link_memory() {
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group physical-link-memory --formal prove --formal-depth 4 --timeout 180" || result=1
+          }
+          write_offer_choice() {
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="--candidate-revision $TM20_CANDIDATE --property-group write-offer-choice --profile $profile --latency $latency --formal prove --formal-depth 3 --timeout 120"
+          }
+          tx_output_safety() {
+            for output_group in tx-return-acceptance tx-output-presentation; do
+              output_options="--candidate-revision $TM20_CANDIDATE --property-group $output_group --profile $profile --latency $latency --timeout 150"
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$output_options --formal prove --formal-depth 3" || result=1
+            done
+          }
+          if [[ "$INGRESS_FORMAL_FOCUS" == tx-output-safety ]]; then
+            test "$group" = tx
+            tx_output_safety
+            exit "$result"
+          fi
+          tx_payload_preservation() {
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group tx-payload-preservation --formal bmc --formal-depth 2 --timeout 180" || result=1
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group tx-held-final-all-egress-witness --formal cover --formal-depth 36 --timeout 180" || result=1
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group tx-full-retirement-all-egress-witness --formal cover --formal-depth 64 --timeout 180" || result=1
+            if [[ "$profile" == small ]]; then
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group tx-payload-capture-witness --formal bmc --formal-depth 36 --formal-mutation tx-corrupts-one-zero-payload-bit --timeout 180" || result=1
+            fi
+          }
+          if [[ "$INGRESS_FORMAL_FOCUS" == tx-payload-preservation ]]; then
+            test "$group" = tx
+            tx_payload_preservation
+            exit "$result"
+          fi
+          tx_frame_ownership() {
+            frame_options="--candidate-revision $TM20_CANDIDATE --property-group tx-frame-ownership --profile $profile --latency $latency --timeout 180"
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$frame_options --formal prove --formal-depth 5" || result=1
+          }
+          if [[ "$INGRESS_FORMAL_FOCUS" == tx-frame-ownership ]]; then
+            test "$group" = tx
+            tx_frame_ownership
+            exit "$result"
+          fi
+          tx_slot_lifetime() {
+            slot_options="--candidate-revision $TM20_CANDIDATE --property-group tx-slot-lifetime --profile $profile --latency $latency --timeout 180"
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$slot_options --formal prove --formal-depth 5" || result=1
+          }
+          if [[ "$INGRESS_FORMAL_FOCUS" == tx-slot-lifetime ]]; then
+            test "$group" = tx
+            tx_slot_lifetime
+            exit "$result"
+          fi
+          tx_read_owner_handoff() {
+            owner_options="$options --property-group tx-read-owner-handoff --timeout 180"
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$owner_options --formal prove --formal-depth 5" || result=1
+            if [[ "$profile" == small ]]; then
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group tx-read-owner-witness --formal bmc --formal-depth 32 --formal-mutation read-active-descriptor --timeout 180" || result=1
+            fi
+          }
+          if [[ "$INGRESS_FORMAL_FOCUS" == tx-read-owner-handoff ]]; then
+            test "$group" = tx
+            tx_read_owner_handoff
+            exit "$result"
+          fi
+          tx_premises() {
+            for property in tx-binding-window tx-field-projection; do
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group $property --formal prove --formal-depth 5 --timeout 180" || result=1
+            done
+            if [[ "$profile" == small ]]; then
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group tx-binding-window-witness --formal bmc --formal-depth 38 --formal-mutation early-tx-binding-window --timeout 180" || result=1
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group tx-field-projection-witness --formal bmc --formal-depth 26 --formal-mutation payload-gates-tx-presentation --timeout 180" || result=1
+            fi
+          }
+          if [[ "$INGRESS_FORMAL_FOCUS" == tx-premises ]]; then
+            test "$group" = tx
+            tx_premises
+            exit "$result"
+          fi
+          primary_consumer_assignments() {
+            for mode in bmc cover; do
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group primary-consumer-assignments --formal $mode --formal-depth 2 --timeout 180" || result=1
+            done
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group primary-second-read-address-witness --formal bmc --formal-depth 32 --formal-mutation primary-tx-walk-changes-looked-up-address --timeout 180" || result=1
+          }
+          if [[ "$INGRESS_FORMAL_FOCUS" == primary-consumer-assignments ]]; then
+            test "$group-$profile" = tx-primary
+            primary_consumer_assignments
+            exit "$result"
+          fi
+          stage_position_range() {
+            range_options="--candidate-revision $TM20_CANDIDATE --property-group stage-position-range --profile $profile --latency $latency --timeout 180"
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$range_options --formal prove --formal-depth 4" || result=1
+            if [[ "$profile" == small ]]; then
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$range_options --formal cover --formal-depth 48" || result=1
+            fi
+          }
+          if [[ "$INGRESS_FORMAL_FOCUS" == stage-position-range ]]; then
+            test "$group" = control
+            stage_position_range
+            exit "$result"
+          fi
+          stage_service() {
+            for stage_group in stage-arrivals stage-grant-cadence stage-service-bound; do
+              stage_options="$options --property-group $stage_group --timeout 180"
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$stage_options --formal prove --formal-depth 5" || result=1
+            done
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group stage-service-bound --formal cover --formal-depth 16 --timeout 180" || result=1
+            if [[ "$profile" == small ]]; then
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group stage-arrival-witness --formal bmc --formal-depth 20 --formal-mutation premature-stage-closure --timeout 180" || result=1
+            fi
+          }
+          if [[ "$INGRESS_FORMAL_FOCUS" == stage-service ]]; then
+            test "$group" = control
+            stage_service
+            exit "$result"
+          fi
+          small_receiving_suffix_bound() {
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group small-receiving-suffix-bound --formal prove --formal-depth 5 --timeout 180" || result=1
+          }
+          if [[ "$INGRESS_FORMAL_FOCUS" == small-stage-residues ]]; then
+            test "$group-$profile" = control-small
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group stage-service-bound --formal prove --formal-depth 5 --timeout 180" || result=1
+            small_receiving_suffix_bound
+            exit "$result"
+          fi
+          primary_stage_residue_bound() {
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group primary-stage-residue-bound --formal prove --formal-depth 6 --timeout 180" || result=1
+          }
+          if [[ "$INGRESS_FORMAL_FOCUS" == primary-stage-residues ]]; then
+            test "$group-$profile" = control-primary
+            primary_stage_residue_bound
+            exit "$result"
+          fi
+          reserved_projection() {
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group credit-event-projection --formal prove --formal-depth 5 --timeout 180" || result=1
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group credit-event-witness --formal bmc --formal-depth 20 --formal-mutation wrong-routed-demand --timeout 180" || result=1
+          }
+          reserved_credit() {
+            for credit_group in lane-reserved-credit pool-reserved-delta; do
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group $credit_group --formal prove --formal-depth 5 --timeout 180" || result=1
+            done
+            if [[ "$profile" == small ]]; then
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group composed-reserved-credit --formal prove --formal-depth 5 --timeout 180" || result=1
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group empty-abort-credit-witness --formal bmc --formal-depth 20 --formal-mutation overrelease-empty-abort --timeout 180" || result=1
+            else
+              reserved_projection
+            fi
+          }
+          if [[ "$INGRESS_FORMAL_FOCUS" == reserved-projection ]]; then
+            test "$group" = credit && test "$profile" = primary
+            reserved_projection
+            exit "$result"
+          fi
+          if [[ "$INGRESS_FORMAL_FOCUS" == reserved-credit ]]; then
+            test "$group" = credit
+            reserved_credit
+            exit "$result"
+          fi
+          receive_suffix() {
+            suffix_options="--candidate-revision $TM20_CANDIDATE --property-group receive-suffix --profile $profile --latency $latency --timeout 180"
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$suffix_options --formal prove --formal-depth 5" || result=1
+            if [[ "$profile" == small ]]; then
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$suffix_options --formal cover --formal-depth 48" || result=1
+            fi
+          }
+          if [[ "$INGRESS_FORMAL_FOCUS" == receive-suffix ]]; then
+            test "$group" = control
+            receive_suffix
+            exit "$result"
+          fi
+          stage_ring_preservation() {
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group stage-ring --formal prove --formal-depth 6 --timeout 180" || result=1
+            if [[ "$profile" == primary ]]; then
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group primary-stage-wrap-witness --formal cover --formal-depth 48 --timeout 180" || result=1
+            else
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group stage-ring --formal cover --formal-depth 48 --timeout 180" || result=1
+            fi
+          }
+          primary_capture_preservation() {
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group primary-capture-fifo-step --formal bmc --formal-depth 2 --timeout 180" || result=1
+            for mode in bmc cover; do
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group primary-capture-fifo-reset --formal $mode --formal-depth 6 --timeout 180" || result=1
+            done
+          }
+          primary_drain_overlap() {
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group primary-drain-overlap-witness --formal cover --formal-depth 48 --timeout 180" || result=1
+          }
+          if [[ "$INGRESS_FORMAL_FOCUS" == staging-preservation ]]; then
+            test "$group" = control
+            stage_ring_preservation
+            if [[ "$profile" == primary ]]; then
+              primary_capture_preservation
+              primary_drain_overlap
+            fi
+            exit "$result"
+          fi
+          publication_shape() {
+            shape_options="--candidate-revision $TM20_CANDIDATE --property-group publication-shape --profile $profile --latency $latency --timeout 180"
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$shape_options --formal prove --formal-depth 5" || result=1
+          }
+          if [[ "$INGRESS_FORMAL_FOCUS" == publication-shape ]]; then
+            test "$group" = control
+            publication_shape
+            exit "$result"
+          fi
+          if [[ "$INGRESS_FORMAL_FOCUS" == small-status-pressure ]]; then
+            test "$group-$profile" = control-small
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group small-status-pressure --formal cover --formal-depth 40 --timeout 180"
+            exit
+          fi
+          if [[ "$INGRESS_FORMAL_FOCUS" == capture-phase ]]; then
+            test "$group" = control
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group capture-fifo --formal prove --formal-depth 5 --timeout 180"
+            exit
+          fi
+          small_final_stage_service() {
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group small-status-owner-roles --formal prove --formal-depth 5 --timeout 180" || result=1
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group small-final-stage-service --formal prove --formal-depth 5 --timeout 180" || result=1
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group small-final-stage-service --formal cover --formal-depth 24 --timeout 180" || result=1
+          }
+          if [[ "$INGRESS_FORMAL_FOCUS" == small-final-stage-service ]]; then
+            test "$group-$profile" = control-small
+            small_final_stage_service
+            exit "$result"
+          fi
+          small_status_bound() {
+            for status_group in small-status-younger-bound small-status-capacity-bound small-integer-free-credit; do
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group $status_group --formal prove --formal-depth 5 --timeout 180" || result=1
+            done
+          }
+          if [[ "$INGRESS_FORMAL_FOCUS" == small-status-bound ]]; then
+            test "$group-$profile" = control-small
+            small_status_bound
+            exit "$result"
+          fi
+          if [[ "$INGRESS_FORMAL_FOCUS" == tx-configured ]]; then
+            test "$group" = tx
+            configured_tx
+            exit "$result"
+          fi
+          if [[ "$INGRESS_FORMAL_FOCUS" == tx-witness ]]; then
+            test "$group-$profile" = tx-primary
+            configured_tx_witness
+            exit "$result"
+          fi
+          resource_lifetime_witnesses() {
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group early-cell-turnover-witness --formal cover --formal-depth 90 --timeout 180" || result=1
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group reset-read-recovery-witness --formal cover --formal-depth 48 --timeout 180" || result=1
+          }
+          if [[ "$INGRESS_FORMAL_FOCUS" == resource-lifetime-witnesses ]]; then
+            test "$group" = tx
+            resource_lifetime_witnesses
+            exit "$result"
+          fi
+          cleanup_mark_ownership() {
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --formal prove --formal-depth 6 --timeout 180" || result=1
+            if [[ "$profile" == small ]]; then
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group cleanup-mark-reservation-witness --formal bmc --formal-depth 16 --formal-mutation cleanup-mark-inflates-fresh-reservation --timeout 180" || result=1
+            fi
+          }
+          if [[ "$INGRESS_FORMAL_FOCUS" == cleanup-mark-ownership ]]; then
+            test "$group" = cleanup-mark
+            cleanup_mark_ownership
+            exit "$result"
+          fi
+          if [[ "$INGRESS_FORMAL_FOCUS" == physical-mark ]]; then
+            test "$group" = cleanup-mark
+            receiving_count
+            exit "$result"
+          fi
+          if [[ "$INGRESS_FORMAL_FOCUS" == physical-head ]]; then
+            test "$group" = cleanup-mark
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group receiving-physical-count --formal prove --formal-depth 5 --timeout 180"
+            exit
+          fi
+          if [[ "$INGRESS_FORMAL_FOCUS" == physical-link-memory ]]; then
+            test "$group" = cleanup-mark
+            physical_link_memory
+            exit "$result"
+          fi
+          if [[ "$INGRESS_FORMAL_FOCUS" =~ ^physical-(prefix|empty-mark)-witness$ ]]; then
+            test "$group-$profile" = cleanup-mark-primary
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group $INGRESS_FORMAL_FOCUS --formal cover --formal-depth 32 --timeout 180"
+            exit
+          fi
+          if [[ "$INGRESS_FORMAL_FOCUS" == write-choice ]]; then
+            test "$group" = control
+            write_offer_choice
+            exit
+          fi
+          if [[ "$INGRESS_FORMAL_FOCUS" =~ ^prefix-(fixed|dynamic)$ ]]; then
+            test "$group" = prefix
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group admission-$INGRESS_FORMAL_FOCUS --formal prove --formal-depth 3 --timeout 180"
+            exit
+          fi
+          admission_table_projection() {
+            for projection_group in admission-queue-operands admission-selected-table; do
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group $projection_group --formal prove --formal-depth 5 --timeout 180" || result=1
+            done
+            if [[ "$profile" == small ]]; then
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group admission-queue-operands-witness --formal bmc --formal-depth 5 --formal-mutation mask-loses-two-cell-queue-demand --timeout 180" || result=1
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group admission-selected-table-witness --formal bmc --formal-depth 5 --formal-mutation selected-prefix-loses-two-cell-commit --timeout 180" || result=1
+            fi
+          }
+          if [[ "$INGRESS_FORMAL_FOCUS" == admission-table-projection ]]; then
+            test "$group" = prefix
+            admission_table_projection
+            exit "$result"
+          fi
+          protected_queue_spend() {
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group protected-queue-spend --formal prove --formal-depth 1 --timeout 180" || result=1
+            if [[ "$profile" == small ]]; then
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group protected-queue-spend-witness --formal bmc --formal-depth 5 --formal-mutation protected-demand-misses-exact-fit --timeout 180" || result=1
+            fi
+          }
+          if [[ "$INGRESS_FORMAL_FOCUS" == protected-queue-spend ]]; then
+            test "$group" = prefix
+            protected_queue_spend
+            exit "$result"
+          fi
+          empty_dynamic_floor() {
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group empty-dynamic-floor --formal prove --formal-depth 1 --timeout 180" || result=1
+            if [[ "$profile" == small ]]; then
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group empty-dynamic-floor-witness --formal bmc --formal-depth 5 --formal-mutation empty-dynamic-floor-rejects-equality --timeout 180" || result=1
+            fi
+          }
+          if [[ "$INGRESS_FORMAL_FOCUS" == empty-dynamic-floor ]]; then
+            test "$group" = prefix
+            empty_dynamic_floor
+            exit "$result"
+          fi
+          queue_metadata_generation() {
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group queue-metadata-generation --formal prove --formal-depth 5 --timeout 180" || result=1
+            if [[ "$profile" == small ]]; then
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group queue-metadata-generation-witness --formal bmc --formal-depth 24 --formal-mutation queue-head-clears-live-metadata --timeout 180" || result=1
+            fi
+          }
+          if [[ "$INGRESS_FORMAL_FOCUS" == queue-metadata-generation ]]; then
+            test "$group" = descriptor
+            queue_metadata_generation
+            exit "$result"
+          fi
+          cell_pool_population() {
+            cell_options="$options --property-group cell-pool-population --timeout 180"
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$cell_options --formal prove --formal-depth 5" || result=1
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$cell_options --formal cover --formal-depth 25" || result=1
+            if [[ "$profile" == small ]]; then
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$cell_options --formal bmc --formal-depth 12 --formal-mutation cell-count-bias" || result=1
+            fi
+          }
+          if [[ "$INGRESS_FORMAL_FOCUS" == cell-pool-population ]]; then
+            test "$group" = allocate
+            cell_pool_population
+            exit "$result"
+          fi
+          paired_cell_generations() {
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group paired-cell-generations --formal prove --formal-depth 5 --timeout 180" || result=1
+            if [[ "$profile" == small ]]; then
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group paired-cell-link-witness --formal bmc --formal-depth 24 --formal-mutation live-link-flips-read-successor --timeout 180" || result=1
+            fi
+          }
+          if [[ "$INGRESS_FORMAL_FOCUS" == paired-cell-generations ]]; then
+            test "$group" = allocate
+            paired_cell_generations
+            exit "$result"
+          fi
+          small_physical_ownership() {
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group small-physical-ownership-step --formal bmc --formal-depth 2 --timeout 180" || result=1
+            for mode in bmc cover; do
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group small-physical-ownership-reset --formal $mode --formal-depth 6 --timeout 180" || result=1
+            done
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group small-physical-return-address-witness --formal bmc --formal-depth 38 --formal-mutation tx-retirement-changes-interior-address --timeout 180" || result=1
+          }
+          if [[ "$INGRESS_FORMAL_FOCUS" == small-physical-ownership ]]; then
+            test "$group-$profile" = allocate-small
+            small_physical_ownership
+            exit "$result"
+          fi
+          primary_physical_return() {
+            for mode in bmc cover; do
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group primary-old-physical-return --formal $mode --formal-depth 2 --timeout 180" || result=1
+            done
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group primary-first-physical-return-witness --formal bmc --formal-depth 36 --formal-mutation primary-tx-retirement-changes-interior-address --timeout 180" || result=1
+          }
+          if [[ "$INGRESS_FORMAL_FOCUS" == primary-physical-return ]]; then
+            test "$group-$profile" = allocate-primary
+            primary_physical_return
+            exit "$result"
+          fi
+          primary_paired_assignments() {
+            for mode in bmc cover; do
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group primary-paired-assignment-reset --formal $mode --formal-depth 6 --timeout 180" || result=1
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group primary-paired-assignment-step --formal $mode --formal-depth 2 --timeout 180" || result=1
+            done
+          }
+          if [[ "$INGRESS_FORMAL_FOCUS" == primary-paired-assignments ]]; then
+            test "$group-$profile" = allocate-primary
+            primary_paired_assignments
+            exit "$result"
+          fi
+          primary_assignment_extent() {
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group primary-live-assignment-interval --formal prove --formal-depth 6 --timeout 180" || result=1
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group primary-assignment-extent-step --formal bmc --formal-depth 2 --timeout 180" || result=1
+            for mode in bmc cover; do
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group primary-assignment-extent-reset --formal $mode --formal-depth 6 --timeout 180" || result=1
+            done
+          }
+          if [[ "$INGRESS_FORMAL_FOCUS" == primary-assignment-extent ]]; then
+            test "$group-$profile" = allocate-primary
+            primary_assignment_extent
+            exit "$result"
+          fi
+          descriptor_population_primary() {
+            local population_options="$options --property-group descriptor-population-partition --timeout 180"
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$population_options --formal prove --formal-depth 5" || result=1
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$population_options --formal cover --formal-depth 8" || result=1
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$population_options --formal bmc --formal-depth 8 --formal-mutation drop-even-descriptor-return" || result=1
+          }
+          if [[ "$INGRESS_FORMAL_FOCUS" == descriptor-population-primary ]]; then
+            test "$group-$profile" = allocate-primary
+            descriptor_population_primary
+            exit "$result"
+          fi
+          ingress_descriptor_handoff() {
+            handoff_options="$options --property-group ingress-descriptor-handoff --timeout 180"
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$handoff_options --formal prove --formal-depth 5" || result=1
+            if [[ "$profile" == small ]]; then
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$handoff_options --formal cover --formal-depth 32" || result=1
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group publication-identity-witness --formal bmc --formal-depth 20 --formal-mutation publication-descriptor --timeout 180" || result=1
+            fi
+          }
+          if [[ "$INGRESS_FORMAL_FOCUS" == ingress-descriptor-handoff ]]; then
+            test "$group" = descriptor
+            ingress_descriptor_handoff
+            exit "$result"
+          fi
+          descriptor_events() {
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group descriptor-event-map --formal prove --formal-depth 5 --timeout 180" || result=1
+            if [[ "$profile" == small ]]; then
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group descriptor-event-witness --formal bmc --formal-depth 14 --formal-mutation grant-descriptor-routing --timeout 180" || result=1
+            fi
+          }
+          if [[ "$INGRESS_FORMAL_FOCUS" == descriptor-events ]]; then
+            test "$group" = descriptor
+            descriptor_events
+            exit "$result"
+          fi
+          rx_descriptor_ownership() {
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group rx-descriptor-ownership --formal prove --formal-depth 5 --timeout 180" || result=1
+            if [[ "$profile" == small ]]; then
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group rx-publication-slot-witness --formal bmc --formal-depth 20 --formal-mutation publication-clears-wrong-rx-slot --timeout 180" || result=1
+            fi
+          }
+          if [[ "$INGRESS_FORMAL_FOCUS" == rx-descriptor-ownership ]]; then
+            test "$group" = descriptor
+            rx_descriptor_ownership
+            exit "$result"
+          fi
+          descriptor_ownership_small() {
+            for descriptor_group in descriptor-publication-freshness descriptor-ownership-step descriptor-count-step; do
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group $descriptor_group --formal prove --formal-depth 5 --timeout 180" || result=1
+            done
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group descriptor-ownership-witness --formal bmc --formal-depth 17 --formal-mutation drop-cleanup-descriptor-handoff --timeout 180" || result=1
+          }
+          if [[ "$INGRESS_FORMAL_FOCUS" == descriptor-ownership-small ]]; then
+            test "$group-$profile" = descriptor-small
+            descriptor_ownership_small
+            exit "$result"
+          fi
+          descriptor_retirement_ordinal() {
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group descriptor-retirement-ordinal --formal prove --formal-depth 5 --timeout 180" || result=1
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group descriptor-retirement-boundary-witness --formal bmc --formal-depth 38 --formal-mutation tx-drops-interior-cell-return --timeout 180" || result=1
+          }
+          if [[ "$INGRESS_FORMAL_FOCUS" == descriptor-retirement-ordinal ]]; then
+            test "$group-$profile" = descriptor-small
+            descriptor_retirement_ordinal
+            exit "$result"
+          fi
+          published_frame_lifetime() {
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group published-frame-lifetime --formal prove --formal-depth 5 --timeout 180" || result=1
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group published-frame-bank-witness --formal bmc --formal-depth 29 --formal-mutation bind-changes-multicell-first-address --timeout 180" || result=1
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group prefetched-published-frame --formal cover --formal-depth 52 --timeout 180" || result=1
+          }
+          if [[ "$INGRESS_FORMAL_FOCUS" == published-frame-lifetime ]]; then
+            test "$group-$profile" = descriptor-small
+            published_frame_lifetime
+            exit "$result"
+          fi
+          if [[ "$INGRESS_FORMAL_FOCUS" == primary-frame-frontiers ]]; then
+            test "$group-$profile" = descriptor-primary
+            descriptor_retirement_ordinal
+            published_frame_lifetime
+            exit "$result"
+          fi
+          primary_queue_order() {
+            for property_group in primary-queue-order-step primary-queue-order-reset; do
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group $property_group --formal bmc --formal-depth 2 --timeout 180" || result=1
+            done
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group primary-queue-refill-witness --formal bmc --formal-depth 10 --formal-mutation primary-queue-refills-old-head --timeout 180" || result=1
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group primary-queue-turnover --formal cover --formal-depth 10 --timeout 180" || result=1
+          }
+          if [[ "$INGRESS_FORMAL_FOCUS" == primary-queue-order ]]; then
+            test "$group-$profile" = descriptor-primary
+            primary_queue_order
+            exit "$result"
+          fi
+          primary_descriptor_ownership() {
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group primary-descriptor-publication-freshness --formal prove --formal-depth 5 --timeout 180" || result=1
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group primary-descriptor-ownership-step --formal bmc --formal-depth 2 --timeout 180" || result=1
+            for mode in bmc cover; do
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group primary-descriptor-ownership-reset --formal $mode --formal-depth 4 --timeout 180" || result=1
+            done
+          }
+          if [[ "$INGRESS_FORMAL_FOCUS" == primary-descriptor-ownership ]]; then
+            test "$group-$profile" = descriptor-primary
+            primary_descriptor_ownership
+            exit "$result"
+          fi
+          resource_handoffs() {
+            for handoff_group in rx-reservation-record integer-credit-step physical-write-credit-step physical-publication-head; do
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group $handoff_group --formal prove --formal-depth 5 --timeout 180" || result=1
+            done
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group all-return-lanes-witness --formal cover --formal-depth 45 --timeout 180" || result=1
+            if [[ "$profile" == small ]]; then
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group zero-unreserved-write-witness --formal cover --formal-depth 64 --timeout 180" || result=1
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group rx-reservation-record-witness --formal bmc --formal-depth 20 --formal-mutation publication-changes-reservation-queue --timeout 180" || result=1
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group integer-credit-witness --formal bmc --formal-depth 17 --formal-mutation forget-one-held-credit-release --timeout 180" || result=1
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group physical-publication-head-witness --formal bmc --formal-depth 20 --formal-mutation publication-changes-written-head --timeout 180" || result=1
+            fi
+          }
+          if [[ "$INGRESS_FORMAL_FOCUS" == resource-handoffs ]]; then
+            test "$group" = credit
+            resource_handoffs
+            exit "$result"
+          fi
+          resource_ownership() {
+            for ownership_group in staged-chain-order rx-held-credit-transfer tx-held-credit-transfer held-credit-port-routing; do
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group $ownership_group --formal prove --formal-depth 5 --timeout 180" || result=1
+            done
+            if [[ "$INGRESS_FORMAL_FOCUS" == resource-ownership ]]; then
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group full-tx-retirement-witness --formal cover --formal-depth 64 --timeout 180" || result=1
+            fi
+            if [[ "$profile" == small ]]; then
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group staged-chain-order-witness --formal bmc --formal-depth 20 --formal-mutation append-changes-predecessor --timeout 180" || result=1
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group rx-held-credit-witness --formal bmc --formal-depth 21 --formal-mutation rx-slot-changes-charged-queue --timeout 180" || result=1
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group tx-held-credit-witness --formal bmc --formal-depth 21 --formal-mutation binding-loses-one-cell-credit --timeout 180" || result=1
+            fi
+          }
+          if [[ "$INGRESS_FORMAL_FOCUS" == resource-ownership ]]; then
+            test "$group" = credit
+            resource_ownership
+            exit "$result"
+          fi
+          resource_walks() {
+            for walk_group in physical-publication-extent tx-physical-walk; do
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group $walk_group --formal prove --formal-depth 5 --timeout 180" || result=1
+            done
+            if [[ "$profile" == small ]]; then
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group physical-publication-extent-witness --formal bmc --formal-depth 24 --formal-mutation publication-loses-written-cell --timeout 180" || result=1
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group tx-physical-walk-witness --formal bmc --formal-depth 24 --formal-mutation tx-walk-changes-looked-up-address --timeout 180" || result=1
+            fi
+          }
+          cleanup_progress() {
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group cleanup-deadline --formal prove --formal-depth 12" || result=1
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group cleanup-release --formal prove --formal-depth 8" || result=1
+          }
+          cleanup_reuse_and_reset() {
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group cleanup-reuse-and-contention-witness --formal cover --formal-depth 24 --timeout 180" || result=1
+          }
+          if [[ "$INGRESS_FORMAL_FOCUS" == cleanup-terminal-recovery ]]; then
+            test "$group-$profile" = cleanup-primary
+            cleanup_reuse_and_reset
+            for mark_witness in physical-prefix-witness physical-empty-mark-witness; do
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group $mark_witness --formal cover --formal-depth 32 --timeout 180" || result=1
+            done
+            exit "$result"
+          fi
+          if [[ "$INGRESS_FORMAL_FOCUS" == resource-walks ]]; then
+            test "$group" = cleanup
+            cleanup_progress
+            resource_walks
+            exit "$result"
+          fi
+          admission_masks() {
+            mask_options="$options --formal-depth 3 --timeout 180"
+            mask_groups=(admission-mask-resolution)
+            if [[ "$profile" == small || "$INGRESS_FORMAL_FOCUS" == admission-masks ]]; then
+              mask_groups+=(admission-mask-arithmetic admission-mask-fixed)
+            fi
+            for mask_group in "${mask_groups[@]}"; do
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$mask_options --property-group $mask_group --formal prove" || result=1
+            done
+            if [[ "$profile" == small ]]; then
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$mask_options --property-group admission-mask-arithmetic --formal bmc --formal-mutation mask-protected-demand" || result=1
+            fi
+          }
+          if [[ "$INGRESS_FORMAL_FOCUS" == admission-masks ]]; then
+            test "$group" = prefix
+            admission_masks
+            exit "$result"
+          fi
+          admission_supply() {
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group resolved-admission-resources --formal prove --formal-depth 4 --timeout 180" || result=1
+            if [[ "$profile" == small ]]; then
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group resolved-descriptor-witness --formal bmc --formal-depth 4 --formal-mutation ignore-earlier-descriptor-grants --timeout 180" || result=1
+            fi
+          }
+          if [[ "$INGRESS_FORMAL_FOCUS" == admission-supply ]]; then
+            test "$group" = prefix
+            admission_supply
+            exit "$result"
+          fi
+          admission_comparator() {
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group fixed-scalar-classifier --formal prove --formal-depth 4 --timeout 180" || result=1
+            if [[ "$profile" == small ]]; then
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group fixed-scalar-witness --formal bmc --formal-depth 4 --formal-mutation fixed-rejects-equality --timeout 180" || result=1
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group dynamic-floor-comparator --formal prove --formal-depth 4 --timeout 180" || result=1
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group dynamic-floor-witness --formal bmc --formal-depth 4 --formal-mutation dynamic-rejects-equality --timeout 180" || result=1
+            fi
+          }
+          if [[ "$INGRESS_FORMAL_FOCUS" == admission-comparator ]]; then
+            test "$group" = prefix
+            admission_comparator
+            exit "$result"
+          fi
+          live_admission_arithmetic() {
+            for property_group in live-floor-equivalence first-queue-contribution masked-queue-sum live-floor-wiring; do
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group $property_group --formal prove --formal-depth 1 --timeout 180" || result=1
+            done
+          }
+          if [[ "$INGRESS_FORMAL_FOCUS" == live-admission-arithmetic ]]; then
+            test "$group" = prefix
+            live_admission_arithmetic
+            exit "$result"
+          fi
+          written_publication_history() {
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group written-publication-history --formal prove --formal-depth 5 --timeout 180" || result=1
+            if [[ "$profile" == small ]]; then
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group written-publication-history-witness --formal bmc --formal-depth 24 --formal-mutation publication-changes-multicell-first-address --timeout 180" || result=1
+            fi
+          }
+          if [[ "$INGRESS_FORMAL_FOCUS" == written-publication-history ]]; then
+            test "$group" = control
+            written_publication_history
+            exit "$result"
+          fi
+          if [[ "$group" == cleanup-mark ]]; then
+            cleanup_mark_ownership
+          fi
+          # Ordered admission and descriptor transport retain their exact
+          # production covers. Primary allocation and cleanup reach the
+          # physical return, reuse and mark cases with focused witnesses.
+          if [[ "$group" =~ ^(prefix|descriptor)$ ||
+                "$profile" == small && "$group" =~ ^(allocate|cleanup)$ ]]; then
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --formal cover --formal-depth 48" || result=1
+          fi
+          if [[ "$group" == control ]]; then
+            write_offer_choice || result=1
+            stage_service
+            written_publication_history
+            stage_position_range
+            receive_suffix
+            publication_shape
+            stage_ring_preservation
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="--candidate-revision $TM20_CANDIDATE --property-group capture-declines-full-exchange --profile $profile --latency $latency --formal prove --formal-depth 3 --timeout 600" || result=1
+            for staging_group in drain-isolation status-fifo capture-fifo; do
+              staging_options="--candidate-revision $TM20_CANDIDATE --property-group $staging_group --profile $profile --latency $latency --timeout 600"
+              if [[ "$profile-$staging_group" == primary-capture-fifo ]]; then
+                primary_capture_preservation
+              else
+                make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$staging_options --formal prove --formal-depth 18" || result=1
+              fi
+              if [[ "$profile-$staging_group" == primary-drain-isolation ]]; then
+                primary_drain_overlap
+              else
+                make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$staging_options --formal cover --formal-depth 48" || result=1
+              fi
+            done
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="--candidate-revision $TM20_CANDIDATE --property-group stage-pointers --profile $profile --latency $latency --formal prove --formal-depth 4 --timeout 600" || result=1
+            if [[ "$profile" == small ]]; then
+              small_final_stage_service
+              small_status_bound
+              small_receiving_suffix_bound
+            else
+              primary_stage_residue_bound
+            fi
+          fi
+          if [[ "$group" == cleanup ]]; then
+            cleanup_progress
+            resource_walks
+            if [[ "$profile" == primary ]]; then
+              cleanup_reuse_and_reset
+            fi
+          fi
+          if [[ "$group" == allocate ]]; then
+            cell_pool_population
+            paired_cell_generations
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="--candidate-revision $TM20_CANDIDATE --property-group pool-selection --profile $profile --latency $latency --formal prove --formal-depth 4 --timeout 600" || result=1
+            if [[ "$profile" == primary ]]; then
+              descriptor_population_primary
+              primary_physical_return
+              primary_paired_assignments
+              primary_assignment_extent
+            else
+              small_physical_ownership
+              population_options="--candidate-revision $TM20_CANDIDATE --property-group descriptor-pool-population --profile $profile --latency $latency --timeout 600"
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$population_options --formal prove --formal-depth 3" || result=1
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$population_options --formal cover --formal-depth 12" || result=1
+            fi
+          fi
+          if [[ "$group" == descriptor ]]; then
+            ingress_descriptor_handoff
+            descriptor_events
+            rx_descriptor_ownership
+            queue_metadata_generation
+            if [[ "$profile" == small ]]; then
+              descriptor_ownership_small
+              descriptor_retirement_ordinal
+              published_frame_lifetime
+            else
+              primary_queue_order
+              primary_descriptor_ownership
+              descriptor_retirement_ordinal
+              published_frame_lifetime
+            fi
+          fi
+          if [[ "$group" == prefix ]]; then
+            admission_masks
+            admission_supply
+            admission_comparator
+            admission_table_projection
+            protected_queue_spend
+            empty_dynamic_floor
+            live_admission_arithmetic
+          fi
+          if [[ "$group" == credit ]]; then
+            reserved_credit
+            resource_handoffs
+            resource_ownership
+          fi
+          if [[ "$group" == tx ]]; then
+            for tx_group in tx-due-route tx-read-service; do
+              tx_options="--candidate-revision $TM20_CANDIDATE --property-group $tx_group --profile $profile --latency $latency --timeout 600"
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$tx_options --formal prove --formal-depth 5" || result=1
+              if [[ "$profile-$tx_group" != primary-tx-read-service ]]; then
+                make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$tx_options --formal cover --formal-depth 48" || result=1
+              fi
+            done
+            configured_tx
+            tx_output_safety
+            tx_payload_preservation
+            tx_frame_ownership
+            tx_slot_lifetime
+            tx_read_owner_handoff
+            tx_premises
+            if [[ "$profile" == primary ]]; then
+              primary_consumer_assignments
+            fi
+            resource_lifetime_witnesses
+          fi
+          if [[ "$group" == cleanup-mark ]]; then
+            for mark_group in abort-reservation abort-installation; do
+              mark_options="--candidate-revision $TM20_CANDIDATE --property-group $mark_group --profile $profile --latency $latency --timeout 600"
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$mark_options --formal prove --formal-depth 6" || result=1
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$mark_options --formal cover --formal-depth 48" || result=1
+            done
+            receiving_count
+            physical_link_memory
+          fi
+          if [[ "$group" == prefix ]]; then
+            assembly_options="--candidate-revision $TM20_CANDIDATE --property-group assembly-position --profile $profile --latency $latency --timeout 600"
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$assembly_options --formal prove --formal-depth 4" || result=1
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$assembly_options --formal cover --formal-depth 48" || result=1
+          fi
+          exit "$result"
+
+      - name: Challenge the independent checker with a disposable RTL mutation
+        id: campaign-ingress-mutation
+        if: ${{ contains(fromJSON('["ingress-mutation-capture-ready","ingress-mutation-missing-service","ingress-mutation-wrong-write-byte","ingress-mutation-early-disposition","ingress-mutation-lost-zero-cell-completion","ingress-mutation-wrong-write-address","ingress-mutation-cancel-unrelated-write","ingress-mutation-omit-chain-append","ingress-mutation-hold-admission-cursor","ingress-mutation-wrong-reservation-count","ingress-mutation-missing-cleanup-grant","ingress-mutation-wrong-grant-destination","ingress-mutation-rejection-consumes-rank","ingress-mutation-wrong-write-cursor","ingress-mutation-early-publication","ingress-mutation-same-edge-capture-service","ingress-mutation-wrong-rejection-priority","ingress-mutation-partial-cell-byte-order","ingress-mutation-broken-disposition-wrap","ingress-mutation-premature-cleanup-descriptor-release","ingress-mutation-premature-cleanup-credit-release","ingress-mutation-staged-word-survives-reset","ingress-mutation-ecn-uses-post-reservation-credit","ingress-mutation-idle-with-live-pool-ownership","ingress-mutation-ignore-protected-minimum","ingress-mutation-round-alpha-up","ingress-mutation-wrong-reused-status-tag","ingress-mutation-invalidate-older-final-on-younger-abort","ingress-mutation-drop-mark-edge-write-from-cleanup","ingress-mutation-admission-reuses-cleanup-credit","ingress-mutation-admission-reuses-cleanup-descriptor","ingress-mutation-accept-while-capture-full-and-blocked"]'), inputs.gate) }}
+        env:
+          INGRESS_GATE: ${{ inputs.gate }}
+        run: |
+          make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="--candidate-revision $TM20_CANDIDATE --mutation ${INGRESS_GATE#ingress-mutation-}"
+
+      - name: Challenge independent production ingress properties
+        id: campaign-ingress-formal-mutation
+        if: ${{ contains(fromJSON('["ingress-formal-mutation-cursor","ingress-formal-mutation-stage-tail","ingress-formal-mutation-rejected-drain","ingress-formal-mutation-descriptor-count","ingress-formal-mutation-tx-due-slot","ingress-formal-mutation-tx-held-final","ingress-formal-mutation-tx-presentation","ingress-formal-mutation-queue-singleton","ingress-formal-mutation-cleanup-deadline","ingress-formal-mutation-descriptor-release","ingress-formal-mutation-full-stage-discard"]'), inputs.gate) }}
+        env:
+          INGRESS_GATE: ${{ inputs.gate }}
+        run: |
+          profile=small
+          case "$INGRESS_GATE" in
+            ingress-formal-mutation-cursor) group=cleanup-rotation; mutant=cleanup-cursor; depth=14 ;;
+            ingress-formal-mutation-stage-tail) group=stage-pointers; mutant=stage-tail-double-removal; depth=18 ;;
+            ingress-formal-mutation-rejected-drain) group=drain-witness; mutant=rejected-drain-debit; depth=22 ;;
+            ingress-formal-mutation-descriptor-count) group=descriptor-pool-population; mutant=descriptor-count-bias; depth=8 ;;
+            ingress-formal-mutation-tx-due-slot) group=tx-due-slot-detector; mutant=wrong-tx-due-slot; depth=24 ;;
+            ingress-formal-mutation-tx-held-final) group=tx-held-final-witness; mutant=return-held-final; depth=32 ;;
+            ingress-formal-mutation-tx-presentation) group=tx-output-presentation; mutant=ready-gated-presentation; depth=27 ;;
+            ingress-formal-mutation-queue-singleton) group=queue-singleton-order; mutant=singleton-pop-bypasses-old-head; depth=22 ;;
+            ingress-formal-mutation-cleanup-deadline) group=zero-cell-deadline-witness; mutant=late-zero-cell-completion; depth=16 ;;
+            ingress-formal-mutation-descriptor-release) group=zero-cell-deadline-witness; mutant=duplicate-cleanup-descriptor-release; depth=16 ;;
+            ingress-formal-mutation-full-stage-discard) profile=primary; group=full-stage-discard-witness; mutant=full-stage-blocks-discard; depth=39 ;;
+          esac
+          make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="--candidate-revision $TM20_CANDIDATE --profile $profile --latency 1 --formal bmc --property-group $group --formal-mutation $mutant --formal-depth $depth --timeout 180"
+
       - name: Run smoke-core
         id: campaign-smoke-core
         if: ${{ inputs.gate == 'smoke-core' }}
@@ -256,7 +1447,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: toolchain-${{ inputs.gate }}-${{ github.sha }}
+          name: toolchain-${{ inputs.gate }}-${{ (inputs.ingress-scan || inputs.ingress-part != '') && (github.event.pull_request.head.sha || github.sha) || github.sha }}${{ inputs.ingress-scan && '-comparison' || (inputs.ingress-part != '' && format('-{0}', inputs.ingress-part)) || '' }}
           overwrite: true
           path: |
             .build/runs/
@@ -265,9 +1456,24 @@ jobs:
             !.build/runs/memory-tx-designer-*/*-uvm-build/obj/**
             !.build/runs/scheduler-designer-*/uvm-build/obj/**
             !.build/runs/scheduler-park-*/park-witness-build/obj/**
+            !.build/runs/tm20-*/*/obj/**
+            !.build/runs/tm20-*/*/Vingress_candidate_top
             .build/setup-cache/
             .build/source-acquisition/fetch-*.log
             .build/source-acquisition/identity.txt
           include-hidden-files: true
+          retention-days: 14
+          if-no-files-found: error
+      - name: Publish compact native ingress point evidence
+        if: ${{ always() && startsWith(inputs.gate, 'ingress-native-') }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: native-points-${{ inputs.gate }}-${{ github.sha }}
+          overwrite: true
+          path: |
+            .build/runs/tm20-*/candidate-identity/manifest.json
+            .build/runs/tm20-*/*-native-review/points.json
+            .build/runs/tm20-native-archive/*-native-review/merge-summary.json
+            .build/runs/tm20-*/summary.json
           retention-days: 14
           if-no-files-found: error

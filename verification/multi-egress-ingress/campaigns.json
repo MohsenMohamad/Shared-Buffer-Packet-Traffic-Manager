@@ -1,0 +1,32 @@
+{
+  "base_revision": "d423a1afe25e6c5e6f821a155f54741eecfd2894",
+  "preparation_freeze": "6abf05aebdeaba6140496a92c2dae546dd1f9d08",
+  "reviewed_preparation": "0b0330e98b87b024576d346aea821893610e9ee2",
+  "merged_preparation": "cae6a7f8e13a8438cdbf6d47d29a7c8566eeffee",
+  "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+  "rtl_pr_head": "3e8a205f8ba55511226ae5155ee266404b61ab1a",
+  "profiles": ["primary", "small"],
+  "boundaries": {
+    "standalone": [0],
+    "pools": [0],
+    "external-ram": [1, 2],
+    "store": [1, 2]
+  },
+  "workloads": ["mixed", "scarcity", "malformed", "contention", "reset_reuse"],
+  "seeds": [17, 31, 53, 71, 97, 131, 193, 257, 269, 307, 353, 401, 457, 503, 557, 601, 653, 701, 751, 809],
+  "run_edges": 8192,
+  "cold_replay_seed": 17,
+  "long_contention": {
+    "boundaries": ["external-ram", "store"],
+    "seed": 907,
+    "run_edges": 65536
+  },
+  "perf01": {
+    "boundary": "store",
+    "profile": "primary",
+    "latencies": [1, 2],
+    "lengths": [[60], [65], [1536], [60, 65, 1536, 64, 129, 1518, 61, 513]],
+    "start_edge": 2048,
+    "end_edge_exclusive": 11264
+  }
+}

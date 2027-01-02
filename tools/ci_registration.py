@@ -11,6 +11,13 @@ SUITE_LISTS = ('manifests', 'paths', 'gates', 'jobs', 'smoke', 'targets', 'compo
 SUITE_CLASSES = {'hosted', 'integration', 'dedicated'}
 JOB_CLASSES = {'administration', 'toolchain', 'executor', 'hosted', 'dedicated', 'shared', 'policy'}
 REQUIRED_FIELDS = {'manifests', 'paths', 'gates', 'jobs', 'smoke'}
+INGRESS_DISPATCH = {
+    'ingress-simulation': ('ingress-sim-',),
+    'ingress-native': ('ingress-native-',),
+    'ingress-performance': ('ingress-perf-', 'ingress-supplemental-'),
+    'ingress-formal': ('ingress-formal-',),
+    'ingress-mutations': ('ingress-mutation-', 'ingress-formal-mutation-'),
+}
 
 
 def unique_mapping(items):
@@ -46,6 +53,23 @@ def entries(record, field, *, paths=False):
 
 def campaigns(registry):
     return {name: record for name, record in registry.items() if name != '_execution'}
+
+
+def ingress_dispatch_gates(registry, group):
+    """Select a group from the registered production ingress executor gates."""
+    groups = {name: [] for name in INGRESS_DISPATCH}
+    prefixes = sorted(((prefix, name) for name, values in INGRESS_DISPATCH.items()
+                       for prefix in values), key=lambda item: len(item[0]), reverse=True)
+    for gate in registry.get('ingress', {}).get('gates', []):
+        for prefix, name in prefixes:
+            if gate.startswith(prefix):
+                groups[name].append(gate)
+                break
+        else:
+            raise ValueError(f'No manual ingress group for registered gate {gate}')
+    if not groups.get(group):
+        raise ValueError(f'Empty or unknown registered ingress group {group!r}')
+    return sorted(groups[group])
 
 
 def unique_owners(suites, execution):

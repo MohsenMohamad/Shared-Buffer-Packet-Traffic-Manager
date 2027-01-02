@@ -110,6 +110,8 @@ class ingress_prefix_sequence extends ingress_admission_sequence;
         if (must_hold != 0)
             publish_owner(plan, qid, 60, 2);
         establish_supply(plan, goal, filler_qid, int'(goal.return_mask == 2));
+        if (goal.return_mask inside {1, 3} && physical_sink != null)
+            arm_cell_return(retire_qid / CLASS_COUNT, plan.tag_seed ^ 16'd1, goal.return_mask == 3);
         if (goal.return_mask == 2) begin
             // The abort-mark decision moves the cursor to the first
             // position of the next scan. Its cleanup returns only credit.
@@ -154,6 +156,11 @@ class ingress_prefix_sequence extends ingress_admission_sequence;
             retire[retire_qid / CLASS_COUNT] = 1;
         sample_edge(retire);
         e = observed.pins;
+        if (goal.return_mask inside {1, 3} &&
+            (!e.pool_return[retire_qid / CLASS_COUNT].has_cell ||
+             e.pool_return[retire_qid / CLASS_COUNT].done != (goal.return_mask == 3) ||
+             int'(e.pool_return[retire_qid / CLASS_COUNT].qid) != retire_qid))
+            $fatal(1, "Admission prefix missed the planned physical return at edge %0d", e.pre_edge);
         case (goal.target)
             REJECT_ROUTE: expected_reason = BAD_ROUTE;
             REJECT_LENGTH: expected_reason = BAD_LENGTH;
@@ -185,7 +192,7 @@ class ingress_prefix_sequence extends ingress_admission_sequence;
         for (int lane = 0; lane < ports; lane++)
             if (packet_length[lane] > 8)
                 send_tail(lane, 1, packet_length[lane], plan, 1024+lane, 0, packet_queue[lane]);
-        stop_when_drained(2*capacity+32);
+        stop_when_drained(populated_drain_bound());
         batches++;
     endtask
 

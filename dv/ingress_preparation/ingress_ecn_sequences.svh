@@ -23,6 +23,7 @@ endclass
 
 class ingress_targeted_workload extends ingress_workload;
     virtual ingress_trace_if observed;
+    virtual ingress_packet_observe_if physical_sink;
     int active_seen;
 
     function new(string name = "ingress_targeted_workload");
@@ -67,14 +68,39 @@ class ingress_targeted_workload extends ingress_workload;
         offers[lane] = '0;
     endtask
 
-    task wait_old_owner(int qid, logic [15:0] tag);
+    task wait_old_owner(int qid, logic [15:0] tag, bit arm_return = 1);
         for (int cycle = 0; cycle < 16; cycle++) begin
             sample_edge();
             if (observed.pins.publication.present && int'(observed.pins.publication.qid) == qid &&
-                observed.pins.publication.tag_value == tag)
+                observed.pins.publication.tag_value == tag) begin
+                if (physical_sink != null && arm_return)
+                    arm_cell_return(qid / CLASS_COUNT, tag, 1);
                 return;
+            end
         end
         $fatal(1, "ECN setup did not publish the planned TX owner");
+    endtask
+
+    // The component fixture can return any old cell on the requested
+    // edge. Production must accept the earlier seven physical beats first.
+    task arm_cell_return(int lane, logic [15:0] tag, bit packet_final);
+        int accepted_beats = 0;
+        bit [PORTS-1:0] ready;
+        for (int cycle = 0; cycle < 128; cycle++) begin
+            ready = '0;
+            ready[lane] = accepted_beats < 7;
+            sample_edge(ready);
+            if (!physical_sink.pins.egress[lane].valid)
+                continue;
+            if (physical_sink.pins.egress_ready[lane] != ready[lane] ||
+                physical_sink.pins.egress[lane].metadata.tag_value != tag ||
+                physical_sink.pins.egress[lane].beat.last != (accepted_beats == 7 && packet_final))
+                $fatal(1, "Physical return setup observed unexpected readiness, frame or beat");
+            if (accepted_beats == 7)
+                return;
+            accepted_beats++;
+        end
+        $fatal(1, "Physical return setup did not reach the held cell-final beat");
     endtask
 
     task begin_targets();
@@ -98,6 +124,12 @@ class ingress_targeted_workload extends ingress_workload;
         end
         $fatal(1, "State-targeted epoch did not drain");
     endtask
+
+    function int populated_drain_bound();
+        // Physical egress serializes eight beats per cell. Allow two
+        // additional edges per cell and the final idle transition.
+        return (physical_sink != null ? 10 : 2)*capacity + 32;
+    endfunction
 endclass
 
 class ingress_ecn_sequence extends ingress_targeted_workload;

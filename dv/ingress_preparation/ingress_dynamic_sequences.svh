@@ -72,7 +72,7 @@ class ingress_dynamic_sequence extends ingress_targeted_workload;
             length = 64*cells;
             lane = (int'(plan.abort_source) + frame) % ports;
             send_tail(lane, 0, length, plan, frame, 0, qid);
-            wait_old_owner(qid, plan.tag_seed ^ 16'(frame));
+            wait_old_owner(qid, plan.tag_seed ^ 16'(frame), 0);
             added += cells;
             if (int'(observed.settled.pool.held[qid]) != added)
                 $fatal(1, "Dynamic target prehistory did not grant %0d held credits", added);
@@ -163,7 +163,7 @@ class ingress_dynamic_sequence extends ingress_targeted_workload;
         if (prefix_mode != 0)
             send_tail(peer_lane, 1, 60, plan, frame+1, 0, peer_qid);
         send_tail(source_lane, 1, length, plan, frame, 0, qid);
-        stop_when_drained(2*capacity+32);
+        stop_when_drained(populated_drain_bound());
         triggered++;
     endtask
 

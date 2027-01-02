@@ -1,4 +1,4 @@
-module ingress_cross_top;
+module ingress_cross_top #(parameter bit PRODUCTION = 0);
     import tm_multi_fixed::*;
     import ingress_raw_pkg::*;
     import ingress_oracle_pkg::*;
@@ -327,8 +327,10 @@ module ingress_cross_top;
             $finish;
             disable run_coverage;
         end
-        qualify_sealed_capacity();
-        qualify_committed_overlaps();
+        if (!PRODUCTION) begin
+            qualify_sealed_capacity();
+            qualify_committed_overlaps();
+        end
         if ($test$plusargs("structural_only")) begin
             $fclose(report_fd);
             $finish;
@@ -362,7 +364,9 @@ module ingress_cross_top;
                  profile, snapshots[0], snapshots[1], directed_hits.num(), random_hits.num(), random_increment, combined);
         misses = gate.report(report_fd, 1);
         $fclose(report_fd);
-        if (misses != 0)
+        if (PRODUCTION)
+            $display("TM20_FROZEN_CROSS_COMPARISON missing=%0d", misses);
+        else if (misses != 0)
             $display("TM18_FULL_CROSS_FAIL mandatory component coverage incomplete (%0d missing)", misses);
         else
             $display("TM18_FULL_CROSS_PASS");
