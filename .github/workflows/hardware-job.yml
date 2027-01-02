@@ -41,7 +41,9 @@ jobs:
   run:
     name: run
     runs-on: ubuntu-24.04
-    timeout-minutes: ${{ inputs.gate == 'scheduler-small' && 180 || startsWith(inputs.gate, 'scheduler-formal-') && 90 || startsWith(inputs.gate, 'ingress-') && 90 || 45 }}
+    # Primary L1 completed 129 of 165 executions at the 90-minute limit.
+    # Keep its registered inputs intact and leave time for the native merge.
+    timeout-minutes: ${{ inputs.gate == 'scheduler-small' && 180 || inputs.gate == 'ingress-native-primary-1' && 150 || startsWith(inputs.gate, 'scheduler-formal-') && 90 || startsWith(inputs.gate, 'ingress-') && 90 || 45 }}
     env:
       CXX: g++-14
     steps:

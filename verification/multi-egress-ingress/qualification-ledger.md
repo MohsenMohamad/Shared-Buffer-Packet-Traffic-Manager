@@ -1701,6 +1701,24 @@ In both small latencies the altered 64-byte reserve-and-mark case
 failed the intended assertion at step 10. The legal 65-byte neighbor
 retained its installed count at step 11. [Cleanup-mark artifacts](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/53295354264)
 
+The staged ring passed unbounded induction in all four configurations.
+Both primary capture proofs passed the reset base and arbitrary-old
+preservation checks. All four primary ingress lanes reached a stage
+wrap at steps 38–41 and an overlapping drain and older final at step
+24, at both latencies. [Staging and capture artifacts](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/53296801927)
+
+Both primary cleanup jobs reached the original empty and marked-prefix
+overlaps and their terminal outcomes on all four lanes. The empty cases
+finished at step 15 and the multicell cases at 24. The descriptor-reuse
+sequence reached contention at 11, first-old-free reuse and cancellation
+at 12, and a later completion of the same descriptor at 13.
+[Primary cleanup artifacts](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/53297324610)
+
+The normal primary L1 native job now has a 150-minute budget for the
+same baseline and replay identities. The completed regression still has
+36 missing executions and no fresh primary L1 aggregate. The analytic
+scope of the independently reviewed legal archives is unaffected.
+
 The recovery results qualify their changed proof routes. The complete
 Tier 3 run retains its failed disposition and independence acceptance
 is pending.

@@ -24,7 +24,8 @@
 ## Open items
 
 - **Independence.** Explicit maintainer acceptance of the recorded post-freeze deviation is pending. The historical search output is unavailable. [Independence record](../../verification/multi-egress-ingress/qualification-ledger.md)
-- **Final regression.** The first cleanup-mark blocker was corrected and passed a focused run in all four configurations. The 64-byte faulty-reservation mutant failed both small latencies at step 10. The 65-byte legal neighbor reached the checked mark at step 11. The remaining final formal failures and the cancelled primary L1 native job retain their original run disposition. [Cleanup-mark recovery](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/53295354264)
+- **Final regression.** The single completed Tier 3 run retains its formal failures and cancelled primary L1 native job. The current route uses checked ownership partitions and gives primary L1 native coverage 150 minutes for its registered cases and aggregate. Fresh primary L1 evidence still lacks 32 baselines, four replays and the aggregate. [Tier 3 audit](../../verification/multi-egress-ingress/qualification-ledger.md#tier-3-execution-and-recovery)
+- **Scoped recoveries.** Cleanup-mark and staged-ring induction passed in all four configurations. Both primary capture reset and arbitrary-old checks passed. Every primary ingress reached stage wrap, drain overlap, and terminal empty and multicell cleanup. The cleanup-mark mutant failed as intended and its legal neighbor passed. [Cleanup mark](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/53295354264) [Stage and capture](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/53296801927) [Primary cleanup](https://github.com/MohsenMohamad/Shared-Buffer-Packet-Traffic-Manager/actions/runs/53297324610)
 
 ## Commands
 

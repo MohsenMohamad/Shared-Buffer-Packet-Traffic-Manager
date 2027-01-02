@@ -16603,5 +16603,249 @@
         }
       }
     }
+  },
+  "staging_tier3_recovery": {
+    "run": 53296801927,
+    "dv_revision": "c7ff12e59cc434fd9b64be54eb9601220ac25a06",
+    "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+    "effective_tree": "0b37f07da7365d33184f31327f7e90a5f06970f0",
+    "configuration": {
+      "primary-l1": {
+        "artifact": 18465412094,
+        "sha256": "5a4224c65ad48102133779a863692590e134465871928fe314cb806dc2083d4a",
+        "executions": {
+          "formal-primary-capture-fifo-reset-bmc-primary-l1": {
+            "execution": "tm20-b2c8e14ea475",
+            "result": "PASS"
+          },
+          "formal-primary-capture-fifo-reset-cover-primary-l1": {
+            "execution": "tm20-99723dd76eeb",
+            "result": "PASS",
+            "reached_covers": {
+              "g_capture_fifo.g_lane[0].c_capture_reset_restarts_empty": 3,
+              "g_capture_fifo.g_lane[1].c_capture_reset_restarts_empty": 3,
+              "g_capture_fifo.g_lane[2].c_capture_reset_restarts_empty": 3,
+              "g_capture_fifo.g_lane[3].c_capture_reset_restarts_empty": 3
+            }
+          },
+          "formal-primary-capture-fifo-step-bmc-primary-l1": {
+            "execution": "tm20-708450a0151c",
+            "result": "PASS"
+          },
+          "formal-primary-drain-overlap-witness-cover-primary-l1": {
+            "execution": "tm20-b0f78f36fa55",
+            "result": "PASS",
+            "reached_covers": {
+              "g_staging_ownership.g_lane[0].g_drain_isolation.g_final_drain_cover.c_drain_with_old_final": 24,
+              "g_staging_ownership.g_lane[2].g_drain_isolation.g_final_drain_cover.c_drain_with_old_final": 24,
+              "g_staging_ownership.g_lane[1].g_drain_isolation.g_final_drain_cover.c_drain_with_old_final": 24,
+              "g_staging_ownership.g_lane[3].g_drain_isolation.g_final_drain_cover.c_drain_with_old_final": 24
+            }
+          },
+          "formal-primary-stage-wrap-witness-cover-primary-l1": {
+            "execution": "tm20-1d6ba1a996d4",
+            "result": "PASS",
+            "reached_covers": {
+              "g_primary_stage_wrap_witness.g_lane[0].c_accepted_write_wraps_stage_head": 38,
+              "g_primary_stage_wrap_witness.g_lane[1].c_accepted_write_wraps_stage_head": 39,
+              "g_primary_stage_wrap_witness.g_lane[2].c_accepted_write_wraps_stage_head": 40,
+              "g_primary_stage_wrap_witness.g_lane[3].c_accepted_write_wraps_stage_head": 41
+            }
+          },
+          "formal-stage-ring-prove-primary-l1": {
+            "execution": "tm20-fcb650100687",
+            "result": "PASS",
+            "k_induction": true
+          }
+        }
+      },
+      "primary-l2": {
+        "artifact": 18465436811,
+        "sha256": "ba9d280f2de1e604f9212950cd92e7852e50cf40a2ec6151cb07dbed04be9ce5",
+        "executions": {
+          "formal-primary-capture-fifo-reset-bmc-primary-l2": {
+            "execution": "tm20-706a651a15ce",
+            "result": "PASS"
+          },
+          "formal-primary-capture-fifo-reset-cover-primary-l2": {
+            "execution": "tm20-3cea92b3ad56",
+            "result": "PASS",
+            "reached_covers": {
+              "g_capture_fifo.g_lane[0].c_capture_reset_restarts_empty": 3,
+              "g_capture_fifo.g_lane[1].c_capture_reset_restarts_empty": 3,
+              "g_capture_fifo.g_lane[2].c_capture_reset_restarts_empty": 3,
+              "g_capture_fifo.g_lane[3].c_capture_reset_restarts_empty": 3
+            }
+          },
+          "formal-primary-capture-fifo-step-bmc-primary-l2": {
+            "execution": "tm20-4749b2715b86",
+            "result": "PASS"
+          },
+          "formal-primary-drain-overlap-witness-cover-primary-l2": {
+            "execution": "tm20-65b6d1fd85aa",
+            "result": "PASS",
+            "reached_covers": {
+              "g_staging_ownership.g_lane[3].g_drain_isolation.g_final_drain_cover.c_drain_with_old_final": 24,
+              "g_staging_ownership.g_lane[2].g_drain_isolation.g_final_drain_cover.c_drain_with_old_final": 24,
+              "g_staging_ownership.g_lane[0].g_drain_isolation.g_final_drain_cover.c_drain_with_old_final": 24,
+              "g_staging_ownership.g_lane[1].g_drain_isolation.g_final_drain_cover.c_drain_with_old_final": 24
+            }
+          },
+          "formal-primary-stage-wrap-witness-cover-primary-l2": {
+            "execution": "tm20-2de7252ccfd3",
+            "result": "PASS",
+            "reached_covers": {
+              "g_primary_stage_wrap_witness.g_lane[0].c_accepted_write_wraps_stage_head": 38,
+              "g_primary_stage_wrap_witness.g_lane[1].c_accepted_write_wraps_stage_head": 39,
+              "g_primary_stage_wrap_witness.g_lane[2].c_accepted_write_wraps_stage_head": 40,
+              "g_primary_stage_wrap_witness.g_lane[3].c_accepted_write_wraps_stage_head": 41
+            }
+          },
+          "formal-stage-ring-prove-primary-l2": {
+            "execution": "tm20-0445ba410b43",
+            "result": "PASS",
+            "k_induction": true
+          }
+        }
+      },
+      "small-l1": {
+        "artifact": 18464869483,
+        "sha256": "2d8bb4685d6203f6e97bf4b5ebf2e5e384da9fbb9306846bc122db651039164e",
+        "executions": {
+          "formal-stage-ring-cover-small-l1": {
+            "execution": "tm20-8eb590757742",
+            "result": "PASS",
+            "reached_covers": {
+              "g_staging_ownership.g_lane[0].g_ring.c_commit_on_abort": 14,
+              "g_staging_ownership.g_lane[1].g_ring.c_commit_on_abort": 14,
+              "g_staging_ownership.g_lane[1].g_ring.c_write_wrap": 24,
+              "g_staging_ownership.g_lane[0].g_ring.c_write_wrap": 24
+            }
+          },
+          "formal-stage-ring-prove-small-l1": {
+            "execution": "tm20-4737eec3a529",
+            "result": "PASS",
+            "k_induction": true
+          }
+        }
+      },
+      "small-l2": {
+        "artifact": 18465850614,
+        "sha256": "545f499e6eb20b68a5e00dea3995d627da1b236bcd2f4d0f825ca94851278262",
+        "executions": {
+          "formal-stage-ring-cover-small-l2": {
+            "execution": "tm20-fdae57d3288d",
+            "result": "PASS",
+            "reached_covers": {
+              "g_staging_ownership.g_lane[1].g_ring.c_commit_on_abort": 14,
+              "g_staging_ownership.g_lane[0].g_ring.c_commit_on_abort": 14,
+              "g_staging_ownership.g_lane[0].g_ring.c_write_wrap": 24,
+              "g_staging_ownership.g_lane[1].g_ring.c_write_wrap": 24
+            }
+          },
+          "formal-stage-ring-prove-small-l2": {
+            "execution": "tm20-e84ec15952a7",
+            "result": "PASS",
+            "k_induction": true
+          }
+        }
+      }
+    }
+  },
+  "cleanup_terminal_tier3_recovery": {
+    "run": 53297324610,
+    "dv_revision": "d0f0b3e8676185926422039284be70ec80097968",
+    "production_revision": "93aa7e8262b7733addc23b9d9189385547d41115",
+    "effective_tree": "944ce5836cd0af653741a292a40536804334fae5",
+    "configuration": {
+      "primary-l1": {
+        "artifact": 18466160512,
+        "sha256": "11938926d96444b721bd60652d0c91fcab229921936e4a368eb5afb7ced3178a",
+        "executions": {
+          "formal-cleanup-reuse-and-contention-witness-cover-primary-l1": {
+            "execution": "tm20-5446f3be213a",
+            "result": "PASS",
+            "reached_covers": {
+              "g_zero_cell_deadline.g_descriptor_return_witness.c_cleanup_arbitrates_contending_contexts": 11,
+              "g_zero_cell_deadline.g_descriptor_return_witness.c_descriptor_reused_on_first_old_free_edge": 12,
+              "g_zero_cell_deadline.g_descriptor_return_witness.c_reset_cancels_pending_cleanup": 12,
+              "g_zero_cell_deadline.g_descriptor_return_witness.c_reused_descriptor_finishes_later_cleanup": 13
+            }
+          },
+          "formal-physical-empty-mark-witness-cover-primary-l1": {
+            "execution": "tm20-052152868706",
+            "result": "PASS",
+            "reached_covers": {
+              "g_receiving_physical_count.g_lane[3].c_empty_mark_with_other_write": 14,
+              "g_receiving_physical_count.g_lane[0].c_empty_mark_with_other_write": 14,
+              "g_receiving_physical_count.g_lane[1].c_empty_mark_with_other_write": 14,
+              "g_receiving_physical_count.g_lane[2].c_empty_mark_with_other_write": 14,
+              "g_receiving_physical_count.g_lane[3].g_marked_prefix_witness.c_empty_mark_finishes_without_cell_return": 15,
+              "g_receiving_physical_count.g_lane[0].g_marked_prefix_witness.c_empty_mark_finishes_without_cell_return": 15,
+              "g_receiving_physical_count.g_lane[2].g_marked_prefix_witness.c_empty_mark_finishes_without_cell_return": 15,
+              "g_receiving_physical_count.g_lane[1].g_marked_prefix_witness.c_empty_mark_finishes_without_cell_return": 15
+            }
+          },
+          "formal-physical-prefix-witness-cover-primary-l1": {
+            "execution": "tm20-2febdcf8c127",
+            "result": "PASS",
+            "reached_covers": {
+              "g_receiving_physical_count.g_lane[0].c_mark_after_accept": 22,
+              "g_receiving_physical_count.g_lane[2].c_mark_after_accept": 22,
+              "g_receiving_physical_count.g_lane[1].c_mark_after_accept": 22,
+              "g_receiving_physical_count.g_lane[3].c_mark_after_accept": 22,
+              "g_receiving_physical_count.g_lane[3].g_marked_prefix_witness.c_marked_multicell_prefix_finishes": 24,
+              "g_receiving_physical_count.g_lane[0].g_marked_prefix_witness.c_marked_multicell_prefix_finishes": 24,
+              "g_receiving_physical_count.g_lane[2].g_marked_prefix_witness.c_marked_multicell_prefix_finishes": 24,
+              "g_receiving_physical_count.g_lane[1].g_marked_prefix_witness.c_marked_multicell_prefix_finishes": 24
+            }
+          }
+        }
+      },
+      "primary-l2": {
+        "artifact": 18465971217,
+        "sha256": "ef46d7ad35a2eb8ef5def0263a0da00818bc5153df657ec62abb000ec46c9f4d",
+        "executions": {
+          "formal-cleanup-reuse-and-contention-witness-cover-primary-l2": {
+            "execution": "tm20-7441e4d3001b",
+            "result": "PASS",
+            "reached_covers": {
+              "g_zero_cell_deadline.g_descriptor_return_witness.c_cleanup_arbitrates_contending_contexts": 11,
+              "g_zero_cell_deadline.g_descriptor_return_witness.c_descriptor_reused_on_first_old_free_edge": 12,
+              "g_zero_cell_deadline.g_descriptor_return_witness.c_reset_cancels_pending_cleanup": 12,
+              "g_zero_cell_deadline.g_descriptor_return_witness.c_reused_descriptor_finishes_later_cleanup": 13
+            }
+          },
+          "formal-physical-empty-mark-witness-cover-primary-l2": {
+            "execution": "tm20-4b60c53ed351",
+            "result": "PASS",
+            "reached_covers": {
+              "g_receiving_physical_count.g_lane[3].c_empty_mark_with_other_write": 14,
+              "g_receiving_physical_count.g_lane[0].c_empty_mark_with_other_write": 14,
+              "g_receiving_physical_count.g_lane[1].c_empty_mark_with_other_write": 14,
+              "g_receiving_physical_count.g_lane[2].c_empty_mark_with_other_write": 14,
+              "g_receiving_physical_count.g_lane[3].g_marked_prefix_witness.c_empty_mark_finishes_without_cell_return": 15,
+              "g_receiving_physical_count.g_lane[0].g_marked_prefix_witness.c_empty_mark_finishes_without_cell_return": 15,
+              "g_receiving_physical_count.g_lane[2].g_marked_prefix_witness.c_empty_mark_finishes_without_cell_return": 15,
+              "g_receiving_physical_count.g_lane[1].g_marked_prefix_witness.c_empty_mark_finishes_without_cell_return": 15
+            }
+          },
+          "formal-physical-prefix-witness-cover-primary-l2": {
+            "execution": "tm20-700053bbfcc1",
+            "result": "PASS",
+            "reached_covers": {
+              "g_receiving_physical_count.g_lane[0].c_mark_after_accept": 22,
+              "g_receiving_physical_count.g_lane[2].c_mark_after_accept": 22,
+              "g_receiving_physical_count.g_lane[1].c_mark_after_accept": 22,
+              "g_receiving_physical_count.g_lane[3].c_mark_after_accept": 22,
+              "g_receiving_physical_count.g_lane[3].g_marked_prefix_witness.c_marked_multicell_prefix_finishes": 24,
+              "g_receiving_physical_count.g_lane[0].g_marked_prefix_witness.c_marked_multicell_prefix_finishes": 24,
+              "g_receiving_physical_count.g_lane[2].g_marked_prefix_witness.c_marked_multicell_prefix_finishes": 24,
+              "g_receiving_physical_count.g_lane[1].g_marked_prefix_witness.c_marked_multicell_prefix_finishes": 24
+            }
+          }
+        }
+      }
+    }
   }
 }
