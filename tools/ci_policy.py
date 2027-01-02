@@ -72,7 +72,7 @@ INGRESS_FORMAL_FOCUS = {'tx-configured': 'tx', 'tx-witness': 'tx', 'physical-mar
                        'primary-frame-frontiers': 'descriptor', 'small-stage-residues': 'control',
                        'primary-physical-return': 'allocate', 'primary-consumer-assignments': 'tx',
                        'primary-paired-assignments': 'allocate', 'primary-assignment-extent': 'allocate',
-                       'primary-stage-residues': 'control'}
+                       'primary-stage-residues': 'control', 'cleanup-mark-ownership': 'cleanupmark'}
 
 
 def pr_revisions(event, root):

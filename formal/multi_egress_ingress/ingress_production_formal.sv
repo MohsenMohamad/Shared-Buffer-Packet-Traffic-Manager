@@ -31,7 +31,7 @@ module ingress_production_formal #(
     input tm_scheduler_pkg::port_schedule_t [N_TX-1:0] legal_port_config
 );
     import tm_multi_fixed::*;
-    localparam bit VARIABLE_SCHEDULER = CHECK_GROUP inside {10, 11, 15, 17, 23, 24, 36, 37, 38, 39, 40, 42, 43, 44, 46,
+    localparam bit VARIABLE_SCHEDULER = CHECK_GROUP inside {8, 10, 11, 15, 17, 23, 24, 36, 37, 38, 39, 40, 42, 43, 44, 46,
                                                           48, 49, 51, 53, 56, 60, 68, 74, 75, 76, 79, 88, 92, 99, 102,
                                                           105, 106, 107, 110, 113, 114, 117, 122, 125, 126, 131, 133,
                                                           136, 139, 140, 141, 142, 143, 153, 158, 165, 171, 174, 187, 188, 189,
@@ -192,7 +192,7 @@ module ingress_production_formal #(
             dut.rx.g_ingress[p].lane.owner[dut.rx.g_ingress[p].lane.staged_head.slot].desc;
     end
 
-    if (CHECK_GROUP == 47) begin : g_zero_cell_deadline
+    if (CHECK_GROUP inside {47, 207, 208}) begin : g_zero_cell_deadline
         localparam admission_policy_t STATIC_POLICY = '{limit: cell_count_t'(N_CELL),
             ecn_threshold: cell_count_t'(1), default: '0};
         logic [3:0] startup = 0;
@@ -206,7 +206,7 @@ module ingress_production_formal #(
             source = '0;
             if (startup == 8) begin
                 source.valid = 1;
-                source.metadata.length = 16'd64;
+                source.metadata.length = CHECK_GROUP == 208 ? 16'd65 : 16'd64;
                 source.beat.keep = 8'hff;
                 source.beat.last = 1;
             end
@@ -234,7 +234,7 @@ module ingress_production_formal #(
                     released <= 1;
             end
         end
-        always @(posedge clk) if (history && rst_n) begin
+        always @(posedge clk) if (CHECK_GROUP == 47 && history && rst_n) begin
             a_zero_cell_finishes_by_deadline: assert (!mark_history[3] || released || done);
             a_cleanup_descriptor_releases_once: assert (!released || !physical_release);
             c_zero_cell_mark: cover (mark[0] && !dut.write_accept);
@@ -343,7 +343,16 @@ module ingress_production_formal #(
             a_cleanup_physical_count: assert (!any_work || dut.cleanup_has_cell == (cleanup_remaining[winner] != '0));
             if (CHECK_GROUP == 17)
                 a_no_credit_release_before_done: assert (done || dut.cleanup_released == 0);
-            if (CHECK_GROUP inside {0, 8}) begin
+            if (CHECK_GROUP == 8) begin
+                // The independent descriptor proof ties committed grants
+                // to old-free IDs and staged writes to their live RX owner.
+                // The per-lane reservation and accepted-write histories
+                // check the installed mark record in groups 27 and 38.
+                assume (!watched_grant || dut.pooled.pools.descriptors.free_bits[witness]);
+                assume (!watched_write || !dut.pooled.pools.descriptors.free_bits[witness]);
+                a_fresh_grant_excludes_old_assignment: assert (!(watched_grant && watched_write));
+            end
+            if (CHECK_GROUP == 0) begin
                 a_mark_grant_excludes_old_write: assert (!(watched_grant && watched_write));
                 for (int p = 0; p < N_RX; p++)
                     if (mark[p] && abort_desc[p] == witness)

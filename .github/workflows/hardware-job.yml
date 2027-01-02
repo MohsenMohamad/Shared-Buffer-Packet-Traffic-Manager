@@ -813,6 +813,17 @@ jobs:
             resource_lifetime_witnesses
             exit "$result"
           fi
+          cleanup_mark_ownership() {
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --formal prove --formal-depth 6 --timeout 180" || result=1
+            if [[ "$profile" == small ]]; then
+              make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --property-group cleanup-mark-reservation-witness --formal bmc --formal-depth 16 --formal-mutation cleanup-mark-inflates-fresh-reservation --timeout 180" || result=1
+            fi
+          }
+          if [[ "$INGRESS_FORMAL_FOCUS" == cleanup-mark-ownership ]]; then
+            test "$group" = cleanup-mark
+            cleanup_mark_ownership
+            exit "$result"
+          fi
           if [[ "$INGRESS_FORMAL_FOCUS" == physical-mark ]]; then
             test "$group" = cleanup-mark
             receiving_count
@@ -1177,7 +1188,11 @@ jobs:
             written_publication_history
             exit "$result"
           fi
-          make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --formal prove --formal-depth 12" || result=1
+          if [[ "$group" == cleanup-mark ]]; then
+            cleanup_mark_ownership
+          else
+            make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --formal prove --formal-depth 12" || result=1
+          fi
           if [[ "$group" != control && "$group" != cleanup-mark ]]; then
             make multi-egress-ingress-candidate JOBS=2 RUN_ARGS="$options --formal cover --formal-depth 48" || result=1
           fi

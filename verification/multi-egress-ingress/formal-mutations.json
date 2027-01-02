@@ -501,5 +501,15 @@
     "neighbor_group": "primary-second-read-address-neighbor",
     "trigger": "On a legal 65-byte frame, the primary TX reader issues its second cell from a different address than the accepted second write.",
     "neighbor": "On a legal 72-byte frame, the primary TX reader follows the committed successor and issues the second cell at its accepted write address."
+  },
+  "cleanup-mark-inflates-fresh-reservation": {
+    "group": "cleanup-mark-reservation-witness",
+    "path": "rtl/multi_egress/tm_ingress_lane.sv",
+    "before": "assign abort_owner = service_first_q ? granted_owner : owner[receiving_slot_q];",
+    "after": "assign abort_owner = service_first_q ? receive_owner_t'{desc: granted_owner.desc, qid: granted_owner.qid, cells: granted_owner.cells + cell_count_t'(head.metadata.length == 16'd64)} : owner[receiving_slot_q];",
+    "property": "a_mark_has_original_reservation",
+    "neighbor_group": "cleanup-mark-reservation-neighbor",
+    "trigger": "A 64-byte request with an early terminal beat is reserved and marked on the same edge. The mark carries one additional cell beyond its accepted reservation.",
+    "neighbor": "The adjacent 65-byte request with the same early terminal beat installs exactly its accepted reservation."
   }
 }

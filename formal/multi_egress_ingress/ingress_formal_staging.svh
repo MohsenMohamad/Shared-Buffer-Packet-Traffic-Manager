@@ -386,7 +386,7 @@
         end
     end
 
-    if (CHECK_GROUP inside {9, 10, 12, 13, 14, 16, 18, 23, 38, 53, 60, 61, 62, 72, 73, 117, 118, 119}) begin : g_staging_ownership
+    if (CHECK_GROUP inside {8, 9, 10, 12, 13, 14, 16, 18, 23, 38, 53, 60, 61, 62, 72, 73, 117, 118, 119}) begin : g_staging_ownership
         for (genvar p = 0; p < N_RX; p++) begin : g_lane
             `define TM20_STAGE_LANE dut.rx.g_ingress[p].lane
             localparam int POINTER_WIDTH = $clog2(RX_STAGING_CELLS);
@@ -436,7 +436,7 @@
                     c_commit_on_abort: cover (`TM20_STAGE_LANE.abort_mark && write_from_receiving_frame);
                     c_write_wrap: cover (`TM20_STAGE_LANE.write_take && `TM20_STAGE_LANE.stage_head_q == '1);
                 end
-            end else if (CHECK_GROUP inside {10, 38, 53, 60, 61, 62}) begin : g_suffix
+            end else if (CHECK_GROUP inside {8, 10, 38, 53, 60, 61, 62}) begin : g_suffix
                 localparam int STATUS_POINTER_WIDTH = $clog2(RX_DISPOSITION_DEPTH);
                 int receiving_entries;
                 logic receiving_context, contiguous_suffix, live_stage_owners;
@@ -535,7 +535,7 @@
                         c_abort_writes_own_staged_head: cover (`TM20_STAGE_LANE.abort_mark && write_from_receiving_frame);
                     end
                 end
-                if (CHECK_GROUP == 38) begin : g_position
+                if (CHECK_GROUP inside {8, 38}) begin : g_position
                     for (genvar entry = 0; entry < RX_STAGING_CELLS; entry++) begin : g_entry
                         wire [POINTER_WIDTH-1:0] offset = POINTER_WIDTH'(entry) - `TM20_STAGE_LANE.stage_head_q;
                         int following;
@@ -781,7 +781,7 @@
         end
     end
 
-    if (CHECK_GROUP inside {38, 50, 57}) begin : g_receiving_physical_count
+    if (CHECK_GROUP inside {8, 38, 50, 57}) begin : g_receiving_physical_count
         for (genvar p = 0; p < N_RX; p++) begin : g_lane
             `define TM20_RECEIVE_LANE dut.rx.g_ingress[p].lane
             cell_count_t accepted_writes;
@@ -810,7 +810,7 @@
                     first_accepted_address <= ram_write.address;
             end
             always @(posedge clk) if (history && rst_n) begin
-                if (CHECK_GROUP == 38) begin
+                if (CHECK_GROUP inside {8, 38}) begin
                     a_write_reaches_physical_ram: assert (wrote == `TM20_RECEIVE_LANE.write_take);
                     a_materialized_chain_count_within_profile: assert (
                         int'(`TM20_RECEIVE_LANE.chain_q.assigned) <= FRAME_CELLS &&
@@ -857,7 +857,7 @@
         end
     end
 
-    if (CHECK_GROUP inside {23, 38, 46, 72, 73}) begin : g_stage_position_range
+    if (CHECK_GROUP inside {8, 23, 38, 46, 72, 73}) begin : g_stage_position_range
         for (genvar p = 0; p < N_RX; p++) begin : g_lane
             `define TM20_RANGE_LANE dut.rx.g_ingress[p].lane
             localparam int STAGE_INDEX_WIDTH = $clog2(RX_STAGING_CELLS);
@@ -970,7 +970,7 @@
         end
     end
 
-    if (CHECK_GROUP == 27) begin : g_abort_reservation
+    if (CHECK_GROUP inside {8, 27, 207, 208}) begin : g_abort_reservation
         for (genvar p = 0; p < N_RX; p++) begin : g_lane
             `define TM20_ABORT_LANE dut.rx.g_ingress[p].lane
             logic granted, receiving;
@@ -1014,8 +1014,13 @@
                 if ($past(rst_n && mark[p]))
                     a_mark_installs_original_reservation: assert (pending[p] &&
                         `TM20_ABORT_LANE.cleanup_q.owner == $past(expected_abort_owner));
-                c_grant_and_mark: cover (granted && mark[p]);
-                c_mark_after_prior_reservation: cover (receiving && mark[p]);
+                if (CHECK_GROUP inside {8, 27}) begin
+                    c_grant_and_mark: cover (granted && mark[p]);
+                    c_mark_after_prior_reservation: cover (receiving && mark[p]);
+                end else if (CHECK_GROUP == 208 && p == 0) begin
+                    c_neighbor_keeps_mark_reservation: cover ($past(rst_n && granted && mark[p]) && pending[p] &&
+                        `TM20_ABORT_LANE.cleanup_q.owner == $past(expected_abort_owner));
+                end
             end
             `undef TM20_ABORT_LANE
         end
