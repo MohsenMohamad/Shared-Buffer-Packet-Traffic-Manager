@@ -194,10 +194,11 @@ module ingress_production_formal #(
             dut.rx.g_ingress[p].lane.owner[dut.rx.g_ingress[p].lane.staged_head.slot].desc;
     end
 
-    if (CHECK_GROUP inside {47, 207, 208}) begin : g_zero_cell_deadline
+    if (CHECK_GROUP inside {47, 207, 208, 213}) begin : g_zero_cell_deadline
         localparam admission_policy_t STATIC_POLICY = '{limit: cell_count_t'(N_CELL),
             ecn_threshold: cell_count_t'(1), default: '0};
         logic [3:0] startup = 0;
+        logic cancel_pending = 0;
         logic [3:0] mark_history;
         logic released;
         ingress_t source;
@@ -206,7 +207,7 @@ module ingress_production_formal #(
 
         always_comb begin
             source = '0;
-            if (startup == 8) begin
+            if (startup == 8 || (CHECK_GROUP == 213 && startup == 9)) begin
                 source.valid = 1;
                 source.metadata.length = CHECK_GROUP == 208 ? 16'd65 : 16'd64;
                 source.beat.keep = 8'hff;
@@ -216,12 +217,15 @@ module ingress_production_formal #(
         always @(posedge clk) begin
             if (startup != 15)
                 startup <= startup + 1'b1;
-            assume (rst_n == (startup >= 2));
+            if (CHECK_GROUP == 213 && rst_n && witness[1] && $countones(pending) > 1)
+                cancel_pending <= 1;
+            assume (rst_n == (startup >= 2 && !cancel_pending));
             assume (run_enable == rst_n && !dynamic_policy);
             assume (ingress[0] == source);
         end
-        for (genvar p = 1; p < N_RX; p++) begin : g_idle_source
-            always @(posedge clk) assume (ingress[p] == '0);
+        for (genvar p = 1; p < N_RX; p++) begin : g_other_source
+            always @(posedge clk)
+                assume (ingress[p] == (CHECK_GROUP == 213 && witness[0] ? source : ingress_t'('0)));
         end
         for (genvar q = 0; q < N_Q; q++) begin : g_static_queue
             always @(posedge clk) assume (policy[q] == STATIC_POLICY);
@@ -241,6 +245,33 @@ module ingress_production_formal #(
             a_cleanup_descriptor_releases_once: assert (!released || !physical_release);
             c_zero_cell_mark: cover (mark[0] && !dut.write_accept);
             c_zero_cell_deadline_neighbor: cover (mark_history[3] && released && !pending[0]);
+        end
+        if (CHECK_GROUP == 213) begin : g_descriptor_return_witness
+            wire desc_id_t returning_descriptor = dut.cleanup_desc;
+            wire terminal_cleanup = dut.cleanup_present && dut.cleanup_done && physical_release;
+            logic returned_to_pool;
+            desc_id_t released_descriptor;
+            always @(posedge clk or negedge rst_n) begin
+                if (!rst_n) begin
+                    returned_to_pool <= 0;
+                    released_descriptor <= '0;
+                end else if (terminal_cleanup && !returned_to_pool) begin
+                    returned_to_pool <= 1;
+                    released_descriptor <= returning_descriptor;
+                end
+            end
+            always @(posedge clk) if (history && rst_n) begin
+                c_descriptor_reused_on_first_old_free_edge: cover (!witness[0] && $past(rst_n && terminal_cleanup &&
+                    !dut.pooled.pools.descriptors.free_bits[returning_descriptor]) &&
+                    dut.reserve_commit[0] && dut.grant_desc[0] == $past(returning_descriptor) &&
+                    dut.pooled.pools.descriptors.free_bits[dut.grant_desc[0]]);
+                c_reused_descriptor_finishes_later_cleanup: cover (!witness[0] && returned_to_pool &&
+                    terminal_cleanup && returning_descriptor == released_descriptor);
+                c_cleanup_arbitrates_contending_contexts: cover (witness[0] && terminal_cleanup &&
+                    $countones(pending) > 1);
+            end
+            always @(posedge clk) if (history)
+                c_reset_cancels_pending_cleanup: cover (!rst_n && $past(rst_n && $countones(pending) > 1));
         end
     end
 

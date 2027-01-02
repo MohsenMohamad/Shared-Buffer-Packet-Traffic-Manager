@@ -1704,3 +1704,24 @@ retained its installed count at step 11. [Cleanup-mark artifacts](https://github
 The recovery results qualify their changed proof routes. The complete
 Tier 3 run retains its failed disposition and independence acceptance
 is pending.
+
+## Mandatory proof routing after Tier 3
+
+The ordinary Tier 3 jobs keep their registered gate names. Their
+coverage is supplied by independently checked partitions. The original
+combined property groups remain available for diagnostics. The normal
+route no longer repeats unresolved monolithic implications when the
+required properties have portable producer and consumer checks.
+
+| Original group | Required coverage in the ordinary route |
+| --- | --- |
+| Control | The capture FIFO checks old handshakes, count, phase and exact captured data. Primary uses the actual reset and arbitrary-old preservation checks. The modulo stage pointer proof checks empty-pointer equality. Accepted-service bounds and stage preservation check the actual capacity, remnant suffix and nonoverwriting head. Primary directed witnesses activate wrap and drain, and the mark proof's focused primary witness reaches accepted receiving-prefix writes on every lane. |
+| Allocate | Pool selection proves dense valid ranks, actual old-free cells and distinct offered descriptors. The descriptor partition and admission table attribute each used rank to the actual valid committed decision. The exact physical and descriptor population checks prove old-owned returns. The same complete route checks simultaneous returns in the credit gate and first-old-free descriptor reuse in the cleanup gate. Small keeps its existing allocation cover. |
+| Descriptor | Actual allocation, receive and cleanup lifetime, FIFO membership, bank ownership and returns are checked by the composed ownership and event groups. The reset and arbitrary-old preservation checks cover primary geometry. The original bounded descriptor covers remain registered. |
+| Prefix | The actual table, header decode, old resource supply, fixed and live arithmetic, protected spend and cursor partitions jointly check every former prefix decision. In primary, the queue-operand proof establishes exact used cells and per-queue mask arithmetic. The representative and sum proofs establish shared demand for every legal mask. The scalar fixed, empty-floor and live-floor checks establish rejection order and eligibility. The invalid-member resolution check and original bounded prefix covers remain registered. |
+| Cleanup | The cleanup-mark gate checks original reservation, accepted count and installed identity. The cleanup gate checks rotation, physical downstream walk and the installed-count deadline. The composed ownership gates check that every returned address names the current generation. Small retains the original bounded covers. Primary uses checked mark and terminal witnesses for empty and multicell cleanup, contention, repeated release and reuse, and reset with pending cleanup. |
+
+This route preserves the physical and cover boundaries of the original
+obligations. Applied composition uses legal production facts proved in
+the same normal Tier 3 plan. The archived complete run still records
+its original results.

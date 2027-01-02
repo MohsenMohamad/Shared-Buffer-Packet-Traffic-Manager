@@ -820,6 +820,34 @@
                 if (accepted_writes == 0)
                     first_accepted_address <= ram_write.address;
             end
+            if (CHECK_GROUP inside {50, 57}) begin : g_marked_prefix_witness
+                logic watched_mark;
+                cell_count_t marked_writes, reclaimed;
+                wire selected = dut.cleanup_present && dut.rx.cleanup_grant.ingress == rx_id_t'(p);
+                always @(posedge clk or negedge rst_n) begin
+                    if (!rst_n) begin
+                        watched_mark <= 0;
+                        marked_writes <= '0;
+                        reclaimed <= '0;
+                    end else if (mark[p]) begin
+                        watched_mark <= 1;
+                        marked_writes <= on_mark;
+                        reclaimed <= '0;
+                    end else if (selected) begin
+                        if (dut.cleanup_done)
+                            watched_mark <= 0;
+                        if (dut.cleanup_has_cell)
+                            reclaimed <= reclaimed + 1'b1;
+                    end
+                end
+                always @(posedge clk) if (history && rst_n && watched_mark && selected && dut.cleanup_done) begin
+                    if (CHECK_GROUP == 50)
+                        c_marked_multicell_prefix_finishes: cover (marked_writes >= 2 && dut.cleanup_has_cell &&
+                            int'(reclaimed) + 1 == int'(marked_writes));
+                    else
+                        c_empty_mark_finishes_without_cell_return: cover (marked_writes == 0 && !dut.cleanup_has_cell);
+                end
+            end
             always @(posedge clk) if (history && rst_n) begin
                 if (CHECK_GROUP inside {8, 38}) begin
                     a_write_reaches_physical_ram: assert (wrote == `TM20_RECEIVE_LANE.write_take);
